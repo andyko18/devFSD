@@ -1140,6 +1140,31 @@ else
 fi
 rm -rf "$_na" "$_tcdir"
 
+# ── R-5 갈래 · 기록 위치 (20261129-false-warnings-basic-quick) ──────────────
+# 기본 경로(`/basic`) 작업의 문서에는 Advisor 협의 절이 없다 — 건너뛴다. 승격(`/full`)된 작업은 종전대로 본다.
+# 걸린 문서의 작업 폴더에 기록한다 — 활성 작업이 바뀌어도 다른 작업 폴더에 같은 위반이 쌓이지 않는다.
+_r5lane=$(mktemp -d)
+mkdir -p "$_r5lane/.specops/20261129-basic-a" "$_r5lane/.specops/20261129-promoted-b" "$_r5lane/.specops/20261129-other-c"
+cp "$FIXTURES/r5-no-section.md" "$_r5lane/.specops/20261129-basic-a/spec.md"
+cp "$FIXTURES/r5-no-section.md" "$_r5lane/.specops/20261129-promoted-b/spec.md"
+printf '<!-- active-fid: 20261129-other-c -->\n## 20261129-other-c · c\n- 2026-11-29 11:00 /basic 시작 (x)\n\n## 20261129-basic-a · a\n- 2026-11-29 10:00 /basic 시작 (x)\n\n## 20261129-promoted-b · b\n- 2026-11-29 10:30 /full 승격 (x)\n- 2026-11-29 10:00 /basic 시작 (x)\n' > "$_r5lane/.specops/session-progress.md"
+make_r5_transcript "$_r5lane/.specops/20261129-basic-a/spec.md" "$_r5lane/t-basic.jsonl"
+out=$(apply_advisor_section_rule "$rule_r5" "$_r5lane/t-basic.jsonl")
+if [ -z "$out" ]; then PASS=$((PASS+1)); echo "PASS T10.lane.a 기본 경로 spec 섹션 부재 → 미매칭(그 갈래 문서에는 Advisor 절이 없다)"
+else FAIL=$((FAIL+1)); echo "FAIL T10.lane.a (out=$out)"; fi
+make_r5_transcript "$_r5lane/.specops/20261129-promoted-b/spec.md" "$_r5lane/t-prom.jsonl"
+out=$(apply_advisor_section_rule "$rule_r5" "$_r5lane/t-prom.jsonl")
+if [ -n "$out" ]; then PASS=$((PASS+1)); echo "PASS T10.lane.b 승격 작업 spec 섹션 부재 → 매칭(회귀 가드)"
+else FAIL=$((FAIL+1)); echo "FAIL T10.lane.b 승격 작업이 빠졌다"; fi
+# 기록 위치 — Stop 훅을 그대로 돌린다: 활성 작업(other-c)이 아니라 걸린 문서의 작업(promoted-b)에 1건, 두 번 돌아도 1건.
+_stop_in() { (cd "$_r5lane" && jq -nc --arg t "$1" --arg c "$_r5lane" '{transcript_path:$t,cwd:$c,stop_hook_active:false}' | bash "$PLUGIN/hooks/stop-governance.sh" >/dev/null 2>&1); }
+_stop_in "$_r5lane/t-prom.jsonl"; _stop_in "$_r5lane/t-prom.jsonl"
+_nb=$(jq -c 'select(.rule_id=="R-5")' "$_r5lane/.specops/20261129-promoted-b/friction-log.jsonl" 2>/dev/null | wc -l | tr -d ' ')
+_nc=$(jq -c 'select(.rule_id=="R-5")' "$_r5lane/.specops/20261129-other-c/friction-log.jsonl" 2>/dev/null | wc -l | tr -d ' ')
+if [ "$_nb" = 1 ] && [ "$_nc" = 0 ]; then PASS=$((PASS+1)); echo "PASS T10.lane.c R-5 는 걸린 문서의 작업 폴더에 1건(활성 작업 폴더 0건 · 두 번 돌아도 1건)"
+else FAIL=$((FAIL+1)); echo "FAIL T10.lane.c 기록 위치 (걸린 작업=$_nb 활성 작업=$_nc)"; fi
+rm -rf "$_r5lane"
+
 echo
 echo "==== Results: PASS=$PASS FAIL=$FAIL ===="
 [ "$FAIL" -eq 0 ]

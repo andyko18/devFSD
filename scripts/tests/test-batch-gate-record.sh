@@ -34,6 +34,7 @@ EOF
   for fid in 20260806-fr-one 20260806-fr-two; do
     mkdir -p "$d/.specops/$fid/reviews"
     printf '# tasks\n' > "$d/.specops/$fid/tasks.md"
+    printf '# spec\n' > "$d/.specops/$fid/spec.md"   # 풀 경로 작업 — 명세가 없으면 몇 줄 수정(quick)으로 판별된다(fid-lane.sh)
     printf 'RUN-VERIFICATION-RESULT: PASS\n' > "$d/.specops/$fid/evidence.md"
     cat > "$d/.specops/$fid/dispatch-log.md" <<'DL'
 | # | 시각 | Phase | agent | 결과 | feedback |

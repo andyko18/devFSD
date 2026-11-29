@@ -17,6 +17,7 @@ _mk_base() {  # $1=dir $2=fid → git + session-progress + tasks
   printf '<!-- active-fid: %s -->\n## %s\n- 2026-08-03 10:00 /verify PASS\n- 2026-08-03 10:05 /receive-review DONE\n' \
     "$fid" "$fid" > "$d/.specops/session-progress.md"
   printf '# tasks\n' > "$d/.specops/$fid/tasks.md"
+  printf '# spec\n' > "$d/.specops/$fid/spec.md"   # 풀 경로 작업 — 명세가 없으면 몇 줄 수정(quick)으로 판별된다(fid-lane.sh)
   # Wave A 구조화 audit 행 (경로 + B:T1/C:T1)
   cat > "$d/.specops/$fid/dispatch-log.md" <<'EOF'
 | # | 시각 | Phase | agent | 결과 | feedback |
@@ -502,5 +503,37 @@ _cite_case 0 "RR-cite.d 전 게이트 PASS → READY (PASS 에 인용 요구 안
 ## /performance-test PASS
 **결과**: PASS
 '
+
+# ── 갈래별 축 (20261129-false-warnings-basic-quick) ─────────────────────────
+# 기본 경로는 통합·성능 게이트를 돌리지 않는다 · 몇 줄 수정은 검증 러너·게이트가 없다. 풀 경로는 종전 그대로다.
+_ev_sec_only() {  # $1=evidence path — 보안만 PASS
+  cat > "$1" <<'EOF2'
+RUN-VERIFICATION-RESULT: PASS
+
+## /security-review — 2026-11-29T00:00:00Z
+**결과**: PASS
+**근거**: security-scan.sh crit=0 high=0 — a.sh
+EOF2
+}
+_lane_case() {  # $1=기대 rc  $2=라벨  $3=갈래(basic|full|quick)  $4=evidence 종류(sec|none)  [$5=C 보고서 지움]
+  local want="$1" label="$2" lane="$3" ev="$4" drop="${5:-}" td fid out rc
+  td=$(mktemp -d); fid=20261129-rr-lane
+  _mk_base "$td" "$fid"
+  case "$lane" in
+    basic) printf '<!-- active-fid: %s -->\n## %s\n- 2026-11-29 10:05 /verify PASS (/basic)\n- 2026-11-29 10:00 /basic 시작 (x)\n' "$fid" "$fid" > "$td/.specops/session-progress.md" ;;
+    quick) rm -f "$td/.specops/$fid/spec.md" ;;
+  esac
+  [ "$ev" = sec ] && _ev_sec_only "$td/.specops/$fid/evidence.md"
+  [ "$drop" = dropC ] && rm -f "$td/.specops/$fid/reviews/T1-C-report.md"
+  [ "$lane" = quick ] || (cd "$td" && bash "$STATE" record "$fid" PASS --executed 1)
+  out=$(cd "$td" && bash "$RR" "$fid" 2>&1); rc=$?
+  [ "$rc" -eq "$want" ] && ok "$label" || nope "$label" "rc=$rc out=$(echo "$out" | tr '\n' ' ')"
+  rm -rf "$td"
+}
+_lane_case 0 "RR-lane.a 기본 경로 — 보안 PASS · 통합·성능 기록 없음 → READY (통합·성능 N/A)" basic sec
+_lane_case 1 "RR-lane.b 기본 경로 — 보안 기록 없음 → NOT_READY (보안은 기본 경로도 요구)" basic none
+_lane_case 1 "RR-lane.c 풀 경로 — 같은 evidence(보안만) → NOT_READY (통합·성능 요구 유지 — 회귀 가드)" full sec
+_lane_case 0 "RR-lane.d 몇 줄 수정 — C 보고서 있음 · 게이트·검증 기록 없음 → READY" quick none
+_lane_case 1 "RR-lane.e 몇 줄 수정 — C 보고서 없음 → NOT_READY" quick none dropC
 
 finish

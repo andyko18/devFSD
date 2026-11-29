@@ -24,6 +24,8 @@ AUDIT_SH="$PLUGIN/scripts/_internal/check-review-audit.sh"
 RECON_SH="$PLUGIN/scripts/_internal/reconcile-check.sh"
 # shellcheck source=/dev/null
 source "$PLUGIN/scripts/skip-tracker.sh"
+# shellcheck source=/dev/null
+source "$PLUGIN/scripts/_internal/fid-lane.sh"
 
 # ── 리뷰 미해결 판정 (⑦ crit_high) ────────────────────────────────────────────
 # 헤딩·토큰 존재로 판정하면 안 된다 — agents/code-reviewer-ko.md 출력 템플릿은
@@ -103,13 +105,14 @@ if [ ! -d "$FID_DIR" ]; then
 fi
 
 # legacy: 구조화 상태도 evidence stamp도 없으면 판정 불가 → fail-open
+#   몇 줄 수정(quick)은 검증 러너가 없는 갈래라 그 산출물이 없는 것이 정상이다 — 판정 불가로 빠지지 않고 아래에서 본다.
 has_state=0
 [ -f "$FID_DIR/verification-state.json" ] && has_state=1
 has_stamp=0
 [ -f "$FID_DIR/evidence.md" ] \
   && grep -q '^RUN-VERIFICATION-RESULT: ' "$FID_DIR/evidence.md" 2>/dev/null \
   && has_stamp=1
-if [ "$has_state" -eq 0 ] && [ "$has_stamp" -eq 0 ]; then
+if [ "$has_state" -eq 0 ] && [ "$has_stamp" -eq 0 ] && [ "$(fid_lane "$FID")" != quick ]; then
   echo "RELEASE_READY: UNKNOWN"
   echo "  reason=legacy-no-verify-artifact"
   exit 2
@@ -123,17 +126,33 @@ performance=UNKNOWN
 reconcile=UNKNOWN
 crit_high=UNKNOWN
 ready=1
+# 갈래 (20261129-false-warnings-basic-quick) — 축의 요구가 갈래마다 다르다:
+#   basic : 통합·성능 게이트를 돌리지 않는다(commands/basic.md) — 기록이 없으면 N/A. 보안 스캔은 요구한다.
+#   quick : 명세·검증 러너·게이트가 없다(/quick-fix) — 검증 축은 N/A, 리뷰 축은 코드 리뷰(C) 보고서로 본다
+#           (커밋 훅이 이미 테스트 실행 영수증과 통과한 C 보고서를 요구했다 — check-task-receipt·quick-scope).
+#   full  : 종전 그대로. 판별할 수 없는 작업도 full 이다(엄한 쪽).
+#   종전에는 갈래를 보지 않아 기본 경로·몇 줄 수정 작업이 PR 마다 NOT_READY 경고를 냈다(하류 실측 20261129: 47건 중 8건은 통합·성능만으로).
+lane=$(fid_lane "$FID")
 
-# ① verify — PASS only
-if [ -f "$STATE_SH" ]; then
+# ① verify — PASS only (quick 은 N/A — 검증 러너가 없는 갈래다)
+if [ "$lane" = quick ]; then
+  verify=N/A
+elif [ -f "$STATE_SH" ]; then
   verify=$(SPECOPS_ROOT="$SPECOPS" bash "$STATE_SH" current "$FID" 2>/dev/null || echo NOT_RUN)
 else
   verify=NOT_RUN
 fi
-[ "$verify" = "PASS" ] || ready=0
+[ "$verify" = "PASS" ] || [ "$verify" = "N/A" ] || ready=0
 
-# ② review
-if [ -f "$AUDIT_SH" ]; then
+# ② review (quick 은 코드 리뷰 보고서 — 통과 여부는 ⑦ 미해결 리뷰 검사가 본다)
+if [ "$lane" = quick ]; then
+  if ls "$FID_DIR"/reviews/*-C-report.md >/dev/null 2>&1; then
+    review=PASS
+  else
+    review=MISSING
+    ready=0
+  fi
+elif [ -f "$AUDIT_SH" ]; then
   audit_out=$(SPECOPS_ROOT="$SPECOPS" bash "$AUDIT_SH" "$FID" 2>&1) || true
   case "$audit_out" in
     REVIEW-AUDIT:\ PASS*) review=PASS ;;
@@ -178,13 +197,19 @@ bare_gates=""
 for gate in security integration performance; do
   v=$(skip::verdicts "$ev" "$gate" 2>/dev/null | tail -1)
   [ -n "$v" ] || v=MISSING
+  # 그 갈래가 돌지 않는 게이트 — 기록이 없으면 요구하지 않는다(기록이 있으면 그 판정을 그대로 쓴다).
+  if [ "$v" = MISSING ]; then
+    case "$lane:$gate" in
+      quick:*|basic:integration|basic:performance) v=N/A ;;
+    esac
+  fi
   case "$gate" in
     security) security="$v" ;;
     integration) integration="$v" ;;
     performance) performance="$v" ;;
   esac
   case "$v" in
-    PASS) ;;
+    PASS|N/A) ;;
     SKIP)
       if skip::cite_status "$ev" "$gate" 2>/dev/null | grep -qx BARE; then
         bare_gates="${bare_gates}${bare_gates:+,}$gate"
@@ -243,6 +268,7 @@ printf '  crit_high=%s\n' "$crit_high"
 # 축 이름을 따로 찍는다 — `integration=SKIP` 만 보면 왜 막혔는지 알 수 없다(원인 오안내가
 #   BYPASS 를 부르는 것은 이 repo 가 두 번 겪은 실패 형태다).
 printf '  skip_cite=%s\n' "$skip_cite"
+printf '  lane=%s\n' "$lane"
 [ "$skip_cite" = OK ] || printf '  ↳ SKIP 근거에 spec.md 섹션명+라인번호를 인용하세요 (예: §범위 L12-15)\n'
 
 [ "$ready" -eq 1 ] && exit 0 || exit 1

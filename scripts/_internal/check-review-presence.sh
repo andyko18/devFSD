@@ -32,12 +32,19 @@ _has() {  # $1=B|C → 수행 증거 유무
   return 1
 }
 
+# 몇 줄 수정(quick — 명세 없이 태스크 문서만)은 스펙 리뷰가 없는 갈래다(/quick-fix: 테스트 + 코드 리뷰 1회).
+#   종전에는 B 부재를 경고해 quick 작업마다 오탐이 났다(하류 실측 20261129: 4건 전부). 판정은 fid-lane.sh 한 곳.
+PLUGIN=$(cd "$(dirname "$0")/../.." && pwd)
+# shellcheck source=/dev/null
+. "$PLUGIN/scripts/_internal/fid-lane.sh"
+lane=$(SPECOPS_ROOT="$SPECOPS" fid_lane "$FID")
+
 miss=""
-_has B || miss="Phase B(spec-reviewer-ko) 미수행"
+[ "$lane" = quick ] || _has B || miss="Phase B(spec-reviewer-ko) 미수행"
 _has C || miss="${miss}${miss:+ · }Phase C(code-reviewer-ko) 미수행"
 
 if [ -z "$miss" ]; then
-  echo "REVIEW-PRESENCE: OK (B·C 수행 흔적 확인)"
+  if [ "$lane" = quick ]; then echo "REVIEW-PRESENCE: OK (quick — C 수행 흔적 확인 · 스펙 리뷰가 없는 갈래)"; else echo "REVIEW-PRESENCE: OK (B·C 수행 흔적 확인)"; fi
   exit 0
 fi
 

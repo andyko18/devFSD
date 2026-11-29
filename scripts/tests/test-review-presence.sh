@@ -164,4 +164,22 @@ grep -q 'check-review-presence.sh' "$PLUGIN/scripts/_internal/run-verification.s
 grep -qE 'warn-only|비차단' "$CHK" \
   && ok "T9 warn-only 계약 명시" || nope "T9" "계약 불명"
 
+# T-quick (20261129-false-warnings-basic-quick): 몇 줄 수정(명세 없이 태스크 문서만)은 스펙 리뷰가 없는 갈래 — C 만 있으면 무경고 ·
+#   C 도 없으면 종전처럼 경고 · 명세가 있는 작업은 B 가 없으면 여전히 경고(회귀 가드).
+TD=$(mktemp -d); mkdir -p "$TD/.specops/20261129-q/reviews"; printf '# tasks\n' > "$TD/.specops/20261129-q/tasks.md"
+: > "$TD/.specops/20261129-q/reviews/T1-C-report.md"
+out=$(cd "$TD" && bash "$CHK" 20261129-q 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ! printf '%s' "$out" | grep -q 'WARN' && [ ! -s "$TD/.specops/20261129-q/friction-log.jsonl" ] \
+  && ok "T-quick.a quick + C 보고서 → 무경고 · 기록 없음" || nope "T-quick.a" "rc=$rc out=$out"
+rm -f "$TD/.specops/20261129-q/reviews/T1-C-report.md"
+out=$(cd "$TD" && bash "$CHK" 20261129-q 2>&1)
+printf '%s' "$out" | grep -q 'WARN — Phase C' && ! printf '%s' "$out" | grep -q 'Phase B(spec' \
+  && ok "T-quick.b quick + C 없음 → C 만 경고(B 는 요구하지 않음)" || nope "T-quick.b" "out=$out"
+rm -rf "$TD"
+TD=$(mktemp -d); _fid "$TD" 20261129-f; mkdir -p "$TD/.specops/20261129-f/reviews"; : > "$TD/.specops/20261129-f/reviews/T1-C-report.md"
+out=$(cd "$TD" && bash "$CHK" 20261129-f 2>&1)
+printf '%s' "$out" | grep -q 'Phase B(spec-reviewer-ko) 미수행' \
+  && ok "T-quick.c 명세 있는 작업 + B 없음 → 여전히 B 경고(회귀 가드)" || nope "T-quick.c" "out=$out"
+rm -rf "$TD"
+
 finish

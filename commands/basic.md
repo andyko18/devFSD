@@ -103,7 +103,12 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
    - `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh seal <FID> "<test_command>"` — 변경 파일로 갈래를 다시 판정하고(4-1번의 판정 기록과 대조한다 — 계획 때 없던 위험 신호가 바뀐 파일에서 나오면 종료 코드 3, 켜기로 한 전문가의 보고서가 없으면 거부), 1-태스크 문서(`tasks.md`)와 리뷰 감사 행(`dispatch-log.md`)을 만든다. 관련 스위트 명령에 지금 변경이 닿는 스위트가 빠져 있으면 받지 않는다(`related` 를 다시 실행). 종료 코드 **3** = 풀 신호 → 「풀 경로로 올리기」 · **4** = 리뷰 보고서 없음, 또는 B 보고서의 판정 줄(`판정: NEEDS_FIX`)인데 `reviews/T1-B-feedback.md` 가 없음(6번으로 — 저장 훅이 안 돈 것이다. 보고서 전문을 그 이름으로 저장하고 지적을 처리한 뒤 다시 봉인한다).
    - `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/run-verification.sh <FID>` 를 **포그라운드**로 실행한다(Bash `timeout` 명시). `VERIFY: PASS` 가 나와야 한다.
    - **전체 스위트는 여기서 돌리지 않는다** — 관련 스위트로 검증했으면 전체는 PR 의 CI 가 맡는다(작업 브랜치의 push 전 게이트 `pre-push` 는 같은 관련 스위트로 판정하고, 같은 트리의 통과 기록이 있으면 건너뛴다 — 기본 브랜치·태그 push 는 전체다). push 전 게이트도 CI 도 없는 저장소는 `related` 가 `none` 을 내므로 위에서 이미 전체를 돌렸다.
-   - 통과하면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /verify PASS "evidence.md, AC N/N (/basic)"`. 보안 스캔 결과를 `evidence.md` 에 `## /security-review — <시각>` 절(결과·근거)로 남긴다.
+   - 통과하면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /verify PASS "evidence.md, AC N/N (/basic)"`. 보안 스캔 결과를 `evidence.md` 에 아래 세 줄 그대로 남긴다 — `**결과**:` 줄이 없으면 PR 점검(RELEASE_READY)이 보안 기록을 못 읽어 `security=MISSING` 으로 본다:
+     ```
+     ## /security-review — <시각>
+     **결과**: PASS        (Critical·High 가 남았으면 FAIL)
+     **근거**: security-scan.sh crit=<n> high=<n> — <검사한 파일>
+     ```
    - 실패하면 고치고 다시 seal → 검증이다. 세 번 실패하면 `devfsd:systematic-debugging-ko`.
 8. **커밋 · PR** — `git add <파일…>` 과 `git commit` 을 따로 실행한다. 커밋·PR 은 `/start` 와 같은 훅(R-1·R-2)이 본다 — 7번의 검증 실행 출력과 진행 기록이 있어야 열린다. 막히면 우회하지 않고 사유를 고친다. PR 은 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide <FID>` 의 답대로 한다 — `PR-GATE: auto` 는 **묻지 않고** 만들고(4번 승인에 들어 있다), `auto-draft` 는 초안(`--draft`)으로 만들고, `ask (<사유>)` 일 때만 묻는다(y/n). **머지는 자동으로 하지 않는다** — 만든 PR 의 주소와 "머지는 확인 뒤 직접 하거나 말씀해 주세요" 를 끝 보고에 적는다. 본문에는 요약 · 테스트 계획 · 리뷰어가 찾았지만 넘긴 것 · **돌리지 않은 게이트**(아래)를 싣는다. 화면을 건드렸으면 7번의 `**브라우저**:` 줄을 그대로 옮긴다.
 9. **마무리** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh done <FID> "<한 줄 요약>"` 다음에 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/split-session.sh finish-note` 를 1회 실행한다. `SESSION-NEXT:` 줄이 나오면 끝 보고의 마지막 줄로 그대로 싣는다(다음 작업은 새 세션에서 — 고지만 하고 묻지 않는다 · 출력이 없으면 아무 말도 하지 않는다).

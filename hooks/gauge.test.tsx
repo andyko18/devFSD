@@ -1,10 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Board, CmdBoard, StageMark } from '../types'
-import { alignCurrent, commandOf, dialModelOf, guideOf, helpLead, limitParts, modeOf, noteTint, sceneTint, shortFid, stopsOf, turnOf } from './gauge'
-import { clusterAlt, clusterBand, lampsOf } from './gauge-cluster'
-import { roadAlt, roadSvg } from './gauge-road'
-import { dialAlt, dialHue, dialNow, dialSvg, dialWidth } from './gauge-dial'
+import { alignCurrent, commandOf, dialModelOf, guideOf, helpLead, limitParts, modeOf, noteTint, sceneTint, shortFid, stopsOf, turnOf, wheelSvg } from './gauge'
+import { clusterAlt, clusterBand, clusterSvg, lampsOf } from './gauge-cluster'
+import { roadAlt, roadBand, roadSvg } from './gauge-road'
+import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
 import { currentStageKey, stagesOf, withVerifyMark } from './progress-pane'
@@ -158,7 +158,7 @@ test('the turn note tells whose turn it is', () => {
   const stops = stopsOf(FULL)
   const live = { fid: '20261120-x', stages: FULL, activityAt: 900 }
   expect(turnOf(board({}), false, []).tone).toBe('idle')
-  expect(turnOf(board(live), true, stops)).toEqual({ tone: 'run', text: '진행 중' })
+  expect(turnOf(board(live), true, stops)).toEqual({ tone: 'run', text: '자율주행 중' })
   expect(turnOf(board({ ...live, working: true }), false, stops).tone).toBe('run')
   expect(turnOf(board(live), false, stops)).toEqual({ tone: 'me', text: '답변 대기' })
   const waiting = stopsOf([stage('specify', '명세', '✓'), stage('plan', '설계', '○')])
@@ -359,7 +359,7 @@ test('a running init keeps its dial while it waits for answers, and never turns 
   // 앞선 작업이 남아 있어도 초기화가 돌면 초기화를 따른다
   expect(turnOf(board({ fid: '20261120-x', stages: FULL, activityAt: 900, cmd: cmd('init', steps) }), false, stopsOf(FULL)).tone).toBe('hold')
   // 다 끝난 초기화는 조용하다
-  expect(turnOf(board({ cmd: cmd('init', [{ label: '종결', mark: 'done' }]) }), true, []).tone).toBe('idle')
+  expect(turnOf(board({ cmd: cmd('init', [{ label: '종결', mark: 'done' }]) }), true, []).tone).toBe('free') // 초기화는 끝났고 AI 가 다른 일을 한다
   expect(turnOf(board({ fid: '20261120-init-project', cmd: cmd('init', [{ label: '종결', mark: 'done' }]), activityAt: 900 }), false, []).tone).toBe('idle')
 })
 
@@ -374,33 +374,6 @@ test('only commands with their own flow replace the task stages on the dial', ()
   for (const kind of ['init', 'batch', 'quick'] as const) {
     expect(dialModelOf(board({ fid: '20261120-x', cmd: cmd(kind, odd) }), stops, run, [], 1_000).ticks.map(x => x.label)).toEqual(['초안'])
   }
-})
-
-test('the dial drawing is well formed, escapes its labels and sizes to its limits', () => {
-  const model = dialModelOf(board({ fid: '20261120-x', stages: FULL, activityAt: 900, cmd: cmd('start') }), stopsOf(FULL), { tone: 'run', text: '진행 중' }, LIMITS, 1_000)
-  const svg = dialSvg(model)
-  expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true)
-  expect(svg.endsWith('</svg>')).toBe(true)
-  expect(/NaN|undefined|Infinity/.test(svg)).toBe(false)
-  expect(svg.includes('>start</text>')).toBe(true)
-  expect(svg.includes('Claude 5h') && svg.includes('Claude 7d') && svg.includes('2h39m 뒤 초기화')).toBe(true)
-  expect((svg.match(/<svg/g) ?? []).length).toBe(1)
-  expect((svg.match(/<text/g) ?? []).length).toBe((svg.match(/<\/text>/g) ?? []).length)
-  expect(svg.length < 131_072).toBe(true) // 그림 요소의 상한
-  // 이름표에 든 꺾쇠·앰퍼샌드는 글자로 나간다
-  const odd = dialSvg({ command: 'a<b>&"c', ticks: [{ label: '<x>&', state: 'now' }], isAlert: false, limits: [] })
-  expect(odd.includes('a&lt;b&gt;&amp;&quot;c') && odd.includes('&lt;x&gt;&amp;')).toBe(true)
-  expect(odd.includes('<x>')).toBe(false)
-  // 한도 수에 따라 가로가 줄어든다
-  expect(dialWidth(2) > dialWidth(1) && dialWidth(1) > dialWidth(0)).toBe(true)
-  expect(dialSvg({ ...model, limits: [] }).includes('Claude')).toBe(false)
-  // 단계가 많으면 이름표는 지금 단계와 양 끝만
-  const many: DialTick[] = Array.from({ length: 12 }, (_, i) => ({ label: `단계${i}`, state: i < 5 ? 'done' : i === 5 ? 'now' : 'todo' }))
-  const crowded = dialSvg({ command: 'start-all', ticks: many, isAlert: false, limits: [] })
-  expect(['단계0', '단계5', '단계11'].every(l => crowded.includes(`>${l}<`))).toBe(true)
-  expect(crowded.includes('>단계3<') || crowded.includes('>단계8<')).toBe(false)
-  expect(dialAlt(model)).toMatch(/start 단계는 \d+개 중 \d+번째 구현, Claude 5h 한도 42퍼센트, Claude 7d 한도 84퍼센트/)
-  expect(dialAlt({ command: '대기', ticks: [], isAlert: false, limits: [] })).toMatch(/진행 중인 단계 없음/)
 })
 
 test('a surface that draws pictures gets the round dial, the terminal gets text', async ($, on) => {
@@ -476,7 +449,7 @@ test('aligning to the console leaves a failed current stage red and ignores a cu
 })
 
 test('each state has a short name and its own colour — green running, red for the user\'s turn or a failure, amber paused, blue done, dim waiting', () => {
-  expect(noteTint({ tone: 'run', text: '진행 중' })).toBe('success')
+  expect(noteTint({ tone: 'run', text: '자율주행 중' })).toBe('success')
   expect(noteTint({ tone: 'me', text: '승인 대기' })).toBe('error')
   expect(noteTint({ tone: 'me', text: '답변 대기' })).toBe('error')
   expect(noteTint({ tone: 'bad', text: '구현 실패' })).toBe('error')
@@ -484,7 +457,7 @@ test('each state has a short name and its own colour — green running, red for 
   expect(noteTint({ tone: 'idle', text: '완료' })).toBe('suggestion')
   expect(noteTint({ tone: 'idle', text: '대기' })).toBeUndefined()
   const live = { fid: '20261120-x', stages: FULL, activityAt: 900 }
-  expect(turnOf(board(live), true, stopsOf(FULL)).text).toBe('진행 중')
+  expect(turnOf(board(live), true, stopsOf(FULL)).text).toBe('자율주행 중')
   expect(turnOf(board({ ...live, verify: '검증 FAIL' }), false, stopsOf(FULL)).text).toBe('검증 실패')
 })
 
@@ -528,26 +501,17 @@ test('a stale verify stays a warning on the dial after the needle moves to the c
   expect(model.ticks[dialNow(model.ticks)]?.label).toBe('게이트')
 })
 
-test('a warning tick is drawn amber with its name even when the dial is crowded', () => {
-  const ticks: DialTick[] = ['가', '나', '다', '라', '마', '바', '사', '아', '자', '차'].map((label, i) => ({
-    label,
-    state: i === 2 ? 'warn' : i < 5 ? 'done' : i === 5 ? 'now' : 'todo',
-  }))
-  const svg = dialSvg({ command: 'start', ticks, isAlert: false, limits: [] })
-  expect(svg).toContain('>다</text>')
-  expect(svg).toContain('#E0A030')
-  expect(dialAlt({ command: 'start', ticks, isAlert: false, limits: [] })).toContain('다 다시 필요')
-})
-
 test('a stale verify is announced while the session is busy too', () => {
   const note = turnOf(board({ fid: '20261127-x', stages: STALE_AT_GATE, verify: '검증 STALE', activityAt: 900 }), true, stopsOf(STALE_AT_GATE))
-  expect(note).toEqual({ tone: 'run', text: '진행 중 · 재검증 필요' })
+  expect(note).toEqual({ tone: 'run', text: '자율주행 중 · 재검증 필요' })
   expect(noteTint(note)).toBe('warning')
 })
 
-test('a past work reads as waiting even while the session is busy with something else', () => {
+test('a past work is never shown as in progress — it reads as manual work while the session is busy, else waiting', () => {
   const past = board({ fid: '20261026-old', isPast: true, activityAt: 900, working: true })
-  expect(turnOf(past, true, [])).toEqual({ tone: 'idle', text: '대기' })
+  expect(turnOf(past, true, [])).toEqual({ tone: 'free', text: '수동 작업 중' }) // 지난 작업은 진행 중이 아니라 일반 작업
+  expect(turnOf(past, false, [])).toEqual({ tone: 'free', text: '수동 작업 중' }) // 도는 것이 남아 있다(working)
+  expect(turnOf(board({ fid: '20261026-old', isPast: true }), false, [])).toEqual({ tone: 'idle', text: '대기' })
 })
 
 const OLD_RECORD = '# s\n\n## 20261026-old · 설명\n\n- 2026-10-26 11:19 /performance-test SKIP (x)\n- 2026-10-26 11:15 /implement DONE (x)\n'
@@ -687,32 +651,41 @@ test('stale verify: the desktop gauge warns and the console shows it too', async
   await pane.unmount()
 })
 
-test('a narrow band keeps the whole dial picture — it wraps below and shrinks; a wide one draws the cluster across the band', async ($, on) => {
+test('a narrow band stacks the same dark scene — the picture shrinks to fit, words and both switches stay', async ($, on) => {
   started(on, true)
   on('session.measure', (_, e) => ({ changed: e.changed }))
   await $.session.start({ cwd: '/repo', ...START })
-  await $.command.run({ command: 'devfsd-gauge', args: 'ice' })
   await $.session.measure({
     context: { window: 200_000 },
-    rateLimits: [{ kind: 'five_hour', percentUsed: 21 }, { kind: 'seven_day', percentUsed: 37 }],
+    rateLimits: [{ kind: 'five_hour', percentUsed: 8 }, { kind: 'seven_day', percentUsed: 95 }],
     changed: ['rateLimits'],
   } as never)
-  const svgAt = async (bodyColumns: number) => {
-    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns }, surface: 'desktop' })
-    const svg = await ui.find({ type: 'Svg' })
-    await ui.unmount()
+  for (const mode of ['ice', 'ev'] as const) {
+    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    for (const cols of [60, 40]) {
+      const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols }, surface: 'desktop' })
+      const svg = await ui.find({ type: 'Svg' })
+      const [w, h] = [Number(svg?.props?.width), Number(svg?.props?.height)]
+      const natural = mode === 'ice' ? { w: 360, h: 150 } : { w: 390, h: 124.8 }
+      expect(w).toBe(Math.min(natural.w, cols * 7))
+      expect(Math.abs(h - (w * natural.h) / natural.w)).toBeLessThan(1.5) // 비율 유지
+      expect(String(svg?.props?.alt)).toMatch(mode === 'ice' ? /^계기반.*7d 남은 한도 5퍼센트/ : /^도로 보기/)
+      expect((await ui.find({ text: /● 대기/ }))?.text).toBeDefined()
+      expect((await ui.find({ text: /\/start "만들 것"/ }))?.text).toBeDefined()
+      expect(await ui.find({ text: /^devFSD$/ })).toBeUndefined() // 예전 배치의 큰 이름
+      for (const key of ['help', 'console', 'hide', 'mode-ev', 'mode-ice']) expect(await ui.find({ type: 'Button', key })).toBeDefined()
+      if (mode === 'ev') expect((await ui.find({ text: /7d 95%/ }))?.text).toBeDefined()
+      await ui.unmount()
+    }
+  }
+})
 
-    return { alt: String(svg?.props?.alt), w: Number(svg?.props?.width), h: Number(svg?.props?.height) }
-  }
-  const wide = await svgAt(140)
-  expect(wide.alt).toContain('7d 남은 한도 63퍼센트')
-  expect(wide.w).toBe(140 * 7)
-  for (const cols of [60, 40]) {
-    const narrow = await svgAt(cols)
-    expect(narrow.alt).toContain('7d 한도 37퍼센트')
-    expect(narrow.w).toBe(cols * 7)
-    expect(Math.abs(narrow.h - (narrow.w * 96) / dialWidth(2))).toBeLessThan(2) // 비율 유지
-  }
+test('the compact cluster picture is well formed and escapes its labels', () => {
+  const svg = clusterSvg({ ticks: [{ label: '<x>&', state: 'now', key: 'implement' }], isAlert: false, isMoving: true, limits: [] })
+  expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="150"')).toBe(true)
+  expect(svg.endsWith('</svg>')).toBe(true)
+  expect(/NaN|undefined|Infinity/.test(svg)).toBe(false)
+  expect(svg.includes('&lt;x&gt;&amp;') && !svg.includes('<x>')).toBe(true)
 })
 
 // ── 전기차 모드(도로 보기 · 기본) ↔ 내연기관 모드(둥근 계기) ─────────────
@@ -745,12 +718,12 @@ test('the road shows the car, the next stages ahead and the merge tollgate, and 
   expect(svg).toContain('>PR</text>')
   expect(svg).toContain('>머지</text>')
   expect(svg).toContain('class="bob"')
-  expect(svg).toContain('class="ln"')
+  expect(svg).toContain('class="dash"')
   expect(svg).toContain('prefers-reduced-motion')
   expect(roadAlt(moving)).toBe('도로 보기 — 지금 구현, 앞에 검증 · 게이트 · PR, 길 끝에 머지 톨게이트')
   const still = roadSvg({ ...moving, isMoving: false })
   expect(still).not.toContain('class="bob"')
-  expect(still).not.toContain('class="ln"')
+  expect(still).not.toContain('class="dash"')
   expect(still).toContain('M-22 17') // 서 있어도 차는 있다
 })
 
@@ -872,7 +845,7 @@ test('a wide band lays the scene across it and puts the words and buttons in its
     await $.command.run({ command: 'devfsd-gauge', args: mode })
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 120 }, surface: 'desktop' })
     const svg = await ui.find({ type: 'Svg' })
-    expect(svg?.props?.width).toBe(120 * 7)
+    expect(svg?.props?.width).toBe(Math.round(120 * 8.7))
     expect(svg?.props?.height).toBe(150)
     expect(String(svg?.props?.alt)).toMatch(mode === 'ev' ? /^도로 보기/ : /^계기반/)
     expect((await ui.find({ text: /● 대기/ }))?.text).toBeDefined()
@@ -885,11 +858,121 @@ test('a wide band lays the scene across it and puts the words and buttons in its
 test('the guide line under the big stage name says what to do now', () => {
   const ticks = roadOf(RUNNING, true).ticks
   expect(guideOf({ tone: 'run', text: '진행 중' }, ticks, 2, 6.64)).toBe('다음 검증 · 에이전트 2 · $6.64')
-  expect(guideOf({ tone: 'run', text: '진행 중 · 재검증 필요' }, ticks, 0, null)).toMatch(/다시 돌린다/)
+  expect(guideOf({ tone: 'run', text: '자율주행 중 · 재검증 필요' }, ticks, 0, null)).toMatch(/다시 돌린다/)
   expect(guideOf({ tone: 'me', text: '승인 대기' }, ticks, 0, null)).toMatch(/"승인"/)
   expect(guideOf({ tone: 'me', text: '답변 대기' }, ticks, 0, null)).toMatch(/추천대로/)
   expect(guideOf({ tone: 'idle', text: '완료' }, [], 0, null)).toMatch(/병합/)
   expect(guideOf({ tone: 'idle', text: '대기' }, [], 0, null)).toMatch(/\/start/)
   expect(sceneTint({ tone: 'run', text: '진행 중' })).toBe('#4CC38A')
   expect(sceneTint({ tone: 'me', text: '승인 대기' })).toBe('#FF6B5E')
+})
+
+test('an idle cluster has no merge zone, a dim needle and no repeated word — empty fuel gauges say not measured yet', async ($, on) => {
+  const idle = clusterBand({ ticks: [], isAlert: false, isMoving: false, limits: [] }, 700, 150)
+  expect(idle).not.toContain('>머지</text>')
+  expect(idle).not.toContain('#C8372A') // 레드존 없음
+  expect(idle).not.toContain('#FF7A45') // 바늘은 흐리게
+  expect(idle).not.toContain('>대기</text>')
+  expect(idle).toContain('5h 측정 전')
+  expect(idle).toContain('7d 측정 전')
+
+  started(on, true)
+  await $.session.start({ cwd: '/repo', ...START })
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface: 'desktop' })
+  expect((await ui.find({ type: 'Svg' }))?.props?.width).toBe(Math.round(100 * 8.7))
+  const words = (await ui.findAll({ type: 'Text' })).map(one => one.text ?? '')
+  expect(words.filter(w => w === '대기')).toEqual([])
+  expect((await ui.find({ type: 'Text', text: /\/start "만들 것"/ }))?.props?.size).toBe('heading')
+  await ui.unmount()
+})
+
+test('unlit warning lamps stay readable on the dark scene — their names are not drawn in the background tone', () => {
+  const svg = clusterBand({ ticks: [], isAlert: false, isMoving: false, limits: [] }, 700, 150)
+  for (const name of ['승인', '재검증', '실패']) {
+    expect(svg).toContain(`fill="#8B96A5">${name}</text>`)
+  }
+  expect(svg).not.toContain('fill="#3A4452">')
+})
+
+test('the wide road scene has no sky strip, and an idle car still shows its wheels and tail light', () => {
+  const idle = { ticks: [], isAlert: false, isMoving: false }
+  const band = roadBand(idle, 740, 150)
+  expect(band).not.toContain('#161C24') // 하늘 띠 색
+  expect(band).toContain('fill="#C7D0DA"') // 서 있는 차의 바퀴
+  expect(band).toContain('fill="#5B6675"/>') // 미등 자리
+})
+
+test('a limit at 80 percent or more is highlighted in the electric scene', async ($, on) => {
+  started(on, true)
+  on('session.measure', (_, e) => ({ changed: e.changed }))
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.session.measure({
+    context: { window: 200_000 },
+    rateLimits: [{ kind: 'five_hour', percentUsed: 7 }, { kind: 'seven_day', percentUsed: 95 }],
+    changed: ['rateLimits'],
+  } as never)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface: 'desktop' })
+  const find = async (text: RegExp) => (await ui.findAll({ type: 'Text' })).filter(one => text.test(one.text ?? '')).at(-1)?.props
+  expect((await find(/^7d 95%$/))?.color).toBe('#E0A030')
+  expect((await find(/^7d 95%$/))?.bold).toBe(true)
+  expect((await find(/^5h 7%$/))?.color).toBe('#8B96A5')
+  await ui.unmount()
+})
+
+// ── 일반(수동) 작업 ↔ devFSD(자율주행) ─────────────────────────────
+
+test('work that is not a devFSD lifecycle reads as manual work in blue; devFSD work reads as self-driving in green', () => {
+  for (const b of [board({ working: true }), board({ fid: '20261120-x', verify: '완료', working: true }), board({ fid: '20261120-x', working: true })]) {
+    expect(turnOf(b, false, b.verify === '완료' ? stopsOf(FULL) : [])).toEqual({ tone: 'free', text: '수동 작업 중' })
+  }
+  expect(turnOf(board({}), false, [])).toEqual({ tone: 'idle', text: '대기' })
+  expect(turnOf(board({ fid: '20261120-x', stages: FULL }), true, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
+  expect(sceneTint({ tone: 'free', text: '수동 작업 중' })).toBe('#5EA2FF')
+  expect(sceneTint({ tone: 'run', text: '자율주행 중' })).toBe('#4CC38A')
+  expect(wheelSvg('#4CC38A', true)).toContain('class="w"')
+  expect(wheelSvg('#5EA2FF', false)).not.toContain('class="w"')
+})
+
+test('the road drives forward — dashes come toward the car; manual work has no route and no tollgate', () => {
+  const free = { ticks: [], isAlert: false, isMoving: true, isFree: true }
+  const svg = roadSvg(free)
+  expect(svg).toContain('class="dash"')
+  expect(svg).toContain('translate(0,80px)') // 아래(차 쪽)로 내려온다
+  expect(svg).toContain('class="pl"')
+  expect(svg).toContain('#5EA2FF')
+  expect(svg).not.toContain('#3DD68C') // 초록 경로 띠 없음
+  expect(svg).not.toContain('>머지</text>')
+  expect(roadAlt(free)).toMatch(/수동 작업 중/)
+  const fsd = roadSvg(roadOf(RUNNING, true))
+  expect(fsd).toContain('#3DD68C')
+  expect(fsd).not.toContain('#5EA2FF')
+  // 달리는 devFSD 장면 — 점선이 경로 띠 위에 보여야 한다: 띠 뒤에 오고, 띠 가운데를 덮는 실선이 없다
+  expect(fsd.indexOf('class="dash"', fsd.indexOf('fill-opacity=".2"'))).toBeGreaterThan(0)
+  expect(fsd).not.toContain('stroke="#3DD68C" stroke-width="1.8"')
+  expect(roadSvg(roadOf(RUNNING, false))).not.toContain('class="dash"')
+  const cluster = clusterBand({ ...free, limits: [] }, 700, 150)
+  expect(cluster).toContain('class="rv"')
+  expect(cluster).not.toContain('>머지</text>')
+})
+
+test('the band shows manual work with a still wheel while the session is busy outside devFSD', async ($, on) => {
+  started(on, true)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('ui.status', () => ({ value: undefined }))
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.turn.start({ text: 'go', turnId: 'T1' })
+  await flush()
+  for (const cols of [100, 50]) {
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols }, surface: 'desktop' })
+    expect((await ui.find({ type: 'Text', text: /수동 작업 중/ }))?.text).toBeDefined()
+    expect((await ui.find({ type: 'Text', text: /AI 작업 중/ }))?.text).toBeDefined()
+    const alts = (await ui.findAll({ type: 'Svg' })).map(one => String(one.props?.alt))
+    expect(alts.some(a => a.startsWith('멈춘 핸들'))).toBe(true)
+    expect(alts.some(a => a.includes('수동 작업 중'))).toBe(true)
+    await ui.unmount()
+  }
+  const term = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await term.find({ type: 'Text', text: /수동 작업 중/ }))?.text).toBeDefined()
+  expect(await term.find({ type: 'Svg' })).toBeUndefined()
+  await term.unmount()
 })

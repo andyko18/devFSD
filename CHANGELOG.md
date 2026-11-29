@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.16.1] — 2026-11-29
+
 ### Fixed
 
 - **기본 경로·몇 줄 수정 작업에 풀 경로 기준을 대 경고가 쏟아지던 문제를 고쳤다**. 하류 저장소에서 3일 동안 72개 작업을 돌린 기록을 보니 마찰 기록 102건 가운데 상당수가 갈래를 보지 않은 판정이었다. ① PR 점검(RELEASE_READY): 기본 경로는 통합·성능 게이트를 돌리지 않는데 그 둘을 요구해 PR 마다 `NOT_READY` 경고가 났다 — 이제 기록이 없으면 `N/A` 다(보안 스캔은 그대로 요구). 몇 줄 수정은 검증 러너·게이트가 없는 갈래라 그 축을 `N/A` 로 두고 코드 리뷰 보고서를 본다. ② 리뷰 누락 경고(REVIEW-PRESENCE): 몇 줄 수정에 없는 스펙 리뷰를 요구하던 것을 뺐다. ③ Advisor 협의 기록(R-5): 기본 경로 명세에는 그 절이 원래 없는데 "섹션 부재" 로 걸었고, 그 한 건을 활성 작업 폴더마다 다시 적어 27개 작업에 같은 경고가 쌓였다 — 기본 경로 문서는 건너뛰고, 걸린 경고는 그 문서의 작업 폴더에 한 번만 적는다. 갈래 판별은 `scripts/_internal/fid-lane.sh` 한 곳이고 관제판과 같은 기준이다(판별할 수 없으면 풀 경로 — 엄한 쪽). 기본 경로의 보안 기록이 `**결과**:` 줄을 빠뜨려 `security=MISSING` 이 되던 것은 판정기를 느슨하게 하지 않고 `commands/basic.md` 에 적을 세 줄 형식을 명시했다. 풀 경로의 요구(게이트 셋 · 스펙 리뷰 · R-5)는 바뀌지 않았다 — 회귀 테스트가 잠근다.
@@ -4466,7 +4468,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.16.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.16.1...HEAD
+[5.16.1]: https://github.com/andyko18/devFSD/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/andyko18/devFSD/compare/v5.15.9...v5.16.0
 [5.15.9]: https://github.com/andyko18/devFSD/compare/v5.15.8...v5.15.9
 [5.15.8]: https://github.com/andyko18/devFSD/compare/v5.15.7...v5.15.8

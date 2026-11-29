@@ -1,15 +1,14 @@
 // devFSD 계기판 — 입력창 바로 위 띠. 자료 수집(progress-pane.tsx)이 채운 상태를 읽어 그리기만 한다(차단·수정 없음).
-//   그림을 그리는 화면(데스크톱 앱 등): 왼쪽에 이름(모델) · 명령·작업·누구 차례 · 버튼, 오른쪽에 그림 — 모드 둘을 버튼으로 바꾼다:
-//     전기차 모드(기본) = 도로 보기(gauge-road.ts — 경로 띠 · 남은 단계 · 톨게이트) + 한도 글자 · 내연기관 모드 = 둥근 계기 셋(gauge-dial.ts).
+//   그림을 그리는 화면(데스크톱 앱 등): 어두운 장면 하나 — 넓으면 그림을 칸에 깔고 글자·버튼을 겹치고, 좁으면 세로로 쌓는다. 모드 둘을 버튼으로 바꾼다:
+//     전기차 모드(기본) = 도로 보기(gauge-road.ts — 경로 띠 · 남은 단계 · 톨게이트) + 한도 글자 · 내연기관 모드 = 계기반(gauge-cluster.ts).
 //   터미널: 그림 요소가 없어 글자 세 줄로 그린다(상태+버튼 · 단계 점 · 모델·한도·비용).
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Board, CmdBoard, CmdStep, GaugeMode, GaugeView, Main, StageMark, Usage } from '../types'
-import { DEFAULT_MAIN, DEFAULT_USAGE, fmtResetIn, fmtUsd, limitLabel, prettyModel } from './core'
-import { DIAL_H, DIAL_SCALE, dialAlt, dialSvg, dialWidth } from './gauge-dial'
+import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmtUsd, limitLabel, prettyModel } from './core'
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
-import { clusterAlt, clusterBand } from './gauge-cluster'
+import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
 import { ROAD_H, ROAD_SCALE, ROAD_W, SCENE_BG, roadAlt, roadBand, roadSvg } from './gauge-road'
 import { HELP_SECTIONS } from './gauge-help'
 import { isGoverned } from './progress-pane'
@@ -20,6 +19,17 @@ const CONSOLE_PANE = 'devfsd-console'
 const CONSOLE_TITLE = 'devFSD 관제판'
 const COMMAND = 'devfsd-gauge'
 const MODE_KEY = 'gaugeMode' // $.store — 세션을 넘겨 기억한다
+const WHEEL_PX = 28
+
+/** 핸들 그림 — `spin` 이면 좌우로 돈다(자율주행). 동작 줄이기 설정이면 멈춘다. */
+export function wheelSvg(color: string, spin: boolean): string {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="-14 -14 28 28">` +
+    (spin ? '<style>@keyframes s{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}.w{animation:s 2.4s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.w{animation:none}}</style>' : '') +
+    `<g${spin ? ' class="w"' : ''}><circle r="11" fill="none" stroke="${color}" stroke-width="2.6"/><path d="M-10 0 H10 M0 0 V10" stroke="${color}" stroke-width="2.2"/><circle r="2.8" fill="${color}"/></g></svg>`
+  )
+}
+
 const MODE_NAMES: Record<GaugeMode, string> = { ev: '전기차 모드', ice: '내연기관 모드' }
 const MODE_SHORT: Record<GaugeMode, string> = { ev: '⚡ 전기차', ice: '⛽ 내연기관' }
 // 칸 전체 장면 — 이만큼 넓으면 장면을 칸에 깔고 글자·버튼을 겹쳐 올린다. 좁으면 글자 아래 작은 그림.
@@ -30,6 +40,7 @@ const ON = { ink: '#EEF2F6', soft: '#C7D0DA', dim: '#8B96A5', run: '#4CC38A', al
 
 /** 장면 위 상태 글자색. */
 export function sceneTint(note: TurnNote): string {
+  if (note.tone === 'free') return ON.done
   if (note.tone === 'run') return note.text.includes('재검증') ? ON.hold : ON.run
   if (note.tone === 'me' || note.tone === 'bad') return ON.alert
   if (note.tone === 'hold') return ON.hold
@@ -64,6 +75,9 @@ const HOT_PCT = 80 // 이 아래로는 막대에 색을 쓰지 않는다 — 평
 const LIMITS_SHOWN = 2
 // 글자 한 칸의 픽셀 폭 어림(좁게 잡는다) — 띠가 계기 그림보다 좁을 때 그림을 줄이는 데만 쓴다.
 const CELL_PX = 7
+// 칸 전체 장면은 칸 폭에 닿아야 오른쪽 계기가 제자리에 온다 — 7 로 어림하면 장면이 칸의 79% 만 채웠다(데스크톱 실측 한 칸 약 8.8).
+//   좁은 칸의 작은 그림은 잘리지 않는 것이 먼저라 CELL_PX 를 그대로 쓴다.
+const SCENE_CELL_PX = 8.7
 // 보안·통합·성능·데모는 계기판에서 한 점(게이트)으로 묶는다 — 상세는 관제판이 보여 준다.
 const GATE_KEYS: readonly string[] = ['security', 'integration', 'performance', 'demo']
 // 승인은 기록에 단계로 남지 않는다 — 이 단계 바로 뒤에 끼워 앞뒤 단계로 상태를 추정한다.
@@ -73,6 +87,7 @@ const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], r
 const nowTick = atom({ plugin: 'devfsd', key: 'now' } as const, 0, { shape: 'now-1' })
 const main = atom({ plugin: 'devfsd', key: 'main' } as const, DEFAULT_MAIN)
 const usage = atom({ plugin: 'devfsd', key: 'usage' } as const, DEFAULT_USAGE)
+const turn = atom({ plugin: 'devfsd', key: 'turn' } as const, DEFAULT_TURN)
 const DEFAULT_GAUGE: GaugeView = { isGoverned: false, isHidden: false }
 // Change the tag when the value's fields change: it declines what an earlier version stored.
 const gaugeView = atom({ plugin: 'devfsd', key: 'gauge' } as const, DEFAULT_GAUGE, { shape: 'gauge-1' })
@@ -80,7 +95,8 @@ const gaugeView = atom({ plugin: 'devfsd', key: 'gauge' } as const, DEFAULT_GAUG
 export type StopState = 'done' | 'now' | 'todo' | 'skip' | 'fail' | 'warn'
 export type Stop = { key: string; label: string; state: StopState }
 // hold: 명령은 진행 중인데 지금은 멈춰 있다(질문을 기다릴 수 있다) — 계기는 그대로 두되 빨강은 켜지 않는다.
-export type TurnTone = 'idle' | 'run' | 'hold' | 'me' | 'bad'
+// run: devFSD 작업이 도는 중(자율주행) · free: devFSD 작업이 아닌 일을 AI 가 하는 중(수동 작업).
+export type TurnTone = 'idle' | 'run' | 'free' | 'hold' | 'me' | 'bad'
 export type TurnNote = { tone: TurnTone; text: string }
 
 const STATE_OF: Record<StageMark['mark'], StopState> = {
@@ -161,6 +177,7 @@ export function shortFid(fid: string): string {
  */
 /** 상태 이름의 색 — 진행 중 초록 · 내 차례와 실패 빨강 · 일시 멈춤 호박 · 완료 파랑 · 대기는 색 없이 흐리게. */
 export function noteTint(note: TurnNote): string | undefined {
+  if (note.tone === 'free') return ACCENT
   if (note.tone === 'run') return note.text.includes('재검증') ? 'warning' : 'success'
   if (note.tone === 'me' || note.tone === 'bad') return 'error'
   if (note.tone === 'hold') return 'warning'
@@ -173,10 +190,13 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
   // 초기화(/init-project)는 작업(FID) 없이도 돈다. 진행 중인 단계가 있으면 멈춰 있어도(질문을 기다리는 동안) 계기를 남기되,
   //   빨강은 켜지 않는다 — 중단된 초기화의 표시 파일이 남은 저장소에서 새 세션마다 경보가 뜨지 않게.
   const flowCur = b.cmd && (!b.fid || b.cmd.kind === 'init') ? b.cmd.steps.find(st => st.mark === 'cur') : undefined
-  if (flowCur) return isBusy ? { tone: 'run', text: '진행 중' } : { tone: 'hold', text: '일시 멈춤' }
+  if (flowCur) return isBusy ? { tone: 'run', text: '자율주행 중' } : { tone: 'hold', text: '일시 멈춤' }
+  // devFSD 작업이 아닌 일 — 작업이 없거나, 지난 작업·끝난 작업·단계 없는 직접 수정 기록일 뿐인데 AI 가 일하고 있다.
+  //   종전에는 `대기`(또는 끝난 작업의 `진행 중`)로 보여 지금 일하는 중인지 알 수 없었다.
+  if (isBusy && (!b.fid || b.isPast || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
   if (!b.fid || b.isPast) return { tone: 'idle', text: '대기' }
   const isStale = b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)
-  if (isBusy) return { tone: 'run', text: isStale && stops.length > 0 ? '진행 중 · 재검증 필요' : '진행 중' }
+  if (isBusy) return { tone: 'run', text: isStale ? '자율주행 중 · 재검증 필요' : '자율주행 중' }
   const isLive = stops.length > 0 && b.activityAt !== undefined
   if (!isLive) return { tone: 'idle', text: b.verify === '완료' ? '완료' : '대기' }
   const failed = stops.find(s => s.state === 'fail')
@@ -244,7 +264,7 @@ export function alignCurrent(ticks: readonly DialTick[], stages: readonly StageM
 
 export function dialModelOf(b: Board, stops: readonly Stop[], note: TurnNote, limits: Usage['limits'], now: number): DialModel {
   const steps = b.cmd && OWN_FLOW.includes(b.cmd.kind) ? b.cmd.steps : []
-  const isIdle = note.tone === 'idle'
+  const isIdle = note.tone === 'idle' || note.tone === 'free' // 일반 작업에는 단계 눈금이 없다
   const ticks: DialTick[] = isIdle
     ? []
     : steps.length > 0
@@ -281,6 +301,7 @@ export async function togglePane($: EngineInterface, args: PaneArgs): Promise<vo
 
 /** 도움말 맨 위 한 줄 — 지금 상태에 맞는 안내. */
 export function helpLead(note: TurnNote): string {
+  if (note.tone === 'free') return '지금은 할 일이 없다. 끝나면 대화창에 결과를 알려 준다.'
   if (note.tone === 'run') return '지금은 할 일이 없다. 끝나면 결과와 PR 을 보여 준다.'
   if (note.tone === 'hold') return '대화창에 질문이 있으면 답한다. 모르겠으면 "추천대로" 라고 답한다.'
   if (note.tone === 'bad') return '문제가 생겼다. 대화창의 설명을 읽고, 모르겠으면 "어떻게 하면 돼?" 라고 묻는다.'
@@ -338,7 +359,8 @@ export function registerGauge(on: Parameters<Register>[0]): void {
     const tint = noteTint(note)
     const lead = tint ?? 'inactive'
 
-    const work = [b.cmd?.title, b.fid && note.tone !== 'idle' ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
+    const isFree = note.tone === 'free'
+    const work = isFree ? '' : [b.cmd?.title, b.fid && note.tone !== 'idle' ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
     const recent = b.fid && note.tone === 'idle' ? ` · 최근 ${shortFid(b.fid)}` : ''
 
     const buttons = (
@@ -358,84 +380,113 @@ export function registerGauge(on: Parameters<Register>[0]): void {
     if (e.surface !== 'terminal') {
       const { Svg } = $.ui.resolve(e)
       const mode = v.mode ?? 'ev'
-      // 모드 버튼 둘 — 지금 모드는 강조, 다른 쪽을 누르면 바뀐다.
-      const modes = (
+      const dial = dialModelOf(b, stops, note, u.limits, at)
+      const cmd = commandOf(b)
+      // 일반 작업은 시작한 지 얼마나 됐는지를 곁에 적는다 — 대화 턴이 열려 있으면 그 시작, 아니면 가장 오래 도는 백그라운드 작업의 시작.
+      const turnNow = await read($, turn)
+      const since = m.isRunning && turnNow.startedAt > 0 ? turnNow.startedAt : Math.min(...b.running.map(j => j.startedAt))
+      const spent = isFree && Number.isFinite(since) && at > since ? fmtDuration(at - since) : ''
+      const doing = isFree
+        ? spent
+        : note.tone === 'idle' ? '' : [cmd ? `/${cmd}` : undefined, b.cmd?.title || undefined, b.fid ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
+      // 도로는 달리는 중에만 움직인다 — 사람 차례·일시 멈춤·대기는 정지 화면(그림 문자열도 같아 다시 그리지 않는다).
+      const road = { ticks: dial.ticks, isAlert: dial.isAlert, isMoving: note.tone === 'run' || isFree, isFree }
+      const cluster = { ...road, limits: dial.limits }
+      const cur = dial.ticks.find(t => t.state === 'now' || t.state === 'fail')
+      // 대기·완료는 큰 글자를 두지 않는다(상태 줄과 같은 낱말이 되풀이된다) — 대신 안내 한 줄을 크게 쓴다.
+      const isIdle = note.tone === 'idle'
+      const agents = b.running.filter(j => j.kind === 'agent').length
+      const job = b.running[b.running.length - 1]
+      const freeBig = job === undefined ? 'AI 작업 중' : job.kind === 'agent' ? '에이전트 실행 중' : '백그라운드 명령 중'
+      const big = isIdle ? undefined : isFree ? freeBig : (cur?.label ?? note.text)
+      const guide = isFree
+        ? [job ? job.detail || job.label : '끝나면 알려 준다', b.running.length > 1 ? `백그라운드 ${b.running.length}건` : undefined].filter(Boolean).join(' · ')
+        : guideOf(note, dial.ticks, agents, u.costUsd)
+      // 핸들 — 달리는 중에만: devFSD 는 초록이 돌고(자율주행), 일반 작업은 파랑이 멈춰 있다(수동). 색을 못 가려도 움직임으로 읽힌다.
+      const isDriving = note.tone === 'run' || isFree
+      const wheel = isDriving ? wheelSvg(isFree ? ON.done : ON.run, !isFree) : undefined
+
+      // 장면에 올리는 조각들 — 넓은 칸은 네 귀퉁이에 겹치고, 좁은 칸은 위에서 아래로 쌓는다.
+      const headline = (
+        <Box flexDirection="row" gap={1} alignItems="flex-start">
+          {wheel !== undefined ? <Svg source={wheel} width={WHEEL_PX} height={WHEEL_PX} alt={isFree ? '멈춘 핸들 — 수동 작업' : '도는 핸들 — 자율주행'} isInteractive /> : ''}
+          <Box flexDirection="column">
+          <Text color={ON.dim} wrap="truncate-end">
+            <Text color={sceneTint(note)} bold>
+              {wheel !== undefined ? '' : '● '}
+              {note.text}
+            </Text>
+            {doing ? ` · ${doing}` : isFree ? '' : recent}
+          </Text>
+          {big !== undefined ? (
+            <Text size="title" bold color={ON.ink}>
+              {big}
+            </Text>
+          ) : ''}
+          <Text size={isIdle ? 'heading' : 'body'} color={ON.soft}>
+            {guide}
+          </Text>
+          </Box>
+        </Box>
+      )
+      const modelText = (
+        <Text color={ON.dim}>
+          {model}
+          {m.effort ? ` · ${m.effort}` : ''}
+        </Text>
+      )
+      const limitText = (l: DialModel['limits'][number]) => (
+        <Text bold={l.pct >= HOT_PCT} color={l.pct >= HOT_PCT ? ON.hold : ON.dim}>
+          {`${l.name.replace(/^Claude /, '')} ${Math.round(l.pct)}%`}
+        </Text>
+      )
+      const sceneButtons = (
+        <Box flexDirection="row" flexWrap="wrap" gap={0}>
+          <Button key="help" plain onPress={() => togglePane($, { id: HELP_PANE, title: HELP_TITLE })}>
+            <Text color={ON.dim}>? 도움말</Text>
+          </Button>
+          <Button key="console" plain onPress={() => togglePane($, { id: CONSOLE_PANE, title: CONSOLE_TITLE, columns: 66, rows: 8 })}>
+            <Text color={ON.dim}>↗ 관제판</Text>
+          </Button>
+          <Button key="hide" plain onPress={() => update($, gaugeView, x => ({ ...x, isHidden: true }))}>
+            <Text color={ON.dim}>× 숨기기</Text>
+          </Button>
+        </Box>
+      )
+      const sceneModes = (
         <Box flexDirection="row" gap={0}>
           {(['ev', 'ice'] as const).map(k => (
-            <Button key={`mode-${k}`} plain dimColor={k !== mode} onPress={() => (k === mode ? undefined : setMode($, k))}>
-              <Text bold={k === mode} color={k === mode ? ACCENT : undefined}>
-                {MODE_NAMES[k]}
+            <Button key={`mode-${k}`} plain onPress={() => (k === mode ? undefined : setMode($, k))}>
+              <Text bold={k === mode} color={k === mode ? ON[k] : ON.dim}>
+                {MODE_SHORT[k]}
               </Text>
             </Button>
           ))}
         </Box>
       )
-      const dial = dialModelOf(b, stops, note, u.limits, at)
-      const cmd = commandOf(b)
-      const doing = note.tone === 'idle' ? '' : [cmd ? `/${cmd}` : undefined, b.cmd?.title || undefined, b.fid ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
-      const w = dialWidth(dial.limits.length)
-      // 좁으면 계기 그림을 아랫줄로 내리고(flexWrap), 띠보다 넓으면 비율대로 줄인다 — 한 줄에 고정하면 오른쪽 7d 계기가 잘렸다.
-      const dialPx = Math.min(Math.round(w * DIAL_SCALE), Math.round(e.props.bodyColumns * CELL_PX))
-      // 도로는 달리는 중에만 움직인다 — 사람 차례·일시 멈춤·대기는 정지 화면(그림 문자열도 같아 다시 그리지 않는다).
-      const road = { ticks: dial.ticks, isAlert: dial.isAlert, isMoving: note.tone === 'run' }
-      const roadPx = Math.min(Math.round(ROAD_W * ROAD_SCALE), Math.round(e.props.bodyColumns * CELL_PX))
 
       if (e.props.bodyColumns >= WIDE_MIN) {
         // 칸 전체 장면 — 그림을 칸에 깔고(배경색도 같은 색이라 폭 어림이 모자라도 이어 보인다) 네 귀퉁이에 글자·버튼을 겹친다.
-        const px = e.props.bodyColumns * CELL_PX
-        const cur = dial.ticks.find(t => t.state === 'now' || t.state === 'fail')
-        const big = note.tone === 'idle' ? note.text : (cur?.label ?? note.text)
-        const agents = b.running.filter(j => j.kind === 'agent').length
-        const scene = mode === 'ice'
-          ? { source: clusterBand({ ...road, limits: dial.limits }, px, BAND_PX), alt: clusterAlt({ ...road, limits: dial.limits }) }
-          : { source: roadBand(road, px, BAND_PX), alt: roadAlt(road) }
-        const sceneButtons = (
-          <Box flexDirection="row" gap={0}>
-            <Button key="help" plain onPress={() => togglePane($, { id: HELP_PANE, title: HELP_TITLE })}>
-              <Text color={ON.dim}>? 도움말</Text>
-            </Button>
-            <Button key="console" plain onPress={() => togglePane($, { id: CONSOLE_PANE, title: CONSOLE_TITLE, columns: 66, rows: 8 })}>
-              <Text color={ON.dim}>↗ 관제판</Text>
-            </Button>
-            <Button key="hide" plain onPress={() => update($, gaugeView, x => ({ ...x, isHidden: true }))}>
-              <Text color={ON.dim}>× 숨기기</Text>
-            </Button>
-          </Box>
-        )
-        const sceneModes = (
-          <Box flexDirection="row" gap={0}>
-            {(['ev', 'ice'] as const).map(k => (
-              <Button key={`mode-${k}`} plain onPress={() => (k === mode ? undefined : setMode($, k))}>
-                <Text bold={k === mode} color={k === mode ? ON[k] : ON.dim}>
-                  {MODE_SHORT[k]}
-                </Text>
-              </Button>
-            ))}
-          </Box>
-        )
+        const px = Math.round(e.props.bodyColumns * SCENE_CELL_PX)
+        const scene = mode === 'ice' ? { source: clusterBand(cluster, px, BAND_PX), alt: clusterAlt(cluster) } : { source: roadBand(road, px, BAND_PX), alt: roadAlt(road) }
 
         return (
           <Box key="scene" backgroundColor={SCENE_BG} width="100%" overflow="hidden">
             <Svg source={scene.source} width={px} height={BAND_PX} alt={scene.alt} isInteractive />
             <Box position="absolute" top={1} left={2} flexDirection="column">
-              <Text color={ON.dim} wrap="truncate-end">
-                <Text color={sceneTint(note)} bold>
-                  ● {note.text}
-                </Text>
-                {doing ? ` · ${doing}` : recent}
-              </Text>
-              <Text size="title" bold color={note.tone === 'idle' ? ON.dim : ON.ink}>
-                {big}
-              </Text>
-              <Text color={note.tone === 'idle' ? ON.dim : ON.soft}>{guideOf(note, dial.ticks, agents, u.costUsd)}</Text>
+              {headline}
             </Box>
             <Box position="absolute" top={1} right={2} flexDirection="column" alignItems="flex-end">
-              <Text color={ON.dim}>
-                {model}
-                {m.effort ? ` · ${m.effort}` : ''}
-              </Text>
+              {modelText}
               {mode === 'ev' && dial.limits.length > 0 ? (
-                <Text color={ON.dim}>{dial.limits.map(l => `${l.name.replace(/^Claude /, '')} ${Math.round(l.pct)}%`).join('  ·  ')}</Text>
+                <Text color={ON.dim}>
+                  {dial.limits.map((l, i) => (
+                    <Text>
+                      {i > 0 ? '  ·  ' : ''}
+                      {limitText(l)}
+                    </Text>
+                  ))}
+                </Text>
               ) : ''}
             </Box>
             <Box position="absolute" bottom={1} left={1}>
@@ -448,52 +499,30 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         )
       }
 
+      // 좁은 칸 — 같은 장면을 세로로 쌓는다. 그림은 설계 폭을 넘지 않고, 칸보다 넓으면 비율대로 줄인다(잘리지 않는 것이 먼저).
+      const natural = mode === 'ice' ? { w: CLUSTER_W, h: CLUSTER_H } : { w: ROAD_W * ROAD_SCALE, h: ROAD_H * ROAD_SCALE }
+      const width = Math.min(Math.round(natural.w), Math.round(e.props.bodyColumns * CELL_PX))
+      const picture = mode === 'ice' ? { source: clusterSvg(cluster), alt: clusterAlt(cluster) } : { source: roadSvg(road), alt: roadAlt(road) }
+
       return (
-        <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="stretch" columnGap={3} rowGap={1}>
-          <Box flexDirection="column" justifyContent="space-between">
-            <Box flexDirection="column" paddingLeft={1} gap="sm">
-              <Text>
-                <Text size="title" bold color={ACCENT}>
-                  devFSD
-                </Text>
-                <Text dimColor>
-                  {' '}
-                  ({model}
-                  {m.effort ? ` ${m.effort}` : ''})
-                </Text>
-              </Text>
-              <Box flexDirection="column">
-                <Text>
-                  <Text bold={tint !== undefined} dimColor={tint === undefined} color={tint}>
-                    ● {note.text}
-                  </Text>
-                  <Text dimColor>{recent}</Text>
-                </Text>
-                {doing ? (
-                  <Text dimColor wrap="truncate-end">
-                    {doing}
-                  </Text>
-                ) : ''}
-              </Box>
-            </Box>
-            {buttons}
-            {modes}
-          </Box>
-          {mode === 'ice' ? (
-            <Svg source={dialSvg(dial)} width={dialPx} height={Math.round((dialPx * DIAL_H) / w)} alt={dialAlt(dial)} />
-          ) : (
-            <Box flexDirection="row" flexWrap="wrap" alignItems="flex-start" columnGap={2} rowGap={1}>
-              <Svg source={roadSvg(road)} width={roadPx} height={Math.round((roadPx * ROAD_H) / ROAD_W)} alt={roadAlt(road)} isInteractive />
-              <Box flexDirection="column">
-                {dial.limits.map(l => (
-                  <Text dimColor>
-                    {l.name} <Text bold color={l.pct >= HOT_PCT ? 'warning' : undefined}>{Math.round(l.pct)}%</Text>
+        <Box key="scene" flexDirection="column" backgroundColor={SCENE_BG} width="100%" overflow="hidden" paddingX={1} rowGap={1}>
+          {headline}
+          <Box flexDirection="column">
+            {modelText}
+            {mode === 'ev'
+              ? dial.limits.map(l => (
+                  <Text color={ON.dim}>
+                    {limitText(l)}
                     {l.reset ? ` · ${l.reset}` : ''}
                   </Text>
-                ))}
-              </Box>
-            </Box>
-          )}
+                ))
+              : ''}
+          </Box>
+          <Svg source={picture.source} width={width} height={Math.round((width * natural.h) / natural.w)} alt={picture.alt} isInteractive />
+          <Box flexDirection="column">
+            {sceneButtons}
+            {sceneModes}
+          </Box>
         </Box>
       )
     }
@@ -514,7 +543,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
           </Text>
           {buttons}
         </Box>
-        {stops.length > 0 && note.tone !== 'idle' && (
+        {stops.length > 0 && note.tone !== 'idle' && !isFree && (
           <Text>
             {stops.map((s, i) => (
               <Text>

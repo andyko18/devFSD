@@ -6,29 +6,34 @@ import type { DialLimit, DialTick } from './gauge-dial'
 import { dialHue, dialNow } from './gauge-dial'
 import { SCENE_BG } from './gauge-road'
 
-const BOX_W = 360 // 계기반 한 덩이의 설계 폭 — 칸 높이에 맞춰 늘리고 오른쪽에 붙인다
-const BOX_H = 150
+export const CLUSTER_W = 360 // 계기반 한 덩이의 설계 폭 — 칸 높이에 맞춰 늘리고 오른쪽에 붙인다
+export const CLUSTER_H = 150
 const CX = 90 // 회전계 가운데
 const CY = 82
 const R = 46
 const FACE_R = 56
 const A0 = 150 // 호가 시작하는 각도(왼쪽 아래) — 아래쪽 120도가 열린다
 const SWEEP = 240
-const FUEL = [252, 320] as const // 연료계 가운데 x
-const FUEL_Y = 92
-const FUEL_R = 22
+const FUEL = [220, 302] as const // 연료계 가운데 x — 오른쪽 끝에 여백을 남긴다(폭 어림이 넘쳐도 잘리지 않게)
+const FUEL_Y = 82
+const FUEL_R = 32
 const RED = '#C8372A'
 const ALERT = '#FF3B30'
 const INK = '#EEF2F6'
 const MUTED = '#8B96A5'
 const TRACK = '#2A333F'
 const NEEDLE = '#FF7A45'
+// 꺼진 경고등 — 꺼졌어도 이름은 읽혀야 한다(종전 #3A4452 글자는 배경과 거의 같아 안 보였다). 켜진 등은 바탕을 채워 구분한다.
+const LAMP_OFF_INK = '#8B96A5'
+const LAMP_OFF_LINE = '#4A5566'
 const FONT = "-apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
 
 export type ClusterModel = {
   ticks: readonly DialTick[]
   isAlert: boolean
   isMoving: boolean
+  /** 일반(수동) 작업 — 단계 눈금 없이 바늘만 오르내린다. */
+  isFree?: boolean
   limits: readonly DialLimit[]
 }
 
@@ -48,13 +53,15 @@ const arc = (cx: number, cy: number, r: number, from: number, to: number) => {
 const STYLE =
   '<style>' +
   '@keyframes s{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}.nd{transform-origin:0 0;animation:s 1.4s ease-in-out infinite}' +
+  '@keyframes r{0%,100%{transform:rotate(30deg)}30%{transform:rotate(140deg)}55%{transform:rotate(80deg)}78%{transform:rotate(170deg)}}.rv{transform-origin:0 0;animation:r 2.2s ease-in-out infinite}' +
   '@keyframes k{0%,100%{opacity:1}50%{opacity:.3}}.blink{animation:k 1.2s ease-in-out infinite}' +
-  '@media (prefers-reduced-motion:reduce){.nd,.blink{animation:none}}' +
+  '@media (prefers-reduced-motion:reduce){.nd,.rv,.blink{animation:none}}' +
   '</style>'
 
 /** 회전계의 눈금 — 단계들 + 끝의 머지(사람이 서는 마지막 자리). */
 function dialStops(ticks: readonly DialTick[]): DialTick[] {
-  return [...ticks, { key: 'merge', label: '머지', state: 'todo' }]
+  // 단계가 없으면(대기) 머지도 붙이지 않는다 — 혼자 남으면 시작점에 레드존이 그려져 머지를 기다리는 것처럼 읽혔다.
+  return ticks.length === 0 ? [] : [...ticks, { key: 'merge', label: '머지', state: 'todo' }]
 }
 
 type Lamps = { approve: boolean; redo: boolean; fail: boolean }
@@ -73,7 +80,7 @@ export function lampsOf(m: ClusterModel): Lamps {
 function lamp(x: number, w: number, label: string, on: boolean, fill: string, ink: string, blink: boolean): string {
   return on
     ? `<g${blink ? ' class="blink"' : ''}><rect x="${x}" y="4" width="${w}" height="13" rx="3" fill="${fill}"/><text x="${x + w / 2}" y="13.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="${ink}">${esc(label)}</text></g>`
-    : `<rect x="${x}" y="4" width="${w}" height="13" rx="3" fill="none" stroke="${TRACK}"/><text x="${x + w / 2}" y="13.5" text-anchor="middle" font-size="8.5" fill="#3A4452">${esc(label)}</text>`
+    : `<rect x="${x}" y="4" width="${w}" height="13" rx="3" fill="none" stroke="${LAMP_OFF_LINE}"/><text x="${x + w / 2}" y="13.5" text-anchor="middle" font-size="9" fill="${LAMP_OFF_INK}">${esc(label)}</text>`
 }
 
 function tach(m: ClusterModel): string {
@@ -106,7 +113,7 @@ function tach(m: ClusterModel): string {
     .join('')
   const progress = now > 0 ? `<path d="${arc(CX, CY, R, A0, deg(now))}" fill="none" stroke="${hue}" stroke-width="6" stroke-linecap="round"/>` : ''
   const tip = pt(0, 0, R - 8, now >= 0 ? deg(now) : A0)
-  const needleColor = m.isAlert ? ALERT : NEEDLE
+  const needleColor = m.isFree === true ? NEEDLE : m.ticks.length === 0 ? '#5B6675' : m.isAlert ? ALERT : NEEDLE // 대기 중 바늘은 흐리게
   const cur = m.ticks[now]
 
   return (
@@ -116,32 +123,32 @@ function tach(m: ClusterModel): string {
     progress +
     dots +
     labels +
-    `<g transform="translate(${CX},${CY})"><g${m.isMoving ? ' class="nd"' : ''}><path d="M0 0 L${n1(tip.x)} ${n1(tip.y)}" stroke="${needleColor}" stroke-width="2.5" stroke-linecap="round"/></g></g>` +
+    `<g transform="translate(${CX},${CY})"><g${m.isFree === true ? ' class="rv"' : m.isMoving ? ' class="nd"' : ''}><path d="M0 0 L${n1(tip.x)} ${n1(tip.y)}" stroke="${needleColor}" stroke-width="2.5" stroke-linecap="round"/></g></g>` +
     `<circle cx="${CX}" cy="${CY}" r="6" fill="${INK}"/><circle cx="${CX}" cy="${CY}" r="2.5" fill="${needleColor}"/>` +
     (cur
       ? `<text x="${CX}" y="${CY + 24}" text-anchor="middle" font-size="14" font-weight="600" fill="${m.isAlert ? '#FF8A7E' : INK}">${esc(cur.label)}</text>` +
         `<text x="${CX}" y="${CY + 35}" text-anchor="middle" font-size="8.5" fill="${MUTED}">${now + 1} / ${m.ticks.length}</text>`
-      : `<text x="${CX}" y="${CY + 26}" text-anchor="middle" font-size="12" fill="${MUTED}">대기</text>`)
+      : '') // 대기는 상태 줄이 말한다 — 계기 가운데에 또 쓰지 않는다
   )
 }
 
 /** 연료계 — 남은 한도(100 − 쓴 %). E 가 바닥, F 가 가득. 거의 바닥(20% 미만)이면 바늘·호가 빨강. */
 function fuel(cx: number, l: DialLimit | undefined, name: string): string {
-  const track = `<path d="${arc(cx, FUEL_Y, FUEL_R, 180, 360)}" fill="none" stroke="${TRACK}" stroke-width="5" stroke-linecap="round"/>`
-  const ends = `<text x="${cx - FUEL_R - 2}" y="${FUEL_Y + 10}" text-anchor="middle" font-size="8.5" fill="${MUTED}">E</text><text x="${cx + FUEL_R + 2}" y="${FUEL_Y + 10}" text-anchor="middle" font-size="8.5" fill="${MUTED}">F</text>`
-  if (!l) return track + ends + `<text x="${cx}" y="${FUEL_Y + 20}" text-anchor="middle" font-size="8.5" fill="${MUTED}">${name} —</text>`
+  const track = `<path d="${arc(cx, FUEL_Y, FUEL_R, 180, 360)}" fill="none" stroke="${TRACK}" stroke-width="7" stroke-linecap="round"/>`
+  const ends = `<text x="${cx - FUEL_R}" y="${FUEL_Y + 14}" text-anchor="middle" font-size="11" fill="${MUTED}">E</text><text x="${cx + FUEL_R}" y="${FUEL_Y + 14}" text-anchor="middle" font-size="11" fill="${MUTED}">F</text>`
+  if (!l) return track + ends + `<text x="${cx}" y="${FUEL_Y + 30}" text-anchor="middle" font-size="12" font-weight="600" fill="${MUTED}">${name} 측정 전</text>`
   const left = Math.max(0, Math.min(100, 100 - Math.round(l.pct)))
   const isLow = left < 20
   const d = 180 + (180 * left) / 100
-  const tip = pt(cx, FUEL_Y, FUEL_R - 4, d)
+  const tip = pt(cx, FUEL_Y, FUEL_R - 6, d)
   const color = isLow ? ALERT : '#C7D0DA'
 
   return (
     track +
-    (left > 0 ? `<path d="${arc(cx, FUEL_Y, FUEL_R, 180, d)}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round"/>` : '') +
-    `<path d="M${cx} ${FUEL_Y} L${n1(tip.x)} ${n1(tip.y)}" stroke="${isLow ? ALERT : NEEDLE}" stroke-width="2" stroke-linecap="round"/><circle cx="${cx}" cy="${FUEL_Y}" r="2.5" fill="${INK}"/>` +
+    (left > 0 ? `<path d="${arc(cx, FUEL_Y, FUEL_R, 180, d)}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>` : '') +
+    `<path d="M${cx} ${FUEL_Y} L${n1(tip.x)} ${n1(tip.y)}" stroke="${isLow ? ALERT : NEEDLE}" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${FUEL_Y}" r="4" fill="${INK}"/>` +
     ends +
-    `<text x="${cx}" y="${FUEL_Y + 20}" text-anchor="middle" font-size="8.5" fill="${isLow ? '#FF8A7E' : MUTED}">${name} 남음 ${left}%</text>`
+    `<text x="${cx}" y="${FUEL_Y + 30}" text-anchor="middle" font-size="12" font-weight="600" fill="${isLow ? '#FF8A7E' : '#C7D0DA'}">${name} 남음 ${left}%</text>`
   )
 }
 
@@ -161,8 +168,8 @@ function clusterBody(m: ClusterModel): string {
 
 /** 칸 전체 장면 — 배경은 칸 끝까지, 계기반은 오른쪽에 붙인다. */
 export function clusterBand(m: ClusterModel, w: number, h: number): string {
-  const s = h / BOX_H
-  const dx = Math.round(Math.max(w * 0.4, w - BOX_W * s - 8))
+  const s = h / CLUSTER_H
+  const dx = Math.round(Math.max(w * 0.4, w - CLUSTER_W * s - 8))
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">` +
@@ -173,8 +180,20 @@ export function clusterBand(m: ClusterModel, w: number, h: number): string {
   )
 }
 
+/** 계기반만 한 장(좁은 칸) — 설계 폭 그대로라 칸보다 넓으면 비율대로 줄여 그린다. */
+export function clusterSvg(m: ClusterModel): string {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${CLUSTER_W}" height="${CLUSTER_H}" viewBox="0 0 ${CLUSTER_W} ${CLUSTER_H}" font-family="${FONT}">` +
+    STYLE +
+    `<rect width="${CLUSTER_W}" height="${CLUSTER_H}" fill="${SCENE_BG}"/>` +
+    clusterBody(m) +
+    '</svg>'
+  )
+}
+
 /** 그림을 못 보는 독자를 위한 설명. */
 export function clusterAlt(m: ClusterModel): string {
+  if (m.isFree === true) return ['계기반 — 수동 작업 중', ...m.limits.slice(0, 2).map(l => `${l.name} 남은 한도 ${Math.max(0, 100 - Math.round(l.pct))}퍼센트`)].join(', ')
   const now = dialNow(m.ticks)
   const cur = m.ticks[now]
   const lamps = lampsOf(m)

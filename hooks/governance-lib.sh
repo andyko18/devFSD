@@ -1721,6 +1721,12 @@ $target_files
 EOF_T
     [ "$is_target" -eq 1 ] || continue
     [ -f "$fp" ] || continue
+    # 기본 경로(`/basic`) 작업의 문서는 건너뛴다 (20261129-false-warnings-basic-quick) — 그 갈래의 spec(templates/spec-basic.md)·
+    #   결정만 적은 plan 에는 Advisor 협의 절이 없다. 종전에는 기본 경로 spec 을 한 번 고치면 세션이 끝날 때까지 "섹션 부재" 가
+    #   났다(하류 실측: 28건). 승격된 작업(`/full`)은 풀 경로 규칙을 받는다. 판정은 fid-lane.sh 한 곳.
+    if [ "$(SPECOPS_ROOT="$(dirname "$(dirname "$fp")")" bash "$(dirname "${BASH_SOURCE[0]}")/../scripts/_internal/fid-lane.sh" "$(basename "$(dirname "$fp")")" 2>/dev/null)" = basic ]; then
+      continue
+    fi
     # U1 R-5 trivial-skip: 동일 FID 의 spec.md §유형 라벨이 trivial 이면 본 파일 skip
     # specifying-ko 가 §1 개요에 자동 부여한 라벨 사용 (신규/유지보수/trivial).
     # spec.md 부재 시 보수적으로 기존 로직 진입 (false positive < silent pass).

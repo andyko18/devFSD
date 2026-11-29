@@ -66,7 +66,14 @@ while IFS= read -r rule; do
   if [ -n "$result" ]; then
     snippet=$(echo "$result" | jq -r '.evidence_snippet')
     offset=$(echo "$result" | jq -r '.offset')
-    log_friction "$fid" "$rule_id" "$principle" "$snippet" "$offset" 2>/dev/null || true
+    # 기록은 걸린 파일의 작업(FID) 폴더에 남긴다 — R-5 의 근거는 특정 문서라, 지금 활성 작업에 남기면 다른 작업으로 옮겨 갈 때마다
+    #   같은 위반이 새 작업 폴더에 또 쌓였다(하류 실측 20261129: 1건이 27개 작업에 기록). 그 폴더의 기록은 log_friction 이 중복을 거른다.
+    log_fid="$fid"
+    if [ "$rule_id" = R-5 ]; then
+      _f=$(printf '%s' "$snippet" | sed -n 's#.*/\.specops/\([0-9]\{8\}-[a-z0-9-]*\)/[^/]*$#\1#p')
+      [ -n "$_f" ] && log_fid="$_f"
+    fi
+    log_friction "$log_fid" "$rule_id" "$principle" "$snippet" "$offset" 2>/dev/null || true
   fi
 done < <(load_rules "$rules_path" "stop" 2>/dev/null || true)
 

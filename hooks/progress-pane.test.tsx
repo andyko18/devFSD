@@ -1639,3 +1639,24 @@ test('devFSD: 작업(FID)이 없어도 board-mode 를 인자 없이 부른다 �
   expect(w.modeRuns.at(-1)?.init?.cwd).toBe('/repo')
   expect(w.runs.length).toBe(0) // 검증기는 부르지 않는다
 })
+
+// fid-lane.sh(scripts/tests/governance/test-fid-lane.sh L1~L3)와 같은 사례 — 갈래 판정을 셸과 관제판이 같게 읽는지 잠근다.
+test('the basic lane is read the same way as fid-lane.sh', () => {
+  const progress = [
+    '## 20261129-basic · 기본',
+    '- 2026-11-29 10:05 /verify PASS (/basic)',
+    '- 2026-11-29 10:00 /basic 시작 (x)',
+    '',
+    '## 20261129-promoted · 승격',
+    '- 2026-11-29 10:30 /full 승격 (x)',
+    '- 2026-11-29 10:00 /basic 시작 (x)',
+    '',
+    '## 20261129-full · 풀',
+    '- 2026-11-29 10:00 /specify 완료 (x)',
+    '- 2026-11-29 09:50 /basic-ish 시작 (x)',
+    '',
+  ].join('\n')
+  expect(isBasicLane(progress, '20261129-basic')).toBe(true)
+  expect(isBasicLane(progress, '20261129-promoted')).toBe(false)
+  expect(isBasicLane(progress, '20261129-full')).toBe(false)
+})

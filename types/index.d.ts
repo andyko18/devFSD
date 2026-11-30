@@ -141,6 +141,8 @@ export type StageMark = {
   label: string
   mark: '✓' | '–' | '✗' | '●' | '○' | '!'
   isCurrent?: boolean
+  /** devFSD: 풀 경로에서 이 명세·명확화 뒤에 `/approve 완료` 가 남았다 — 계기판의 승인 점은 지난 것이다. */
+  isApproved?: boolean
 }
 
 /** devFSD: 명령별 관제판 — scripts/_internal/board-mode.sh 의 출력을 옮긴 것(관제판은 이것이 있을 때만 명령별로 그린다). */
@@ -177,6 +179,10 @@ export type Board = {
   working?: boolean // 메인 턴이 열려 있는 동안 true (시계가 계속 돌게)
   /** devFSD: 세션을 열 때 이미 오래돼 있던 활성 작업의 기록 서명 — 서명이 그대로면 지난 작업이다. 빈 문자열은 "지금 작업". */
   baseline?: string
+  /** devFSD: 이 세션이 처음 읽은 활성 작업의 기록 서명. 빈 문자열은 "움직였거나 기록 없음", undefined 는 아직 못 잡음. */
+  opened?: string
+  /** devFSD: 기록이 `opened` 그대로다 — 계기판은 자율주행·내 차례로 말하지 않는다. */
+  isUntouched?: boolean
   /** devFSD: 이 세션에서 움직이지 않은 지난 작업 — fid 만 남기고 단계·검증·경로는 싣지 않는다. */
   isPast?: boolean
 }

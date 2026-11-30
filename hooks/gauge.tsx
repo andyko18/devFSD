@@ -86,7 +86,7 @@ const GATE_KEYS: readonly string[] = ['security', 'integration', 'performance', 
 // 승인은 기록에 단계로 남지 않는다 — 이 단계 바로 뒤에 끼워 앞뒤 단계로 상태를 추정한다.
 const APPROVAL_AFTER: readonly string[] = ['clarify', 'specify']
 
-const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], recent: [] } as Board, { shape: 'board-3' })
+const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], recent: [] } as Board, { shape: 'board-4' })
 const nowTick = atom({ plugin: 'devfsd', key: 'now' } as const, 0, { shape: 'now-1' })
 const main = atom({ plugin: 'devfsd', key: 'main' } as const, DEFAULT_MAIN)
 const usage = atom({ plugin: 'devfsd', key: 'usage' } as const, DEFAULT_USAGE)
@@ -157,7 +157,7 @@ export function stopsOf(stages: readonly StageMark[] | undefined): Stop[] {
       ? merged
       : [
           ...merged.slice(0, at + 1),
-          { key: 'approve', label: '승인', state: approvalState(before, merged.slice(at + 1), isBasic) },
+          { key: 'approve', label: '승인', state: stages.some(s => s.isApproved) ? ('done' as const) : approvalState(before, merged.slice(at + 1), isBasic) },
           ...merged.slice(at + 1),
         ]
 
@@ -196,8 +196,8 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
   if (flowCur) return isBusy ? { tone: 'run', text: '자율주행 중' } : { tone: 'hold', text: '일시 멈춤' }
   // devFSD 작업이 아닌 일 — 작업이 없거나, 지난 작업·끝난 작업·단계 없는 직접 수정 기록일 뿐인데 AI 가 일하고 있다.
   //   종전에는 `대기`(또는 끝난 작업의 `진행 중`)로 보여 지금 일하는 중인지 알 수 없었다.
-  if (isBusy && (!b.fid || b.isPast || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
-  if (!b.fid || b.isPast) return { tone: 'idle', text: '대기' }
+  if (isBusy && (!b.fid || b.isPast || b.isUntouched || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
+  if (!b.fid || b.isPast || b.isUntouched) return { tone: 'idle', text: b.verify === '완료' ? '완료' : '대기' }
   const isStale = b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)
   if (isBusy) return { tone: 'run', text: isStale ? '자율주행 중 · 재검증 필요' : '자율주행 중' }
   const isLive = stops.length > 0 && b.activityAt !== undefined
@@ -253,8 +253,8 @@ const OWN_FLOW: readonly CmdBoard['kind'][] = ['init', 'batch', 'quick']
  * 대기일 때는 눈금 없이 빈 호만 그린다.
  */
 /**
- * 바늘은 관제판과 같은 단계를 가리킨다 — 관제판이 ▶ 로 그리는 지금(isCurrent) 단계. 승인 대기 점이 먼저 지금이어도
- * (설계를 읽고 승인하는 동안) 관제판은 ▶설계 이므로 계기판도 그쪽이다. 지금 단계가 눈금에 없으면 그대로 둔다.
+ * 바늘은 관제판과 같은 단계를 가리킨다 — 관제판이 ▶ 로 그리는 지금(isCurrent) 단계. 지금 단계가 눈금에 없으면 그대로 둔다.
+ * 예외: `승인 대기` 로 멈춰 있으면 맞추지 않는다(dialModelOf) — 승인 점이 지금이고 차는 승인 톨게이트 앞에 선다.
  */
 export function alignCurrent(ticks: readonly DialTick[], stages: readonly StageMark[] | undefined): DialTick[] {
   const key = stages?.find(s => s.isCurrent)?.key
@@ -272,10 +272,12 @@ export function dialModelOf(b: Board, stops: readonly Stop[], note: TurnNote, li
     ? []
     : steps.length > 0
       ? steps.map(st => ({ label: st.label, state: TICK_OF_STEP[st.mark] }))
-      : alignCurrent(
-          stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key })),
-          b.stages,
-        )
+      : note.text === '승인 대기'
+        ? stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key }))
+        : alignCurrent(
+            stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key })),
+            b.stages,
+          )
 
   return {
     command: isIdle ? (note.text.startsWith('완료') ? '완료' : '대기') : (commandOf(b) ?? 'devFSD'),

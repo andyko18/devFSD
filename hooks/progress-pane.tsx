@@ -21,7 +21,7 @@ const REFRESH_TOOLS = ['Edit', 'Write', 'NotebookEdit'] // Bash·Agent·Skill �
 export const board = atom(
   { plugin: 'devfsd', key: 'board' } as const,
   { running: [], recent: [] } as Board,
-  { shape: 'board-3' },
+  { shape: 'board-4' },
 )
 const now = atom({ plugin: 'devfsd', key: 'now' } as const, 0, {
   shape: 'now-1',
@@ -342,6 +342,25 @@ async function readRecord($: EngineInterface, cwd: string): Promise<{ dir: strin
   return first && second && isNewer(second.progress, first.progress) ? second : first
 }
 
+/**
+ * 세션 기준 둘 — 처음 읽힌 기록의 서명(`opened`)과, 그때 이미 오래됐으면 같은 서명(`baseline`, 지난 작업).
+ * 기록 파일이 없으면 둘 다 빈 문자열(뒤에 생기는 기록은 지금 작업이다). 파일은 있는데 못 읽었으면 undefined —
+ * **저장하지 않고** 다음 갱신에서 다시 잡는다(빈 값이 굳으면 옛 작업이 세션 내내 지금 작업이 된다).
+ */
+async function sessionMarks($: EngineInterface, cwd: string, now: number): Promise<{ opened: string; baseline: string } | undefined> {
+  try {
+    const record = await readRecord($, cwd)
+    if (record) return { opened: recordSignature(record.progress), baseline: pastBaseline(record.progress, now) }
+    for (const dir of new Set([cwd, projectRoot(cwd)])) {
+      if (await $.fs.exists(`${dir}/${PROGRESS_FILE}`)) return undefined
+    }
+
+    return { opened: '', baseline: '' }
+  } catch {
+    return undefined
+  }
+}
+
 async function readFid($: EngineInterface, cwd: string): Promise<string | undefined> {
   const record = await readRecord($, cwd)
 
@@ -495,19 +514,27 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
         await update($, board, b => ({ ...b, fid: undefined, stages: undefined, verify: undefined, lane: undefined, cmd, isPast: false }))
         continue
       }
-      const baseline = (await read($, board)).baseline
+      let seen = await read($, board)
+      if (seen.opened === undefined) {
+        const marks = await sessionMarks($, cwd, await $.clock.now())
+        if (marks) await update($, board, b => ({ ...b, opened: b.opened ?? marks.opened, baseline: b.baseline ?? marks.baseline }))
+        seen = await read($, board)
+      }
+      const baseline = seen.baseline
+      // 이 세션이 움직이지 않은 작업 — 계기판은 이것을 지금 작업으로 말하지 않는다(단계 자료는 관제판이 그대로 보인다).
+      const isUntouched = !!seen.opened && recordSignature(progress) === seen.opened
       if (baseline && recordSignature(progress) === baseline) {
         // 지난 작업 — 단계·검증을 싣지 않는다(계기판·관제판이 같은 자료를 읽는다). 초기화는 작업과 무관하게 도니 남긴다.
         const flow = record ? await cmdFor($, record.dir).catch(() => undefined) : undefined
         const cmd = flow?.kind === 'init' ? flow : undefined
-        await update($, board, b => ({ ...b, fid, stages: undefined, verify: undefined, lane: undefined, stage: undefined, cmd, isPast: true }))
+        await update($, board, b => ({ ...b, fid, stages: undefined, verify: undefined, lane: undefined, stage: undefined, cmd, isPast: true, isUntouched }))
         continue
       }
       const batch = record ? await batchFor($, record.dir, fid).catch(() => undefined) : undefined
       // 직접 고치고 검증만 기록한 작업(단계 기록·작업 문서 없음) — 단계 막대를 그리면 `검증✓ ▶ 보안●` 처럼 돌지 않는 단계가 진행 중으로 보인다.
       if (!batch && isDirectRecord(progress, fid) && !(await hasLifecycleDocs($, [record?.dir, cwd, projectRoot(cwd)], fid))) {
         const verify = await verifyFor($, cwd, fid, record?.dir).catch(() => '검증 ?')
-        await update($, board, b => ({ ...b, fid, stages: undefined, verify, lane: DIRECT_LANE, cmd: undefined, isPast: false }))
+        await update($, board, b => ({ ...b, fid, stages: undefined, verify, lane: DIRECT_LANE, cmd: undefined, isPast: false, isUntouched }))
         continue
       }
       const stages = stagesOf(progress, fid, batch)
@@ -517,7 +544,7 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
       const label = laneLabel(progress, fid, batch)
       const lane = label === FULL_LANE ? undefined : label
       const cmd = record ? await cmdFor($, record.dir, fid).catch(() => undefined) : undefined
-      await update($, board, b => ({ ...b, fid, stages: marked, verify, lane, cmd, isPast: false }))
+      await update($, board, b => ({ ...b, fid, stages: marked, verify, lane, cmd, isPast: false, isUntouched }))
     } while (gate.again)
   } catch {
     await safe(() => update($, board, b => ({ ...b, verify: '검증 ?' })))
@@ -640,9 +667,9 @@ export async function progressStart($: EngineInterface, cwdNow: string, ciOpt?: 
     await safe(async () => {
       const fid = await readFid($, cwd)
       // 다시 불려도(모드 재적재) 처음 값을 지킨다 — 이 세션에서 움직인 작업이 지난 작업으로 되돌아가지 않게.
-      const progress = (await readRecord($, cwd).catch(() => undefined))?.progress ?? ''
       const t = await $.clock.now()
-      await update($, board, b => ({ ...b, fid, baseline: b.baseline ?? pastBaseline(progress, t) }))
+      const marks = await sessionMarks($, cwd, t)
+      await update($, board, b => ({ ...b, fid, opened: b.opened ?? marks?.opened, baseline: b.baseline ?? marks?.baseline }))
       await update($, now, () => t)
       // Keeps elapsed times moving while something runs. A restart replaces the old timer.
       ticker?.cancel()
@@ -740,7 +767,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
       await safe(async () => {
         const fid = await readFid($, cwd)
         // devFSD skill 을 부른 세션은 그 작업을 하고 있다 — 첫 기록이 남기 전이라도 지난 작업으로 두지 않는다.
-        await update($, board, b => ({ ...b, stage, fid: fid ?? b.fid, baseline: '', isPast: false }))
+        await update($, board, b => ({ ...b, stage, fid: fid ?? b.fid, opened: '', baseline: '', isUntouched: false, isPast: false }))
       })
     }
 

@@ -108,7 +108,7 @@ import type { Board, CmdSeg, StageMark } from '../types'
 
 // devFSD: progress-pane 이 쓰는 board 와 같은 상태(같은 ref·shape) — 여기서는 읽기만 한다.
 // 검증기는 atom 을 읽는 파일 안에 그 정의가 있기를 요구한다.
-const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], recent: [] } as Board, { shape: 'board-3' })
+const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], recent: [] } as Board, { shape: 'board-4' })
 
 // devFSD: progress-pane 의 시계 atom 과 같은 ref·shape — 읽어 두면 시계가 돌 때 배지가 다시 그려진다.
 const nowTick = atom({ plugin: 'devfsd', key: 'now' } as const, 0, { shape: 'now-1' })

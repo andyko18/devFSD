@@ -86,7 +86,7 @@ const GATE_KEYS: readonly string[] = ['security', 'integration', 'performance', 
 // 승인은 기록에 단계로 남지 않는다 — 이 단계 바로 뒤에 끼워 앞뒤 단계로 상태를 추정한다.
 const APPROVAL_AFTER: readonly string[] = ['clarify', 'specify']
 
-const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], recent: [] } as Board, { shape: 'board-3' })
+const board = atom({ plugin: 'devfsd', key: 'board' } as const, { running: [], recent: [] } as Board, { shape: 'board-4' })
 const nowTick = atom({ plugin: 'devfsd', key: 'now' } as const, 0, { shape: 'now-1' })
 const main = atom({ plugin: 'devfsd', key: 'main' } as const, DEFAULT_MAIN)
 const usage = atom({ plugin: 'devfsd', key: 'usage' } as const, DEFAULT_USAGE)
@@ -196,8 +196,8 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
   if (flowCur) return isBusy ? { tone: 'run', text: '자율주행 중' } : { tone: 'hold', text: '일시 멈춤' }
   // devFSD 작업이 아닌 일 — 작업이 없거나, 지난 작업·끝난 작업·단계 없는 직접 수정 기록일 뿐인데 AI 가 일하고 있다.
   //   종전에는 `대기`(또는 끝난 작업의 `진행 중`)로 보여 지금 일하는 중인지 알 수 없었다.
-  if (isBusy && (!b.fid || b.isPast || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
-  if (!b.fid || b.isPast) return { tone: 'idle', text: '대기' }
+  if (isBusy && (!b.fid || b.isPast || b.isUntouched || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
+  if (!b.fid || b.isPast || b.isUntouched) return { tone: 'idle', text: b.verify === '완료' ? '완료' : '대기' }
   const isStale = b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)
   if (isBusy) return { tone: 'run', text: isStale ? '자율주행 중 · 재검증 필요' : '자율주행 중' }
   const isLive = stops.length > 0 && b.activityAt !== undefined

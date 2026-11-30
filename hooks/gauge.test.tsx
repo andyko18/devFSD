@@ -586,14 +586,42 @@ test('a work started in this session is live from its first record', async ($, o
   expect(text).not.toMatch(/최근/)
 })
 
-test('work recorded within three days stays live when the session is reopened', async ($, on) => {
-  withRecord(on, OLD_RECORD.replace(/2026-10-26/g, '2026-11-25'))
+test('unfinished work from yesterday is not the current work of an unrelated session until its record moves', async ($, on) => {
+  const file = withRecord(on, OLD_RECORD.replace(/2026-10-26/g, '2026-11-26'))
   await $.session.start({ cwd: '/repo', ...START })
   await settle()
   await edit($, 'toolu_e1')
   await settle()
+  expect(await bandText($)).toMatch(/대기 · 최근 old/)
+  await $.session.start({ cwd: '/repo', ...START }) // 모드 재적재 — 기준값은 처음 것을 지킨다
+  await settle()
+  expect(await bandText($)).toMatch(/대기 · 최근 old/)
+  file.text = file.text.replace('- 2026-11-26 11:19', '- 2026-11-27 09:00 /demo DONE (x)\n- 2026-11-26 11:19')
+  await edit($, 'toolu_e2')
+  await settle()
   expect(await bandText($)).not.toMatch(/최근/)
-  expect(await bandText($)).toMatch(/old/)
+})
+
+test('a record that could not be read at session start is not taken for work this session moved', async ($, on) => {
+  const fail = { on: true }
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('clock.every', () => ({ value: { cancel: () => {} } }))
+  on('clock.now', () => ({ value: NOW }))
+  on('fs.read', () => {
+    if (fail.on) throw new Error('EIO')
+
+    return { value: OLD_RECORD }
+  })
+  on('fs.exists', (_, e) => ({ value: e.path === '/repo/.specops' || e.path.endsWith('session-progress.md') }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.session.start({ cwd: '/repo', ...START })
+  await settle()
+  fail.on = false
+  await edit($, 'toolu_e1')
+  await settle()
+  expect(await bandText($)).toMatch(/대기 · 최근 old/)
 })
 
 // ── 두 화면이 같은 말을 한다 (지난 작업 · 낡은 검증) ──────────────────────
@@ -628,7 +656,7 @@ test('past work: the desktop gauge and the console say the same thing', async ($
 
 test('stale verify: the desktop gauge warns and the console shows it too', async ($, on) => {
   on('ui.status', () => ({ value: undefined }))
-  withRecord(on, '# s\n\n## 20261127-x · 설명\n\n- 2026-11-27 09:30 /integration-test DONE (x)\n- 2026-11-27 09:20 /security-review DONE (x)\n- 2026-11-27 09:10 /verify PASS (x)\n- 2026-11-27 09:00 /implement DONE (x)\n')
+  const file = withRecord(on, '# s\n\n## 20261127-x · 설명\n\n- 2026-11-27 09:30 /integration-test DONE (x)\n- 2026-11-27 09:20 /security-review DONE (x)\n- 2026-11-27 09:10 /verify PASS (x)\n- 2026-11-27 09:00 /implement DONE (x)\n')
   on('process.run', (_, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
     const isVerify = argv.some(a => a.endsWith('verification-state.sh'))
@@ -637,6 +665,7 @@ test('stale verify: the desktop gauge warns and the console shows it too', async
   })
   await $.session.start({ cwd: '/repo', ...START })
   await settle()
+  file.text = file.text.replace('- 2026-11-27 09:30', '- 2026-11-27 09:40 /implement 진행 (x)\n- 2026-11-27 09:30') // 이 세션이 움직인 작업
   await edit($, 'toolu_e1')
   await settle()
 

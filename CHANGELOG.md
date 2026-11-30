@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.17.3] — 2026-11-30
+
 ### Fixed
 
 - **devFSD 와 무관한 일을 하는데 계기판이 `자율주행 중` 으로 보였다** — 남아 있던 옛 작업을 지금 작업으로 봤다. 계기판은 이제 **이 세션에서 움직인 작업**(새 기록이 남았거나 devFSD skill 을 부름)에만 `자율주행 중` · `답변 대기` 를 쓰고, 그 밖의 일은 `수동 작업 중`, 멈춰 있으면 `대기 · 최근 <작업>` 이다. 어제 하다 만 작업을 말로만 이어 가면 첫 기록 전까지 `수동 작업 중` 으로 보인다. 관제판의 단계 표시는 바뀌지 않았다.
@@ -4504,7 +4506,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.3...HEAD
+[5.17.3]: https://github.com/andyko18/devFSD/compare/v5.17.2...v5.17.3
 [5.17.2]: https://github.com/andyko18/devFSD/compare/v5.17.1...v5.17.2
 [5.17.1]: https://github.com/andyko18/devFSD/compare/v5.17.0...v5.17.1
 [5.17.0]: https://github.com/andyko18/devFSD/compare/v5.16.1...v5.17.0

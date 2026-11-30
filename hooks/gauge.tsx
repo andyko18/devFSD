@@ -33,7 +33,7 @@ export function wheelSvg(color: string, spin: boolean): string {
 const MODE_NAMES: Record<GaugeMode, string> = { ev: '전기차 모드', ice: '내연기관 모드' }
 const MODE_SHORT: Record<GaugeMode, string> = { ev: '⚡ 전기차', ice: '⛽ 내연기관' }
 // 칸 전체 장면 — 이만큼 넓으면 장면을 칸에 깔고 글자·버튼을 겹쳐 올린다. 좁으면 글자 아래 작은 그림.
-const WIDE_MIN = 80
+const WIDE_MIN = 60 // 이 폭부터 장면을 칸에 깔고 그림을 가운데 둔다 — 장면 높이는 고정이라 칸 높이 어림에 기대지 않는다
 // 좁은 칸에서 칸 높이가 이만큼(줄)은 돼야 그림을 넣는다 — 모자라면 그림 없이 글자와 버튼만.
 const PICTURE_MIN_ROWS = 15
 const SMALL_PICTURE_H = 96
@@ -426,7 +426,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
               {big}
             </Text>
           ) : ''}
-          <Text size={isIdle ? 'heading' : 'body'} color={ON.soft} wrap="truncate-end">
+          <Text size={isIdle ? 'heading' : 'body'} color={ON.soft} wrap={big === undefined ? 'wrap' : 'truncate-end'}>
             {guide}
           </Text>
           </Box>

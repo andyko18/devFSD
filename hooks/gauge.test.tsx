@@ -1036,3 +1036,24 @@ test('the band shows manual work with a still wheel while the session is busy ou
   expect(await term.find({ type: 'Svg' })).toBeUndefined()
   await term.unmount()
 })
+
+// ── 풀 경로의 승인 구간 ─────────────────────────────
+const APPROVAL_RECORD = '# s\n\n## 20261127-x · 설명\n\n- 2026-11-27 09:20 /clarify 완료 (x)\n- 2026-11-27 09:10 /specify 완료 (x)\n'
+
+test('waiting for approval puts the car at the approval gate, and the approve record moves past it', () => {
+  const approveOf = (record: string) => stopsOf(stagesOf(record, '20261127-x')).find(s => s.key === 'approve')?.state
+  expect(approveOf(APPROVAL_RECORD)).toBe('now')
+  const approved = APPROVAL_RECORD.replace('- 2026-11-27 09:20', '- 2026-11-27 09:30 /approve 완료 (x)\n- 2026-11-27 09:20')
+  expect(approveOf(approved)).toBe('done')
+  // 승인 뒤 명세를 다시 고치면 다시 승인을 받아야 한다
+  expect(approveOf(approved.replace('- 2026-11-27 09:30', '- 2026-11-27 09:40 /specify 완료 (x)\n- 2026-11-27 09:30'))).toBe('now')
+
+  const stages = stagesOf(APPROVAL_RECORD, '20261127-x').map(s => (s.key === 'plan' ? { ...s, isCurrent: true } : s))
+  const b = board({ fid: '20261127-x', stages, activityAt: 900 })
+  const note = turnOf(b, false, stopsOf(stages))
+  expect(note.text).toBe('승인 대기')
+  expect(dialModelOf(b, stopsOf(stages), note, [], 0).ticks.find(t => t.state === 'now')?.label).toBe('승인')
+  // 일하는 중에는 종전대로 관제판과 같은 단계를 가리킨다
+  const running = turnOf(b, true, stopsOf(stages))
+  expect(dialModelOf(b, stopsOf(stages), running, [], 0).ticks.find(t => t.state === 'now')?.label).toBe('설계')
+})

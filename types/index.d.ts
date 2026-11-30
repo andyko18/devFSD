@@ -141,6 +141,8 @@ export type StageMark = {
   label: string
   mark: '✓' | '–' | '✗' | '●' | '○' | '!'
   isCurrent?: boolean
+  /** devFSD: 풀 경로에서 이 명세·명확화 뒤에 `/approve 완료` 가 남았다 — 계기판의 승인 점은 지난 것이다. */
+  isApproved?: boolean
 }
 
 /** devFSD: 명령별 관제판 — scripts/_internal/board-mode.sh 의 출력을 옮긴 것(관제판은 이것이 있을 때만 명령별로 그린다). */

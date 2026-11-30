@@ -157,7 +157,7 @@ export function stopsOf(stages: readonly StageMark[] | undefined): Stop[] {
       ? merged
       : [
           ...merged.slice(0, at + 1),
-          { key: 'approve', label: '승인', state: approvalState(before, merged.slice(at + 1), isBasic) },
+          { key: 'approve', label: '승인', state: stages.some(s => s.isApproved) ? ('done' as const) : approvalState(before, merged.slice(at + 1), isBasic) },
           ...merged.slice(at + 1),
         ]
 
@@ -253,8 +253,8 @@ const OWN_FLOW: readonly CmdBoard['kind'][] = ['init', 'batch', 'quick']
  * 대기일 때는 눈금 없이 빈 호만 그린다.
  */
 /**
- * 바늘은 관제판과 같은 단계를 가리킨다 — 관제판이 ▶ 로 그리는 지금(isCurrent) 단계. 승인 대기 점이 먼저 지금이어도
- * (설계를 읽고 승인하는 동안) 관제판은 ▶설계 이므로 계기판도 그쪽이다. 지금 단계가 눈금에 없으면 그대로 둔다.
+ * 바늘은 관제판과 같은 단계를 가리킨다 — 관제판이 ▶ 로 그리는 지금(isCurrent) 단계. 지금 단계가 눈금에 없으면 그대로 둔다.
+ * 예외: `승인 대기` 로 멈춰 있으면 맞추지 않는다(dialModelOf) — 승인 점이 지금이고 차는 승인 톨게이트 앞에 선다.
  */
 export function alignCurrent(ticks: readonly DialTick[], stages: readonly StageMark[] | undefined): DialTick[] {
   const key = stages?.find(s => s.isCurrent)?.key
@@ -272,10 +272,12 @@ export function dialModelOf(b: Board, stops: readonly Stop[], note: TurnNote, li
     ? []
     : steps.length > 0
       ? steps.map(st => ({ label: st.label, state: TICK_OF_STEP[st.mark] }))
-      : alignCurrent(
-          stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key })),
-          b.stages,
-        )
+      : note.text === '승인 대기'
+        ? stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key }))
+        : alignCurrent(
+            stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key })),
+            b.stages,
+          )
 
   return {
     command: isIdle ? (note.text.startsWith('완료') ? '완료' : '대기') : (commandOf(b) ?? 'devFSD'),

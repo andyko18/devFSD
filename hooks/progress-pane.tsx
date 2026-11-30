@@ -248,13 +248,19 @@ export function stagesOf(progress: string, fid: string, batch?: BatchInfo): Stag
   // 기본 경로는 스크립트가 순서를 강제한다(봉인은 승인·리뷰 보고서를, 검증은 봉인을 요구) —
   //   기록이 빠진 단계라도 뒤 단계에 기록이 있으면 지난 단계다.
   const lastRecorded = defs.reduce((at, s, i) => (newestOf(s) ? i : at), -1)
+  // 풀 경로의 승인은 단계가 아니라 기록 한 줄이다 — 뒤에 명세·명확화를 다시 했으면 그 승인은 낡았다(기록은 최신이 위).
+  const approvedAt = recs.findIndex(r => r.cmd === '/approve' && markOf(r.word) === '✓')
+  const draftedAt = recs.findIndex(r => defs.some(s => (s.key === 'specify' || s.key === 'clarify') && s.cmds.includes(r.cmd)))
+  const isApproved = !isBasic && approvedAt >= 0 && (draftedAt < 0 || approvedAt < draftedAt)
 
   return defs.flatMap((s, i) => {
     const newest = newestOf(s)
     if (!newest && s.key === 'analyze') return []
     const open: StageMark['mark'] = isBasic && i < lastRecorded ? '✓' : '○'
 
-    return [{ key: s.key, label: s.label, mark: newest ? markOf(newest.word) : open }]
+    const approved = isApproved && (s.key === 'specify' || s.key === 'clarify') ? { isApproved: true } : {}
+
+    return [{ key: s.key, label: s.label, mark: newest ? markOf(newest.word) : open, ...approved }]
   })
 }
 

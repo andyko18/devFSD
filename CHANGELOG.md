@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.17.2] — 2026-11-30
+
 ### Fixed
 
 - **창을 조금만 좁혀도 차와 회전계가 사라졌다** — 80칸 미만의 세로 배치는 칸 높이가 15줄 미만이면 그림을 뺐는데, 데스크톱 앱의 칸이 그보다 낮았다. 넓은 창 배치(그림 가운데)를 60칸까지 쓴다. 긴 안내 문구는 두 줄로 넘긴다. 60칸보다 좁으면 종전처럼 글자와 버튼만 보일 수 있다.
@@ -4495,7 +4497,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.2...HEAD
+[5.17.2]: https://github.com/andyko18/devFSD/compare/v5.17.1...v5.17.2
 [5.17.1]: https://github.com/andyko18/devFSD/compare/v5.17.0...v5.17.1
 [5.17.0]: https://github.com/andyko18/devFSD/compare/v5.16.1...v5.17.0
 [5.16.1]: https://github.com/andyko18/devFSD/compare/v5.16.0...v5.16.1

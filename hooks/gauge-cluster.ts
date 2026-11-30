@@ -1,12 +1,12 @@
 // devFSD 계기판 — 내연기관 모드의 계기반(클러스터). 칸 전체 장면 한 장(SVG)이다. 순수 함수뿐이다(상태·엔진 호출 없음).
 //   회전계 = 단계(바늘이 지금 단계 · 지나온 호가 찬다 · 사람이 서는 승인·머지는 레드존)
-//   연료계 둘 = Claude 5h · 7d 의 남은 한도(E–F) · 경고등 = 승인(빨강 깜빡임) · 재검증(호박) · 실패(빨강).
-//   왼쪽은 비워 둔다 — 상태·단계 이름·안내 글자와 버튼을 그 위에 겹쳐 올린다. 그림 안에는 시각을 넣지 않는다.
-import type { DialLimit, DialTick } from './gauge-dial'
+//   경고등 = 승인(빨강 깜빡임) · 재검증(호박) · 실패(빨강). 5h · 7d 한도는 그림이 아니라 글자로 보인다(전기차 모드와 같은 자리).
+//   회전계는 칸 가운데 — 상태·단계 이름·안내 글자와 버튼을 귀퉁이에 겹쳐 올린다. 그림 안에는 시각을 넣지 않는다.
+import type { DialTick } from './gauge-dial'
 import { dialHue, dialNow } from './gauge-dial'
 import { SCENE_BG } from './gauge-road'
 
-export const CLUSTER_W = 360 // 계기반 한 덩이의 설계 폭 — 칸 높이에 맞춰 늘리고 오른쪽에 붙인다
+export const CLUSTER_W = 180 // 계기반의 설계 폭 — 회전계가 가운데다
 export const CLUSTER_H = 150
 const CX = 90 // 회전계 가운데
 const CY = 82
@@ -14,9 +14,6 @@ const R = 46
 const FACE_R = 56
 const A0 = 150 // 호가 시작하는 각도(왼쪽 아래) — 아래쪽 120도가 열린다
 const SWEEP = 240
-const FUEL = [220, 302] as const // 연료계 가운데 x — 오른쪽 끝에 여백을 남긴다(폭 어림이 넘쳐도 잘리지 않게)
-const FUEL_Y = 82
-const FUEL_R = 32
 const RED = '#C8372A'
 const ALERT = '#FF3B30'
 const INK = '#EEF2F6'
@@ -34,7 +31,6 @@ export type ClusterModel = {
   isMoving: boolean
   /** 일반(수동) 작업 — 단계 눈금 없이 바늘만 오르내린다. */
   isFree?: boolean
-  limits: readonly DialLimit[]
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180
@@ -132,26 +128,6 @@ function tach(m: ClusterModel): string {
   )
 }
 
-/** 연료계 — 남은 한도(100 − 쓴 %). E 가 바닥, F 가 가득. 거의 바닥(20% 미만)이면 바늘·호가 빨강. */
-function fuel(cx: number, l: DialLimit | undefined, name: string): string {
-  const track = `<path d="${arc(cx, FUEL_Y, FUEL_R, 180, 360)}" fill="none" stroke="${TRACK}" stroke-width="7" stroke-linecap="round"/>`
-  const ends = `<text x="${cx - FUEL_R}" y="${FUEL_Y + 14}" text-anchor="middle" font-size="11" fill="${MUTED}">E</text><text x="${cx + FUEL_R}" y="${FUEL_Y + 14}" text-anchor="middle" font-size="11" fill="${MUTED}">F</text>`
-  if (!l) return track + ends + `<text x="${cx}" y="${FUEL_Y + 30}" text-anchor="middle" font-size="12" font-weight="600" fill="${MUTED}">${name} 측정 전</text>`
-  const left = Math.max(0, Math.min(100, 100 - Math.round(l.pct)))
-  const isLow = left < 20
-  const d = 180 + (180 * left) / 100
-  const tip = pt(cx, FUEL_Y, FUEL_R - 6, d)
-  const color = isLow ? ALERT : '#C7D0DA'
-
-  return (
-    track +
-    (left > 0 ? `<path d="${arc(cx, FUEL_Y, FUEL_R, 180, d)}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>` : '') +
-    `<path d="M${cx} ${FUEL_Y} L${n1(tip.x)} ${n1(tip.y)}" stroke="${isLow ? ALERT : NEEDLE}" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${FUEL_Y}" r="4" fill="${INK}"/>` +
-    ends +
-    `<text x="${cx}" y="${FUEL_Y + 30}" text-anchor="middle" font-size="12" font-weight="600" fill="${isLow ? '#FF8A7E' : '#C7D0DA'}">${name} 남음 ${left}%</text>`
-  )
-}
-
 function clusterBody(m: ClusterModel): string {
   const lamps = lampsOf(m)
   const lx = CX - 45
@@ -160,16 +136,14 @@ function clusterBody(m: ClusterModel): string {
     tach(m) +
     lamp(lx, 22, '승인', lamps.approve, '#E5534B', '#FFFFFF', true) +
     lamp(lx + 26, 30, '재검증', lamps.redo, '#E0A030', '#1A1206', false) +
-    lamp(lx + 60, 22, '실패', lamps.fail, '#E5534B', '#FFFFFF', false) +
-    fuel(FUEL[0], m.limits[0], '5h') +
-    fuel(FUEL[1], m.limits[1], '7d')
+    lamp(lx + 60, 22, '실패', lamps.fail, '#E5534B', '#FFFFFF', false)
   )
 }
 
-/** 칸 전체 장면 — 배경은 칸 끝까지, 계기반은 오른쪽에 붙인다. */
+/** 칸 전체 장면 — 배경은 칸 끝까지, 회전계는 칸 가운데. */
 export function clusterBand(m: ClusterModel, w: number, h: number): string {
   const s = h / CLUSTER_H
-  const dx = Math.round(Math.max(w * 0.4, w - CLUSTER_W * s - 8))
+  const dx = Math.round(w / 2 - CX * s)
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">` +
@@ -193,13 +167,12 @@ export function clusterSvg(m: ClusterModel): string {
 
 /** 그림을 못 보는 독자를 위한 설명. */
 export function clusterAlt(m: ClusterModel): string {
-  if (m.isFree === true) return ['계기반 — 수동 작업 중', ...m.limits.slice(0, 2).map(l => `${l.name} 남은 한도 ${Math.max(0, 100 - Math.round(l.pct))}퍼센트`)].join(', ')
+  if (m.isFree === true) return '계기반 — 수동 작업 중'
   const now = dialNow(m.ticks)
   const cur = m.ticks[now]
   const lamps = lampsOf(m)
   const on = [lamps.approve ? '승인' : '', lamps.redo ? '재검증' : '', lamps.fail ? '실패' : ''].filter(Boolean)
   const head = cur ? `계기반 — 회전계 ${m.ticks.length}단계 중 ${now + 1}번째 ${cur.label}` : '계기반 — 대기'
-  const fuels = m.limits.slice(0, 2).map(l => `${l.name} 남은 한도 ${Math.max(0, 100 - Math.round(l.pct))}퍼센트`)
 
-  return [head, ...(on.length > 0 ? [`경고등 ${on.join(' · ')}`] : []), ...fuels].join(', ')
+  return [head, ...(on.length > 0 ? [`경고등 ${on.join(' · ')}`] : [])].join(', ')
 }

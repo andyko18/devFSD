@@ -7,7 +7,6 @@ import { dialNow } from './gauge-dial'
 
 export const ROAD_W = 300
 export const ROAD_H = 96
-export const ROAD_SCALE = 1.3
 const VX = 150 // 소실점
 const VY = 14
 const AHEAD_MAX = 3 // 띠 위에 보이는 남은 단계 수
@@ -173,13 +172,12 @@ export function roadSvg(m: RoadModel): string {
 }
 
 /**
- * 칸 전체 장면(넓은 칸) — 배경과 하늘은 칸 끝까지, 길은 오른쪽(소실점이 폭의 약 2/3)에 둔다.
- * 왼쪽은 비워 둔다: 상태·단계 이름·안내 글자와 버튼을 그 위에 겹쳐 올린다.
+ * 칸 전체 장면(넓은 칸) — 배경은 칸 끝까지, 길과 차는 칸 가운데에 둔다.
+ * 글자와 버튼은 네 귀퉁이에 겹쳐 올린다.
  */
 export function roadBand(m: RoadModel, w: number, h: number): string {
   const s = h / ROAD_H
-  const vx = Math.max(w * 0.66, w - (ROAD_W - VX) * s)
-  const dx = Math.round(vx - VX * s)
+  const dx = Math.round(w / 2 - VX * s)
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}">` +

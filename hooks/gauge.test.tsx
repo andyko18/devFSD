@@ -651,7 +651,7 @@ test('stale verify: the desktop gauge warns and the console shows it too', async
   await pane.unmount()
 })
 
-test('a narrow band stacks the same dark scene — the picture shrinks to fit, words and both switches stay', async ($, on) => {
+test('a narrow band keeps the buttons above a small centred picture, and drops the picture when there is no height for it', async ($, on) => {
   started(on, true)
   on('session.measure', (_, e) => ({ changed: e.changed }))
   await $.session.start({ cwd: '/repo', ...START })
@@ -666,23 +666,43 @@ test('a narrow band stacks the same dark scene — the picture shrinks to fit, w
       const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols }, surface: 'desktop' })
       const svg = await ui.find({ type: 'Svg' })
       const [w, h] = [Number(svg?.props?.width), Number(svg?.props?.height)]
-      const natural = mode === 'ice' ? { w: 360, h: 150 } : { w: 390, h: 124.8 }
-      expect(w).toBe(Math.min(natural.w, cols * 7))
-      expect(Math.abs(h - (w * natural.h) / natural.w)).toBeLessThan(1.5) // 비율 유지
-      expect(String(svg?.props?.alt)).toMatch(mode === 'ice' ? /^계기반.*7d 남은 한도 5퍼센트/ : /^도로 보기/)
+      expect(h).toBeLessThanOrEqual(96)
+      expect(w).toBeLessThanOrEqual(cols * 7)
+      expect(String(svg?.props?.alt)).toMatch(mode === 'ice' ? /^계기반/ : /^도로 보기/)
       expect((await ui.find({ text: /● 대기/ }))?.text).toBeDefined()
-      expect((await ui.find({ text: /\/start "만들 것"/ }))?.text).toBeDefined()
-      expect(await ui.find({ text: /^devFSD$/ })).toBeUndefined() // 예전 배치의 큰 이름
+      expect((await ui.find({ text: /7d 95%/ }))?.text).toBeDefined() // 두 모드 모두 한도는 글자
       for (const key of ['help', 'console', 'hide', 'mode-ev', 'mode-ice']) expect(await ui.find({ type: 'Button', key })).toBeDefined()
-      if (mode === 'ev') expect((await ui.find({ text: /7d 95%/ }))?.text).toBeDefined()
+      const order = JSON.stringify(await ui.drawn())
+      expect(order.indexOf('mode-ice')).toBeLessThan(order.indexOf('"Svg"')) // 버튼이 그림보다 먼저
       await ui.unmount()
+      const low = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols, maxRows: 10 }, surface: 'desktop' })
+      expect(await low.find({ type: 'Svg' })).toBeUndefined()
+      expect(await low.find({ type: 'Button', key: 'mode-ice' })).toBeDefined()
+      await low.unmount()
     }
   }
 })
 
+test('the car and the tachometer sit in the middle of a wide band, and the words stop before them', async ($, on) => {
+  for (const w of [696, 900]) {
+    const road = roadBand({ ticks: [], isAlert: false, isMoving: false }, w, 150)
+    const s = 150 / 96
+    expect(road).toContain(`translate(${Math.round(w / 2 - 150 * s)},0)`) // 도로 소실점(150)이 칸 가운데
+    expect(clusterBand({ ticks: [], isAlert: false, isMoving: false }, w, 150)).toContain(`translate(${w / 2 - 90},0)`)
+  }
+  started(on, true)
+  await $.session.start({ cwd: '/repo', ...START })
+  for (const mode of ['ev', 'ice'] as const) {
+    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface: 'desktop' })
+    expect(JSON.stringify(await ui.drawn())).toContain('"width":41')
+    await ui.unmount()
+  }
+})
+
 test('the compact cluster picture is well formed and escapes its labels', () => {
-  const svg = clusterSvg({ ticks: [{ label: '<x>&', state: 'now', key: 'implement' }], isAlert: false, isMoving: true, limits: [] })
-  expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="150"')).toBe(true)
+  const svg = clusterSvg({ ticks: [{ label: '<x>&', state: 'now', key: 'implement' }], isAlert: false, isMoving: true })
+  expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="150"')).toBe(true)
   expect(svg.endsWith('</svg>')).toBe(true)
   expect(/NaN|undefined|Infinity/.test(svg)).toBe(false)
   expect(svg.includes('&lt;x&gt;&amp;') && !svg.includes('<x>')).toBe(true)
@@ -814,7 +834,7 @@ test('the command switches modes by name, and the terminal keeps its text gauge 
 
 // ── 칸 전체 장면 (넓은 칸) ─────────────────────────────────────────
 
-test('the cluster shows the stage on the tachometer, red zones at the human stops, fuel left and warning lamps', () => {
+test('the cluster shows the stage on the tachometer, red zones at the human stops, and warning lamps', () => {
   const m = roadOf(RUNNING, true)
   const limits = [
     { name: 'Claude 5h', pct: 25, reset: '' },
@@ -824,11 +844,8 @@ test('the cluster shows the stage on the tachometer, red zones at the human stop
   expect(svg).toContain('>구현</text>')
   expect(svg).toContain('>승인</text>')
   expect(svg).toContain('>머지</text>')
-  expect(svg).toContain('5h 남음 75%')
-  expect(svg).toContain('7d 남음 15%')
   expect(svg).toContain('class="nd"') // 달리는 중 바늘이 떨린다
   expect(svg).not.toMatch(/\d+h\d+m|뒤 초기화/)
-  expect(clusterAlt({ ...m, limits })).toContain('7d 남은 한도 15퍼센트')
   expect(lampsOf({ ...m, limits })).toEqual({ approve: false, redo: false, fail: false })
 
   const waiting = roadOf([stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')], false)
@@ -867,14 +884,12 @@ test('the guide line under the big stage name says what to do now', () => {
   expect(sceneTint({ tone: 'me', text: '승인 대기' })).toBe('#FF6B5E')
 })
 
-test('an idle cluster has no merge zone, a dim needle and no repeated word — empty fuel gauges say not measured yet', async ($, on) => {
+test('an idle cluster has no merge zone, a dim needle and no repeated word', async ($, on) => {
   const idle = clusterBand({ ticks: [], isAlert: false, isMoving: false, limits: [] }, 700, 150)
   expect(idle).not.toContain('>머지</text>')
   expect(idle).not.toContain('#C8372A') // 레드존 없음
   expect(idle).not.toContain('#FF7A45') // 바늘은 흐리게
   expect(idle).not.toContain('>대기</text>')
-  expect(idle).toContain('5h 측정 전')
-  expect(idle).toContain('7d 측정 전')
 
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })

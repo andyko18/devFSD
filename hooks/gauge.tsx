@@ -1,6 +1,6 @@
 // devFSD 계기판 — 입력창 바로 위 띠. 자료 수집(progress-pane.tsx)이 채운 상태를 읽어 그리기만 한다(차단·수정 없음).
 //   그림을 그리는 화면(데스크톱 앱 등): 어두운 장면 하나 — 넓으면 그림을 칸에 깔고 글자·버튼을 겹치고, 좁으면 세로로 쌓는다. 모드 둘을 버튼으로 바꾼다:
-//     전기차 모드(기본) = 도로 보기(gauge-road.ts — 경로 띠 · 남은 단계 · 톨게이트) + 한도 글자 · 내연기관 모드 = 계기반(gauge-cluster.ts).
+//     전기차 모드(기본) = 도로 보기(gauge-road.ts — 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts). 한도는 둘 다 글자.
 //   터미널: 그림 요소가 없어 글자 세 줄로 그린다(상태+버튼 · 단계 점 · 모델·한도·비용).
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
@@ -9,7 +9,7 @@ import type { Board, CmdBoard, CmdStep, GaugeMode, GaugeView, Main, StageMark, U
 import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmtUsd, limitLabel, prettyModel } from './core'
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
 import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
-import { ROAD_H, ROAD_SCALE, ROAD_W, SCENE_BG, roadAlt, roadBand, roadSvg } from './gauge-road'
+import { ROAD_H, ROAD_W, SCENE_BG, roadAlt, roadBand, roadSvg } from './gauge-road'
 import { HELP_SECTIONS } from './gauge-help'
 import { isGoverned } from './progress-pane'
 
@@ -34,6 +34,9 @@ const MODE_NAMES: Record<GaugeMode, string> = { ev: '전기차 모드', ice: '�
 const MODE_SHORT: Record<GaugeMode, string> = { ev: '⚡ 전기차', ice: '⛽ 내연기관' }
 // 칸 전체 장면 — 이만큼 넓으면 장면을 칸에 깔고 글자·버튼을 겹쳐 올린다. 좁으면 글자 아래 작은 그림.
 const WIDE_MIN = 80
+// 좁은 칸에서 칸 높이가 이만큼(줄)은 돼야 그림을 넣는다 — 모자라면 그림 없이 글자와 버튼만.
+const PICTURE_MIN_ROWS = 15
+const SMALL_PICTURE_H = 96
 const BAND_PX = 150
 // 어두운 장면 위 글자색 — 앱 테마와 무관하게 읽혀야 한다.
 const ON = { ink: '#EEF2F6', soft: '#C7D0DA', dim: '#8B96A5', run: '#4CC38A', alert: '#FF6B5E', hold: '#E0A030', done: '#5EA2FF', ev: '#8FC0FF', ice: '#FFB27A' }
@@ -391,7 +394,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         : note.tone === 'idle' ? '' : [cmd ? `/${cmd}` : undefined, b.cmd?.title || undefined, b.fid ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
       // 도로는 달리는 중에만 움직인다 — 사람 차례·일시 멈춤·대기는 정지 화면(그림 문자열도 같아 다시 그리지 않는다).
       const road = { ticks: dial.ticks, isAlert: dial.isAlert, isMoving: note.tone === 'run' || isFree, isFree }
-      const cluster = { ...road, limits: dial.limits }
+      const cluster = road
       const cur = dial.ticks.find(t => t.state === 'now' || t.state === 'fail')
       // 대기·완료는 큰 글자를 두지 않는다(상태 줄과 같은 낱말이 되풀이된다) — 대신 안내 한 줄을 크게 쓴다.
       const isIdle = note.tone === 'idle'
@@ -419,11 +422,11 @@ export function registerGauge(on: Parameters<Register>[0]): void {
             {doing ? ` · ${doing}` : isFree ? '' : recent}
           </Text>
           {big !== undefined ? (
-            <Text size="title" bold color={ON.ink}>
+            <Text size="title" bold color={ON.ink} wrap="truncate-end">
               {big}
             </Text>
           ) : ''}
-          <Text size={isIdle ? 'heading' : 'body'} color={ON.soft}>
+          <Text size={isIdle ? 'heading' : 'body'} color={ON.soft} wrap="truncate-end">
             {guide}
           </Text>
           </Box>
@@ -473,12 +476,13 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         return (
           <Box key="scene" backgroundColor={SCENE_BG} width="100%" overflow="hidden">
             <Svg source={scene.source} width={px} height={BAND_PX} alt={scene.alt} isInteractive />
-            <Box position="absolute" top={1} left={2} flexDirection="column">
+            {/* 왼쪽 글자는 가운데 그림 앞에서 멈춘다 — 긴 작업 이름은 줄인다. */}
+            <Box position="absolute" top={1} left={2} width={Math.floor(e.props.bodyColumns / 2) - 9} overflow="hidden" flexDirection="column">
               {headline}
             </Box>
             <Box position="absolute" top={1} right={2} flexDirection="column" alignItems="flex-end">
               {modelText}
-              {mode === 'ev' && dial.limits.length > 0 ? (
+              {dial.limits.length > 0 ? (
                 <Text color={ON.dim}>
                   {dial.limits.map((l, i) => (
                     <Text>
@@ -499,30 +503,36 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         )
       }
 
-      // 좁은 칸 — 같은 장면을 세로로 쌓는다. 그림은 설계 폭을 넘지 않고, 칸보다 넓으면 비율대로 줄인다(잘리지 않는 것이 먼저).
-      const natural = mode === 'ice' ? { w: CLUSTER_W, h: CLUSTER_H } : { w: ROAD_W * ROAD_SCALE, h: ROAD_H * ROAD_SCALE }
-      const width = Math.min(Math.round(natural.w), Math.round(e.props.bodyColumns * CELL_PX))
+      // 좁은 칸 — 같은 장면을 세로로 쌓는다. 칸 높이에는 한계가 있어 아래가 잘리므로 **버튼과 모드 스위치를 그림 위에** 둔다.
+      //   그림은 작게 가운데 — 칸 높이가 모자라면 뺀다.
+      const natural = mode === 'ice' ? { w: CLUSTER_W, h: CLUSTER_H } : { w: ROAD_W, h: ROAD_H }
+      const width = Math.min(Math.round((natural.w * SMALL_PICTURE_H) / natural.h), Math.round(e.props.bodyColumns * CELL_PX))
       const picture = mode === 'ice' ? { source: clusterSvg(cluster), alt: clusterAlt(cluster) } : { source: roadSvg(road), alt: roadAlt(road) }
 
       return (
-        <Box key="scene" flexDirection="column" backgroundColor={SCENE_BG} width="100%" overflow="hidden" paddingX={1} rowGap={1}>
+        <Box key="scene" flexDirection="column" backgroundColor={SCENE_BG} width="100%" overflow="hidden" paddingX={1}>
           {headline}
-          <Box flexDirection="column">
-            {modelText}
-            {mode === 'ev'
-              ? dial.limits.map(l => (
-                  <Text color={ON.dim}>
-                    {limitText(l)}
-                    {l.reset ? ` · ${l.reset}` : ''}
-                  </Text>
-                ))
-              : ''}
-          </Box>
-          <Svg source={picture.source} width={width} height={Math.round((width * natural.h) / natural.w)} alt={picture.alt} isInteractive />
-          <Box flexDirection="column">
+          {modelText}
+          {dial.limits.length > 0 ? (
+            <Text color={ON.dim}>
+              {dial.limits.map((l, i) => (
+                <Text>
+                  {i > 0 ? '  ·  ' : ''}
+                  {limitText(l)}
+                  {l.reset ? ` (${l.reset.replace(/ 뒤 초기화$/, '')})` : ''}
+                </Text>
+              ))}
+            </Text>
+          ) : ''}
+          <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" columnGap={2}>
             {sceneButtons}
             {sceneModes}
           </Box>
+          {e.props.maxRows >= PICTURE_MIN_ROWS ? (
+            <Box flexDirection="column" alignItems="center">
+              <Svg source={picture.source} width={width} height={Math.round((width * natural.h) / natural.w)} alt={picture.alt} isInteractive />
+            </Box>
+          ) : ''}
         </Box>
       )
     }

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.17.1] — 2026-11-30
+
 ### Changed
 
 - **내연기관 모드의 연료계를 걷어냈다** — 5h · 7d 한도는 전기차 모드처럼 오른쪽 위 글자로 보인다. 회전계를 가운데 두면서 연료계가 버튼과 겹치던 자리가 없어졌다.
@@ -4489,7 +4491,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.1...HEAD
+[5.17.1]: https://github.com/andyko18/devFSD/compare/v5.17.0...v5.17.1
 [5.17.0]: https://github.com/andyko18/devFSD/compare/v5.16.1...v5.17.0
 [5.16.1]: https://github.com/andyko18/devFSD/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/andyko18/devFSD/compare/v5.15.9...v5.16.0

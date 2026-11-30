@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.17.0] — 2026-11-30
+
 ### Added
 
 - **계기판이 devFSD 작업과 일반 작업을 구분해 보여 준다**. devFSD 작업이 아닌 일을 AI 가 하는 동안에도 계기판은 `대기` 였고, 지금 일하는지 알 수 없었다. 이제 devFSD 작업은 초록 `자율주행 중`(도는 핸들 · 초록 경로 띠), 그 밖의 일은 파랑 `수동 작업 중`(멈춘 핸들 · 경로와 단계 없이 차만 달림 · 내연기관은 바늘만 오르내림 · 경과 시간과 백그라운드 작업 설명)으로 보인다. 계기판이 뜨는 곳은 종전대로 `.specops/` 가 있는 폴더다. 경로 띠 색은 파랑에서 초록으로 바뀌었다. 한계: 대화 중 앞에서 실행하는 명령의 설명은 보이지 않고 `AI 작업 중` 으로만 적는다 · 마지막 기록이 3일 안인 끝나지 않은 devFSD 작업이 남아 있으면 무관한 일도 자율주행으로 보인다.
@@ -4478,7 +4480,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.16.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.0...HEAD
+[5.17.0]: https://github.com/andyko18/devFSD/compare/v5.16.1...v5.17.0
 [5.16.1]: https://github.com/andyko18/devFSD/compare/v5.16.0...v5.16.1
 [5.16.0]: https://github.com/andyko18/devFSD/compare/v5.15.9...v5.16.0
 [5.15.9]: https://github.com/andyko18/devFSD/compare/v5.15.8...v5.15.9

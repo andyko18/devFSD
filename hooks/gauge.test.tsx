@@ -662,7 +662,7 @@ test('a narrow band keeps the buttons above a small centred picture, and drops t
   } as never)
   for (const mode of ['ice', 'ev'] as const) {
     await $.command.run({ command: 'devfsd-gauge', args: mode })
-    for (const cols of [60, 40]) {
+    for (const cols of [59, 40]) {
       const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols }, surface: 'desktop' })
       const svg = await ui.find({ type: 'Svg' })
       const [w, h] = [Number(svg?.props?.width), Number(svg?.props?.height)]
@@ -679,6 +679,22 @@ test('a narrow band keeps the buttons above a small centred picture, and drops t
       expect(await low.find({ type: 'Svg' })).toBeUndefined()
       expect(await low.find({ type: 'Button', key: 'mode-ice' })).toBeDefined()
       await low.unmount()
+    }
+  }
+})
+
+test('a window narrower than eighty columns still shows the centred scene, whatever the band height', async ($, on) => {
+  started(on, true)
+  await $.session.start({ cwd: '/repo', ...START })
+  for (const mode of ['ev', 'ice'] as const) {
+    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    for (const cols of [60, 79]) {
+      const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols, maxRows: 10 }, surface: 'desktop' })
+      const svg = await ui.find({ type: 'Svg' })
+      expect(Number(svg?.props?.height)).toBe(150)
+      expect(Number(svg?.props?.width)).toBe(Math.round(cols * 8.7))
+      for (const key of ['help', 'console', 'hide', 'mode-ev', 'mode-ice']) expect(await ui.find({ type: 'Button', key })).toBeDefined()
+      await ui.unmount()
     }
   }
 })

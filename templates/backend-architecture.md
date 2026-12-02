@@ -10,7 +10,7 @@
 - **주 프레임워크**: <Express / Fastify / NestJS / Spring Boot / FastAPI / Gin / Rails>
 - **언어**: <TypeScript / Java / Python / Go / Ruby>
 - **런타임**: <Node 20 / JVM 21 / Python 3.12 / Go 1.22>
-- **빌드/패키지**: <pnpm / Maven / poetry / go mod>
+- **빌드/패키지**: <pnpm / Maven / Gradle / poetry / go mod>
 
 ## 2. 레이어 구조
 

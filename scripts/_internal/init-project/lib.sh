@@ -7,6 +7,9 @@
 #   디자인 방향 2 를 고른 입력이 방향 1 로 만들어졌다 — test-design-contract P6.2).
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/input.sh"
+# 스택 프로필(답변 파일의 scope·frontend.*·backend.*·db.*)도 입력 계층이다 — 같은 이유로 여기서 함께 올린다.
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/stack.sh"
 
 # ── 헬퍼 ─────────────────────────────────────
 # repo 루트로 이동 — 이동만 책임진다(판정·에러는 _check_git 소관).

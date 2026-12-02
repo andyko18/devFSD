@@ -348,6 +348,8 @@ phase_10_commit() {
   done
   # 종류를 적는다 — 뒤 단계(foundation 필수 판정)와 다음 `--resume` 이 추정 대신 이 값을 쓴다.
   _record_kind
+  # 스택 프로필 — 답변 파일에 적힌 스택을 아직 비어 있는 칸에 적는다(stack.sh · lib.sh 만 올린 호출자에는 없다).
+  if declare -F _stack_apply >/dev/null; then _stack_apply; fi
   _claude_index_prune
   # stage — init 범위만(lib.sh `_init_stage_own`). screens/ 를 디렉토리째 넣지 않는다:
   #   이 시점엔 specops 화면 파일이 아직 없어, 넣으면 기존 앱의 screens/ 소스만 딸려 들어간다.

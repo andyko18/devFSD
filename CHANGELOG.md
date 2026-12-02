@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **백엔드 아키텍처 템플릿의 빌드 예시에 Gradle 을 넣었다** — 검증 러너는 `./gradlew test|check` 를 이미 받는데 템플릿 예시에는 `pnpm / Maven / poetry / go mod` 만 있었다.
+
 ## [5.17.3] — 2026-11-30
 
 ### Fixed

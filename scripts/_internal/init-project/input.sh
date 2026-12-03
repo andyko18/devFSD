@@ -12,6 +12,8 @@
 #      들어오면 기본값으로 이어 가지 않고 rc=2 로 멈춘다.
 ANSWERS_FILE="${ANSWERS_FILE:-}"
 ANSWER_KEYS="kind rebootstrap conflict principles principle.1 principle.2 principle.3 principle.4 principle.5 prd.oneline prd.persona prd.values prd.m1 prd.m2 prd.m3 design screens db api api.consumer"
+# 스택 프로필의 키(stack.sh)도 답변 파일의 키다 — stack.sh 가 뒤에 source 되므로 읽는 쪽에서 합친다.
+_answer_keys() { printf '%s %s' "$ANSWER_KEYS" "${STACK_KEYS:-}"; }
 
 # 비대화인가 — 답변 파일 모드이거나 stdin 이 터미널이 아니다.
 _noninteractive() {
@@ -191,7 +193,7 @@ _answers_preflight() {
     esac
     k=${line%%=*}
     k=${k#"${k%%[![:space:]]*}"}; k=${k%"${k##*[![:space:]]}"}   # 키 앞뒤 공백은 키의 일부가 아니다(_ans_get 과 같은 규칙)
-    case " $ANSWER_KEYS " in
+    case " $(_answer_keys) " in
       *" $k "*) ;;
       *) PF_ERRS="${PF_ERRS}  - 모르는 키: '${k}'
 " ;;
@@ -213,12 +215,15 @@ _answers_preflight() {
   rec=$(_recorded_kind)
   if [ "$RESUME_MODE" = "1" ] && [ -n "$rec" ] && [ -z "$(_ans_get kind 2>/dev/null)" ]; then
     kind="$rec"
-  elif _ans_has kind; then
+  elif _ans_has kind && [ -n "$(_ans_get kind)" ]; then
     _pf_need kind "프로젝트 종류" '[1-6]' "1~6" && kind=$(_ans_get kind)
+  elif [ -n "$(_stack_kind)" ]; then
+    kind=$(_stack_kind)      # kind 를 적지 않았으면 scope(스택 프로필)에서 계산한다
   else
-    PF_ERRS="${PF_ERRS}  - 빠짐: kind — 프로젝트 종류 (1 Web/UI · 2 백엔드/API · 3 CLI/라이브러리 · 4 풀스택 · 5 모바일 · 6 기타)
+    PF_ERRS="${PF_ERRS}  - 빠짐: kind — 프로젝트 종류 (1 Web/UI · 2 백엔드/API · 3 CLI/라이브러리 · 4 풀스택 · 5 모바일 · 6 기타 · 또는 scope 를 적으면 계산한다)
 "
   fi
+  _stack_preflight "$(_ans_get kind 2>/dev/null || true)"
   # 충돌 정책 — --resume 이 아니고 산출물이 이미 있을 때만 묻는다
   if [ "$RESUME_MODE" != "1" ]; then
     for f in "${ARTIFACTS_ROOT[@]}" "${ARTIFACTS_MEMORY[@]}"; do
@@ -288,8 +293,11 @@ EOF
       ;;
   esac
   if [ -n "$kind" ]; then
-    _pf_writes .specops/memory/data-model.md "$policy" \
-      && _pf_need db "DB 사용 여부 (서버 DB·클라이언트 영속 포함)" 'y|Y|n|N|skip' "y · n"
+    # `db.engine` 을 적었으면 `db` 는 적지 않아도 된다(같은 것을 두 번 묻지 않는다 — stack.sh `_stack_db`).
+    if _pf_writes .specops/memory/data-model.md "$policy"; then
+      if [ -n "$(_stack_get db.engine)" ] && [ -z "$(_ans_get db 2>/dev/null)" ]; then :
+      else _pf_need db "DB 사용 여부 (서버 DB·클라이언트 영속 포함 · db.engine 을 적으면 생략)" 'y|Y|n|N|skip' "y · n"; fi
+    fi
     case "$kind" in 2|4|6)   # 기타(6)도 API 를 가질 수 있다 — 8f 와 같은 조건이어야 한다(T33.a 가 잠근다)
       _pf_writes .specops/memory/api-spec.md "$policy" \
         && _pf_need api "API 정의 방식 (1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음)" '[1-5]' "1~5" ;;
@@ -325,8 +333,44 @@ _answers_template() {
 # 빠진 키·잘못된 값이 있으면 아무것도 쓰지 않고 rc=2 로 전부 알려 준다. 해당 없는 키는 있어도 쓰이지 않는다.
 
 # 프로젝트 종류 — 1 Web/UI · 2 백엔드/API · 3 CLI/라이브러리 · 4 풀스택 · 5 모바일 · 6 기타
-#   (--resume 이고 종류가 이미 기록돼 있으면 비워 두거나 생략 가능)
+#   (--resume 이고 종류가 이미 기록돼 있으면 비워 두거나 생략 가능 · 아래 scope 를 적으면 비워 둬도 된다 — scope 에서 계산한다)
 kind=
+
+# ── 스택 프로필 (전부 선택 — 사용자가 정했거나 저장소에서 읽어 확인받은 값만 적는다. 정하지 않았으면 비우거나 later) ──
+#   저장소에서 읽기: bash scripts/_internal/detect-stack.sh  (키=값<TAB>출처 — 확인 없이 옮겨 적지 않는다)
+#   적은 값은 project-context §2 · 구조 문서 · data-model §1 의 아직 비어 있는 칸에 들어간다.
+# 무엇을 만드나 — frontend(프론트엔드만) · backend(백엔드/API만) · fullstack · cli · other
+#   kind 를 비우면: frontend→1(모바일만 고르면 5) · backend→2 · cli→3 · fullstack→4 · other→6
+scope=
+# 프론트엔드 플랫폼 — web · mobile · desktop (여러 개는 콤마) — scope 가 frontend·fullstack 일 때
+frontend.platform=
+# 웹 — 방식 spa · ssr · static / 스택은 자유 값 (React · Vue · Svelte · Angular · Next.js · Nuxt …)
+frontend.web.type=
+frontend.web.stack=
+# 모바일 — 방식 cross(크로스플랫폼) · native · webview
+frontend.mobile.type=
+#   cross·webview 의 스택 (React Native(Expo) · Flutter …)
+frontend.mobile.stack=
+#   native 의 대상 OS — ios · android · both / OS 별 스택 (SwiftUI · UIKit / Jetpack Compose · XML 뷰)
+frontend.mobile.os=
+frontend.mobile.ios=
+frontend.mobile.android=
+# 데스크톱 — 방식 web(웹 기술 기반) · native / 스택 (Electron · Tauri · SwiftUI · WinUI · Qt …)
+frontend.desktop.type=
+frontend.desktop.stack=
+# 백엔드 — 언어 · 프레임워크 · 빌드 (예: Java · Spring Boot · Gradle). 프론트 프레임워크가 서버까지 맡으면 framework 에 그 이름
+backend.lang=
+backend.framework=
+backend.build=
+# DB 엔진 (PostgreSQL · MySQL · Oracle · SQL Server · MongoDB · SQLite · localStorage …) / 보조 저장소 (Redis …)
+db.engine=
+db.extra=
+#   DB 를 쓰지 않으면 db.engine=없음 (또는 아래 db=n)
+# 인증 (없음 · 세션 · JWT · OAuth/SSO …) · 배포 (컨테이너 · 서버리스 · VM · 사내 서버 …)
+auth=
+deploy=
+# 테스트 명령 한 줄 — 저장소에서 읽힌 것만(detect-stack.sh). CLAUDE.md 의 테스트 명령 칸에 들어간다
+test.command=
 
 # 값이 비어 있는 키는 "빠짐"으로 본다 — 사용자가 정한 값만 적는다(기본값을 지어 넣지 않는다).
 
@@ -352,7 +396,7 @@ design=
 # 초기 화면 이름, 콤마 구분(영숫자/-/_). 없으면 빈 값 그대로 — 종류 1·4·5
 screens=
 
-# DB 사용 여부 y/n (서버 DB·localStorage/IndexedDB 포함)
+# DB 사용 여부 y/n (서버 DB·localStorage/IndexedDB 포함) — 위 db.engine 을 적었으면 비워 둔다
 db=
 # API 정의 방식 — 1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음 — 종류 2·4·6
 #   (종류 1·5 는 프론트만이다 — 백엔드를 함께 만들면 종류 4 로 고른다. 기타(6)는 API 가 없으면 5)

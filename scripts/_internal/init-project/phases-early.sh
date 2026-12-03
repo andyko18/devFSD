@@ -30,6 +30,8 @@ phase_2_classify() {
   printf "선택 [%s]: " "$def"
   if [ -n "$ANSWERS_FILE" ] && [ -z "$(_ans_get kind 2>/dev/null)" ] && [ "$RESUME_MODE" = "1" ] && [ -n "$rec" ]; then
     REPLY="$rec"      # 답변 파일 모드의 재개 — 기록된 종류면 키를 생략할 수 있다
+  elif [ -n "$ANSWERS_FILE" ] && [ -z "$(_ans_get kind 2>/dev/null)" ] && [ -n "$(_stack_kind)" ]; then
+    REPLY="$(_stack_kind)"   # kind 를 적지 않았다 — scope(스택 프로필)에서 계산한 종류
   else
     _ask_choice kind "프로젝트 종류" "$def" '[1-6]' "1~6"
   fi

@@ -1573,6 +1573,151 @@ _t38 'api=5'
 teardown_fixture
 grep -q '종류 2·4·6' <(bash "$SCRIPT" --answers-template) && ok "T38.d 답변 파일 안내가 api 키의 대상 종류(2·4·6)를 말한다" || nope "T38.d" "안내 미갱신"
 
+# ── T39 스택 프로필 (20261203) ─────────────────────────────────────────────
+#   종전엔 스택을 묻는 곳이 없어 부트스트랩 직후 project-context §2 가 전부 미확정이었다(풀스택 산출물의 빈칸 260개).
+_T39_BASE='principles=skip\nprd.oneline=가\nprd.persona=나\nprd.values=가, 나, 다\nprd.m1=1\nprd.m2=2\nprd.m3=3\n'
+_t39() {  # <추가 키 줄들(printf 형식)> → 답변 파일로 완주. OUT·RC
+  setup_fixture
+  # shellcheck disable=SC2059
+  { printf "$_T39_BASE"; printf "$1"; } > ans.txt
+  OUT=$(bash "$SCRIPT" --answers ans.txt demo 2>&1 </dev/null); RC=$?
+}
+CTX=.specops/memory/project-context.md
+_t39 'scope=fullstack\nfrontend.platform=web,mobile\nfrontend.web.type=spa\nfrontend.web.stack=React 18\nfrontend.mobile.type=native\nfrontend.mobile.os=both\nfrontend.mobile.ios=SwiftUI\nfrontend.mobile.android=Jetpack Compose\nbackend.lang=Java 21\nbackend.framework=Spring Boot 3\nbackend.build=Gradle\ndb.engine=PostgreSQL\ndb.extra=Redis\nauth=later\ndeploy=\ndesign=1\nscreens=home\ndb=y\napi=1\n'
+if [ "$RC" -eq 0 ] && grep -q '^<!-- specops:project-kind: 4 ' "$CTX" \
+   && [ -f .specops/memory/frontend-architecture.md ] && [ -f .specops/memory/backend-architecture.md ]; then
+  ok "T39.a kind 없이 scope=fullstack → 종류 4 로 계산 · 프론트·백엔드 문서 둘 다 생성"
+else nope "T39.a" "rc=$RC $(printf '%s' "$OUT" | grep -E '빠짐|잘못|어긋' | tr '\n' '|')"; fi
+if grep -qF '| 프론트 | 웹: React 18 (SPA) · 모바일: 네이티브 — iOS SwiftUI / Android Jetpack Compose | init 입력 |' "$CTX" \
+   && grep -qF '| 백엔드 | Java 21 · Spring Boot 3 · Gradle | init 입력 |' "$CTX" \
+   && grep -qF '| 데이터 | PostgreSQL + Redis | init 입력 |' "$CTX" \
+   && grep -qF '| UI 유무 | 있음 | init 입력 |' "$CTX"; then
+  ok "T39.b 프로젝트 컨텍스트 §2 에 프론트(플랫폼별)·백엔드·데이터·UI 유무 실값과 출처"
+else nope "T39.b" "$(sed -n '/## 2\./,/## 3\./p' "$CTX" | tr '\n' ' ')"; fi
+if grep -qF '| 인증 | `<미확정 — 근거 필요>` |' "$CTX" && grep -qF '| 배포 | `<미확정 — 근거 필요>` |' "$CTX"; then
+  ok "T39.c 정하지 않은 칸(later · 빈 값)은 미확정 그대로 — 지어 넣지 않는다"
+else nope "T39.c" "$(grep -E '^\| (인증|배포) ' "$CTX" | tr '\n' ' ')"; fi
+if grep -qxF -- '- **주 프레임워크**: Spring Boot 3' .specops/memory/backend-architecture.md \
+   && grep -qxF -- '- **언어**: Java 21' .specops/memory/backend-architecture.md \
+   && grep -qxF -- '- **빌드/패키지**: Gradle' .specops/memory/backend-architecture.md \
+   && grep -qF -- '- **주 프레임워크**: 웹: React 18 (SPA)' .specops/memory/frontend-architecture.md \
+   && grep -qxF -- '- **유형**: PostgreSQL + Redis' .specops/memory/data-model.md; then
+  ok "T39.d 구조 문서 §1 과 data-model §1 유형에 실값"
+else nope "T39.d" "$(grep -h -E '주 프레임워크|\*\*언어|빌드/패키지|\*\*유형' .specops/memory/*.md | tr '\n' ' ')"; fi
+# 보존한 파일의 채운 칸은 건드리지 않는다 — 재개(--resume)에서 스택을 바꿔 적어도 그대로다
+sed -i.bak 's/^db\.engine=.*/db.engine=Oracle/; s/^backend\.framework=.*/backend.framework=NestJS/' ans.txt && rm -f ans.txt.bak
+bash "$SCRIPT" --resume --answers ans.txt demo >/dev/null 2>&1 </dev/null
+if grep -qF '| 데이터 | PostgreSQL + Redis | init 입력 |' "$CTX" && grep -qxF -- '- **주 프레임워크**: Spring Boot 3' .specops/memory/backend-architecture.md; then
+  ok "T39.e 이미 채워진 칸은 덮어쓰지 않는다(재개에서 다른 값을 줘도)"
+else nope "T39.e" "$(grep -E '^\| 데이터 ' "$CTX")"; fi
+teardown_fixture
+
+_t39 'scope=frontend\nfrontend.platform=mobile\nfrontend.mobile.type=cross\nfrontend.mobile.stack=Flutter\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
+if [ "$RC" -eq 0 ] && grep -q '^<!-- specops:project-kind: 5 ' "$CTX" && grep -qF '| 프론트 | 모바일: Flutter (크로스플랫폼) | init 입력 |' "$CTX" \
+   && [ ! -f .specops/memory/backend-architecture.md ]; then
+  ok "T39.f 프론트엔드만 + 모바일 → 종류 5 · 백엔드 문서 없음"
+else nope "T39.f" "rc=$RC $(grep -E 'project-kind|^\| 프론트 ' "$CTX" | tr '\n' ' ')"; fi
+teardown_fixture
+_t39 'scope=frontend\nfrontend.platform=desktop\nfrontend.desktop.type=web\nfrontend.desktop.stack=Tauri\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
+if [ "$RC" -eq 0 ] && grep -q '^<!-- specops:project-kind: 1 ' "$CTX" && grep -qF '| 프론트 | 데스크톱: Tauri (웹 기술 기반) | init 입력 |' "$CTX"; then
+  ok "T39.g 프론트엔드만 + 데스크톱 → 종류 1 로 기록하고 플랫폼은 프론트 칸에 남는다"
+else nope "T39.g" "rc=$RC $(grep -E 'project-kind|^\| 프론트 ' "$CTX" | tr '\n' ' ')"; fi
+teardown_fixture
+_t39 'scope=backend\nbackend.lang=Python\nbackend.framework=FastAPI\ndb=n\napi=2\n'
+if [ "$RC" -eq 0 ] && grep -q '^<!-- specops:project-kind: 2 ' "$CTX" && grep -qF '| UI 유무 | 없음 | init 입력 |' "$CTX" \
+   && grep -qF '| 프론트 | 없음 | init 입력 |' "$CTX" && grep -qF '| 데이터 | 없음 | init 입력 |' "$CTX"; then
+  ok "T39.h 백엔드만 → 종류 2 · UI 유무·프론트 없음 · db=n 이면 데이터도 없음(미확정으로 남기지 않는다)"
+else nope "T39.h" "rc=$RC $(sed -n '/## 2\./,/## 3\./p' "$CTX" | tr '\n' ' ')"; fi
+teardown_fixture
+
+# 잘못된 값·어긋남은 아무것도 쓰기 전에 전부 알린다
+_t39 'kind=2\nscope=fullstack\nfrontend.platform=web,tv\nfrontend.web.type=mpa\nfrontend.mobile.os=windows\ndb=n\napi=1\n'
+if [ "$RC" -eq 2 ] && _no_artifacts \
+   && printf '%s' "$OUT" | grep -q "어긋남: kind=2 인데 scope=fullstack" \
+   && printf '%s' "$OUT" | grep -q "frontend.platform 의 'tv'" \
+   && printf '%s' "$OUT" | grep -q '잘못된 값: frontend.web.type=mpa' \
+   && printf '%s' "$OUT" | grep -q '잘못된 값: frontend.mobile.os=windows'; then
+  ok "T39.i 어긋난 kind/scope · 모르는 플랫폼 · 잘못된 방식·OS → rc2 로 전부 알리고 아무것도 쓰지 않음"
+else nope "T39.i" "rc=$RC $(printf '%s' "$OUT" | grep -E '잘못|어긋' | tr '\n' '|')"; fi
+teardown_fixture
+# 스택 키가 하나도 없으면 종전과 같다(회귀 방어)
+_t39 'kind=4\ndesign=1\nscreens=home\ndb=y\napi=1\n'
+if [ "$RC" -eq 0 ] && ! printf '%s' "$OUT" | grep -q '스택 프로필 기록' && grep -qF '| 프론트 | `<미확정 — 근거 필요>` |' "$CTX" \
+   && grep -q -- '- \*\*유형\*\*: <PostgreSQL' .specops/memory/data-model.md; then
+  ok "T39.j 스택 키가 없으면 종전 그대로(자리표시자 유지 · 기록 줄 없음)"
+else nope "T39.j" "rc=$RC"; fi
+teardown_fixture
+for _k in scope frontend.platform frontend.mobile.os backend.build db.engine auth deploy; do
+  grep -q "^${_k}=\$" <(bash "$SCRIPT" --answers-template) || { nope "T39.k" "답변 파일 안내에 ${_k} 없음"; _k=""; break; }
+done
+[ -z "$_k" ] || ok "T39.k 답변 파일 안내가 스택 프로필 키를 싣는다"
+
+# 보완(20261203): DB 답의 정합 · 해당 없는 칸 · 스택이 정하는 언어 · 테스트 명령
+_t39 'scope=backend\nbackend.lang=Java\nbackend.framework=Spring Boot\nbackend.build=Gradle\ndb.engine=Oracle\ndb=n\napi=2\n'
+{ [ "$RC" -eq 2 ] && _no_artifacts && printf '%s' "$OUT" | grep -q '어긋남: db.engine=Oracle 인데 db=n'; } \
+  && ok "T39.l db.engine 을 적고 db=n → rc2 (컨텍스트에는 엔진, 산출물에는 설계서 없음이 되던 조합)" || nope "T39.l" "rc=$RC"
+teardown_fixture
+_t39 'scope=backend\nbackend.lang=Java\nbackend.framework=Spring Boot\nbackend.build=Gradle\ndb.engine=Oracle\ntest.command=./gradlew test\napi=2\n'
+if [ "$RC" -eq 0 ] && [ -f .specops/memory/data-model.md ] && grep -qxF -- '- **유형**: Oracle' .specops/memory/data-model.md \
+   && grep -qF '| 프론트 | 없음 | init 입력 |' "$CTX" && grep -qxF './gradlew test' CLAUDE.md && ! grep -q '<TEST_COMMAND>' CLAUDE.md; then
+  ok "T39.m db 를 안 적어도 db.engine 이면 테이블 설계서 생성 · 백엔드만의 프론트는 없음 · 테스트 명령이 CLAUDE.md 에"
+else nope "T39.m" "rc=$RC $(printf '%s' "$OUT" | grep -E '빠짐|잘못' | tr '\n' '|') $(grep -E '^\| 프론트 ' "$CTX")"; fi
+teardown_fixture
+_t39 'scope=cli\nbackend.lang=Go\ndb.engine=없음\n'
+if [ "$RC" -eq 0 ] && [ ! -f .specops/memory/data-model.md ] && grep -qF '| 데이터 | 없음 | init 입력 |' "$CTX" \
+   && grep -qF '| 프론트 | 없음 | init 입력 |' "$CTX" && grep -q '<TEST_COMMAND>' CLAUDE.md; then
+  ok "T39.n db.engine=없음 → 설계서 없음 · 데이터·프론트 칸 없음 · 읽히지 않은 테스트 명령은 빈칸 그대로"
+else nope "T39.n" "rc=$RC $(sed -n '/## 2\./,/## 3\./p' "$CTX" | tr '\n' ' ')"; fi
+teardown_fixture
+_t39 'scope=frontend\nfrontend.platform=mobile\nfrontend.mobile.type=native\nfrontend.mobile.os=both\nfrontend.mobile.ios=SwiftUI\nfrontend.mobile.android=Jetpack Compose\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
+FA=.specops/memory/frontend-architecture.md
+if [ "$RC" -eq 0 ] && grep -qxF -- '- **언어**: Swift (iOS) · Kotlin (Android)' "$FA" && grep -qxF -- '- **빌드**: Xcode (iOS) · Gradle (Android)' "$FA" \
+   && grep -qF '| 백엔드 | 없음 (프론트엔드만) | init 입력 |' "$CTX" && grep -qF '| 데이터 | 없음 | init 입력 |' "$CTX"; then
+  ok "T39.o 모바일 네이티브 → 언어·빌드가 스택에서 정해져 적힌다 · 프론트엔드만의 백엔드는 없음"
+else nope "T39.o" "rc=$RC $(grep -E '\*\*(언어|빌드)\*\*' "$FA" | tr '\n' ' ')"; fi
+teardown_fixture
+_t39 'scope=frontend\nfrontend.platform=web\nfrontend.web.type=spa\nfrontend.web.stack=React\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
+grep -q -- '- \*\*언어\*\*: <TypeScript / JavaScript>' .specops/memory/frontend-architecture.md \
+  && ok "T39.p 웹의 언어(TypeScript/JavaScript)는 짐작하지 않는다 — 빈칸 그대로" || nope "T39.p" "$(grep '언어' .specops/memory/frontend-architecture.md)"
+teardown_fixture
+
+# ── T40 저장소에서 스택 읽기 (detect-stack.sh) ─────────────────────────────
+DETECT="$PLUGIN/scripts/_internal/detect-stack.sh"
+setup_fixture
+mkdir -p frontend/node_modules/x backend mobile/App.xcodeproj
+printf '{"dependencies":{"react":"^18","vite":"5"}}' > frontend/package.json
+printf '{"dependencies":{"next":"1"}}' > frontend/node_modules/x/package.json
+printf "plugins { id 'org.springframework.boot' version '3.3.0' }\ndependencies { runtimeOnly 'org.postgresql:postgresql' }\n" > backend/build.gradle
+: > backend/Dockerfile
+: > backend/gradlew; printf '{"scripts":{"test":"vitest"},"dependencies":{"react":"^18","vite":"5"}}' > frontend/package.json; : > frontend/pnpm-lock.yaml
+OUT=$(bash "$DETECT"); RC=$?
+_has() { printf '%s\n' "$OUT" | grep -qxF -- "$(printf '%s\t%s' "$1" "$2")"; }
+if [ "$RC" -eq 0 ] && _has 'frontend.web.stack=React' frontend/package.json && _has 'frontend.web.type=spa' frontend/package.json \
+   && _has 'backend.framework=Spring Boot' backend/build.gradle && _has 'backend.build=Gradle' backend/build.gradle \
+   && _has 'backend.lang=Java' backend/build.gradle && _has 'db.engine=PostgreSQL' backend/build.gradle \
+   && _has 'deploy=컨테이너' backend/Dockerfile && printf '%s\n' "$OUT" | grep -q '^scope=fullstack'; then
+  ok "T40.a 매니페스트에서 프론트·백엔드·빌드·DB·배포를 출처와 함께 읽고 풀스택으로 본다"
+else nope "T40.a" "rc=$RC $(printf '%s' "$OUT" | tr '\n\t' '| ')"; fi
+printf '%s\n' "$OUT" | grep -q 'Next.js' && nope "T40.b" "node_modules 를 읽었다" || ok "T40.b 의존성 폴더(node_modules) 안은 읽지 않는다"
+_has 'frontend.mobile.os=ios' mobile/App.xcodeproj && _has 'frontend.mobile.type=native' mobile/App.xcodeproj \
+  && ok "T40.c Xcode 프로젝트 → 모바일 네이티브 iOS" || nope "T40.c" "$(printf '%s' "$OUT" | grep mobile | tr '\n\t' '| ')"
+{ _has 'test.command=cd backend && ./gradlew test' backend/gradlew && _has 'test.command=cd frontend && pnpm test' frontend/package.json; } \
+  && ok "T40.g 테스트 명령 — 래퍼·test 스크립트가 있을 때 하위 폴더 접두와 패키지 관리자까지" || nope "T40.g" "$(printf '%s' "$OUT" | grep test.command | tr '\n\t' '| ')"
+teardown_fixture
+setup_fixture
+mkdir -p app/ios/Runner.xcodeproj; printf 'name: x\ndependencies:\n  flutter:\n    sdk: flutter\n' > app/pubspec.yaml
+OUT=$(bash "$DETECT")
+if _has 'frontend.mobile.stack=Flutter' app/pubspec.yaml && ! printf '%s\n' "$OUT" | grep -q 'mobile.type=native' && printf '%s\n' "$OUT" | grep -q '^scope=frontend'; then
+  ok "T40.d Flutter 의 ios/ 폴더를 네이티브로 읽지 않는다 · 프론트엔드만"
+else nope "T40.d" "$(printf '%s' "$OUT" | tr '\n\t' '| ')"; fi
+teardown_fixture
+setup_fixture
+OUT=$(bash "$DETECT"); RC=$?
+{ [ "$RC" -eq 0 ] && [ -z "$OUT" ]; } && ok "T40.e 읽을 것이 없으면 아무것도 내지 않는다(rc0)" || nope "T40.e" "rc=$RC out=$OUT"
+OUT=$(bash "$DETECT" /nonexistent-dir-xyz); RC=$?
+{ [ "$RC" -eq 0 ] && [ -z "$OUT" ]; } && ok "T40.f 없는 폴더도 rc0 · 출력 없음" || nope "T40.f" "rc=$RC"
+teardown_fixture
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

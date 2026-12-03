@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.19.0] — 2026-12-03
+
 ### Added
 
 - **`/init-project` 가 스택의 표준 구성을 한 묶음으로 확인받고, 고른 것에 맞춘 문서를 만든다**. 실주행(20261203)에서 프레임워크만 정하면 데이터 접근·마이그레이션·테스트 도구·폴더 배치가 전부 보강 단계의 가정이 됐다(스택 세부 가정 약 20건). ① **표준 구성** — 새 스크립트 `scripts/_internal/stack-preset.sh <영역> "<스택>"` 이 그 스택의 구성(언어·빌드·라우팅·상태·데이터 접근·마이그레이션·단위 테스트·화면 테스트·폴더)을 답변 파일 키로 낸다. 명령이 그것을 한 표로 보이고 `그대로 / 고친다 / 나중에` 로 한 번에 확인받는다(확인 없이 쓰지 않는다 — 사용자가 고른 값이라 가정이 아니다). 자료는 `scripts/_internal/init-project/stack-presets.tsv` 한 파일이다(백엔드 Spring Boot·NestJS·FastAPI·Express·Gin · 웹 React·Vue·Next.js·Nuxt·SvelteKit · 모바일 SwiftUI·Jetpack Compose·Flutter·React Native·Capacitor · 데스크톱 Electron·Tauri — 조직의 표준이 있으면 값만 고친다). 모바일의 화면 테스트는 Maestro, 웹은 Playwright 다. ② **고른 것에 맞춘 문서** — 모바일·데스크톱만 고르면 프론트 구조 문서가 그 플랫폼의 절로 나오고(웹 기준의 Vite·라우터·브레이크포인트 칸이 없다), 웹과 함께 고르면 웹 골격 끝에 절이 붙는다. 전체 구조 문서 §1 은 고른 구성요소만 적는다(예시의 Cache·MQ·Storage 가 처음부터 없다). 프론트 프레임워크가 서버까지 맡으면(Next.js·Nuxt·SvelteKit 단독) 분리형 백엔드 구조 문서를 만들지 않는다. ③ **사전 인터뷰** — 상한을 총 5문항에서 10문항(업무 규칙 최대 7 + 그 밖 최대 3)으로 올리고 질문마다 추천안을 함께 적는다("추천대로" 라고 답하면 그 사용자의 결정이다). 한계: 표준 구성은 널리 쓰이는 조합의 초안이다 · 목록에 없는 스택은 표준 구성 없이 종전처럼 받는다 · Maestro 는 문서에 적히기만 한다(검증 러너는 아직 `maestro test` 를 받지 않는다) · 전체 구조 문서의 §2 이후(통신·배포·구성도) 예시는 여전히 보강 단계가 바꾼다.
@@ -4530,7 +4532,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.18.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.19.0...HEAD
+[5.19.0]: https://github.com/andyko18/devFSD/compare/v5.18.1...v5.19.0
 [5.18.1]: https://github.com/andyko18/devFSD/compare/v5.18.0...v5.18.1
 [5.18.0]: https://github.com/andyko18/devFSD/compare/v5.17.3...v5.18.0
 [5.17.3]: https://github.com/andyko18/devFSD/compare/v5.17.2...v5.17.3

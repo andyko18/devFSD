@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.6] — 2026-12-04
+
 ### Fixed
 
 - **`test-strategy.md` 템플릿의 Python 전용 용어**(v5.20.4 재주행 · 20261204). 「커버리지 등 임계를 낮추지 않는다」 규칙이 `--cov-fail-under` 만 예로 들어, Go 프로젝트(CLI)의 부트스트랩 산출물에도 Python 도구 옵션이 그대로 남았다 — 도구별 임계 설정(`coverageThreshold`·`--cov-fail-under`·`-coverprofile` 기준선 등 그 프로젝트가 쓰는 것)으로 일반화했다.
@@ -4578,7 +4580,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.5...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.6...HEAD
+[5.20.6]: https://github.com/andyko18/devFSD/compare/v5.20.5...v5.20.6
 [5.20.5]: https://github.com/andyko18/devFSD/compare/v5.20.4...v5.20.5
 [5.20.4]: https://github.com/andyko18/devFSD/compare/v5.20.3...v5.20.4
 [5.20.3]: https://github.com/andyko18/devFSD/compare/v5.20.2...v5.20.3

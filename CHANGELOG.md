@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.18.1] — 2026-12-03
+
 ### Fixed
 
 - **`/init-project` 실주행의 나머지 지적을 반영했다** (화면 전문가·설계 리뷰·종결까지 완주한 20261203 주행). 사전 인터뷰의 우선순위를 M1 업무 규칙(수치·경계·권한) 먼저로 바꿨다 — 스택 프로필이 스택을 이미 받는데 종전 순서는 스택·인증·배포가 먼저라 취소 규칙 같은 업무 규칙이 5문항 밖으로 밀렸다. 업무 규칙의 정본을 커밋되는 `requirements.md` 의 `## 업무 규칙 (M1)` 절로 옮겼다 — 종전엔 무시되는 로컬 범위표에만 있어 커밋된 설계 문서의 인용이 끊겼다. 종결 커밋이 결정 원장에 남은 템플릿 예시 행을 알린다. 명령 문서에 실주행에서 지시가 없거나 어긋났던 곳을 적었다: PRD 의 보호 범위(사용자가 준 6필드 값)와 보강 대상 · PRD 를 쓰는 시점(자가 점검 전) · 예시 블록을 가리키던 안내 줄 · 화면 목록의 공통 영역·반응형 정책을 실제 화면 값으로 · 공통 테이블(`users`)을 참조할 때 · 전문가 지적의 반영 기록 형식 · 확인 질문의 답을 받기 전 처리 · 지적이 인터페이스 변경을 요구할 때 · 반영 뒤 재촬영 횟수 · 프로젝트 컨텍스트의 진입 모드.
@@ -4524,7 +4526,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.18.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.18.1...HEAD
+[5.18.1]: https://github.com/andyko18/devFSD/compare/v5.18.0...v5.18.1
 [5.18.0]: https://github.com/andyko18/devFSD/compare/v5.17.3...v5.18.0
 [5.17.3]: https://github.com/andyko18/devFSD/compare/v5.17.2...v5.17.3
 [5.17.2]: https://github.com/andyko18/devFSD/compare/v5.17.1...v5.17.2

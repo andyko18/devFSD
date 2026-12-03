@@ -629,6 +629,31 @@ printf '# 헌법\n\n### 원칙 1: 입력 파일을 고치지 않는다\n\n**규�
 pv=$(bash "$FIN" --preview 2>&1); prc=$?
 { [ "$prc" -eq 0 ] && printf '%s' "$pv" | grep -q '헌법 원칙: 규칙·근거 자리표시자 2건' && printf '%s' "$pv" | grep -q '미룬 결정 0개 · 미확정 마커 0건'; } \
   && ok "F31j 헌법 규칙·근거 자리표시자 → 미리보기가 건수 고지" || nope "F31j" "prc=$prc pv=$(printf '%s' "$pv" | tr '\n' '|' | cut -c1-300)"
+# F31k — 게이트에서 본 수(--preview)와 커밋 때의 수가 다르면 종결이 알린다 (20261204)
+#   실주행: 승인 뒤 문서를 고쳐 마커가 84건에서 82건으로 · 미리보기가 `y` 뒤에 돌아 미룬 결정이 8개에서 9개로 달라졌다.
+R="$TMP/f31k"; _mkstaged "$R"
+printf '# 백엔드\n- 런타임: <미확정 — 근거 필요>\n- 로깅: <미확정 — 근거 필요>\n' > .specops/memory/backend-architecture.md
+printf 'auth=later\n' > .specops/.init-answers
+pv=$(bash "$FIN" --preview 2>&1); prc=$?
+_pf=0; [ -f .specops/.init-preview ] && _pf=1
+printf '# 백엔드\n- 런타임: <미확정 — 근거 필요>\n- 로깅: <미확정 — 근거 필요>\n- 배포: <미확정 — 근거 필요>\n' > .specops/memory/backend-architecture.md
+printf '결제 수단\n' > .specops/.init-deferred
+out=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc=$?
+_pg=0; [ -f .specops/.init-preview ] && _pg=1
+{ [ "$prc" -eq 0 ] && [ "$_pf" = "1" ] && [ "$rc" -eq 0 ] && [ "$_pg" = "0" ] \
+  && printf '%s' "$out" | grep -qF '게이트에서 본 수와 다릅니다 — 미룬 결정 1→2개 · 미확정 마커 2→3건'; } \
+  && ok "F31k 승인 뒤 수가 바뀌면 종결이 '게이트에서 본 수와 다릅니다' · 기록 파일은 종결이 지움" \
+  || nope "F31k" "prc=$prc rc=$rc pf=$_pf pg=$_pg out=$(printf '%s' "$out" | grep -E '게이트|미룬 결정|미확정 마커' | tr '\n' '|' | cut -c1-400)"
+# F31l — 수가 같으면 알리지 않는다 · 미리보기 없이 종결해도 알리지 않는다(막지 않는다)
+R="$TMP/f31l"; _mkstaged "$R"
+printf '# 백엔드\n- 런타임: <미확정 — 근거 필요>\n' > .specops/memory/backend-architecture.md
+bash "$FIN" --preview >/dev/null 2>&1
+out=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc=$?
+R="$TMP/f31m"; _mkstaged "$R"
+printf '# 백엔드\n- 런타임: <미확정 — 근거 필요>\n' > .specops/memory/backend-architecture.md
+out2=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc2=$?
+{ [ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && ! printf '%s' "$out" | grep -q '게이트에서 본 수와 다릅니다' && ! printf '%s' "$out2" | grep -q '게이트에서 본 수와 다릅니다'; } \
+  && ok "F31l 같은 수 · 미리보기 없는 종결 → 대조 경고 없음" || nope "F31l" "rc=$rc rc2=$rc2"
 
 # ── F32 — 헌법 원칙이 비어 있으면 종결이 알린다 (20261113) ──
 #   `principles=skip` 은 정당한 답이라 막지 않는다. 그런데 종전엔 승인 요약의 산문 한 줄에만 기대, 빈 헌법이 조용히

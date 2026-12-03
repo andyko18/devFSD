@@ -312,6 +312,8 @@ if [ "$_PREVIEW" = "1" ]; then
     fi
   fi
   echo "init-finalize(미리보기): 커밋하지 않았습니다 — 이 수는 지금 문서 기준입니다(승인 뒤 문서를 고치면 달라집니다)"
+  # 게이트가 사용자에게 보인 수를 적어 둔다 — 종결이 이 수와 대조한다(`.init-*` 는 `.specops/.gitignore` 로 무시된다)
+  printf 'df=%s un=%s\n' "${_n_df:-0}" "${_n_un:-0}" > .specops/.init-preview 2>/dev/null || true
   exit 0
 fi
 _un_sfx=""
@@ -397,6 +399,17 @@ _tm=$(_init_timing_summary 2>/dev/null || true)
 
 # 미룬 결정·미확정 마커를 알린다 — 사용자가 어디를 더 정해야 하는지 본다(위 _print_open).
 _print_open "init-finalize"
+
+# 게이트가 보인 수(--preview)와 다르면 알린다 (20261204) — 실주행에서 승인 뒤 문서를 고쳐 마커가 84건에서 82건으로,
+#   미리보기가 `y` 뒤에 돌아 미룬 결정이 8개에서 9개로 달라졌다. 사용자가 승인한 수와 커밋한 수가 같아야 한다.
+if [ -f .specops/.init-preview ]; then
+  _pv_df=$(sed -n 's/^df=\([0-9]*\).*/\1/p' .specops/.init-preview 2>/dev/null | head -1)
+  _pv_un=$(sed -n 's/.*un=\([0-9]*\).*/\1/p' .specops/.init-preview 2>/dev/null | head -1)
+  if [ -n "$_pv_df" ] && [ -n "$_pv_un" ] && { [ "$_pv_df" != "${_n_df:-0}" ] || [ "$_pv_un" != "$_n_un" ]; }; then
+    echo "init-finalize: ⚠️ 게이트에서 본 수와 다릅니다 — 미룬 결정 ${_pv_df}→${_n_df:-0}개 · 미확정 마커 ${_pv_un}→${_n_un}건. 승인 뒤 문서를 고쳤거나 미룬 결정이 바뀐 것입니다 — 사용자에게 이 차이를 알린다"
+  fi
+  rm -f .specops/.init-preview
+fi
 
 # 헌법 원칙이 비어 있으면 알린다 — `principles=skip` 은 정당한 답이라 막지 않지만, 빈 헌법이 조용히 굳으면
 #   구조 규칙 검사·태스크 맥락이 읽을 원칙이 없다(실기록: 자리표시자인 채 FID 60개 진행).

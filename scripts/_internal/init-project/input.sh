@@ -169,7 +169,7 @@ _pf_need() {  # $1=키 $2=설명 $3=허용 ERE(빈 문자열=자유 값) $4=허�
 }
 
 _answers_preflight() {
-  local line k kind="" policy="skip" rec n i f s seen=" "
+  local line k v first kind="" policy="skip" rec n i f s seen=" "
   if [ ! -f "$ANSWERS_FILE" ] || [ ! -r "$ANSWERS_FILE" ]; then
     echo "[init] 답변 파일을 읽을 수 없습니다: $ANSWERS_FILE" >&2
     exit 2
@@ -199,8 +199,13 @@ _answers_preflight() {
 " ;;
     esac
     # 같은 키가 두 번이면 첫 줄만 쓰이고 뒤 줄은 조용히 버려진다 — 고친 줄이 무시되는 사고를 막는다.
+    #   값이 같은 중복은 버려지는 것이 없으므로 받는다 — 표준 구성(stack-preset.sh)을 "그대로" 옮겨 적으면
+    #   이미 적은 `backend.lang`·`backend.build` 와 같은 줄이 한 번 더 온다(재주행 20261203: 가장 흔한 경로에서 rc=2).
     case "$seen" in
-      *" $k "*) PF_ERRS="${PF_ERRS}  - 중복된 키: '${k}' (한 번만 적으세요 — 첫 줄만 쓰입니다)
+      *" $k "*)
+        v=${line#*=}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+        first=$(_ans_get "$k" 2>/dev/null || true)
+        [ "$v" = "$first" ] || PF_ERRS="${PF_ERRS}  - 중복된 키: '${k}' (값이 다릅니다: '${first}' · '${v}' — 한 번만 적으세요. 첫 줄만 쓰입니다)
 " ;;
       *) seen="${seen}${k} " ;;
     esac
@@ -300,7 +305,7 @@ EOF
     fi
     case "$kind" in 2|4|6)   # 기타(6)도 API 를 가질 수 있다 — 8f 와 같은 조건이어야 한다(T33.a 가 잠근다)
       _pf_writes .specops/memory/api-spec.md "$policy" \
-        && _pf_need api "API 정의 방식 (1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음)" '[1-5]' "1~5" ;;
+        && _pf_need api "API 정의 방식 (1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음 · later 나중에)" '[1-5]|later|LATER|Later|나중에' "1~5 · later" ;;
     esac
     case "$kind" in 1|5)
       _pf_writes .specops/memory/api-spec-consumer.md "$policy" \
@@ -404,6 +409,7 @@ screens=
 db=
 # API 정의 방식 — 1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음 — 종류 2·4·6
 #   (종류 1·5 는 프론트만이다 — 백엔드를 함께 만들면 종류 4 로 고른다. 기타(6)는 API 가 없으면 5)
+#   정하지 않았으면 later — 문서는 Markdown 표(§1)로 우선 만들고 채택한 방식 칸은 미확정으로 남는다
 api=
 # 외부 API 소비 계약 문서 작성 여부 y/n — 종류 1·5
 api.consumer=

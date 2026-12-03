@@ -107,9 +107,14 @@ _phase_8f_api_spec() {
   echo "[Phase 8f] API 정의 방식? (1)Markdown (2)OpenAPI (3)GraphQL (4)RPC (5)skip"
   printf "선택 [1]: "
   local m=""
-  _ask_choice api "API 정의 방식" "1" '[1-5]' "1~5"
+  _ask_choice api "API 정의 방식" "1" '[1-5]|later|LATER|Later|나중에' "1~5 · later"
   m="$REPLY"
   case "$m" in 5) echo "→ api-spec.md skip"; return ;; esac
+  # `later`(20261203) — 방식을 아직 정하지 않았다. 다른 스택 칸은 모두 "나중에" 를 받는데 이 칸만 rc=2 였다.
+  #   M1 인터페이스 설계가 적을 문서는 있어야 하므로 가장 가벼운 Markdown 표(§1)로 만들되, 채택한 방식은
+  #   고른 것처럼 적지 않는다(체크 표시 없음 · 미확정 마커).
+  local later=0
+  case "$m" in later|LATER|Later|나중에) later=1; m="1" ;; esac
   case "$m" in 1|2|3|4) ;; *) m="1" ;; esac
   cp "$PLUGIN/templates/api-spec.md" "$target"
   _replace_token "$target" "<PROJECT_NAME>" "$PROJECT_NAME"
@@ -120,8 +125,12 @@ _phase_8f_api_spec() {
     3) fmt_label="GraphQL SDL";             fmt_sec="§3" ;;
     4) fmt_label="RPC / TS 시그니처";       fmt_sec="§4" ;;
   esac
-  sed -i.bak "s/\[ \] ${fmt_sec} /[x] ${fmt_sec} /" "$target" && rm -f "${target}.bak"
-  _replace_token "$target" "<\`/init-project\` 입력값>" "${fmt_label} (${fmt_sec})"
+  if [ "$later" = "1" ]; then
+    _replace_token "$target" "<\`/init-project\` 입력값>" "<미확정 — 근거 필요> (우선 ${fmt_label} ${fmt_sec} 로 적는다 — 방식을 정하면 옮긴다)"
+  else
+    sed -i.bak "s/\[ \] ${fmt_sec} /[x] ${fmt_sec} /" "$target" && rm -f "${target}.bak"
+    _replace_token "$target" "<\`/init-project\` 입력값>" "${fmt_label} (${fmt_sec})"
+  fi
   # 고르지 않은 방식 절(§1~§4)을 지운다. awk 로 한다 — 종전의 python3 호출은 python3 가 없으면 절 4개가
   #   전부 남는데도 아래 "→ api-spec.md (8f …)" 를 그대로 출력했다(20261009 재현).
   #   절 번호는 match 로 찾는다: `§` 는 여러 바이트라 substr 위치가 awk 구현(바이트·문자 단위)마다 다르다.
@@ -135,7 +144,8 @@ _phase_8f_api_spec() {
     rm -f "${target}.tmp"
     echo "  ⚠️  api-spec.md 의 방식 절 정리에 실패했습니다 — 고르지 않은 절(§1~§4)이 남아 있습니다" >&2
   fi
-  echo "→ ${target} (8f 방식=${m} ${fmt_label})"
+  if [ "$later" = "1" ]; then echo "→ ${target} (8f 방식 미정 — 우선 ${fmt_label})"
+  else echo "→ ${target} (8f 방식=${m} ${fmt_label})"; fi
 }
 
 _phase_8g_api_consumer() {

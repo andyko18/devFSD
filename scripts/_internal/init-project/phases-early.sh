@@ -75,6 +75,15 @@ phase_3_constitution() {
   _replace_token "$target" "<PRINCIPLE_4_NAME>" "${p4:-원칙4}"
   _replace_token "$target" "<PRINCIPLE_5_NAME>" "${p5:-원칙5}"
   _replace_token "$target" "<YYYY-MM-DD>" "$(date +%Y-%m-%d)"
+  # 규칙·근거 칸 (20261203) — 사용자가 준 문장이 곧 규칙이다. 규칙 칸에 그 문장을 그대로 적고(뜻을 더하지 않는다),
+  #   근거는 받은 적이 없으니 미확정 마커로 둔다. 종전엔 두 칸이 자리표시자로 남아(실주행: CLI 9건) 보강이 방치하거나
+  #   모델이 지어 쓴 문장이 확인 없이 들어갔다.
+  P1="$p1" P2="$p2" P3="$p3" P4="$p4" P5="$p5" awk '
+    /^### 원칙 [1-5]:/ { n = substr($3, 1, 1) }
+    /^## / && !/^## 원칙/ { n = "" }
+    n != "" && /^\*\*규칙\*\*: </ { v = ENVIRON["P" n]; if (v != "") { print "**규칙**: " v; next } }
+    n != "" && /^\*\*근거\*\*: </ { if (ENVIRON["P" n] != "") { print "**근거**: <미확정 — 근거 필요>"; next } }
+    { print }' "$target" > "$target.tmp" && mv "$target.tmp" "$target"
   echo "→ ${target} 작성 완료"
 }
 

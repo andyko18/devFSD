@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # init-finalize.sh — /init-project Phase 11 종결 커밋 (FID 20260810-init-commit-teeth)
-# Usage: bash scripts/_internal/init-finalize.sh
+# Usage: bash scripts/_internal/init-finalize.sh [--preview]
 # Exit: 0 = 커밋 성공 또는 커밋 대상 없음(no-op) · 1 = 커밋 실패
+#   --preview (20261203): 승인 게이트용. 종결이 말할 "미룬 결정"·"미확정 마커" 수를 **같은 셈법으로** 미리 낸다 —
+#     커밋·진행 기록·표지 내리기·안내문 지우기·기록 회수는 하지 않는다(산출물 stage 만 한다 — Phase 10 과 같은 범위).
+#     왜: 게이트 요약을 모델이 직접 세어 종결과 달랐다(실주행: 미룬 결정 5개 대 4개 · 마커 78건 대 83건).
 #
 # 왜 스크립트인가: 종전엔 commands/init-project.md 산문이 `git add <보강·골격 파일들>` 로
 #   **목록을 모델에게 재구성시켰다**. bash 는 정본 배열을 이미 소유하므로 소유권을 되돌린다.
 #   실측(attendance 20260810): 산문 스텝이 실행되지 않아 커밋 0건 · 18파일 staged 방치.
 set -u
+_PREVIEW=0; [ "${1:-}" = "--preview" ] && _PREVIEW=1
+set --      # 아래 source 가 이 스크립트의 인자를 물려받지 않게 한다
 
 _DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # 정본 배열 재사용 — 목록을 두 벌 만들지 않는다(drift 방지)
@@ -64,6 +69,7 @@ for _f in .specops/memory/api-spec.md .specops/memory/data-model.md; do
 "
 done
 _demoted=""; _rv_state=""
+[ "$_PREVIEW" = "1" ] && { _new_marks=""; _new_if=""; }     # 미리보기는 표지를 내리지 않는다
 if [ -n "$_new_marks$_new_if" ]; then
   _verdict=""
   [ -f "$_rv" ] && [ ! -L "$_rv" ] && _verdict=$(grep -m1 -E '^DESIGN-REVIEW-RESULT: (PASS|FAIL|SKIP)[[:space:]]*$' "$_rv" 2>/dev/null | awk '{ print $2 }')
@@ -112,6 +118,7 @@ if ! _own=$(_init_staged_own); then
   exit 1
 fi
 if [ -z "$_own" ]; then
+  [ "$_PREVIEW" = "1" ] && { echo "init-finalize(미리보기): 커밋 대상 없음 — 이미 종결됐거나 변경이 없습니다"; exit 0; }
   # 쓴 파일의 기록은 여기서도 닫는다 — 커밋할 것이 없으면 이번 부트스트랩의 산출물은 이미 커밋돼 있다
   #   (손으로 커밋한 경우 포함). 남겨 두면 다음 실행이 그 경로의 사용자 수정분을 init 의 것으로 본다.
   #   보류 기록(.init-hold)은 남긴다 — 보류된 파일이 아직 미커밋이면 다음 호출이 쓸어 담지 않아야 한다.
@@ -137,7 +144,7 @@ _is_deep() {
   esac
   return 1
 }
-if [ "${SPECOPS_INIT_ALLOW_UNFILLED:-0}" != "1" ] && [ -f "$_DIR/scan-enrich-placeholders.sh" ]; then
+if [ "$_PREVIEW" = "0" ] && [ "${SPECOPS_INIT_ALLOW_UNFILLED:-0}" != "1" ] && [ -f "$_DIR/scan-enrich-placeholders.sh" ]; then
   _blk=""
   while IFS= read -r _p; do
     case "$_p" in *.md) ;; *) continue ;; esac
@@ -179,7 +186,7 @@ fi
 #   분해 전의 할 일이다. 실주행 6건 중 5건에서 FR-4+ 를 붙인 뒤에도 남아, 끝난 일을 하라고 읽혔다.
 #   부트스트랩이 쓴 문장 그대로일 때만, 문장의 그 부분만 지운다(seed-fr 줄과 시드 행은 그대로 — check-fr-table 이 읽는다).
 _rqs=".specops/memory/requirements.md"; _seed_note=' > 아래 FR-1~3 은 PRD 마일스톤 시드 — 세부 FR 로 분해하세요.'
-if [ -n "$(git diff --cached --name-only -- "$_rqs" 2>/dev/null)" ] && grep -qF -- "$_seed_note" "$_rqs" 2>/dev/null \
+if [ "$_PREVIEW" = "0" ] && [ -n "$(git diff --cached --name-only -- "$_rqs" 2>/dev/null)" ] && grep -qF -- "$_seed_note" "$_rqs" 2>/dev/null \
    && [ "$(grep -cE '^\| *FR-[0-9]+ *\|' "$_rqs" 2>/dev/null || true)" -gt 3 ]; then
   N="$_seed_note" awk '{ n = ENVIRON["N"]; i = index($0, n); if (i > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(n)); print }' \
     "$_rqs" > "$_rqs.tmp" && mv "$_rqs.tmp" "$_rqs" && git add -- "$_rqs"
@@ -193,11 +200,13 @@ _fid="$(date +%Y%m%d)-init-project"
 #   지워도 안전한 근거는 아래 성공 경로 주석과 같다 — 이 파일은 추적되지 않고, 내용은
 #   커밋된 session-progress.md(=더 강한 복원원) 로 이미 대체 가능하다.
 #   rm 자체가 실패할 수도 있으므로(예: .specops 가 읽기전용 — F13) 이것만으로는 부족하다.
+if [ "$_PREVIEW" = "0" ]; then
 rm -f .specops/session-progress.md.bak 2>/dev/null || true
 bash "$_DIR/../session-progress-append.sh" "$_fid" /init-project 완료 \
   "부트스트랩 종결 커밋" "부트스트랩" >/dev/null 2>&1 || true
 # 기록 실패가 커밋을 막지 않는다(|| true) — 커밋이 본질이고 기록은 보조다.
 [ -f .specops/session-progress.md ] && git add .specops/session-progress.md
+fi
 
 # 커밋 경로 = init 범위 안에서 staged 인 것(진행 기록 포함). 건수도 여기서 센다 — 인덱스 전체가 아니다.
 cpaths=()
@@ -254,6 +263,8 @@ _df_list=$(
       { k = $0; sub(/=.*/, "", k); v = $0; sub(/^[^=]*=/, "", v)
         gsub(/^[[:space:]]+|[[:space:]]+$/, "", k); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
         if (k == "" || seen[k]++) next
+        # 헌법 원칙을 미뤘다(`principles=skip`) — 이것도 사용자가 미룬 결정이다. 게이트는 세고 종결은 안 세어 수가 달랐다.
+        if (k == "principles") { if (v == "skip") print "헌법 원칙"; next }
         if (v !~ /^(later|LATER|Later|나중에)$/) next
         if (k == "auth") k = "인증"; else if (k == "deploy") k = "배포"; else if (k == "api") k = "API 정의 방식"
         else if (k == "db" || k == "db.engine") k = "데이터 저장소"
@@ -271,6 +282,38 @@ _df_list=$(
   } | awk 'NF && !s[$0]++' || true
 )
 _n_df=$(printf '%s\n' "$_df_list" | grep -c . || true)
+# 미룬 결정·미확정 마커를 알리는 두 줄 — 종결과 미리보기가 같은 함수로 낸다(수가 갈리지 않게). $1 = 줄 머리.
+#   미룬 결정을 먼저 말한다(이름 8개까지) — 사용자가 정할 것은 마커 수가 아니라 결정 수다. 마커는 많은 순 문서 5개.
+_print_open() {
+  local head="$1" _dn _ub _uh
+  if [ "${_n_df:-0}" -gt 0 ]; then
+    _dn=$(printf '%s\n' "$_df_list" | head -8 | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')
+    [ "$_n_df" -gt 8 ] && _dn="${_dn} 외 $((_n_df - 8))개"
+    echo "${head}: 미룬 결정 ${_n_df}개 — ${_dn} (정하면 딸린 칸을 함께 채웁니다 · /init-project --enrich)"
+  fi
+  if [ "$_n_un" -gt 0 ]; then
+    _ub=$(printf '%s' "$_un_by" | sort -rn | head -5 | awk '{ c = $1; $1 = ""; sub(/^ /, ""); printf "%s%s %s", (NR > 1 ? " · " : ""), $0, c }')
+    _uh=""; [ "${_n_df:-0}" -gt 0 ] && _uh="(미룬 결정에 딸린 칸 포함)"
+    echo "${head}: 미확정 마커 ${_n_un}건${_uh} — ${_ub} (근거가 생기면 채웁니다 · /init-project --enrich)"
+  fi
+  return 0
+}
+if [ "$_PREVIEW" = "1" ]; then
+  _print_open "init-finalize(미리보기)"
+  [ "${_n_df:-0}" -gt 0 ] || [ "$_n_un" -gt 0 ] || echo "init-finalize(미리보기): 미룬 결정 0개 · 미확정 마커 0건"
+  # 헌법 — 원칙 이름이 자리표시자면 미작성, 이름은 있는데 규칙·근거 칸이 자리표시자면 그 건수(게이트가 사용자에게 보여야 한다)
+  _csp=".specops/memory/constitution.md"
+  if [ -f "$_csp" ]; then
+    if grep -qE '^### 원칙 [0-9]+: *<' "$_csp" 2>/dev/null; then
+      echo "init-finalize(미리보기): 헌법 원칙: 미작성 (원칙 이름이 자리표시자)"
+    else
+      _ck=$(grep -cE '^\*\*(규칙|근거)\*\*: *<[^미]' "$_csp" 2>/dev/null || true)
+      [ "${_ck:-0}" -gt 0 ] && echo "init-finalize(미리보기): 헌법 원칙: 규칙·근거 자리표시자 ${_ck}건 — 사용자에게 받아 채우거나 미확정 마커로 적는다"
+    fi
+  fi
+  echo "init-finalize(미리보기): 커밋하지 않았습니다 — 이 수는 지금 문서 기준입니다(승인 뒤 문서를 고치면 달라집니다)"
+  exit 0
+fi
 _un_sfx=""
 [ "${_n_df:-0}" -gt 0 ] && _un_sfx=" · 미룬 결정 ${_n_df}개"
 [ "$_n_un" -gt 0 ] && _un_sfx="${_un_sfx} · 미확정 ${_n_un}건"
@@ -352,18 +395,8 @@ fi
 _tm=$(_init_timing_summary 2>/dev/null || true)
 [ -n "$_tm" ] && echo "init-finalize: 단계별 소요 — $_tm"
 
-# 미확정 마커를 문서별로 알린다(많은 순 5개) — 사용자가 어디를 더 정해야 하는지 본다.
-#   미룬 결정이 있으면 그것을 먼저 말한다(이름 8개까지) — 사용자가 정할 것은 마커 수가 아니라 결정 수다.
-if [ "${_n_df:-0}" -gt 0 ]; then
-  _dn=$(printf '%s\n' "$_df_list" | head -8 | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')
-  [ "$_n_df" -gt 8 ] && _dn="${_dn} 외 $((_n_df - 8))개"
-  echo "init-finalize: 미룬 결정 ${_n_df}개 — ${_dn} (정하면 딸린 칸을 함께 채웁니다 · /init-project --enrich)"
-fi
-if [ "$_n_un" -gt 0 ]; then
-  _ub=$(printf '%s' "$_un_by" | sort -rn | head -5 | awk '{ c = $1; $1 = ""; sub(/^ /, ""); printf "%s%s %s", (NR > 1 ? " · " : ""), $0, c }')
-  _uh=""; [ "${_n_df:-0}" -gt 0 ] && _uh="(미룬 결정에 딸린 칸 포함)"
-  echo "init-finalize: 미확정 마커 ${_n_un}건${_uh} — ${_ub} (근거가 생기면 채웁니다 · /init-project --enrich)"
-fi
+# 미룬 결정·미확정 마커를 알린다 — 사용자가 어디를 더 정해야 하는지 본다(위 _print_open).
+_print_open "init-finalize"
 
 # 헌법 원칙이 비어 있으면 알린다 — `principles=skip` 은 정당한 답이라 막지 않지만, 빈 헌법이 조용히 굳으면
 #   구조 규칙 검사·태스크 맥락이 읽을 원칙이 없다(실기록: 자리표시자인 채 FID 60개 진행).

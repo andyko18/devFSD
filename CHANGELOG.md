@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`test-strategy.md` 템플릿의 Python 전용 용어**(v5.20.4 재주행 · 20261204). 「커버리지 등 임계를 낮추지 않는다」 규칙이 `--cov-fail-under` 만 예로 들어, Go 프로젝트(CLI)의 부트스트랩 산출물에도 Python 도구 옵션이 그대로 남았다 — 도구별 임계 설정(`coverageThreshold`·`--cov-fail-under`·`-coverprofile` 기준선 등 그 프로젝트가 쓰는 것)으로 일반화했다.
+
 ## [5.20.5] — 2026-12-04
 
 ### Fixed

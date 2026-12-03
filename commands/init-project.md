@@ -28,7 +28,7 @@ reference_upstream: specops-ko 독자 추가
 
 0. **PRD 6필드 초안 합성** (bash 호출 전 — LLM 레이어). 근거 문서 탐색은 4단 우선순위:
    - **0-a. 명시 경로** — args 에 파일 경로가 포함되면(`/init-project 쇼핑몰 docs/기획서.md`) 그 문서가 최우선 근거.
-   - **0-b. 브레인스토밍 메모** — `ls -t .specops/memory/brainstorming-*.md 2>/dev/null | head -1` 존재 시 사용.
+   - **0-b. 브레인스토밍 메모** — `find .specops/memory -maxdepth 1 -type f -name 'brainstorming-*.md' 2>/dev/null | sort | tail -1` 존재 시 사용(글롭을 셸에 맡기지 않는다 — zsh 는 맞는 파일이 없으면 `no matches found` 오류를 낸다 · 파일 이름의 날짜순이라 마지막이 최신이다).
    - **0-b2. plan 모드 산출물** (20260820 신설 — plan 은 파일로 안 남지만 transcript 에는 남는다):
      ```bash
      bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/extract-plan-from-transcript.sh
@@ -63,8 +63,8 @@ reference_upstream: specops-ko 독자 추가
 - **테스트 명령**(`test.command`): `detect-stack.sh` 가 래퍼(`gradlew`·`mvnw`)나 `package.json` 의 `test` 스크립트를 실제로 찾았을 때만 낸다 — 확인받아 적으면 `CLAUDE.md` 의 테스트 명령 칸에 들어간다. 읽히지 않았으면 비워 두고 보강 단계가 스택에 맞춰 채운다(지어 넣지 않는다).
 - **해당 없는 칸은 bash 가 `없음` 으로 적는다** — 백엔드만·CLI 의 프론트, 프론트엔드만의 백엔드, DB 를 쓰지 않는 프로젝트의 데이터. 모바일 하나만 고른 프로젝트는 스택이 정하는 언어·빌드(SwiftUI→Swift · Jetpack Compose→Kotlin · Flutter→Dart)도 프론트 구조 문서에 적는다.
 - **`kind` 는 `scope` 에서 계산된다** — `scope` 를 적으면 `kind` 를 비워 둔다(프론트엔드만: 모바일만 고르면 5 · 그 밖은 1 / 백엔드 2 / CLI 3 / 풀스택 4 / 기타 6). 풀스택은 플랫폼이 모바일·데스크톱이어도 4 다.
-- **정하지 않은 칸은 비우거나 `later`** — 값을 지어 넣지 않는다. bash 가 적힌 값만 `project-context.md` §2 · 구조 문서 · `data-model.md` §1 의 빈 칸에 적는다(출처 `init 입력`).
-- 스택 프로필로 정해진 주제(프론트·백엔드·DB·인증·배포·UI 유무)는 **Phase 11.5 인터뷰에서 다시 묻지 않고**, 보강 때 `decisions.md` 결정 표에 행으로 옮긴다(출처 `init Phase0`).
+- **정하지 않은 칸은 비우거나 `later`** — 값을 지어 넣지 않는다. bash 가 적힌 값만 다음 칸에 적는다(출처 `init 입력`): `project-context.md` §2 의 프론트·백엔드·데이터·인증·배포·UI 유무 · `frontend-architecture.md` §1 주 프레임워크 · `backend-architecture.md` §1 주 프레임워크·언어·빌드 · `data-model.md` §1 유형. **`architecture.md` 의 구성요소 표와 그 밖의 세부 칸(런타임·라우팅·상태 관리 등)은 bash 가 채우지 않는다** — 보강 단계가 `project-context.md` §2 를 읽고 채운다.
+- **인터뷰에서 다시 묻지 않는 것**: ① `project-context.md` §2 에 출처 `init 입력` 으로 값이 적힌 칸 ② 답변 파일(`.specops/.init-answers`)에 `later` 로 적힌 키(`auth=later`·`deploy=later` — 사용자가 이미 "나중에" 를 골랐다. 미확정 마커로 두고 승인 요약에 싣는다). 답변 파일에 **키가 없거나 값이 빈** 주제만 인터뷰 후보다. 값이 적힌 칸은 보강 **시작 때** `decisions.md` 결정 표에 행으로 옮긴다(출처 `init Phase0` · 승인을 기다리지 않는다 — 사용자가 직접 정한 값이다. `가정:` 으로 정한 것은 종전대로 승인 뒤에 옮긴다). 결정 표의 `(예시)` 행은 첫 행을 옮길 때 지운다.
 
 1. **답변 파일을 쓰고 bash 를 호출한다** — 질문의 답은 순서가 아니라 **키**로 준다:
    ```bash
@@ -119,11 +119,11 @@ bash 10 Phase 가 생성한 산출물은 템플릿 골격이다. Phase 11 에서
 - `api-spec.md` · `data-model.md` — PRD에서 도출된 실 엔드포인트·엔티티. M1 범위는 §M1 설계 완료 규약까지 간다. **`<!-- specops:example:start -->`…`:end -->` 예시 블록은 마커째 삭제**한다(전자상거래 샘플 — ERD·엔티티 표·인덱스 표·오류 형식 예·방식별 스키마 예. 남기면 유령 스키마가 설계 계약이 되고 **종결 커밋이 멈춘다**).
 - `frontend-architecture.md` · `backend-architecture.md` — 스택 표 실값
 - `architecture.md` — 이 프로젝트의 실제 구성요소·통신·배포·구성도. §1~§3 표·§5 구성도·§6 매핑의 예시 블록(Cache·MQ·CDN 등)은 실제 구성으로 바꾸고 마커째 지운다 — 쓰지 않는 구성요소를 남기지 않는다(20261113 깊게 승격 — specifying 이 읽는다)
-- `test-strategy.md` — 테스트 도구·실행 명령·mock 정책. 스택이 정해졌으면 그 스택의 실제 도구와 명령으로 채우고 `CLAUDE.md` 의 `<TEST_COMMAND>` 도 같은 명령으로 채운다. 커버리지 임계값처럼 사용자가 정하지 않은 값은 미확정 마커다(지어내지 않는다). §4·§4.5·§6.5 는 플러그인 계약이라 고치지 않는다(20261113 깊게 승격 — planning·tdd·테스트 전문가·코드 리뷰어가 읽는다)
+- `test-strategy.md` — 테스트 도구·실행 명령·mock 정책. 스택이 정해졌으면 그 스택의 실제 도구와 명령으로 채우고 `CLAUDE.md` 의 `<TEST_COMMAND>` 도 같은 명령으로 채운다(`CLAUDE.md` 는 얕게 대상이지만 **이 칸은 예외**다). 칸에 이미 명령이 있으면(저장소에서 읽어 확인받은 `test.command`) 그대로 둔다. 저장소에 아직 래퍼·`package.json` 이 없으면(빈 저장소) 스택에서 정해지는 명령을 적되 바로 윗줄에 `<!-- 가정: 스캐폴딩 전 — 공통부를 만든 뒤 실제 명령으로 확인 -->` 을 달고 다이제스트에 싣는다. 프론트·백엔드가 따로인 풀스택은 **한 줄에 하나씩 여러 줄**로 적는다(예: `cd backend && ./gradlew test` / `cd frontend && npm test` — `&&` 로 한 줄에 잇지 않는다). 커버리지 임계값처럼 사용자가 정하지 않은 값은 미확정 마커다(지어내지 않는다). §4·§4.5·§6.5 는 플러그인 계약이라 고치지 않는다(20261113 깊게 승격 — planning·tdd·테스트 전문가·코드 리뷰어가 읽는다)
 - `screens/<name>.md` + `screens/<name>.html` — **UI KIND일 때만**. 입력은 `screens-overview.md` fence 안 화면 이름 목록. 상세는 아래 §화면 보강 규약 · M1 범위 화면은 §M1 설계 완료 규약
 - `process-design.md` — 업무 프로세스 설계. `templates/process-design.md` 기반으로 `.specops/memory/process-design.md` 를 **채운다** — 골격은 bash Phase 8i 가 만든다(정본 14종 편입, 20261008). 골격이 없으면(`--enrich` 로 들어온 구 프로젝트) 같은 템플릿으로 새로 만든다. **KIND 무관 항상 산출**(CLI 도 `사용자 → 명령 → 처리 → 출력` 흐름을 갖는다). 프로세스마다 트리거·행위자·화면·API·테이블·결과·예외
   - **하류 이관** (`--enrich` · `--resume` 실행 시): 구 이름 `.specops/memory/intent.md` 가 프로세스 형식(본문에 `트리거`)으로 있고 `process-design.md` 가 없으면 `git mv .specops/memory/intent.md .specops/memory/process-design.md` 를 제안한다 [y/n]. 사용자가 거절하면 그대로 둔다 — **자동 개명·덮어쓰지 않는다**. `§auto` 는 제안만 기록하고 변경하지 않는다
-- `DESIGN.md` — **UI KIND일 때만**. 머리의 `디자인 방향` 선택을 `decisions.md` 결정 표에 행으로 upsert 한다(주제 `디자인 방향` · 출처 `init Phase6`) — 그 행의 이유·검토한 대안 칸도 채운다(근거가 없으면 비운다)
+- `DESIGN.md` — **UI KIND일 때만**. bash 가 채우는 것은 방향 선언·다이얼·§1 팔레트 9색·§8 방향 특성뿐이다 — **나머지 대괄호 자리표시자(`[font]`·`[N]px`·`[원칙 1]` 등)와 `#______` 색을 전부 채운다**(§1 나머지 색·Gradient·Dark Mode · §2 서체 · §3 간격 · §4 컴포넌트 · §5 모션 · §8 권장 패턴 · §9 원칙·금지 패턴·추가 지침). 근거 4원으로 정해지지 않는 값은 `가정:` 을 붙여 정하고 다이제스트에 싣는다 · 쓰지 않는 항목은 `Not applicable`. 남기면 **종결 커밋이 멈춘다**(자리표시자 검사가 이 표기를 본다 — 20261203). 머리의 `디자인 방향` 선택을 `decisions.md` 결정 표에 행으로 upsert 한다(주제 `디자인 방향` · 출처 `init Phase6`) — 그 행의 이유·검토한 대안 칸도 채운다(근거가 없으면 비운다)
 
 **얕게/스킵** (골격·placeholder 유지 허용):
 - `constitution.md` · `CLAUDE.md` · `README.md` (`test-strategy.md`·`architecture.md` 는 위 깊게 대상이다 — 자리표시자가 남으면 종결 커밋이 멈춘다)
@@ -132,7 +132,7 @@ bash 10 Phase 가 생성한 산출물은 템플릿 골격이다. Phase 11 에서
 
 **Phase 11.5 — 단일 라운드 사전 인터뷰** (보강 전 — 대화형 전용):
 - 보강 **직전**, 근거 부족으로 `가정:`·미확정 마커가 될 **결정급**만 질문으로 변환한다.
-- **상한**: **총 최대 5문항** (단일 라운드 — 그룹별 5×3 폐지). `project-context.md` §2 에 출처 `init 입력` 으로 적힌 칸(스택 프로필)은 후보에서 뺀다. 후보 초과 시 **결정급 우선** 선정(스택·인증·배포·데이터 경계·UI 유무) — 6번째부터는 묻지 않고 미확정 마커로 남긴다(실기록: 7문항).
+- **상한**: **총 최대 5문항** (단일 라운드 — 그룹별 5×3 폐지). 스택 프로필로 정했거나 `later` 로 미룬 주제는 후보에서 뺀다(위 §스택 프로필 「인터뷰에서 다시 묻지 않는 것」). 후보 초과 시 **결정급 우선** 선정(스택·인증·배포·데이터 경계·UI 유무) — 6번째부터는 묻지 않고 미확정 마커로 남긴다(실기록: 7문항).
 - **헌법이 skip 이면 5문항 안에서 1문항으로 묻는다** — "헌법 원칙 5개를 지금 정할까요? [직접 입력 / 나중에]". 원칙 후보를 지어 선택지로 내놓지 않는다(근거 문서에 원칙으로 읽히는 문장이 있으면 그 문장만 인용해 보인다). "나중에" 면 그대로 두고 승인 요약과 종결 출력이 알린다. 답변 파일 단계에서 사용자가 이미 "나중에" 라고 정했으면 다시 묻지 않는다.
 - 객관식 우선. **모든 질문에 "모름/나중에" 선택지 필수** — 해당 답변은 미확정 마커로 남긴다.
 - 답변은 근거 ④(인터뷰 응답)로 편입 — 마커/가정 대신 실값 기재.

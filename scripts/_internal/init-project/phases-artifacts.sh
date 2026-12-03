@@ -319,6 +319,25 @@ _claude_index_prune() {
   done < "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
 }
 
+# 문서 꼬리 `*작성: <작성자> · <YYYY-MM-DD> · …*` 를 채운다 — 이번 부트스트랩이 쓴 파일만(`.init-written`).
+#   왜: 이 꼬리는 보강 대상 어디에도 없는데 자리표시자 검사에 걸려 종결 커밋을 막았다(실주행 20261203 — 깊게 대상 전부).
+#   작성자는 git 의 user.name, 없으면 `미기재`. 날짜는 오늘.
+_fill_doc_tails() {
+  [ -f "$INIT_WRITTEN_FILE" ] || return 0
+  local who today f
+  who=$(git config user.name 2>/dev/null || true)
+  [ -n "$who" ] || who="미기재"
+  who=$(printf '%s' "$who" | sed 's/[|&\\]/\\&/g')
+  today=$(date +%Y-%m-%d)
+  while IFS= read -r f; do
+    [ -n "$f" ] && [ -f "$f" ] || continue
+    case "$f" in *.md) ;; *) continue ;; esac
+    # 작성자와 날짜를 따로 바꾼다 — PRD 는 Phase 4 가 날짜를 먼저 채워 둔다.
+    grep -qE '^\*작성: .*(<작성자>|<YYYY-MM-DD>)' "$f" 2>/dev/null || continue
+    sed -i.bak -e "/^\\*작성: /s|<작성자>|${who}|" -e "/^\\*작성: /s|<YYYY-MM-DD>|${today}|" "$f" && rm -f "${f}.bak"
+  done < "$INIT_WRITTEN_FILE"
+}
+
 phase_10_commit() {
   echo ""
   echo "[Phase 10] commit + .specops/.gitignore"
@@ -352,6 +371,7 @@ phase_10_commit() {
   done
   # 종류를 적는다 — 뒤 단계(foundation 필수 판정)와 다음 `--resume` 이 추정 대신 이 값을 쓴다.
   _record_kind
+  _fill_doc_tails
   # 스택 프로필 — 답변 파일에 적힌 스택을 아직 비어 있는 칸에 적는다(stack.sh · lib.sh 만 올린 호출자에는 없다).
   if declare -F _stack_apply >/dev/null; then _stack_apply; fi
   _claude_index_prune

@@ -42,6 +42,23 @@ out=$(grep -HnE "$_PH" "$@" 2>/dev/null \
            -e 's#<(a|b|i|p|br|hr|div|span|button|input|form|label|select|option|table|thead|tbody|tr|td|th|ul|ol|li|h[1-6]|img|nav|header|footer|main|section|article|textarea|script|style|html|body|head|link|meta|svg|path|canvas|pre|code|em|strong|small|iframe|video|audio)([[:space:]][^<>]*)?/?>##g' \
   | grep -E "$_PH")
 
+# ── DESIGN.md 의 대괄호·밑줄 자리표시자 (20261203) ───────────────────────────
+# DESIGN 템플릿은 꺾쇠가 아니라 `[font]`·`[N]px`·`#______` 로 빈 칸을 적는다 — 위 패턴이 보지 못해
+# 골격 그대로인 DESIGN 이 "검출 0" 으로 종결 커밋을 지났다(실주행: 48줄).
+# 대괄호 전부를 잡지 않는다(`[data-theme]`·링크·체크박스는 본문이다) — **템플릿이 쓰는 낱말만** 본다.
+#   낱말을 템플릿에 더하면 여기에도 더한다(test-init-project T41.c 가 템플릿의 모든 자리표시자 줄이 잡히는지 잠근다).
+_DPH='#_{3,}|\[(Project Name|N|font|monospace|primary|surface|error|border-color|shadow-definition|ms|easing|설명|스타일 우선순위|핵심 효과|원칙 [0-9]+|금지 패턴 [0-9]+|(사용 시|다크 모드|웹폰트|권장 레이아웃|추가 |프레임워크별)[^]]*)\]'
+d_out=""
+for _f in "$@"; do
+  case "${_f##*/}" in DESIGN.md) ;; *) continue ;; esac
+  [ -f "$_f" ] || continue
+  _d=$(grep -HnE -- "$_DPH" "$_f" 2>/dev/null | grep -v '미확정 — 근거 필요' || true)
+  [ -z "$_d" ] || d_out="${d_out:+${d_out}
+}${_d}"
+done
+[ -z "$d_out" ] || out="${out:+${out}
+}${d_out}"
+
 # ── 예시 블록 잔존 검출 (20260806) ───────────────────────────────────────────
 # `<...>` placeholder 는 "안 채운 티" 가 나지만, 템플릿의 **예시 표**(api-spec 의
 # `/v1/users/:id`, data-model 의 users/orders/products)는 **완성된 실값처럼 보여서**

@@ -1718,6 +1718,29 @@ OUT=$(bash "$DETECT" /nonexistent-dir-xyz); RC=$?
 { [ "$RC" -eq 0 ] && [ -z "$OUT" ]; } && ok "T40.f 없는 폴더도 rc0 · 출력 없음" || nope "T40.f" "rc=$RC"
 teardown_fixture
 
+# ── T41 종결을 막던 안내 문장·꼬리 · 종결을 지나던 DESIGN 골격 (실주행 20261203) ─────────────
+SCAN="$PLUGIN/scripts/_internal/scan-enrich-placeholders.sh"
+_t39 'kind=4\ndesign=1\nscreens=home\ndb=y\napi=1\n'
+_hits() { bash "$SCAN" "$@" 2>/dev/null || true; }
+if ! _hits DESIGN.md .specops/memory/api-spec.md .specops/memory/data-model.md | grep -qE 'genre-override|그대로면'; then
+  ok "T41.a 템플릿의 안내 문장(override 표기 · 칸 계약 설명)은 자리표시자로 잡히지 않는다"
+else nope "T41.a" "$(_hits DESIGN.md .specops/memory/api-spec.md .specops/memory/data-model.md | grep -E 'genre-override|그대로면' | cut -c1-120 | tr '\n' '|')"; fi
+if ! grep -rqF '<작성자>' PRD.md DESIGN.md .specops/memory/ && grep -q "^\*작성: test · $(date +%Y-%m-%d) · 생성: /init-project" .specops/memory/architecture.md; then
+  ok "T41.b 문서 꼬리의 작성자(git user.name)·날짜를 bash 가 채운다"
+else nope "T41.b" "$(grep -rh '^\*작성' .specops/memory/architecture.md PRD.md | tr '\n' '|')"; fi
+# 템플릿의 대괄호·밑줄 자리표시자 줄은 전부 잡힌다 — 낱말을 더하고 검사에 안 더하면 여기서 걸린다
+cp "$PLUGIN/templates/DESIGN.md" "$TMPDIR/DESIGN.md"
+_want=$(grep -nE '#_{3,}|\[[^]x ][^]]*\]' "$TMPDIR/DESIGN.md" | grep -vE '\]\(' | cut -d: -f1 | sort -u)
+_got=$(_hits "$TMPDIR/DESIGN.md" | grep -E '#_{3,}|\[' | sed -E 's/^[^:]*:([0-9]+):.*/\1/' | sort -u)
+_miss=$(comm -23 <(printf '%s\n' "$_want") <(printf '%s\n' "$_got") | tr '\n' ' ')
+[ -n "$_want" ] && [ -z "${_miss// /}" ] && ok "T41.c DESIGN 템플릿의 대괄호·밑줄 자리표시자 줄을 전부 잡는다($(printf '%s\n' "$_want" | grep -c .)줄)" \
+  || nope "T41.c" "못 잡은 줄: $_miss"
+printf '# 디자인\n\n| Primary | `#1A2B3C` | 버튼 |\n- 선택자 `[data-theme="dark"]` 와 [링크](https://example.com) · [x] 완료\n- **Base Unit**: `8px`\n' > "$TMPDIR/DESIGN.md"
+[ -z "$(_hits "$TMPDIR/DESIGN.md")" ] && ok "T41.d 채운 DESIGN 의 본문 대괄호(선택자·링크·체크박스)는 잡지 않는다" || nope "T41.d" "$(_hits "$TMPDIR/DESIGN.md" | tr '\n' '|')"
+printf '| Primary | `#______` |\n' > "$TMPDIR/other.md"
+[ -z "$(_hits "$TMPDIR/other.md")" ] && ok "T41.e DESIGN.md 가 아닌 파일에는 이 검사를 대지 않는다" || nope "T41.e" "다른 파일도 잡음"
+teardown_fixture
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

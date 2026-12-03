@@ -234,7 +234,28 @@ for _p in ${_md[@]+"${_md[@]}"}; do
   _un_by="${_un_by}${_c} ${_p}
 "
 done
-_un_sfx=""; [ "$_n_un" -gt 0 ] && _un_sfx=" · 미확정 ${_n_un}건"
+# 사용자가 미룬 결정을 센다 (20261203) — 답변 파일의 `later`·`나중에` 키 + 인터뷰의 "나중에" 답(`.specops/.init-deferred`, 한 줄 한 주제).
+#   실주행: 종결이 "미확정 72건" 만 말해 사용자가 정할 것이 72개처럼 읽혔다 — 실제로 미룬 결정은 6개였고 나머지는 딸린 칸이다.
+#   마커를 결정별로 나누지는 않는다(어느 칸이 어느 결정에 딸렸는지 문서에 적혀 있지 않다). 결정 수를 먼저 말할 뿐이다.
+_df_list=$(
+  {
+    [ -f .specops/.init-answers ] && awk '
+      /^[[:space:]]*#/ || !/=/ { next }
+      { k = $0; sub(/=.*/, "", k); v = $0; sub(/^[^=]*=/, "", v)
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", k); gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+        if (k == "" || seen[k]++) next
+        if (v !~ /^(later|LATER|Later|나중에)$/) next
+        if (k == "auth") k = "인증"; else if (k == "deploy") k = "배포"; else if (k == "api") k = "API 정의 방식"
+        else if (k == "db" || k == "db.engine") k = "데이터 저장소"
+        print k }' .specops/.init-answers 2>/dev/null
+    [ -f .specops/.init-deferred ] && tr -d '\000-\010\013-\037' < .specops/.init-deferred 2>/dev/null \
+      | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | cut -c1-40
+  } | awk 'NF && !s[$0]++' || true
+)
+_n_df=$(printf '%s\n' "$_df_list" | grep -c . || true)
+_un_sfx=""
+[ "${_n_df:-0}" -gt 0 ] && _un_sfx=" · 미룬 결정 ${_n_df}개"
+[ "$_n_un" -gt 0 ] && _un_sfx="${_un_sfx} · 미확정 ${_n_un}건"
 case "$_scan_state" in
   clean) _title="chore(init): /init-project 부트스트랩+enrich (파일 ${n}개${_un_sfx})" ;;
   found)
@@ -314,9 +335,16 @@ _tm=$(_init_timing_summary 2>/dev/null || true)
 [ -n "$_tm" ] && echo "init-finalize: 단계별 소요 — $_tm"
 
 # 미확정 마커를 문서별로 알린다(많은 순 5개) — 사용자가 어디를 더 정해야 하는지 본다.
+#   미룬 결정이 있으면 그것을 먼저 말한다(이름 8개까지) — 사용자가 정할 것은 마커 수가 아니라 결정 수다.
+if [ "${_n_df:-0}" -gt 0 ]; then
+  _dn=$(printf '%s\n' "$_df_list" | head -8 | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')
+  [ "$_n_df" -gt 8 ] && _dn="${_dn} 외 $((_n_df - 8))개"
+  echo "init-finalize: 미룬 결정 ${_n_df}개 — ${_dn} (정하면 딸린 칸을 함께 채웁니다 · /init-project --enrich)"
+fi
 if [ "$_n_un" -gt 0 ]; then
   _ub=$(printf '%s' "$_un_by" | sort -rn | head -5 | awk '{ c = $1; $1 = ""; sub(/^ /, ""); printf "%s%s %s", (NR > 1 ? " · " : ""), $0, c }')
-  echo "init-finalize: 미확정 마커 ${_n_un}건 — ${_ub} (근거가 생기면 채웁니다 · /init-project --enrich)"
+  _uh=""; [ "${_n_df:-0}" -gt 0 ] && _uh="(미룬 결정에 딸린 칸 포함)"
+  echo "init-finalize: 미확정 마커 ${_n_un}건${_uh} — ${_ub} (근거가 생기면 채웁니다 · /init-project --enrich)"
 fi
 
 # 헌법 원칙이 비어 있으면 알린다 — `principles=skip` 은 정당한 답이라 막지 않지만, 빈 헌법이 조용히 굳으면
@@ -354,7 +382,7 @@ if [ -f "$INIT_HOLD_FILE" ]; then
   rm -f "$INIT_HOLD_FILE"
 fi
 # 이번 부트스트랩이 쓴 파일의 기록도 닫는다 — 종결됐으니 다음 실행은 새 부트스트랩이다.
-rm -f "$INIT_WRITTEN_FILE" "$INIT_TIMING_FILE" .specops/.init-answers 2>/dev/null
+rm -f "$INIT_WRITTEN_FILE" "$INIT_TIMING_FILE" .specops/.init-answers .specops/.init-deferred 2>/dev/null
 _rest=$(git diff -z --cached --name-only 2>/dev/null | tr '\0' '\n' || true)
 [ -n "$_rest" ] && echo "init-finalize: init 과 무관한 staged 파일은 커밋하지 않고 그대로 두었습니다: $(_brief "$_rest")"
 # 화면 파일 형식(.md·.html)만 알린다 — 기존 앱의 screens/ 소스(.tsx 등)는 애초에 init 의 대상이 아니다.

@@ -535,6 +535,40 @@ R="$TMP/f31b"; _mkstaged "$R"
 out=$(bash "$FIN" 2>&1); rc=$?
 subj=$(git log -1 --format=%s 2>/dev/null)
 [ "$rc" -eq 0 ] && ! printf '%s%s' "$subj" "$out" | grep -q '미확정' && ok "F31b 미확정 0건 → 제목·출력에 언급 없음" || nope "F31b" "subj=[$subj]"
+# F31c — 사용자가 미룬 결정을 먼저 말한다 (20261203)
+#   실주행: 종결이 "미확정 72건" 만 말해 사용자가 정할 것이 72개처럼 읽혔다. 실제로 사용자가 미룬 결정은 6개였고
+#   나머지는 그 결정에 딸린 칸이었다. 답변 파일의 `later` 키와 인터뷰의 "나중에" 답(`.specops/.init-deferred`)을 센다.
+R="$TMP/f31c"; _mkstaged "$R"
+printf '# 백엔드\n- 런타임: <미확정 — 근거 필요>\n- 로깅: <미확정 — 근거 필요> · 모니터링: <미확정 — 근거 필요>\n' > .specops/memory/backend-architecture.md
+printf '# 요구\n- 기간: <미확정 — 근거 필요>\n' > .specops/memory/requirements.md; git add -A
+printf '# 답변\nname=demo\nauth=later\n deploy = 나중에 \napi=LATER\nbackend.framework=Spring Boot\nfrontend.web.state=later\nauth=later\n' > .specops/.init-answers
+printf '취소 수수료 규칙\n\n인증\n' > .specops/.init-deferred
+out=$(bash "$FIN" 2>&1); rc=$?
+subj=$(git log -1 --format=%s 2>/dev/null)
+if [ "$rc" -eq 0 ] && printf '%s' "$subj" | grep -q '(.*미룬 결정 5개 · 미확정 4건)' \
+   && printf '%s' "$out" | grep -q '미룬 결정 5개 — 인증 · 배포 · API 정의 방식 · frontend.web.state · 취소 수수료 규칙 ' \
+   && printf '%s' "$out" | grep -q '미확정 마커 4건(미룬 결정에 딸린 칸 포함) — .*backend-architecture.md 3' \
+   && [ ! -e .specops/.init-answers ] && [ ! -e .specops/.init-deferred ]; then
+  ok "F31c later 키 4 + 인터뷰 나중에 1(중복 '인증' 제외) → 제목·출력이 미룬 결정 5개를 먼저 말함 · 기록 회수"
+else
+  nope "F31c" "rc=$rc subj=[$subj] out=$(printf '%s' "$out" | grep -E '미룬|미확정' | cut -c1-300)"
+fi
+# F31d — 미룬 결정이 없으면 종전 문구 그대로(값이 적힌 답변 파일은 세지 않는다)
+R="$TMP/f31d"; _mkstaged "$R"
+printf '# 요구\n- 기간: <미확정 — 근거 필요>\n' > .specops/memory/requirements.md; git add -A
+printf 'auth=세션\ndeploy=\n# api=later\n' > .specops/.init-answers
+out=$(bash "$FIN" 2>&1); rc=$?
+subj=$(git log -1 --format=%s 2>/dev/null)
+[ "$rc" -eq 0 ] && ! printf '%s%s' "$subj" "$out" | grep -q '미룬 결정' && printf '%s' "$out" | grep -q '미확정 마커 1건 — ' \
+  && ok "F31d later 없음(값 있음·빈 값·주석) → 미룬 결정 언급 없음 · 종전 문구" || nope "F31d" "subj=[$subj] out=$(printf '%s' "$out" | grep -E '미룬|미확정')"
+# F31e — 미룬 결정이 많으면 8개까지만 이름을 적고 나머지는 수로 말한다 · 마커 0건이어도 알린다
+R="$TMP/f31e"; _mkstaged "$R"
+for _i in 1 2 3 4 5 6 7 8 9 10; do printf '주제%s\n' "$_i"; done > .specops/.init-deferred
+out=$(bash "$FIN" 2>&1); rc=$?
+subj=$(git log -1 --format=%s 2>/dev/null)
+[ "$rc" -eq 0 ] && printf '%s' "$subj" | grep -q '미룬 결정 10개)' && printf '%s' "$out" | grep -q '미룬 결정 10개 — 주제1 · .*주제8 외 2개 ' \
+  && ! printf '%s' "$out" | grep -q '미확정 마커' \
+  && ok "F31e 미룬 결정 10개 → 이름 8개 + 외 2개 · 마커 0건이어도 고지" || nope "F31e" "subj=[$subj] out=$(printf '%s' "$out" | grep -E '미룬|미확정' | cut -c1-300)"
 
 # ── F32 — 헌법 원칙이 비어 있으면 종결이 알린다 (20261113) ──
 #   `principles=skip` 은 정당한 답이라 막지 않는다. 그런데 종전엔 승인 요약의 산문 한 줄에만 기대, 빈 헌법이 조용히

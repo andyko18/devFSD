@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.0] — 2026-12-03
+
 ### Changed
 
 - **`/init-project` 종결이 사용자가 미룬 결정을 마커 수보다 먼저 말한다**. 종전에는 "미확정 72건" 만 나와 정할 것이 72개처럼 읽혔다 — 실제로 미룬 결정은 6개였고 나머지는 그 결정에 딸린 칸이었다(재주행 20261203). 답변 파일의 `later`·`나중에` 키와 인터뷰에서 "나중에" 로 답한 주제(`.specops/.init-deferred`, 한 줄 한 주제)를 세어, 커밋 제목에 `· 미룬 결정 D개` 를 붙이고 출력이 결정 이름(8개까지)을 먼저 적는다. 미룬 결정이 없으면 제목·출력은 종전과 같다. 마커를 결정별로 나눠 세지는 않는다. 승인 게이트 요약도 같은 순서로 말한다.
@@ -4542,7 +4544,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.19.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.0...HEAD
+[5.20.0]: https://github.com/andyko18/devFSD/compare/v5.19.1...v5.20.0
 [5.19.1]: https://github.com/andyko18/devFSD/compare/v5.19.0...v5.19.1
 [5.19.0]: https://github.com/andyko18/devFSD/compare/v5.18.1...v5.19.0
 [5.18.1]: https://github.com/andyko18/devFSD/compare/v5.18.0...v5.18.1

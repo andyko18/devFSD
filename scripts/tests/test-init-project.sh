@@ -1741,6 +1741,19 @@ printf '| Primary | `#______` |\n' > "$TMPDIR/other.md"
 [ -z "$(_hits "$TMPDIR/other.md")" ] && ok "T41.e DESIGN.md 가 아닌 파일에는 이 검사를 대지 않는다" || nope "T41.e" "다른 파일도 잡음"
 teardown_fixture
 
+# ── T42 결정 원장의 예시 행 (실주행 20261203 — 꺾쇠가 없어 미채움 스캔에 잡히지 않았다) ─────────────
+FINALIZE="$PLUGIN/scripts/_internal/init-finalize.sh"
+_t39 'kind=3\ndb=n\n'
+OUT=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FINALIZE" 2>&1); RC=$?
+{ [ "$RC" -eq 0 ] && printf '%s' "$OUT" | grep -q '결정 원장.*예시 행이 남아'; } \
+  && ok "T42.a 종결이 결정 원장에 남은 예시 행을 알린다(막지 않는다)" || nope "T42.a" "rc=$RC $(printf '%s' "$OUT" | tail -3 | tr '\n' '|')"
+teardown_fixture
+_t39 'kind=3\ndb=n\n'
+grep -vE '^\| *D-[0-9]+ *\| *\(예시\)' .specops/memory/decisions.md > d.tmp && mv d.tmp .specops/memory/decisions.md
+OUT=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FINALIZE" 2>&1); RC=$?
+{ [ "$RC" -eq 0 ] && ! printf '%s' "$OUT" | grep -q '예시 행'; } && ok "T42.b 예시 행을 지웠으면 알리지 않는다" || nope "T42.b" "rc=$RC"
+teardown_fixture
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

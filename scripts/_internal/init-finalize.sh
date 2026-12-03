@@ -294,6 +294,13 @@ echo "init-finalize: 커밋 완료 ${sha} (${n}파일)"
 # 내린 설계 완료 표지를 알린다 — 조용히 내리면 사용자는 /start-all 이 왜 다시 설계하는지 모른다.
 [ -n "$_demoted" ] && echo "init-finalize: 설계 완료 표지를 내렸습니다(${_rv_state}) — ${_demoted}. 이 화면·인터페이스는 /start-all Phase 2.5 가 다시 설계·리뷰합니다."
 
+# 결정 원장에 템플릿의 예시 행이 남았으면 알린다 — 꺾쇠가 없어 미채움 스캔에 잡히지 않고, 예시 주제(`UI 유무`)가
+#   실제 결정처럼 읽힌다(실주행 20261203). 막지 않는다.
+_dl=".specops/memory/decisions.md"
+if printf '%s\n' "${cpaths[@]}" | grep -qxF -- "$_dl" && grep -qE '^\| *D-[0-9]+ *\| *\(예시\)' "$_dl" 2>/dev/null; then
+  echo "init-finalize: 결정 원장(${_dl})에 예시 행이 남아 있습니다 — 실제 결정을 적었으면 예시 행을 지우세요."
+fi
+
 # FR 이 마일스톤 시드 3행 그대로면 알린다 — 시드는 실제 문구라 미채움 스캔에 잡히지 않고, 그대로 두면 batch 에
 #   마일스톤 3개가 FR 3개로 들어간다(M1 분해 누락). 막지 않는다: 마일스톤이 곧 FR 인 작은 프로젝트가 있다.
 _rq=".specops/memory/requirements.md"

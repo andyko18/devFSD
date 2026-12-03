@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.1] — 2026-12-03
+
 ### Fixed
 
 - **`/init-project` 전 조합 실행(4,312조합)과 실주행 6건(20261203 · v5.20.0)에서 나온 결함 7건**. ① 종결 출력의 미룬 결정 이름이 한글 중간에서 잘려 깨졌다 — 40자 자르기가 로캘 C 에서 바이트 단위였다(v5.20.0 에서 들어온 결함). 글자 단위로 자르고 잘린 곳에 `…` 를 붙인다. ② `db.engine=later` 로 엔진만 미루면 "빠짐: db" 로 멈췄다(616조합) — DB 는 쓰고 엔진만 미정으로 읽는다(`db=n` 을 함께 적으면 그 답을 따른다). ③ 플랫폼이 둘 이상인 프론트에서 `--resume` 재실행이 `frontend-architecture.md` 에 "플랫폼별 구성 (웹 외)" 절을 또 붙였다(24조합). ④ 화면 없는 종류(CLI·백엔드·기타)의 `README.md` 가 없는 `DESIGN.md` 를 링크했다. ⑤ FR 을 분해한 뒤에도 "아래 FR-1~3 은 … 세부 FR 로 분해하세요" 안내문이 남았다(6건 중 5건) — FR 이 4행 이상이면 종결이 그 문장만 지운다. ⑥ DB 를 쓰지 않는 프로젝트의 `test-strategy.md` 에 마이그레이션 테스트 절이 남았다. ⑦ 명령 문서: 이미 있는 산출물의 `conflict` 는 사용자에게 묻고 적는다 · 답변 파일 쓰기와 부트스트랩 실행을 한 호출에 묶지 않는다 · 답변 파일은 종결 스크립트가 지운다(지울지 묻지 않는다).
@@ -4548,7 +4550,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.1...HEAD
+[5.20.1]: https://github.com/andyko18/devFSD/compare/v5.20.0...v5.20.1
 [5.20.0]: https://github.com/andyko18/devFSD/compare/v5.19.1...v5.20.0
 [5.19.1]: https://github.com/andyko18/devFSD/compare/v5.19.0...v5.19.1
 [5.19.0]: https://github.com/andyko18/devFSD/compare/v5.18.1...v5.19.0

@@ -47,7 +47,9 @@ _stack_db() {
   case "$e" in 없음|none|None|NONE|no|No|NO) printf 'n'; return 0 ;; esac
   [ -z "$e" ] || { printf 'y'; return 0; }
   d=$(_ans_get db 2>/dev/null) || d=""
-  case "$d" in y|Y) printf 'y' ;; n|N) printf 'n' ;; esac
+  case "$d" in y|Y) printf 'y'; return 0 ;; n|N) printf 'n'; return 0 ;; esac
+  # 엔진만 미뤘다(`db.engine=later`) — DB 는 쓰되 엔진이 미정이다. 종전엔 빈 값으로 읽혀 "빠짐: db" 로 멈췄다(전 조합 616건).
+  case "$(_ans_get db.engine 2>/dev/null || true)" in later|LATER|Later|나중에) printf 'y' ;; esac
 }
 
 # 플랫폼 목록에 그 이름이 있는가 (콤마·공백 구분)
@@ -284,6 +286,8 @@ _stack_front_doc() {
   local f=".specops/memory/frontend-architecture.md" secs front
   [ -f "$f" ] && _init_written "$f" || return 0
   grep -q '^- \*\*빌드\*\*: <Vite / Webpack / Turbopack>' "$f" 2>/dev/null || return 0     # 손댄 문서는 건드리지 않는다
+  # 이미 붙인 절은 또 붙이지 않는다 — 웹과 함께 고르면 웹 골격(위 빌드 줄)이 남아 --resume 재실행이 절을 하나 더 붙였다(전 조합 24건)
+  ! grep -q '^## 플랫폼별 구성 (웹 외)' "$f" 2>/dev/null || return 0
   _stack_has_platform mobile || _stack_has_platform desktop || return 0
   secs=$(_stack_platform_sections); front=$(_stack_front_line)
   if _stack_has_platform web; then

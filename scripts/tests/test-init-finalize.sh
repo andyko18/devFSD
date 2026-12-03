@@ -569,6 +569,36 @@ subj=$(git log -1 --format=%s 2>/dev/null)
 [ "$rc" -eq 0 ] && printf '%s' "$subj" | grep -q '미룬 결정 10개)' && printf '%s' "$out" | grep -q '미룬 결정 10개 — 주제1 · .*주제8 외 2개 ' \
   && ! printf '%s' "$out" | grep -q '미확정 마커' \
   && ok "F31e 미룬 결정 10개 → 이름 8개 + 외 2개 · 마커 0건이어도 고지" || nope "F31e" "subj=[$subj] out=$(printf '%s' "$out" | grep -E '미룬|미확정' | cut -c1-300)"
+# F31f — 긴 한글 이름은 글자 단위로 자른다 (실주행 20261203: 40자 자르기가 바이트 단위라 `길�` 로 깨졌다)
+R="$TMP/f31f"; _mkstaged "$R"
+printf '지출 입력 항목에서 메모를 꼭 받을지와 그 길이를 얼마로 둘지 그리고 줄바꿈을 받을지\n짧은 주제\n' > .specops/.init-deferred
+out=$(LC_ALL=C bash "$FIN" 2>&1); rc=$?
+_line=$(printf '%s\n' "$out" | grep '미룬 결정 2개 — ')
+if [ "$rc" -eq 0 ] && [ -n "$_line" ] && printf '%s' "$_line" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 \
+   && printf '%s' "$_line" | grep -qF '지출 입력 항목에서 메모를 꼭 받을지와 그 길이를 얼마로 둘지 그리고 줄… · 짧은 주제 '; then
+  ok "F31f 40자 넘는 한글 이름 → 글자 단위로 자르고 … 표시 · 출력이 온전한 UTF-8 (LC_ALL=C 에서도)"
+else
+  nope "F31f" "rc=$rc line=[$(printf '%s' "$_line" | cut -c1-200)]"
+fi
+# F31g — FR 을 분해했으면 시드 안내문("세부 FR 로 분해하세요")을 지운다 (실주행 5/6건에서 분해 뒤에도 남았다)
+R="$TMP/f31g"; _mkstaged "$R"
+_seedmsg='각 FR 은 고유 ID + 마일스톤 매핑 + 우선순위. > 아래 FR-1~3 은 PRD 마일스톤 시드 — 세부 FR 로 분해하세요.'
+{ printf '# 요구\n\n%s\n\n<!-- seed-fr: FR-1,FR-2,FR-3 -->\n| ID | 설명 | 마일스톤 | 우선순위 |\n|---|---|---|---|\n' "$_seedmsg"
+  for _i in 1 2 3 4 5; do printf '| FR-%s | 기능 %s | M1 | must |\n' "$_i" "$_i"; done; } > .specops/memory/requirements.md
+git add -A
+out=$(bash "$FIN" 2>&1); rc=$?
+_a=$(git show HEAD:.specops/memory/requirements.md 2>/dev/null)
+{ [ "$rc" -eq 0 ] && ! printf '%s' "$_a" | grep -q '분해하세요' && printf '%s' "$_a" | grep -qxF '각 FR 은 고유 ID + 마일스톤 매핑 + 우선순위.' \
+  && printf '%s' "$_a" | grep -q '^<!-- seed-fr: FR-1,FR-2,FR-3 -->' && [ -z "$(git status --porcelain)" ]; } \
+  && ok "F31g FR 5행(분해됨) → 시드 안내문만 지움 · seed-fr 줄 보존 · 같은 커밋 · clean" || nope "F31g" "rc=$rc $(printf '%s' "$_a" | sed -n 3p | cut -c1-120) st=$(git status --porcelain | tr '\n' ' ')"
+# F31h — FR 이 시드 3행 그대로면 안내문을 둔다(아직 분해하지 않았다)
+R="$TMP/f31h"; _mkstaged "$R"
+{ printf '# 요구\n\n%s\n\n<!-- seed-fr: FR-1,FR-2,FR-3 -->\n| ID | 설명 | 마일스톤 | 우선순위 |\n|---|---|---|---|\n' "$_seedmsg"
+  for _i in 1 2 3; do printf '| FR-%s | 기능 %s | M%s | must |\n' "$_i" "$_i" "$_i"; done; } > .specops/memory/requirements.md
+git add -A
+out=$(bash "$FIN" 2>&1); rc=$?
+{ [ "$rc" -eq 0 ] && git show HEAD:.specops/memory/requirements.md | grep -q '세부 FR 로 분해하세요'; } \
+  && ok "F31h FR 3행(시드 그대로) → 안내문 유지" || nope "F31h" "rc=$rc"
 
 # ── F32 — 헌법 원칙이 비어 있으면 종결이 알린다 (20261113) ──
 #   `principles=skip` 은 정당한 답이라 막지 않는다. 그런데 종전엔 승인 요약의 산문 한 줄에만 기대, 빈 헌법이 조용히

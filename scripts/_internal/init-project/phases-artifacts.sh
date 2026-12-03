@@ -167,6 +167,10 @@ _phase_8h_test_strategy() {
   _should_skip "$target" && return
   cp "$PLUGIN/templates/test-strategy.md" "$target"
   _replace_token "$target" "<PROJECT_NAME>" "$PROJECT_NAME"
+  # DB 를 쓰지 않으면(테이블 설계서 없음) 마이그레이션 테스트 절을 뺀다 — CLI 문서에 스키마 변경 테스트 정책이 통째로 남았다(실주행 20261203)
+  if [ ! -f .specops/memory/data-model.md ]; then
+    awk '/^## 4\.5\. 마이그레이션 테스트 정책/ { skip = 1; next } skip && /^## / { skip = 0 } !skip' "$target" > "$target.tmp" && mv "$target.tmp" "$target"
+  fi
   echo "→ ${target} (8h 모든 종류)"
 }
 
@@ -206,6 +210,10 @@ phase_9_readme() {
   _replace_token "$target" "<PROJECT_NAME>" "$PROJECT_NAME"
   _replace_line_prefix "$target" "<PRD §1 한 줄 설명" "${PRD_ONELINE:-<TODO>}"
   _replace_token "$target" "<YYYY-MM-DD>" "$(date +%Y-%m-%d)"
+  # 화면 없는 종류는 DESIGN.md 가 없다 — 없는 파일을 가리키는 링크를 뺀다(CLI·기타 실주행 20261203)
+  if [ ! -f DESIGN.md ]; then
+    grep -vF -- '- [DESIGN.md](./DESIGN.md)' "$target" > "$target.tmp" && mv "$target.tmp" "$target"
+  fi
   echo "→ ${target} 작성 완료"
 }
 _kind_label() {

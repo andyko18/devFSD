@@ -1842,6 +1842,37 @@ _t39 'kind=5\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
   && ok "T43.h 스택 키가 없으면 문서 골격은 종전 그대로" || nope "T43.h" "골격이 바뀜"
 teardown_fixture
 
+# ── T44 — 전 조합 실행(20261203 · 4,312조합)과 실주행 6건에서 나온 결함 ──
+# T44.a — DB 엔진만 미룬다(`db.engine=later`): 쓰기는 하되 엔진이 미정이다. 종전엔 "빠짐: db" 로 멈췄다(616조합)
+_t39 'scope=backend\nbackend.framework=FastAPI\ndb.engine=later\napi=1\n'
+{ [ "$RC" -eq 0 ] && [ -f $M/data-model.md ] && ! grep -qE '(\| *|\*\*: *)(later|나중에) *(\||$)' $M/data-model.md "$CTX"; } \
+  && ok "T44.a db.engine=later → 통과 · 테이블 설계서 생성 · 미정 값이 문서에 적히지 않음" || nope "T44.a" "rc=$RC $(printf '%s' "$OUT" | grep -E '빠짐|어긋남' | cut -c1-160)"
+teardown_fixture
+# T44.b — 엔진은 미뤘지만 `db=n` 을 적었으면 그 답을 따른다
+_t39 'scope=backend\nbackend.framework=FastAPI\ndb.engine=later\ndb=n\napi=1\n'
+{ [ "$RC" -eq 0 ] && [ ! -f $M/data-model.md ]; } && ok "T44.b db.engine=later + db=n → 통과 · 테이블 설계서 없음" || nope "T44.b" "rc=$RC"
+teardown_fixture
+# T44.c — 플랫폼이 둘 이상인 프론트에서 --resume 재실행이 "플랫폼별 구성" 절을 또 붙였다(24조합)
+_t39 'scope=frontend\nfrontend.platform=web,mobile\nfrontend.web.type=spa\nfrontend.web.stack=React\nfrontend.mobile.type=cross\nfrontend.mobile.stack=Flutter\ndesign=1\nscreens=home\ndb=n\napi.consumer=n\n'
+_fa1=$(cat $M/frontend-architecture.md 2>/dev/null)
+bash "$SCRIPT" --answers ans.txt --resume demo >/dev/null 2>&1 </dev/null; _rc2=$?
+{ [ "$RC" -eq 0 ] && [ "$_rc2" -eq 0 ] && [ "$(grep -c '^## 플랫폼별 구성 (웹 외)' $M/frontend-architecture.md)" = "1" ] \
+  && [ "$_fa1" = "$(cat $M/frontend-architecture.md)" ]; } \
+  && ok "T44.c 웹+모바일 --resume 재실행 → 프론트 구조 문서 그대로(절 1개)" || nope "T44.c" "rc=$RC/$_rc2 절=$(grep -c '^## 플랫폼별 구성' $M/frontend-architecture.md)"
+teardown_fixture
+# T44.d — 화면 없는 종류의 README 는 없는 DESIGN.md 를 가리키지 않는다 · DB 를 안 쓰면 마이그레이션 테스트 절이 없다
+_t39 'scope=cli\nbackend.lang=Go\ndb=n\n'
+{ [ "$RC" -eq 0 ] && [ ! -f DESIGN.md ] && ! grep -q 'DESIGN.md' README.md && ! grep -q '마이그레이션 테스트 정책' $M/test-strategy.md \
+  && grep -q '^## 5\. CI 통합' $M/test-strategy.md && grep -q '^## 4\. 회귀 테스트 정책' $M/test-strategy.md; } \
+  && ok "T44.d CLI·DB 없음 → README 에 DESIGN 링크 없음 · test-strategy 에 마이그레이션 절 없음(앞뒤 절 보존)" \
+  || nope "T44.d" "rc=$RC design=$(grep -c 'DESIGN.md' README.md) mig=$(grep -c '마이그레이션 테스트 정책' $M/test-strategy.md)"
+teardown_fixture
+# T44.e — 화면이 있고 DB 를 쓰면 둘 다 그대로다(회귀 방어)
+_t39 'scope=frontend\nfrontend.platform=web\nfrontend.web.type=spa\nfrontend.web.stack=React\ndb.engine=localStorage\ndesign=1\nscreens=home\napi.consumer=n\n'
+{ [ "$RC" -eq 0 ] && grep -q 'DESIGN.md' README.md && grep -q '^## 4\.5\. 마이그레이션 테스트 정책' $M/test-strategy.md; } \
+  && ok "T44.e 화면·DB 있음 → README 의 DESIGN 링크와 마이그레이션 절 유지" || nope "T44.e" "rc=$RC"
+teardown_fixture
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

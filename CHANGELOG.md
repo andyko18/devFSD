@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.3] — 2026-12-04
+
 ### Fixed
 
 - **`/init-project` 흐름 마찰 3건**(실주행 6건 · 20261203). ⑤ 종결이 3번 돌아 `chore(init)` 커밋이 2개가 됐다 — 종결은 승인 뒤 한 번, 커밋 뒤 보완은 `--enrich` 로 넘긴다 ⑥ 첫 질문 묶음에 해당 없는 질문이 실리고 번호 체계가 둘이었으며 화면 이름 제약(영숫자·`-`·`_`)을 미리 알리지 않았다 — 종류에 해당하는 키만 묻고 `scope` 이름 하나로 묻고 제약을 먼저 알린다 ⑦ 기존 저장소의 현행 엔드포인트가 `api-spec.md` 에 없었다 — 코드에서 읽어 `현행 엔드포인트 (코드 기준)` 절로 싣는다(전부 문서 지시).
@@ -4560,7 +4562,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.3...HEAD
+[5.20.3]: https://github.com/andyko18/devFSD/compare/v5.20.2...v5.20.3
 [5.20.2]: https://github.com/andyko18/devFSD/compare/v5.20.1...v5.20.2
 [5.20.1]: https://github.com/andyko18/devFSD/compare/v5.20.0...v5.20.1
 [5.20.0]: https://github.com/andyko18/devFSD/compare/v5.19.1...v5.20.0

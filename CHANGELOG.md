@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.4] — 2026-12-04
+
 ### Changed
 
 - **`/init-project` 화면 전문가와 설계 리뷰를 동시에 띄운다**(실측 20261204). SvelteKit 실주행은 총 31분 35초 중 전문가 대기 약 5분 + 설계 리뷰 약 4분 40초가 직렬이었다 — 주 세션은 전문가를 기다리며 놀았다. 문서를 다 쓰면 리뷰어를 바로 띄우고, 둘의 지적을 한 번에 반영한다. 리뷰어가 반영 전 상태를 봤으므로 전문가 지적 반영으로 M1 화면·인터페이스를 고쳤으면 범위 한정 재리뷰 1회가 따른다(예상 절감 3~4분 · 문서 지시).
@@ -4566,7 +4568,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.4...HEAD
+[5.20.4]: https://github.com/andyko18/devFSD/compare/v5.20.3...v5.20.4
 [5.20.3]: https://github.com/andyko18/devFSD/compare/v5.20.2...v5.20.3
 [5.20.2]: https://github.com/andyko18/devFSD/compare/v5.20.1...v5.20.2
 [5.20.1]: https://github.com/andyko18/devFSD/compare/v5.20.0...v5.20.1

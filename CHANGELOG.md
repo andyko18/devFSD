@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.18.0] — 2026-12-03
+
 ### Added
 
 - **`/init-project` 가 스택을 구조적으로 받는다 (스택 프로필)**. 종전엔 스택을 묻는 곳이 없어 부트스트랩 직후 프론트·백엔드·DB·인증·배포가 전부 미확정이었고(풀스택 산출물의 빈칸 260개), 사전 인터뷰 5문항과 보강 단계의 가정에 맡겨졌다. 이제 입력 확정 한 메시지에서 "무엇을 만드나(프론트엔드만·백엔드만·풀스택·CLI·기타) → 프론트엔드 플랫폼(웹·모바일·데스크톱, 여러 개 가능)과 방식·스택 → 백엔드(언어·프레임워크·빌드) → DB 엔진 → 인증·배포" 를 정한다. 모바일 네이티브는 대상 OS(iOS·Android·둘 다)와 OS 별 스택을 따로 받는다. 답변 파일의 새 키(`scope`·`frontend.*`·`backend.*`·`db.engine`·`db.extra`·`auth`·`deploy`·`test.command`)는 전부 선택이고, 적힌 값만 `project-context.md` §2 · 프론트·백엔드 구조 문서 · `data-model.md` §1 의 빈 칸에 들어간다(정하지 않은 칸은 미확정 그대로 · 보존한 파일의 채워진 칸은 건드리지 않는다). `scope` 를 적으면 `kind` 는 계산되고, `db.engine` 을 적으면 `db` 는 적지 않아도 된다(둘이 어긋나면 쓰기 전에 알린다). 해당 없는 칸(백엔드만·CLI 의 프론트 · 프론트엔드만의 백엔드 · DB 를 쓰지 않을 때의 데이터)은 `없음` 으로 적고, 모바일 하나만 고르면 스택이 정하는 언어·빌드(SwiftUI→Swift · Jetpack Compose→Kotlin · Flutter→Dart)도 적는다. 저장소에 테스트 래퍼(`gradlew`·`mvnw`)나 `package.json` 의 `test` 스크립트가 있으면 테스트 명령도 읽어 `CLAUDE.md` 에 넣는다. 새 스크립트 `scripts/_internal/detect-stack.sh` 가 저장소의 매니페스트(`package.json`·`build.gradle`·`pom.xml`·`pyproject.toml`·`go.mod`·`pubspec.yaml`·`*.xcodeproj`·`Dockerfile`)에서 스택을 읽어 출처와 함께 내고, 명령이 그것을 확인받은 뒤에만 쓴다. 한계: 터미널에서 순서대로 답하는 방식(stdin)에서는 스택을 묻지 않는다 · 데스크톱은 종류 번호가 따로 없어 프론트엔드만이면 Web/UI(1)로 기록된다 · 프론트 구조 문서의 본문은 아직 웹 기준 한 벌이다(플랫폼별 문서 분리는 다음 단계) · 매니페스트에 이름이 적힌 것만 읽는다.
@@ -4514,7 +4516,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.17.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.18.0...HEAD
+[5.18.0]: https://github.com/andyko18/devFSD/compare/v5.17.3...v5.18.0
 [5.17.3]: https://github.com/andyko18/devFSD/compare/v5.17.2...v5.17.3
 [5.17.2]: https://github.com/andyko18/devFSD/compare/v5.17.1...v5.17.2
 [5.17.1]: https://github.com/andyko18/devFSD/compare/v5.17.0...v5.17.1

@@ -599,6 +599,36 @@ git add -A
 out=$(bash "$FIN" 2>&1); rc=$?
 { [ "$rc" -eq 0 ] && git show HEAD:.specops/memory/requirements.md | grep -q '세부 FR 로 분해하세요'; } \
   && ok "F31h FR 3행(시드 그대로) → 안내문 유지" || nope "F31h" "rc=$rc"
+# F31i — 승인 게이트가 쓸 미리보기(--preview): 종결과 같은 수를 내고 아무것도 커밋하지 않는다
+#   실주행 20261203: 게이트 요약은 모델이 직접 세어 종결과 달랐다(미룬 결정 5개 대 4개 · 마커 78건 대 83건).
+R="$TMP/f31i"; _mkstaged "$R"
+printf '# 백엔드\n- 런타임: <미확정 — 근거 필요>\n- 로깅: <미확정 — 근거 필요> · 모니터링: <미확정 — 근거 필요>\n' > .specops/memory/backend-architecture.md
+printf '# CLAUDE\n- 원칙 1: <미확정 — 근거 필요>\n' > CLAUDE.md
+printf '# 헌법\n\n### 원칙 1: <PRINCIPLE_1_NAME>\n\n**규칙**: <한 문장>\n\n**근거**: <1~2 문장>\n' > .specops/memory/constitution.md
+printf 'auth=later\nprinciples=skip\ndeploy=컨테이너\n' > .specops/.init-answers
+printf '취소 수수료 규칙\n' > .specops/.init-deferred
+_h0=$(git rev-parse -q --verify HEAD 2>/dev/null || echo none)
+pv=$(bash "$FIN" --preview 2>&1); prc=$?
+_h1=$(git rev-parse -q --verify HEAD 2>/dev/null || echo none)
+_kept=0; [ -f .specops/.init-answers ] && [ -f .specops/.init-deferred ] && _kept=1
+out=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc=$?
+subj=$(git log -1 --format=%s 2>/dev/null)
+_pd=$(printf '%s\n' "$pv" | grep '미룬 결정 3개 — 인증 · 헌법 원칙 · 취소 수수료 규칙')
+_pu=$(printf '%s\n' "$pv" | grep '미확정 마커 4건')
+if [ "$prc" -eq 0 ] && [ "$_h0" = "$_h1" ] && [ "$_kept" = "1" ] && [ -n "$_pd" ] && [ -n "$_pu" ] \
+   && printf '%s' "$pv" | grep -q '헌법 원칙: 미작성' \
+   && [ "$rc" -eq 0 ] && printf '%s' "$subj" | grep -q '미룬 결정 3개 · 미확정 4건' \
+   && printf '%s' "$out" | grep -qF "$(printf '%s' "$_pd" | sed 's/^init-finalize(미리보기): //')" ; then
+  ok "F31i --preview → 종결과 같은 미룬 결정·마커 수 · 커밋 없음 · 답변 파일 유지 · 헌법 skip 도 미룬 결정으로 셈"
+else
+  nope "F31i" "prc=$prc rc=$rc head=$_h0/$_h1 kept=$_kept subj=[$subj] pv=$(printf '%s' "$pv" | tr '\n' '|' | cut -c1-400)"
+fi
+# F31j — 헌법을 직접 줬는데 규칙·근거 칸이 자리표시자면 미리보기가 건수를 말한다
+R="$TMP/f31j"; _mkstaged "$R"
+printf '# 헌법\n\n### 원칙 1: 입력 파일을 고치지 않는다\n\n**규칙**: <한 문장>\n\n**근거**: <1~2 문장>\n' > .specops/memory/constitution.md
+pv=$(bash "$FIN" --preview 2>&1); prc=$?
+{ [ "$prc" -eq 0 ] && printf '%s' "$pv" | grep -q '헌법 원칙: 규칙·근거 자리표시자 2건' && printf '%s' "$pv" | grep -q '미룬 결정 0개 · 미확정 마커 0건'; } \
+  && ok "F31j 헌법 규칙·근거 자리표시자 → 미리보기가 건수 고지" || nope "F31j" "prc=$prc pv=$(printf '%s' "$pv" | tr '\n' '|' | cut -c1-300)"
 
 # ── F32 — 헌법 원칙이 비어 있으면 종결이 알린다 (20261113) ──
 #   `principles=skip` 은 정당한 답이라 막지 않는다. 그런데 종전엔 승인 요약의 산문 한 줄에만 기대, 빈 헌법이 조용히

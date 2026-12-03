@@ -1872,6 +1872,15 @@ _t39 'scope=frontend\nfrontend.platform=web\nfrontend.web.type=spa\nfrontend.web
 { [ "$RC" -eq 0 ] && grep -q 'DESIGN.md' README.md && grep -q '^## 4\.5\. 마이그레이션 테스트 정책' $M/test-strategy.md; } \
   && ok "T44.e 화면·DB 있음 → README 의 DESIGN 링크와 마이그레이션 절 유지" || nope "T44.e" "rc=$RC"
 teardown_fixture
+# T44.f — 헌법 원칙을 직접 줬으면 규칙 칸은 그 문장, 근거 칸은 미확정 마커다 (실주행: CLI 에서 규칙·근거가 자리표시자 9건으로 남았다)
+setup_fixture
+printf 'scope=cli\nbackend.lang=Go\ndb=n\nprinciple.1=입력 파일을 고치지 않는다\nprinciple.2=메모리에 파일 전체를 올리지 않는다\nprinciple.3=실패하면 종료 코드로 알린다\nprinciple.4=출력 형식은 버전 안에서 바뀌지 않는다\nprinciple.5=외부 네트워크를 쓰지 않는다\nprd.oneline=가\nprd.persona=나\nprd.values=가, 나, 다\nprd.m1=1\nprd.m2=2\nprd.m3=3\n' > ans.txt
+OUT=$(bash "$SCRIPT" --answers ans.txt demo 2>&1 </dev/null); RC=$?
+{ [ "$RC" -eq 0 ] && grep -qxF '**규칙**: 입력 파일을 고치지 않는다' $M/constitution.md && grep -qxF '**규칙**: 외부 네트워크를 쓰지 않는다' $M/constitution.md \
+  && [ "$(grep -c '^\*\*근거\*\*: <미확정 — 근거 필요>$' $M/constitution.md)" = "5" ] && ! grep -qE '^\*\*(규칙|근거)\*\*: <(한 문장|1~2 문장|왜 )' $M/constitution.md; } \
+  && ok "T44.f 헌법 원칙 직접 입력 → 규칙 칸=사용자 문장 · 근거 칸=미확정 마커 5개 · 자리표시자 0" \
+  || nope "T44.f" "rc=$RC $(grep -E '^\*\*(규칙|근거)' $M/constitution.md | head -3 | tr '\n' '|')"
+teardown_fixture
 
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.2] — 2026-12-03
+
 ### Fixed
 
 - **`/init-project` 승인 게이트가 보여 주는 내용의 정확성 4건**(실주행 6건 · 20261203). ① 게이트의 미룬 결정 수가 종결과 달랐다(5개 대 4개) ② 게이트의 미확정 마커 수가 종결과 달랐다(78건 대 83건) — 게이트 요약을 모델이 직접 세었기 때문이다. `init-finalize.sh --preview` 를 더했다: 종결과 같은 셈법으로 두 줄을 내고 커밋하지 않는다. 게이트는 그 출력을 그대로 옮긴다. 헌법 원칙을 미룬 것(`principles=skip`)도 미룬 결정으로 센다. ③ 헌법 원칙을 직접 줬는데 규칙·근거 칸이 자리표시자로 남거나 확인 없이 지어 쓴 문장이 들어갔다 — bash 가 규칙 칸에 사용자의 문장을 그대로, 근거 칸에 미확정 마커를 적는다. 다듬은 문장은 `가정:` 으로 게이트에 싣는다. ④ 사용자가 미룬 주제에 `가정:`·임시값이 들어가 결정 원장에 올랐다 — 미룬 주제는 미확정 마커로 두고, 미룬 결정에 기대는 가정은 게이트에서 따로 묶으며 확정값으로 옮기지 않는다(문서 지시).
@@ -4554,7 +4556,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.2...HEAD
+[5.20.2]: https://github.com/andyko18/devFSD/compare/v5.20.1...v5.20.2
 [5.20.1]: https://github.com/andyko18/devFSD/compare/v5.20.0...v5.20.1
 [5.20.0]: https://github.com/andyko18/devFSD/compare/v5.19.1...v5.20.0
 [5.19.1]: https://github.com/andyko18/devFSD/compare/v5.19.0...v5.19.1

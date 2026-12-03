@@ -80,8 +80,12 @@ _phase_8e_data_model() {
   _should_skip "$target" && { echo "→ data-model.md 보존 (skip 정책)"; return; }
   printf "[Phase 8e] DB 사용? — 서버 DB(Postgres/MySQL/MongoDB) 또는 클라이언트 영속(localStorage/IndexedDB)도 y [y/N/skip]: "
   local ans=""
-  _ask_choice db "DB 사용" "n" 'y|Y|n|N|skip' "y · n"
-  ans="$REPLY"
+  if [ -n "$ANSWERS_FILE" ] && [ -z "$(_ans_get db 2>/dev/null)" ] && [ -n "$(_stack_db)" ]; then
+    ans="$(_stack_db)"      # db.engine 을 적었다 — `db` 를 따로 적지 않아도 된다
+  else
+    _ask_choice db "DB 사용" "n" 'y|Y|n|N|skip' "y · n"
+    ans="$REPLY"
+  fi
   case "$ans" in y|Y) ;; *) echo "→ data-model.md skip (8e ${ans:-N})"; return ;; esac
   cp "$PLUGIN/templates/data-model.md" "$target"
   _replace_token "$target" "<PROJECT_NAME>" "$PROJECT_NAME"

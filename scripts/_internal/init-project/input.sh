@@ -293,8 +293,11 @@ EOF
       ;;
   esac
   if [ -n "$kind" ]; then
-    _pf_writes .specops/memory/data-model.md "$policy" \
-      && _pf_need db "DB 사용 여부 (서버 DB·클라이언트 영속 포함)" 'y|Y|n|N|skip' "y · n"
+    # `db.engine` 을 적었으면 `db` 는 적지 않아도 된다(같은 것을 두 번 묻지 않는다 — stack.sh `_stack_db`).
+    if _pf_writes .specops/memory/data-model.md "$policy"; then
+      if [ -n "$(_stack_get db.engine)" ] && [ -z "$(_ans_get db 2>/dev/null)" ]; then :
+      else _pf_need db "DB 사용 여부 (서버 DB·클라이언트 영속 포함 · db.engine 을 적으면 생략)" 'y|Y|n|N|skip' "y · n"; fi
+    fi
     case "$kind" in 2|4|6)   # 기타(6)도 API 를 가질 수 있다 — 8f 와 같은 조건이어야 한다(T33.a 가 잠근다)
       _pf_writes .specops/memory/api-spec.md "$policy" \
         && _pf_need api "API 정의 방식 (1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음)" '[1-5]' "1~5" ;;
@@ -362,9 +365,12 @@ backend.build=
 # DB 엔진 (PostgreSQL · MySQL · Oracle · SQL Server · MongoDB · SQLite · localStorage …) / 보조 저장소 (Redis …)
 db.engine=
 db.extra=
+#   DB 를 쓰지 않으면 db.engine=없음 (또는 아래 db=n)
 # 인증 (없음 · 세션 · JWT · OAuth/SSO …) · 배포 (컨테이너 · 서버리스 · VM · 사내 서버 …)
 auth=
 deploy=
+# 테스트 명령 한 줄 — 저장소에서 읽힌 것만(detect-stack.sh). CLAUDE.md 의 테스트 명령 칸에 들어간다
+test.command=
 
 # 값이 비어 있는 키는 "빠짐"으로 본다 — 사용자가 정한 값만 적는다(기본값을 지어 넣지 않는다).
 
@@ -390,7 +396,7 @@ design=
 # 초기 화면 이름, 콤마 구분(영숫자/-/_). 없으면 빈 값 그대로 — 종류 1·4·5
 screens=
 
-# DB 사용 여부 y/n (서버 DB·localStorage/IndexedDB 포함)
+# DB 사용 여부 y/n (서버 DB·localStorage/IndexedDB 포함) — 위 db.engine 을 적었으면 비워 둔다
 db=
 # API 정의 방식 — 1 Markdown · 2 OpenAPI · 3 GraphQL · 4 RPC · 5 만들지 않음 — 종류 2·4·6
 #   (종류 1·5 는 프론트만이다 — 백엔드를 함께 만들면 종류 4 로 고른다. 기타(6)는 API 가 없으면 5)

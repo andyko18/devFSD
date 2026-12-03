@@ -58,8 +58,10 @@ reference_upstream: specops-ko 독자 추가
      - 모바일: 방식(`frontend.mobile.type`) 크로스플랫폼 `cross` · 네이티브 `native` · 웹뷰 `webview`. 크로스플랫폼·웹뷰는 스택(`frontend.mobile.stack`) React Native(Expo) · Flutter. **네이티브는 대상 OS**(`frontend.mobile.os`) `ios` · `android` · `both` 를 묻고 OS 별 스택(`frontend.mobile.ios` SwiftUI · UIKit / `frontend.mobile.android` Jetpack Compose · XML 뷰)
      - 데스크톱: 방식(`frontend.desktop.type`) 웹 기술 기반 `web` · 네이티브 `native` → 스택(`frontend.desktop.stack`) Electron · Tauri · SwiftUI · WinUI · Qt
   3. **백엔드** (`backend`·`fullstack` 일 때): 언어(`backend.lang`) → 프레임워크(`backend.framework`) → 빌드(`backend.build` — Java·Kotlin 이면 Gradle · Maven). 웹 스택이 Next.js·Nuxt 면 첫 선택지는 "같은 프레임워크로 처리" 다(`backend.framework` 에 그 이름).
-  4. **DB** (`db.engine`): 없음 · PostgreSQL · MySQL · Oracle · SQL Server · MongoDB · 클라이언트 저장소 — 보조 저장소(`db.extra` · Redis 등). 엔진을 정했으면 `db=y` 다.
+  4. **DB** (`db.engine`): 없음 · PostgreSQL · MySQL · Oracle · SQL Server · MongoDB · 클라이언트 저장소 — 보조 저장소(`db.extra` · Redis 등). 엔진을 적으면 `db` 는 적지 않는다(쓰지 않으면 `db.engine=없음`). 둘을 어긋나게 적으면 bash 가 멈춘다.
   5. **인증**(`auth`) · **배포**(`deploy`) — 기본 답은 "나중에" 다(초기에 정하지 않은 값을 굳히지 않는다).
+- **테스트 명령**(`test.command`): `detect-stack.sh` 가 래퍼(`gradlew`·`mvnw`)나 `package.json` 의 `test` 스크립트를 실제로 찾았을 때만 낸다 — 확인받아 적으면 `CLAUDE.md` 의 테스트 명령 칸에 들어간다. 읽히지 않았으면 비워 두고 보강 단계가 스택에 맞춰 채운다(지어 넣지 않는다).
+- **해당 없는 칸은 bash 가 `없음` 으로 적는다** — 백엔드만·CLI 의 프론트, 프론트엔드만의 백엔드, DB 를 쓰지 않는 프로젝트의 데이터. 모바일 하나만 고른 프로젝트는 스택이 정하는 언어·빌드(SwiftUI→Swift · Jetpack Compose→Kotlin · Flutter→Dart)도 프론트 구조 문서에 적는다.
 - **`kind` 는 `scope` 에서 계산된다** — `scope` 를 적으면 `kind` 를 비워 둔다(프론트엔드만: 모바일만 고르면 5 · 그 밖은 1 / 백엔드 2 / CLI 3 / 풀스택 4 / 기타 6). 풀스택은 플랫폼이 모바일·데스크톱이어도 4 다.
 - **정하지 않은 칸은 비우거나 `later`** — 값을 지어 넣지 않는다. bash 가 적힌 값만 `project-context.md` §2 · 구조 문서 · `data-model.md` §1 의 빈 칸에 적는다(출처 `init 입력`).
 - 스택 프로필로 정해진 주제(프론트·백엔드·DB·인증·배포·UI 유무)는 **Phase 11.5 인터뷰에서 다시 묻지 않고**, 보강 때 `decisions.md` 결정 표에 행으로 옮긴다(출처 `init Phase0`).

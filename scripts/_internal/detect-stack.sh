@@ -153,6 +153,31 @@ fi
 D=$(_find Dockerfile | head -1)
 [ -z "$D" ] || _emit deploy "컨테이너" "$D"
 
+# ── 테스트 명령 — 래퍼·스크립트가 **실제로 있을 때만**(검증 러너가 받는 꼴: run-verification.sh 의 허용 목록) ──
+_in() { case "$1" in */*) printf 'cd %s && ' "${1%/*}" ;; esac; }   # 하위 폴더면 `cd <폴더> && ` 접두
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  _emit test.command "$(_in "$f")./gradlew test" "$f"
+done <<EOF
+$(_find gradlew)
+EOF
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  _emit test.command "$(_in "$f")./mvnw test" "$f"
+done <<EOF
+$(_find mvnw)
+EOF
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  grep -qE '"test"[[:space:]]*:' "$f" 2>/dev/null || continue
+  d="${f%package.json}"; pm=npm
+  [ -f "${d}pnpm-lock.yaml" ] && pm=pnpm
+  [ -f "${d}yarn.lock" ] && pm=yarn
+  _emit test.command "$(_in "$f")${pm} test" "$f"
+done <<EOF
+$(_find package.json)
+EOF
+
 # ── 무엇을 만드나 ──
 if [ "$HAS_FRONT" = 1 ] && [ "$HAS_BACK" = 1 ]; then _emit scope fullstack "(프론트·백엔드 둘 다 읽힘)"
 elif [ "$HAS_FRONT" = 1 ]; then _emit scope frontend "(프론트만 읽힘)"

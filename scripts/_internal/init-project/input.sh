@@ -195,7 +195,7 @@ _answers_preflight() {
     k=${k#"${k%%[![:space:]]*}"}; k=${k%"${k##*[![:space:]]}"}   # 키 앞뒤 공백은 키의 일부가 아니다(_ans_get 과 같은 규칙)
     case " $(_answer_keys) " in
       *" $k "*) ;;
-      *) PF_ERRS="${PF_ERRS}  - 모르는 키: '${k}'
+      *) _stack_is_detail "$k" || PF_ERRS="${PF_ERRS}  - 모르는 키: '${k}'
 " ;;
     esac
     # 같은 키가 두 번이면 첫 줄만 쓰이고 뒤 줄은 조용히 버려진다 — 고친 줄이 무시되는 사고를 막는다.
@@ -371,6 +371,10 @@ auth=
 deploy=
 # 테스트 명령 한 줄 — 저장소에서 읽힌 것만(detect-stack.sh). CLAUDE.md 의 테스트 명령 칸에 들어간다
 test.command=
+# 스택 세부(선택) — 영역.칸=값 꼴. 영역: backend · web · ios · android · mobile · desktop
+#   칸: lang · build · pkg · routing · nav · state · form · style · data · migration · test · e2e · dir
+#   표준 구성: bash scripts/_internal/stack-preset.sh <영역> "<스택 이름>"  (사용자가 "그대로" 라고 한 묶음만 옮겨 적는다)
+#   예) backend.data=Spring Data JPA · backend.migration=Flyway · web.e2e=Playwright · ios.e2e=Maestro · backend.dir=backend/
 
 # 값이 비어 있는 키는 "빠짐"으로 본다 — 사용자가 정한 값만 적는다(기본값을 지어 넣지 않는다).
 

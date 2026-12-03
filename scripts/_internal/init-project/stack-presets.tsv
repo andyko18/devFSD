@@ -1,0 +1,137 @@
+# 스택 표준 구성 (20261203) — 프레임워크를 고르면 /init-project 가 이 묶음을 보여 주고 한 번에 확인받는다.
+# 형식: <영역><TAB><스택 이름><TAB><답변 파일 키><TAB><값>      ('#' 줄과 빈 줄은 무시)
+#   영역 = backend · web · ios · android · mobile(크로스플랫폼·웹뷰) · desktop
+#   읽는 곳: scripts/_internal/stack-preset.sh (스택 이름은 대소문자 무관 · 가장 길게 맞는 이름을 쓴다)
+# 이 파일은 "널리 쓰이는 조합"의 초안이다 — 조직의 표준이 있으면 값만 고친다. 버전은 적지 않는다(저장소에서 읽히면 그것을 쓴다).
+# 확인받지 않은 값은 답변 파일에 넣지 않는다 — 사용자가 "그대로" 라고 한 묶음만 넣는다.
+
+backend	Spring Boot	backend.lang	Java
+backend	Spring Boot	backend.build	Gradle
+backend	Spring Boot	backend.data	Spring Data JPA
+backend	Spring Boot	backend.migration	Flyway
+backend	Spring Boot	backend.test	JUnit 5 · Mockito · Testcontainers
+backend	Spring Boot	backend.dir	backend/
+
+backend	NestJS	backend.lang	TypeScript
+backend	NestJS	backend.build	pnpm
+backend	NestJS	backend.data	Prisma
+backend	NestJS	backend.migration	Prisma Migrate
+backend	NestJS	backend.test	Jest · Supertest
+backend	NestJS	backend.dir	backend/
+
+backend	FastAPI	backend.lang	Python
+backend	FastAPI	backend.build	uv
+backend	FastAPI	backend.data	SQLAlchemy
+backend	FastAPI	backend.migration	Alembic
+backend	FastAPI	backend.test	pytest · httpx
+backend	FastAPI	backend.dir	backend/
+
+backend	Express	backend.lang	TypeScript
+backend	Express	backend.build	pnpm
+backend	Express	backend.data	Prisma
+backend	Express	backend.migration	Prisma Migrate
+backend	Express	backend.test	Vitest · Supertest
+backend	Express	backend.dir	backend/
+
+backend	Gin	backend.lang	Go
+backend	Gin	backend.build	go mod
+backend	Gin	backend.data	sqlc
+backend	Gin	backend.migration	golang-migrate
+backend	Gin	backend.test	go test · testify
+backend	Gin	backend.dir	backend/
+
+web	React	web.lang	TypeScript
+web	React	web.build	Vite
+web	React	web.pkg	pnpm
+web	React	web.routing	React Router
+web	React	web.state	TanStack Query
+web	React	web.form	React Hook Form
+web	React	web.style	Tailwind CSS
+web	React	web.test	Vitest · Testing Library
+web	React	web.e2e	Playwright
+web	React	web.dir	frontend/
+
+web	Vue	web.lang	TypeScript
+web	Vue	web.build	Vite
+web	Vue	web.pkg	pnpm
+web	Vue	web.routing	Vue Router
+web	Vue	web.state	Pinia · TanStack Query
+web	Vue	web.style	Tailwind CSS
+web	Vue	web.test	Vitest
+web	Vue	web.e2e	Playwright
+web	Vue	web.dir	frontend/
+
+web	Next.js	web.lang	TypeScript
+web	Next.js	web.pkg	pnpm
+web	Next.js	web.routing	App Router
+web	Next.js	web.state	서버 컴포넌트
+web	Next.js	web.form	React Hook Form
+web	Next.js	web.style	Tailwind CSS
+web	Next.js	web.test	Vitest
+web	Next.js	web.e2e	Playwright
+web	Next.js	web.dir	저장소 루트
+
+web	Nuxt	web.lang	TypeScript
+web	Nuxt	web.pkg	pnpm
+web	Nuxt	web.routing	파일 기반
+web	Nuxt	web.state	Pinia
+web	Nuxt	web.style	Tailwind CSS
+web	Nuxt	web.test	Vitest
+web	Nuxt	web.e2e	Playwright
+web	Nuxt	web.dir	저장소 루트
+
+web	SvelteKit	web.lang	TypeScript
+web	SvelteKit	web.pkg	pnpm
+web	SvelteKit	web.routing	파일 기반
+web	SvelteKit	web.state	내장 load
+web	SvelteKit	web.style	Tailwind CSS
+web	SvelteKit	web.test	Vitest
+web	SvelteKit	web.e2e	Playwright
+web	SvelteKit	web.dir	저장소 루트
+
+ios	SwiftUI	ios.lang	Swift
+ios	SwiftUI	ios.build	Xcode · Swift Package Manager
+ios	SwiftUI	ios.nav	NavigationStack · Observation
+ios	SwiftUI	ios.test	XCTest
+ios	SwiftUI	ios.e2e	Maestro
+ios	SwiftUI	ios.dir	ios/
+
+android	Jetpack Compose	android.lang	Kotlin
+android	Jetpack Compose	android.build	Gradle
+android	Jetpack Compose	android.nav	Navigation Compose · ViewModel
+android	Jetpack Compose	android.test	JUnit · Compose 테스트
+android	Jetpack Compose	android.e2e	Maestro
+android	Jetpack Compose	android.dir	android/
+
+mobile	Flutter	mobile.lang	Dart
+mobile	Flutter	mobile.build	Flutter · pub
+mobile	Flutter	mobile.nav	go_router · Riverpod
+mobile	Flutter	mobile.test	flutter_test
+mobile	Flutter	mobile.e2e	Maestro
+mobile	Flutter	mobile.dir	app/
+
+mobile	React Native	mobile.lang	TypeScript
+mobile	React Native	mobile.build	Expo · pnpm
+mobile	React Native	mobile.nav	Expo Router · TanStack Query
+mobile	React Native	mobile.test	Jest · Testing Library
+mobile	React Native	mobile.e2e	Maestro
+mobile	React Native	mobile.dir	app/
+
+mobile	Capacitor	mobile.lang	TypeScript
+mobile	Capacitor	mobile.build	Vite · pnpm
+mobile	Capacitor	mobile.nav	(웹 스택을 따른다)
+mobile	Capacitor	mobile.test	Vitest · Testing Library
+mobile	Capacitor	mobile.e2e	Playwright(웹 부분) · Maestro(앱 전체)
+mobile	Capacitor	mobile.dir	app/
+
+desktop	Electron	desktop.lang	TypeScript
+desktop	Electron	desktop.build	Vite · pnpm
+desktop	Electron	desktop.test	Vitest
+desktop	Electron	desktop.e2e	Playwright
+desktop	Electron	desktop.dir	desktop/
+
+desktop	Tauri	desktop.lang	TypeScript · Rust
+desktop	Tauri	desktop.build	pnpm · cargo
+desktop	Tauri	desktop.test	Vitest · cargo test
+desktop	Tauri	desktop.e2e	Playwright
+desktop	Tauri	desktop.dir	desktop/

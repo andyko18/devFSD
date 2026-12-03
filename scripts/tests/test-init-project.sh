@@ -1671,7 +1671,7 @@ else nope "T39.n" "rc=$RC $(sed -n '/## 2\./,/## 3\./p' "$CTX" | tr '\n' ' ')"; 
 teardown_fixture
 _t39 'scope=frontend\nfrontend.platform=mobile\nfrontend.mobile.type=native\nfrontend.mobile.os=both\nfrontend.mobile.ios=SwiftUI\nfrontend.mobile.android=Jetpack Compose\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
 FA=.specops/memory/frontend-architecture.md
-if [ "$RC" -eq 0 ] && grep -qxF -- '- **언어**: Swift (iOS) · Kotlin (Android)' "$FA" && grep -qxF -- '- **빌드**: Xcode (iOS) · Gradle (Android)' "$FA" \
+if [ "$RC" -eq 0 ] && grep -qxF -- '- **언어**: Swift' "$FA" && grep -qxF -- '- **언어**: Kotlin' "$FA" && grep -qxF -- '- **빌드·패키지**: Xcode' "$FA" \
    && grep -qF '| 백엔드 | 없음 (프론트엔드만) | init 입력 |' "$CTX" && grep -qF '| 데이터 | 없음 | init 입력 |' "$CTX"; then
   ok "T39.o 모바일 네이티브 → 언어·빌드가 스택에서 정해져 적힌다 · 프론트엔드만의 백엔드는 없음"
 else nope "T39.o" "rc=$RC $(grep -E '\*\*(언어|빌드)\*\*' "$FA" | tr '\n' ' ')"; fi
@@ -1752,6 +1752,66 @@ _t39 'kind=3\ndb=n\n'
 grep -vE '^\| *D-[0-9]+ *\| *\(예시\)' .specops/memory/decisions.md > d.tmp && mv d.tmp .specops/memory/decisions.md
 OUT=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FINALIZE" 2>&1); RC=$?
 { [ "$RC" -eq 0 ] && ! printf '%s' "$OUT" | grep -q '예시 행'; } && ok "T42.b 예시 행을 지웠으면 알리지 않는다" || nope "T42.b" "rc=$RC"
+teardown_fixture
+
+# ── T43 표준 구성과 고른 것에 맞춘 문서 (20261203 2차) ─────────────────────────────
+#   실주행: 프레임워크만 정하면 데이터 접근·마이그레이션·테스트 도구·폴더 배치가 전부 보강 단계의 가정이 됐다(약 20건).
+PRESET="$PLUGIN/scripts/_internal/stack-preset.sh"
+_ps() { bash "$PRESET" "$@" 2>/dev/null; }
+{ _ps backend "Spring Boot 3" | grep -qxF 'backend.migration=Flyway' && _ps web SvelteKit | grep -qxF 'web.routing=파일 기반' \
+  && _ps mobile "React Native (Expo)" | grep -qxF 'mobile.e2e=Maestro' && [ -z "$(_ps backend Django)" ] && [ -z "$(_ps web Flutter)" ]; } \
+  && ok "T43.a 표준 구성 조회 — 버전·괄호가 붙어도 맞고 가장 긴 이름이 이긴다 · 없는 스택은 빈 출력 · 영역이 다르면 맞지 않는다" \
+  || nope "T43.a" "$(_ps backend 'Spring Boot 3' | tr '\n' '|')"
+# 자료의 모든 줄은 답변 파일이 받는 키다 — 키를 더하고 판정에 안 더하면 "모르는 키" 로 부트스트랩이 멈춘다
+_bad=$(awk -F'\t' '/^#/ || NF < 4 { next } { print $3 }' "$PLUGIN/scripts/_internal/init-project/stack-presets.tsv" | sort -u \
+  | grep -vxE '(backend|web|ios|android|mobile|desktop)\.(lang|build|pkg|routing|nav|state|form|style|data|migration|test|e2e|dir)' | tr '\n' ' ')
+[ -z "${_bad// /}" ] && ok "T43.b 표준 구성 자료의 키는 전부 답변 파일이 받는 세부 키다" || nope "T43.b" "받지 않는 키: $_bad"
+
+_t43() {  # <printf 형식 키들> <표준 구성 인자 쌍…> → 완주
+  setup_fixture
+  # shellcheck disable=SC2059
+  { printf "$_T39_BASE"; printf "$1"; shift; while [ $# -ge 2 ]; do _ps "$1" "$2"; shift 2; done; } > ans.txt
+  OUT=$(bash "$SCRIPT" --answers ans.txt demo 2>&1 </dev/null); RC=$?
+}
+M=.specops/memory
+_t43 'scope=fullstack\nfrontend.platform=web\nfrontend.web.type=spa\nfrontend.web.stack=React\nbackend.framework=Spring Boot\ndb.engine=PostgreSQL\ndesign=1\nscreens=home\napi=2\n' backend "Spring Boot" web React
+if [ "$RC" -eq 0 ] && grep -qxF -- '- **ORM/Query Builder**: Spring Data JPA' $M/backend-architecture.md && grep -qxF -- '- **마이그레이션**: Flyway' $M/backend-architecture.md \
+   && grep -qxF -- '- **도구**: Flyway' $M/data-model.md && grep -qxF -- '- **라이브러리**: React Router' $M/frontend-architecture.md \
+   && grep -qF '| 서버 상태 | TanStack Query |' $M/frontend-architecture.md && grep -qxF -- '- **방법**: Tailwind CSS' $M/frontend-architecture.md \
+   && grep -qF '| 단위 | JUnit 5 · Mockito · Testcontainers · Vitest · Testing Library |' $M/test-strategy.md && grep -qF '| E2E | Playwright |' $M/test-strategy.md \
+   && grep -qF '| 폴더 배치 | frontend/ · backend/ | init 입력 |' "$CTX" && grep -qxF -- '- **언어**: Java' $M/backend-architecture.md; then
+  ok "T43.c 표준 구성이 구조 문서·마이그레이션 도구·테스트 도구·폴더 배치에 들어간다"
+else nope "T43.c" "rc=$RC $(printf '%s' "$OUT" | grep -E '빠짐|잘못|모르는' | tr '\n' '|') $(grep -E '^\| (단위|E2E) ' $M/test-strategy.md | tr '\n' ' ')"; fi
+_a1=$(sed -n '/^## 1\. /,/^## 2\. /p' $M/architecture.md)
+if printf '%s' "$_a1" | grep -qF '| Web | 사용자 UI (웹) | React (SPA) |' && printf '%s' "$_a1" | grep -qF '| DB | 영구 저장소 | PostgreSQL |' \
+   && ! printf '%s' "$_a1" | grep -qE 'Cache|MQ|Storage|specops:example'; then
+  ok "T43.d 전체 구조 §1 은 고른 구성요소만(예시의 Cache·MQ·Storage 없음 · 예시 마커 없음)"
+else nope "T43.d" "$(printf '%s' "$_a1" | grep '^|' | tr '\n' ' ')"; fi
+teardown_fixture
+
+_t43 'scope=frontend\nfrontend.platform=mobile\nfrontend.mobile.type=native\nfrontend.mobile.os=both\nfrontend.mobile.ios=SwiftUI\nfrontend.mobile.android=Jetpack Compose\ndb.engine=없음\ndesign=1\nscreens=\napi.consumer=n\n' ios SwiftUI android "Jetpack Compose"
+FA=$M/frontend-architecture.md
+if [ "$RC" -eq 0 ] && grep -qxF '### 모바일 — iOS 네이티브' "$FA" && grep -qxF '### 모바일 — Android 네이티브' "$FA" && grep -qxF -- '- **화면 테스트**: Maestro' "$FA" \
+   && ! grep -qE 'Vite|React Router|breakpoints|Tailwind' "$FA" && grep -q '^\*작성: test · ' "$FA" && [ -z "$(bash "$SCAN" "$FA" 2>/dev/null)" ]; then
+  ok "T43.e 모바일만 고르면 프론트 구조 문서가 플랫폼 절로 나온다(웹 칸 없음 · 꼬리 채움 · 자리표시자 0)"
+else nope "T43.e" "rc=$RC $(grep -cE 'Vite|React Router' "$FA") $(bash "$SCAN" "$FA" 2>/dev/null | head -2 | tr '\n' '|')"; fi
+teardown_fixture
+_t43 'scope=frontend\nfrontend.platform=web,desktop\nfrontend.web.type=spa\nfrontend.web.stack=React\nfrontend.desktop.type=web\nfrontend.desktop.stack=Tauri\ndb.engine=없음\ndesign=1\nscreens=\napi.consumer=n\n' web React desktop Tauri
+if [ "$RC" -eq 0 ] && grep -qxF -- '- **빌드**: Vite' $M/frontend-architecture.md && grep -qxF '## 플랫폼별 구성 (웹 외)' $M/frontend-architecture.md \
+   && grep -qxF '### 데스크톱 — 웹 기술 기반' $M/frontend-architecture.md && tail -1 $M/frontend-architecture.md | grep -q '^\*작성: '; then
+  ok "T43.f 웹과 함께 고른 플랫폼은 웹 골격 끝(꼬리 앞)에 절로 붙는다"
+else nope "T43.f" "rc=$RC $(grep -n '^##' $M/frontend-architecture.md | tail -3 | tr '\n' ' ')"; fi
+teardown_fixture
+_t43 'scope=fullstack\nfrontend.platform=web\nfrontend.web.type=ssr\nfrontend.web.stack=Next.js\nbackend.framework=Next.js\ndb.engine=PostgreSQL\ndesign=1\nscreens=home\napi=1\n' web Next.js
+if [ "$RC" -eq 0 ] && [ ! -f $M/backend-architecture.md ] && grep -q '^<!-- specops:project-kind: 4 ' "$CTX" \
+   && grep -qF '| Server | 화면 렌더링 + 비즈니스 로직' $M/architecture.md && ! grep -q 'backend-architecture.md' CLAUDE.md; then
+  ok "T43.g 프론트 프레임워크가 서버까지 맡으면 분리형 백엔드 문서를 만들지 않는다(종류는 풀스택 · 인덱스에도 없음)"
+else nope "T43.g" "rc=$RC be=$(ls $M | grep -c backend) idx=$(grep -c 'backend-architecture.md' CLAUDE.md)"; fi
+teardown_fixture
+# 세부 키가 없으면 종전과 같다 — 웹 골격·예시 블록 그대로(회귀 방어)
+_t39 'kind=5\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'
+{ grep -q -- '- \*\*빌드\*\*: <Vite / Webpack / Turbopack>' $M/frontend-architecture.md && grep -q '^| Cache | 세션·핫데이터' $M/architecture.md; } \
+  && ok "T43.h 스택 키가 없으면 문서 골격은 종전 그대로" || nope "T43.h" "골격이 바뀜"
 teardown_fixture
 
 echo "--- SUMMARY ---"

@@ -14,6 +14,22 @@
 # shellcheck disable=SC2034  # input.sh 의 _answer_keys 가 읽는다
 STACK_KEYS="scope frontend.platform frontend.web.type frontend.web.stack frontend.mobile.type frontend.mobile.os frontend.mobile.stack frontend.mobile.ios frontend.mobile.android frontend.desktop.type frontend.desktop.stack backend.lang backend.framework backend.build db.engine db.extra auth deploy test.command"
 
+# 스택 세부 키(20261203 2차) — `<영역>.<칸>` 꼴의 자유 값. 표준 구성(stack-preset.sh)이 내는 키이고, 손으로 적어도 된다.
+#   영역 = backend · web · ios · android · mobile(크로스플랫폼·웹뷰) · desktop
+_stack_is_detail() {
+  printf '%s' "$1" | grep -qxE '(backend|web|ios|android|mobile|desktop)\.(lang|build|pkg|routing|nav|state|form|style|data|migration|test|e2e|dir)'
+}
+
+# 프론트 프레임워크가 서버까지 맡는가(Next.js·Nuxt·SvelteKit 단독 풀스택) — 백엔드 프레임워크가 웹 스택과 같은 이름이다.
+_stack_backend_same() {
+  local b w
+  b=$(_stack_get backend.framework | tr '[:upper:]' '[:lower:]'); w=$(_stack_get frontend.web.stack | tr '[:upper:]' '[:lower:]')
+  [ -n "$b" ] && [ -n "$w" ] || return 1
+  case "$w" in *"$b"*) return 0 ;; esac
+  case "$b" in *"$w"*) return 0 ;; esac
+  return 1
+}
+
 # 키의 값 — 없음·빈 값·`later`(대소문자 무관)·`나중에` 는 빈 문자열. 표 칸에 들어가므로 `|` 는 `/` 로, 백틱은 지운다.
 _stack_get() {
   local v
@@ -198,6 +214,142 @@ _stack_fill_bullet() {  # $1=파일 $2=이름 $3=값
   ' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
+# 표의 둘째 칸만 채운다 — 첫 칸이 $2 이고 둘째 칸이 아직 자리표시자일 때(셋째 칸 이후는 그대로 둔다).
+_stack_fill_cell2() {  # $1=파일 $2=첫 칸 $3=값
+  [ -n "$3" ] || return 0
+  [ -f "$1" ] || return 0
+  K="$2" V="$3" awk -F'|' '
+    BEGIN { OFS = "|"; k = ENVIRON["K"] }
+    !d && NF >= 4 { c = $2; gsub(/^[ \t]+|[ \t]+$/, "", c); if (c == k && index($3, "<") > 0) { $3 = " " ENVIRON["V"] " "; d = 1 } }
+    { print }
+  ' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+}
+
+# 여러 값을 ` · ` 로 잇는다(빈 값·중복 제외)
+_stack_uniq_join() {
+  local out="" v
+  for v in "$@"; do
+    [ -n "$v" ] || continue
+    case " · ${out} · " in *" · ${v} · "*) continue ;; esac
+    out="${out:+${out} · }${v}"
+  done
+  printf '%s' "$out"
+}
+
+_stack_or_unknown() { [ -n "$1" ] && printf '%s' "$1" || printf '<미확정 — 근거 필요>'; }
+
+# 플랫폼 한 절 — $1=제목 $2=영역(ios·android·mobile·desktop) $3=스택 이름
+_stack_platform_block() {
+  printf '### %s\n\n' "$1"
+  printf -- '- **스택**: %s\n' "$(_stack_or_unknown "$3")"
+  # 세부 키가 없어도 스택이 정하는 값은 적는다(SwiftUI 는 Swift · Compose 는 Kotlin · Flutter 는 Dart — 짐작이 아니다).
+  local lang build
+  lang=$(_stack_get "$2.lang"); build=$(_stack_get "$2.build")
+  case "$2:$3" in
+    ios:SwiftUI*)                           [ -n "$lang" ] || lang="Swift";  [ -n "$build" ] || build="Xcode" ;;
+    android:"Jetpack Compose"*|android:Compose*) [ -n "$lang" ] || lang="Kotlin"; [ -n "$build" ] || build="Gradle" ;;
+    mobile:Flutter*)                        [ -n "$lang" ] || lang="Dart";   [ -n "$build" ] || build="Flutter" ;;
+  esac
+  printf -- '- **언어**: %s\n' "$(_stack_or_unknown "$lang")"
+  printf -- '- **빌드·패키지**: %s\n' "$(_stack_or_unknown "$build")"
+  printf -- '- **내비게이션·상태**: %s\n' "$(_stack_or_unknown "$(_stack_uniq_join "$(_stack_get "$2.nav")" "$(_stack_get "$2.state")")")"
+  printf -- '- **단위 테스트**: %s\n' "$(_stack_or_unknown "$(_stack_get "$2.test")")"
+  printf -- '- **화면 테스트**: %s\n' "$(_stack_or_unknown "$(_stack_get "$2.e2e")")"
+  printf -- '- **폴더**: %s\n\n' "$(_stack_or_unknown "$(_stack_get "$2.dir")")"
+}
+
+# 웹이 아닌 플랫폼의 절들(모바일·데스크톱) — 고른 것만
+_stack_platform_sections() {
+  local type os stack
+  if _stack_has_platform mobile; then
+    type=$(_stack_get frontend.mobile.type); os=$(_stack_get frontend.mobile.os); stack=$(_stack_get frontend.mobile.stack)
+    if [ "$type" = "native" ]; then
+      case "$os" in ios|both|'') _stack_platform_block "모바일 — iOS 네이티브" ios "$(_stack_get frontend.mobile.ios)" ;; esac
+      case "$os" in android|both|'') _stack_platform_block "모바일 — Android 네이티브" android "$(_stack_get frontend.mobile.android)" ;; esac
+    else
+      _stack_platform_block "모바일 — $(_stack_or_unknown "$(_stack_label "$type")")" mobile "$stack"
+    fi
+  fi
+  if _stack_has_platform desktop; then
+    type=$(_stack_get frontend.desktop.type)
+    case "$type" in web) type="웹 기술 기반" ;; native) type="네이티브" ;; esac
+    _stack_platform_block "데스크톱 — $(_stack_or_unknown "$type")" desktop "$(_stack_get frontend.desktop.stack)"
+  fi
+}
+
+# 프론트 구조 문서를 고른 플랫폼에 맞춘다 — **이번 부트스트랩이 쓴, 아직 손대지 않은 골격**일 때만.
+#   웹이 없으면(모바일·데스크톱만) 웹 기준 골격(Vite·React Router·브레이크포인트)을 플랫폼 문서로 바꾸고,
+#   웹과 함께 고른 플랫폼은 웹 골격 끝(꼬리 줄 앞)에 절을 덧붙인다.
+_stack_front_doc() {
+  local f=".specops/memory/frontend-architecture.md" secs front
+  [ -f "$f" ] && _init_written "$f" || return 0
+  grep -q '^- \*\*빌드\*\*: <Vite / Webpack / Turbopack>' "$f" 2>/dev/null || return 0     # 손댄 문서는 건드리지 않는다
+  _stack_has_platform mobile || _stack_has_platform desktop || return 0
+  secs=$(_stack_platform_sections); front=$(_stack_front_line)
+  if _stack_has_platform web; then
+    S="$secs" awk '
+      { L[NR] = $0 } /^---[ \t]*$/ { last = NR }
+      END {
+        for (i = 1; i <= NR; i++) {
+          if (i == last) { print "## 플랫폼별 구성 (웹 외)"; print ""; print ENVIRON["S"]; print "" }
+          print L[i]
+        }
+      }
+    ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  else
+    {
+      printf '<!-- OWNER_COMMAND: /init-project -->\n<!-- layer: Project-Memory -->\n\n# %s 프론트엔드 아키텍처\n\n' "$PROJECT_NAME"
+      printf '> 한국 SI 표준 "프론트 아키텍처". `/init-project` Phase 8c 가 고른 플랫폼에 맞춰 1회 생성.\n'
+      printf '> 디자인 시스템은 `DESIGN.md` 참조. 정하지 않은 칸은 미확정 마커다 — 값을 지어 넣지 않는다.\n\n'
+      printf '## 1. 플랫폼\n\n- **주 프레임워크**: %s\n\n%s\n\n' "$(_stack_or_unknown "$front")" "$secs"
+      printf '## 2. 화면 구조\n\n- **화면 목록**: `.specops/memory/screens-overview.md`\n- **내비게이션 구조**: <미확정 — 근거 필요>\n- **인증 가드**: <미확정 — 근거 필요>\n\n'
+      printf '## 3. 데이터·통신\n\n- **서버 통신**: <미확정 — 근거 필요>\n- **로컬 저장·오프라인**: <미확정 — 근거 필요>\n- 외부 API 소비: `.specops/memory/api-spec-consumer.md`(Phase 8g에서 y 선택 시 생성)\n\n'
+      printf '## 4. 기기 기능·권한\n\n- **쓰는 기기 기능과 권한 요청 시점**: <미확정 — 근거 필요>\n\n'
+      printf '## 5. 배포\n\n- **배포 채널**: <미확정 — 근거 필요>\n- **서명·버전 정책**: <미확정 — 근거 필요>\n\n'
+      printf -- '---\n\n*작성: <작성자> · <YYYY-MM-DD> · 생성: /init-project (Phase 8c)*\n'
+    } > "$f.tmp" && mv "$f.tmp" "$f"
+  fi
+}
+
+# 전체 구조 문서 §1 의 구성요소 표를 고른 것만으로 다시 쓴다 — 예시 블록(Cache·MQ·Storage)이 그대로인 골격일 때만.
+#   §2 이후(통신·배포·구성도)의 예시는 보강 단계가 이 표를 보고 바꾼다.
+_stack_arch_components() {
+  local f=".specops/memory/architecture.md" rows="" scope e
+  [ -f "$f" ] && _init_written "$f" || return 0
+  grep -q '^| Cache | 세션·핫데이터 | <Redis / Memcached>' "$f" 2>/dev/null || return 0
+  scope=$(_stack_get scope); [ -n "$scope" ] || return 0
+  _stack_has_platform web     && rows="${rows}| Web | 사용자 UI (웹) | $(_stack_or_unknown "$(_stack_join "$(_stack_get frontend.web.stack)" "$(_stack_label "$(_stack_get frontend.web.type)")")") | \`frontend-architecture.md\` 참조 |
+"
+  _stack_has_platform mobile  && rows="${rows}| Mobile App | 사용자 UI (모바일 앱) | $(_stack_or_unknown "$(_stack_uniq_join "$(_stack_get frontend.mobile.stack)" "$(_stack_get frontend.mobile.ios)" "$(_stack_get frontend.mobile.android)")") | \`frontend-architecture.md\` 참조 |
+"
+  _stack_has_platform desktop && rows="${rows}| Desktop App | 사용자 UI (데스크톱 앱) | $(_stack_or_unknown "$(_stack_get frontend.desktop.stack)") | \`frontend-architecture.md\` 참조 |
+"
+  case "$scope" in backend|fullstack)
+    if _stack_backend_same; then
+      rows="${rows}| Server | 화면 렌더링 + 비즈니스 로직 (프론트 프레임워크가 맡는다) | $(_stack_get backend.framework) | \`frontend-architecture.md\` 참조 |
+"
+    else
+      rows="${rows}| API | 비즈니스 로직 + 데이터 접근 | $(_stack_or_unknown "$(_stack_back_line)") | \`backend-architecture.md\` 참조 |
+"
+    fi ;;
+  esac
+  if [ "$(_stack_db)" = "y" ]; then
+    e=$(_stack_get db.engine)
+    rows="${rows}| DB | 영구 저장소 | $(_stack_or_unknown "$e") | \`data-model.md\` 참조 |
+"
+    [ -z "$(_stack_get db.extra)" ] || rows="${rows}| 보조 저장소 | <미확정 — 근거 필요> | $(_stack_get db.extra) | 용도는 보강에서 적는다 |
+"
+  fi
+  [ -n "$rows" ] || return 0
+  R="$rows" awk '
+    /^## 1\. / { sec = 1 } /^## 2\. / { sec = 0 }
+    sec && /specops:example:start/ { print "| 컴포넌트 | 역할 | 기술 | 비고 |"; print "|---|---|---|---|"; printf "%s", ENVIRON["R"]; skip = 1; next }
+    sec && skip && /specops:example:end/ { skip = 0; next }
+    skip { next }
+    { print }
+  ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+}
+
 # 답변 파일의 스택 프로필을 산출물에 적는다 — Phase 10 이 원장 골격을 만든 뒤, 스테이징 전에 부른다.
 _stack_apply() {
   [ -n "${ANSWERS_FILE:-}" ] || return 0
@@ -224,6 +376,8 @@ _stack_apply() {
     frontend|fullstack) _stack_fill_row "$ctx" "UI 유무" "있음" "$src" ;;
     backend|cli)        _stack_fill_row "$ctx" "UI 유무" "없음" "$src" ;;
   esac
+  # 플랫폼에 맞춘 문서로 먼저 바꾼다 — 아래의 칸 채우기가 골격 판정(자리표시자)을 지우기 전에.
+  _stack_front_doc
   _stack_fill_bullet "$mem/frontend-architecture.md" "주 프레임워크" "$front"
   _stack_fill_bullet "$mem/frontend-architecture.md" "언어" "$(_stack_front_derived lang)"
   _stack_fill_bullet "$mem/frontend-architecture.md" "빌드" "$(_stack_front_derived build)"
@@ -232,6 +386,26 @@ _stack_apply() {
   _stack_fill_bullet "$mem/backend-architecture.md" "언어" "$(_stack_get backend.lang)"
   _stack_fill_bullet "$mem/backend-architecture.md" "빌드/패키지" "$(_stack_get backend.build)"
   _stack_fill_bullet "$mem/data-model.md" "유형" "$data"
+  # ── 세부(표준 구성 · 20261203 2차) — 확인받아 적힌 값만 ──
+  local fa="$mem/frontend-architecture.md" ba="$mem/backend-architecture.md" ts="$mem/test-strategy.md" dirs
+  _stack_arch_components
+  _stack_fill_bullet "$fa" "언어" "$(_stack_get web.lang)"
+  _stack_fill_bullet "$fa" "빌드" "$(_stack_get web.build)"
+  _stack_fill_bullet "$fa" "패키지 매니저" "$(_stack_get web.pkg)"
+  _stack_fill_bullet "$fa" "라이브러리" "$(_stack_get web.routing)"
+  _stack_fill_bullet "$fa" "방법" "$(_stack_get web.style)"
+  _stack_fill_cell2 "$fa" "서버 상태" "$(_stack_get web.state)"
+  _stack_fill_cell2 "$fa" "폼" "$(_stack_get web.form)"
+  _stack_fill_bullet "$ba" "ORM/Query Builder" "$(_stack_get backend.data)"
+  _stack_fill_bullet "$ba" "마이그레이션" "$(_stack_get backend.migration)"
+  _stack_fill_bullet "$mem/data-model.md" "도구" "$(_stack_get backend.migration)"
+  _stack_fill_cell2 "$ts" "단위" "$(_stack_uniq_join "$(_stack_get backend.test)" "$(_stack_get web.test)" "$(_stack_get ios.test)" "$(_stack_get android.test)" "$(_stack_get mobile.test)" "$(_stack_get desktop.test)")"
+  _stack_fill_cell2 "$ts" "E2E" "$(_stack_uniq_join "$(_stack_get web.e2e)" "$(_stack_get ios.e2e)" "$(_stack_get android.e2e)" "$(_stack_get mobile.e2e)" "$(_stack_get desktop.e2e)")"
+  # 폴더 배치 — 풀스택의 프론트·백엔드가 어디 놓이는지(테스트 명령의 `cd <폴더> &&` 가 여기서 정해진다)
+  dirs=$(_stack_uniq_join "$(_stack_get web.dir)" "$(_stack_get ios.dir)" "$(_stack_get android.dir)" "$(_stack_get mobile.dir)" "$(_stack_get desktop.dir)" "$(_stack_get backend.dir)")
+  if [ -n "$dirs" ] && [ -f "$ctx" ] && ! grep -q '^| 폴더 배치 |' "$ctx"; then
+    D="$dirs" S="$src" awk '{ print } /^\| UI 유무 \|/ && !d { print "| 폴더 배치 | " ENVIRON["D"] " | " ENVIRON["S"] " |"; d = 1 }' "$ctx" > "$ctx.tmp" && mv "$ctx.tmp" "$ctx"
+  fi
   # 테스트 명령 — 저장소에서 읽어 확인받은 것만(detect-stack.sh). 자리표시자가 남아 있을 때만 바꾼다.
   tc=$(_stack_get test.command)
   if [ -n "$tc" ] && [ -f CLAUDE.md ] && grep -qxF '<TEST_COMMAND>' CLAUDE.md; then

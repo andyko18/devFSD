@@ -175,6 +175,16 @@ fi
 #   기록하면 검출형 근거가 오염된다.
 # 메모에 SHA·파일수를 넣지 않는 이유: 커밋 전이라 SHA 가 아직 없고, 파일수는 이 기록
 #   파일 자신을 add 한 뒤에야 확정된다(아래 n) — 미리 센 값은 출력 (${n}파일) 과 어긋난다.
+# FR 을 분해했으면 시드 안내문을 지운다 (20261203) — 부트스트랩이 FR 표 위에 적는 "아래 FR-1~3 은 … 세부 FR 로 분해하세요" 는
+#   분해 전의 할 일이다. 실주행 6건 중 5건에서 FR-4+ 를 붙인 뒤에도 남아, 끝난 일을 하라고 읽혔다.
+#   부트스트랩이 쓴 문장 그대로일 때만, 문장의 그 부분만 지운다(seed-fr 줄과 시드 행은 그대로 — check-fr-table 이 읽는다).
+_rqs=".specops/memory/requirements.md"; _seed_note=' > 아래 FR-1~3 은 PRD 마일스톤 시드 — 세부 FR 로 분해하세요.'
+if [ -n "$(git diff --cached --name-only -- "$_rqs" 2>/dev/null)" ] && grep -qF -- "$_seed_note" "$_rqs" 2>/dev/null \
+   && [ "$(grep -cE '^\| *FR-[0-9]+ *\|' "$_rqs" 2>/dev/null || true)" -gt 3 ]; then
+  N="$_seed_note" awk '{ n = ENVIRON["N"]; i = index($0, n); if (i > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(n)); print }' \
+    "$_rqs" > "$_rqs.tmp" && mv "$_rqs.tmp" "$_rqs" && git add -- "$_rqs"
+fi
+
 _fid="$(date +%Y%m%d)-init-project"
 # 호출 **전** stale .bak 제거 — 실패 경로의 복원 소스 출처를 증명 가능하게 만든다.
 #   append:108 의 cp 는 best-effort(`|| true`)라 **실패할 수 있고**, 그때 남아 있던 이전
@@ -249,7 +259,15 @@ _df_list=$(
         else if (k == "db" || k == "db.engine") k = "데이터 저장소"
         print k }' .specops/.init-answers 2>/dev/null
     [ -f .specops/.init-deferred ] && tr -d '\000-\010\013-\037' < .specops/.init-deferred 2>/dev/null \
-      | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | cut -c1-40
+      | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+      | LC_ALL=C awk '{   # 40자에서 자른다 — 글자 단위(UTF-8 이음 바이트 0x80~0xBF 는 세지 않는다). `cut -c` 는 로캘이 C 면 바이트로 잘라 한글이 깨졌다
+          n = 0; o = ""
+          for (i = 1; i <= length($0); i++) {
+            c = substr($0, i, 1)
+            if (c < "\200" || c >= "\300") { n++; if (n > 40) { o = o "…"; break } }
+            o = o c
+          }
+          print o }'
   } | awk 'NF && !s[$0]++' || true
 )
 _n_df=$(printf '%s\n' "$_df_list" | grep -c . || true)

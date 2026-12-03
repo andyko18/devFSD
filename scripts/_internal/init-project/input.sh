@@ -300,7 +300,7 @@ EOF
   if [ -n "$kind" ]; then
     # `db.engine` 을 적었으면 `db` 는 적지 않아도 된다(같은 것을 두 번 묻지 않는다 — stack.sh `_stack_db`).
     if _pf_writes .specops/memory/data-model.md "$policy"; then
-      if [ -n "$(_stack_get db.engine)" ] && [ -z "$(_ans_get db 2>/dev/null)" ]; then :
+      if [ -n "$(_stack_db)" ] && [ -z "$(_ans_get db 2>/dev/null)" ]; then :
       else _pf_need db "DB 사용 여부 (서버 DB·클라이언트 영속 포함 · db.engine 을 적으면 생략)" 'y|Y|n|N|skip' "y · n"; fi
     fi
     case "$kind" in 2|4|6)   # 기타(6)도 API 를 가질 수 있다 — 8f 와 같은 조건이어야 한다(T33.a 가 잠근다)
@@ -370,7 +370,7 @@ backend.build=
 # DB 엔진 (PostgreSQL · MySQL · Oracle · SQL Server · MongoDB · SQLite · localStorage …) / 보조 저장소 (Redis …)
 db.engine=
 db.extra=
-#   DB 를 쓰지 않으면 db.engine=없음 (또는 아래 db=n)
+#   DB 를 쓰지 않으면 db.engine=없음 (또는 아래 db=n) · 쓰지만 엔진을 정하지 않았으면 db.engine=later
 # 인증 (없음 · 세션 · JWT · OAuth/SSO …) · 배포 (컨테이너 · 서버리스 · VM · 사내 서버 …)
 auth=
 deploy=

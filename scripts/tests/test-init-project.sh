@@ -1322,6 +1322,13 @@ printf 'kind=3\nkind=1\nprinciples=skip\nprd.oneline=x\nprd.persona=p\nprd.value
 out=$(bash "$SCRIPT" --answers dup.txt demo 2>&1 </dev/null); rc=$?
 { [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "중복된 키: 'kind'" && _no_artifacts; } \
   && ok "T33.r 같은 키 중복 → rc=2 · 산출물 0" || nope "T33.r" "rc=$rc out=$(printf '%s' "$out" | head -4 | tr '\n' ' ' | cut -c1-220)"
+# T33.r2 값이 같은 중복은 받는다(버려지는 값이 없다) · 값이 다르면 두 값을 함께 알린다
+printf 'kind=3\nkind = 3\nprinciples=skip\nprd.oneline=x\nprd.persona=p\nprd.values=a,b,c\nprd.m1=1\nprd.m2=2\nprd.m3=3\ndb=n\n' > dupsame.txt
+out2=$(bash "$SCRIPT" --answers dupsame.txt demo 2>&1 </dev/null); rc2=$?
+{ [ "$rc2" -eq 0 ] && ! printf '%s' "$out2" | grep -q '중복된 키' && printf '%s' "$out" | grep -qF "값이 다릅니다: '3' · '1'"; } \
+  && ok "T33.r2 값이 같은 중복은 통과 · 다른 중복은 두 값을 보인다" || nope "T33.r2" "rc2=$rc2 out=$(printf '%s' "$out" | grep 중복 | cut -c1-160)"
+teardown_fixture
+setup_fixture
 # T33.s 들여쓴 주석·공백만 있는 줄은 건너뛴다 — 값 읽기와 사전 점검이 같은 규칙이어야 한다(= 가 든 주석이 "모르는 키" 가 됐다)
 printf 'kind=3\n   # note: x=1\n\t\n   \nprinciples=skip\nprd.oneline=x\nprd.persona=p\nprd.values=a,b,c\nprd.m1=1\nprd.m2=2\nprd.m3=3\ndb=n\n' > cmt.txt
 out=$(bash "$SCRIPT" --answers cmt.txt demo 2>&1 </dev/null); rc=$?
@@ -1571,6 +1578,17 @@ teardown_fixture
 _t38 'api=5'
 { [ "$RC" -eq 0 ] && [ ! -f .specops/memory/api-spec.md ]; } && ok "T38.c 기타(6) api=5 → 만들지 않음" || nope "T38.c" "rc=$RC"
 teardown_fixture
+# T38.e (20261203) api=later — 방식을 정하지 않아도 멈추지 않는다. 문서는 Markdown 표로 만들되 고른 것처럼 적지 않는다
+_t38 'api=later'
+AS=.specops/memory/api-spec.md
+if [ "$RC" -eq 0 ] && [ -f "$AS" ] && grep -qF '**채택한 방식**: <미확정 — 근거 필요>' "$AS" && ! grep -qF '[x] §' "$AS" \
+   && grep -q '^## §1\.' "$AS" && ! grep -qE '^## §[2-4]\.' "$AS"; then
+  ok "T38.e api=later → api-spec.md 는 §1 골격 · 채택한 방식은 미확정(체크 없음)"
+else nope "T38.e" "rc=$RC $(printf '%s' "$OUT" | grep -E '잘못된|빠짐' | tr '\n' '|' | cut -c1-200) $(grep -n '채택한 방식' "$AS" 2>/dev/null | cut -c1-120)"; fi
+teardown_fixture
+_t38 'api=someday'
+{ [ "$RC" -eq 2 ] && printf '%s' "$OUT" | grep -qF '잘못된 값: api=someday (허용: 1~5 · later)'; } && ok "T38.f api 의 그 밖의 값은 종전대로 rc2" || nope "T38.f" "rc=$RC"
+teardown_fixture
 grep -q '종류 2·4·6' <(bash "$SCRIPT" --answers-template) && ok "T38.d 답변 파일 안내가 api 키의 대상 종류(2·4·6)를 말한다" || nope "T38.d" "안내 미갱신"
 
 # ── T39 스택 프로필 (20261203) ─────────────────────────────────────────────
@@ -1807,6 +1825,16 @@ if [ "$RC" -eq 0 ] && [ ! -f $M/backend-architecture.md ] && grep -q '^<!-- spec
    && grep -qF '| Server | 화면 렌더링 + 비즈니스 로직' $M/architecture.md && ! grep -q 'backend-architecture.md' CLAUDE.md; then
   ok "T43.g 프론트 프레임워크가 서버까지 맡으면 분리형 백엔드 문서를 만들지 않는다(종류는 풀스택 · 인덱스에도 없음)"
 else nope "T43.g" "rc=$RC be=$(ls $M | grep -c backend) idx=$(grep -c 'backend-architecture.md' CLAUDE.md)"; fi
+teardown_fixture
+# T43.i (재주행 20261203) 표준 구성을 "그대로" 옮겨 적는 가장 흔한 경로 — 이미 적은 backend.lang·backend.build 와 같은 줄이 겹쳐도 멈추지 않는다
+_t43 'scope=fullstack\nfrontend.platform=web\nfrontend.web.type=spa\nfrontend.web.stack=React\nbackend.lang=Java\nbackend.framework=Spring Boot\nbackend.build=Gradle\ndb.engine=PostgreSQL\ndesign=1\nscreens=home\napi=2\n' backend "Spring Boot" web React
+{ [ "$RC" -eq 0 ] && [ "$(grep -c '^backend.lang=' ans.txt)" = "2" ] && grep -qxF -- '- **언어**: Java' $M/backend-architecture.md && grep -qxF -- '- **마이그레이션**: Flyway' $M/backend-architecture.md; } \
+  && ok "T43.i 표준 구성과 값이 같은 겹친 키는 통과한다" || nope "T43.i" "rc=$RC $(printf '%s' "$OUT" | grep 중복 | tr '\n' '|' | cut -c1-200)"
+teardown_fixture
+# 값이 다르면(사용자는 Kotlin 을 골랐는데 표준 구성의 Java 줄까지 옮겨 적었다) 종전대로 멈춘다 — 어느 값이 쓰일지 조용히 정하지 않는다
+_t43 'scope=backend\nbackend.lang=Kotlin\nbackend.framework=Spring Boot\ndb.engine=PostgreSQL\napi=2\n' backend "Spring Boot"
+{ [ "$RC" -eq 2 ] && printf '%s' "$OUT" | grep -qF "중복된 키: 'backend.lang' (값이 다릅니다: 'Kotlin' · 'Java'"; } \
+  && ok "T43.j 표준 구성과 값이 다른 겹친 키는 rc2 로 두 값을 보인다" || nope "T43.j" "rc=$RC $(printf '%s' "$OUT" | grep 중복 | cut -c1-200)"
 teardown_fixture
 # 세부 키가 없으면 종전과 같다 — 웹 골격·예시 블록 그대로(회귀 방어)
 _t39 'kind=5\ndesign=1\nscreens=\ndb=n\napi.consumer=n\n'

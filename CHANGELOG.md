@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.5] — 2026-12-04
+
 ### Fixed
 
 - **`/init-project` 승인 게이트와 종결의 수가 다른 채 커밋되던 것을 알린다 · 종류 번호 · 자리표시자 오기**(v5.20.4 재주행 6건 · 20261204). ① 승인 뒤 문서를 고쳐 마커가 84건에서 82건으로, 미리보기가 `y` 뒤에 돌아 미룬 결정이 8개에서 9개로 달라진 채 커밋됐다 — `--preview` 가 본 수를 `.specops/.init-preview` 에 적고 종결이 다르면 `⚠️ 게이트에서 본 수와 다릅니다 — 미룬 결정 A→B개 · 미확정 마커 C→D건` 을 출력한다(막지는 않는다 · 종결이 기록을 지운다). 미리보기는 `y` 받기 전에 돌리고, 인터뷰에서 "나중에" 라 한 주제가 목록에 빠졌으면 `.init-deferred` 에 덧붙이도록 문서에 적었다 ② 선택지 번호와 `kind` 번호가 섞여 사용자가 4번(CLI)을 골랐는데 문서에는 `종류 3(CLI)` 이 적혔다 — 확인표·문서에 `kind` 번호를 선택 번호처럼 쓰지 않고 이름만 적는다 ③ 문서 지시의 예시 `"미룬 결정 <주제> 에 걸림"` 을 모델이 그대로 베껴 PRD 에 `<주제>` 가 남아 첫 종결이 막혔다 — 예시를 자리표시자 없는 문구로 바꿨다.
@@ -4572,7 +4574,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.4...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.5...HEAD
+[5.20.5]: https://github.com/andyko18/devFSD/compare/v5.20.4...v5.20.5
 [5.20.4]: https://github.com/andyko18/devFSD/compare/v5.20.3...v5.20.4
 [5.20.3]: https://github.com/andyko18/devFSD/compare/v5.20.2...v5.20.3
 [5.20.2]: https://github.com/andyko18/devFSD/compare/v5.20.1...v5.20.2

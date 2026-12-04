@@ -266,7 +266,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/init-finalize.sh
 #   (루트의 prd.md 는 macOS 에서 산출물 PRD.md 와 같은 파일이다 — 0-c 의 주의 참고)
 → Phase 0 6필드 확정
 → 종류·헌법 원칙·디자인 방향·화면 이름·DB·API 방식을 사용자와 정한다
-→ .specops/.init-answers 작성:
+→ .specops/.init-answers 작성 (아래 값은 모양만 보인 예다 — 사용자가 답했거나 근거 문서에서 확인한 값만 적는다. 묻지 않고 `skip`·`n`·번호를 지어 넣지 않는다):
      kind=4
      principles=skip
      prd.oneline=…  prd.persona=…  prd.values=…  prd.m1=…  prd.m2=…  prd.m3=…

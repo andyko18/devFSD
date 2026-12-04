@@ -412,6 +412,20 @@ if [ -f .specops/.init-preview ]; then
     echo "init-finalize: ⚠️ 게이트에서 본 수와 다릅니다 — 미룬 결정 ${_pv_df}→${_n_df:-0}개 · 미확정 마커 ${_pv_un}→${_n_un}건. 승인 뒤 문서를 고쳤거나 미룬 결정이 바뀐 것입니다 — 사용자에게 이 차이를 알린다"
   fi
   rm -f .specops/.init-preview
+elif [ -f "$_rv" ]; then
+  # 미리보기 없이 종결 (20261204) — 설계 리뷰까지 돈 실제 게이트 흐름인데 `--preview` 기록이 없으면 승인한 수와 커밋한 수를 대조할 수 없다.
+  #   막지 않고 알린다. 리뷰 보고서가 없는 흐름(스크립트 단독 호출)에서는 조용하다.
+  echo "init-finalize: ℹ️ 게이트용 미리보기(--preview) 기록이 없습니다 — 승인 때 본 미룬 결정·미확정 마커 수와 이번 커밋의 수를 대조하지 못했습니다."
+fi
+
+# 리뷰 뒤에 고친 설계 문서 (20261204) — 설계 리뷰 보고서보다 새로 고쳐진 api-spec·data-model·screens 는 리뷰가 보지 못한 상태다.
+#   리뷰 후 Important 를 고치는 것은 정상이라 막지 않고 알린다(고친 파생 표기가 리뷰 밖에서 어긋나는 일을 사용자가 보게).
+if [ -f "$_rv" ] && [ ! -L "$_rv" ]; then
+  _after=""
+  for _f in .specops/memory/api-spec.md .specops/memory/data-model.md "$_ov" .specops/memory/screens/*.md; do
+    [ -f "$_f" ] && [ "$_f" -nt "$_rv" ] && _after="${_after}${_after:+ }${_f##*/}"
+  done
+  [ -z "$_after" ] || echo "init-finalize: ℹ️ 설계 리뷰 뒤에 고쳐진 문서: ${_after} — 리뷰가 보지 못한 상태입니다(고친 값의 파생 표기를 한 번 대조하세요)."
 fi
 
 # 헌법 원칙이 비어 있으면 알린다 — `principles=skip` 은 정당한 답이라 막지 않지만, 빈 헌법이 조용히 굳으면

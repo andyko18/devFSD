@@ -1882,6 +1882,14 @@ OUT=$(bash "$SCRIPT" --answers ans.txt demo 2>&1 </dev/null); RC=$?
   || nope "T44.f" "rc=$RC $(grep -E '^\*\*(규칙|근거)' $M/constitution.md | head -3 | tr '\n' '|')"
 teardown_fixture
 
+# T44.g — test-strategy 템플릿의 「하지 않는다」 규칙 절에는 꺾쇠 표기가 없다 (v5.20.6 회귀: 규칙 줄에 넣은 `<minimum>` 을
+#   자리표시자 검사가 미채움으로 읽어 모든 프로젝트의 첫 종결이 막혔다 — 실주행 s5)
+_tsr=$(sed -n '/^- \*\*린트·타입 억제를 새로 달지 않는다\*\*/,/^- \*\*검증 명령을 무력화하지 않는다\*\*/p' "$PLUGIN/templates/test-strategy.md")
+_tsn=$(printf '%s\n' "$_tsr" | grep -c . || true)
+{ [ "${_tsn:-0}" -ge 4 ] && ! printf '%s\n' "$_tsr" | grep -qE '<[^>]+>'; } \
+  && ok "T44.g test-strategy 규칙 절(${_tsn}줄)에 꺾쇠 자리표시자 0" \
+  || nope "T44.g" "줄=$_tsn 꺾쇠=$(printf '%s\n' "$_tsr" | grep -oE '<[^>]+>' | head -3 | tr '\n' ' ')"
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

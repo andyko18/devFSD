@@ -175,6 +175,17 @@ for c in 'git commit -m x' "cd $M && git commit" "git -C $M commit" 'cd src && g
 done
 [ "$n0" -eq 13 ] && [ "$n1" -eq 7 ] \
   && ok "WT-14 이동 위치 확인: 확인 불가·다른 트리·이어진 상대 이동 13종 rc 0 · 옮기지 않음·같은 트리·메시지 속 cd/-C 7종 rc 1" || nope "WT-14" "rc0=$n0/13 rc1=$n1/7"
+# WT-14b (20261204) 따옴표로 감싼 **문자 그대로의 절대 경로**는 읽는다(같은 트리면 옮기지 않은 것 · 다른 트리면 옮긴 것) ·
+#   git 이 아닌 명령의 `-C`(grep -C 2)는 이동이 아니다. `$변수`·`~`·빈 따옴표는 종전대로 확인 불가(= 옮김).
+n0=0; n1=0
+for c in "cd \"$W\" && git commit" "cd '$W' && git commit" "git -C \"$W\" commit" "cd \"$M/nope\" && git commit" 'cd "$X" && git commit' 'cd "~/x" && git commit' "cd \"$M/\$X\" && git commit"; do
+  (cd "$M" && _gov_cmd_moves_elsewhere "$c") && n0=$((n0 + 1))
+done
+for c in "cd \"$M\" && git commit" "cd '$M' && git commit" "cd \"$M/src\" && git commit" "git -C \"$M\" commit" 'grep -C 2 foo README.md; git commit' 'git log | grep -C 2 foo; git commit' 'grep -rn x -C 2 . && git commit'; do
+  (cd "$M" && _gov_cmd_moves_elsewhere "$c"); [ $? -eq 1 ] && n1=$((n1 + 1))
+done
+[ "$n0" -eq 7 ] && [ "$n1" -eq 7 ] \
+  && ok "WT-14b 따옴표 절대 경로는 읽는다(다른 트리 7종 rc 0 · 같은 트리 4종 rc 1) · grep -C 는 이동이 아니다(3종 rc 1)" || nope "WT-14b" "rc0=$n0/7 rc1=$n1/7"
 e1=$(cd "$M" && bash "$PLUGIN/scripts/_internal/scope-explain.sh" "cd $W && git commit -m code" 2>/dev/null)
 e2=$(cd "$M" && bash "$PLUGIN/scripts/_internal/scope-explain.sh" "cd $M && git commit -m docs" 2>/dev/null)
 printf '%s' "$e1" | grep -q 'EXEMPT=no' && printf '%s' "$e2" | grep -q 'EXEMPT=yes' \

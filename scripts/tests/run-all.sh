@@ -235,6 +235,11 @@ for suite in "${SUITES[@]}"; do
   # `grep -c` 는 0건에 "0" 출력 + rc=1 이라 `|| true` 로 rc 만 흡수한다(`|| echo 0` 금지 — 이중 출력).
   _s=$(grep -c '^SKIP ' "$out_f" 2>/dev/null || true)
   SKIPPED=$((SKIPPED + ${_s:-0}))
+  # 종료 코드 0 이어도 단언을 한 건도 안 돌렸으면(마지막 집계 줄이 PASS=0) 통과로 세지 않는다 — 가드 없이 빈 껍데기가 green 이 된다
+  if [ "$rc" -eq 0 ] && tail -1 "$out_f" 2>/dev/null | grep -q '^PASS=0 FAIL=0'; then
+    printf '%s\n' "FAIL EMPTY — 단언 0건 (PASS=0 으로 끝났다). 재현: bash $suite" >> "$out_f"
+    rc=1
+  fi
   if [ "$rc" -eq 0 ]; then
     PASS=$((PASS+1))
   else

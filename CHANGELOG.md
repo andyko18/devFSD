@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.9] — 2026-12-04
+
 ### Fixed
 
 - **위험한 요청이 가볍게 지나가던 갈래 판정 미탐 2종**(소스 점검 · 20261204). "탈퇴 회원 데이터를 영구 삭제하는 기능"이 낱말 순서 때문에 신호 없이 기본 경로로 갔다 — `영구·완전·물리 삭제`(대상 낱말이 가까울 때)를 무거운 신호(`data_move`)로 더했다. "users 테이블에서 age 를 삭제한다"는 `테이블에` 만 보던 규칙 때문에 빠졌다 — `테이블에서`·`테이블의` 도 `db_schema` 로 본다. 과거 spec 164건의 목표·범위 절로 옛·새 판정을 대조해 달라진 것 0건. 반대 방향(풀로 과하게 가는 `deployment` 문서 링크·`path.join` 오타·`개인정보 처리방침` 링크)은 "애매하면 무거운 쪽" 원칙이라 이번에 건드리지 않았다. 잠금: `test-basic-path.sh` N2b·N2c·N2d2 표.
@@ -4617,7 +4619,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.8...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.9...HEAD
+[5.20.9]: https://github.com/andyko18/devFSD/compare/v5.20.8...v5.20.9
 [5.20.8]: https://github.com/andyko18/devFSD/compare/v5.20.7...v5.20.8
 [5.20.7]: https://github.com/andyko18/devFSD/compare/v5.20.6...v5.20.7
 [5.20.6]: https://github.com/andyko18/devFSD/compare/v5.20.5...v5.20.6

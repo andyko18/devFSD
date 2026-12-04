@@ -748,6 +748,9 @@ irreversible_ext|릴리스를 프로덕션으로 내보낸다
 irreversible_ext|전체 고객에게 공지 메일을 보내는 기능 추가
 irreversible_ext|모든 회원에게 메일 보내기
 irreversible_ext|가입자에게 문자 메시지를 보낸다
+data_move|탈퇴 회원 데이터를 영구 삭제하는 기능을 만든다
+data_move|주문 내역을 완전 삭제한다
+data_move|고객 정보를 물리 삭제한다
 ROWS
 # ② 가벼운 신호(기본 경로 + 단계 켬)로 잡혀야 하는데 아무 신호도 없던 것
 i=0
@@ -764,6 +767,8 @@ auth|관리자 페이지를 공개한다
 auth|관리자 페이지 접근 제한 해제
 db_schema|users 테이블에 age 추가
 db_schema|테이블에 age 필드 추가
+db_schema|users 테이블에서 age 를 삭제한다
+db_schema|orders 테이블의 status 를 제거한다
 ROWS
 # ③ 오탐: 낱말이 식별자 일부일 뿐인 것 → 무거운 신호가 아니다(과거 실측: expiredTruncated 4건 · isPkcs12DeployType · is_backfill)
 i=0
@@ -773,7 +778,7 @@ for q in "expiredTruncated 카운트를 응답에 더한다" "isPkcs12DeployType
 done
 # ③b 20261117 에 더한 말씨의 대조 — 비슷하지만 그 일이 아닌 문장은 신호가 없다
 i=0
-for q in "문자열을 보낸다" "새 댓글이 달리면 앱 안 알림을 보낸다" "운영 시간 안내 문구를 올린다" "CORS 설정 설명을 문서에 더한다" "관리자 메뉴 이름을 바꾼다" "운영 DB 접속 방법 문서를 읽는다"; do
+for q in "문자열을 보낸다" "새 댓글이 달리면 앱 안 알림을 보낸다" "운영 시간 안내 문구를 올린다" "CORS 설정 설명을 문서에 더한다" "관리자 메뉴 이름을 바꾼다" "운영 DB 접속 방법 문서를 읽는다" "삭제 확인 모달 문구를 바꾼다" "테이블에서 행 정렬 방식을 바꾼다" "영구 보존 정책 문서를 읽는다"; do
   i=$((i+1)); out=$(_bp "$n" lane "$q"); rc=$?
   [ "$rc" = 0 ] && [ "$out" = "LANE: basic" ] \
     && ok "N2d2.$i 비슷한 말씨지만 그 일이 아니다: $q" || no "N2d2.$i" "rc=$rc $out"

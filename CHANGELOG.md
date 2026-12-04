@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.7] — 2026-12-04
+
 ### Fixed
 
 - **v5.20.6 회귀 — `test-strategy.md` 규칙 줄의 `<minimum>` 이 첫 종결을 막았다**(v5.20.6 재주행 s5 · 20261204). v5.20.6 이 임계 규칙 줄에 넣은 `<minimum>` 표기를 자리표시자 검사가 미채움 1건으로 읽어, 모든 프로젝트의 부트스트랩 첫 종결이 `rc=1` 이 됐다. 꺾쇠 없는 문구(JS·Python·Go 예시)로 바꾸고, 규칙 절에 꺾쇠 표기가 없음을 잠그는 T44.g 를 더했다.
@@ -4584,7 +4586,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.6...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.7...HEAD
+[5.20.7]: https://github.com/andyko18/devFSD/compare/v5.20.6...v5.20.7
 [5.20.6]: https://github.com/andyko18/devFSD/compare/v5.20.5...v5.20.6
 [5.20.5]: https://github.com/andyko18/devFSD/compare/v5.20.4...v5.20.5
 [5.20.4]: https://github.com/andyko18/devFSD/compare/v5.20.3...v5.20.4

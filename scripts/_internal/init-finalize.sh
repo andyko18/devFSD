@@ -159,6 +159,9 @@ if [ "$_PREVIEW" = "0" ] && [ "${SPECOPS_INIT_ALLOW_UNFILLED:-0}" != "1" ] && [ 
     [ "${_e:-0}" -gt 0 ] && _blk="${_blk} 예시 블록 ${_e}건"
     _blk="${_blk}
 "
+    # 막은 줄을 3개까지 보여 준다(파일:줄:내용 — 160자에서 자름). 건수만 말하면 어느 꺾쇠인지 찾느라 턴을 썼다(실주행 r4 s1·s2·s6)
+    [ "${_h:-0}" -gt 0 ] && _blk="${_blk}$(printf '%s\n' "$_sc" | grep -v '\[example-block\]' | head -3 | LC_ALL=C cut -c1-160 | sed 's/^/      /')
+"
   done <<EOF
 $_own
 EOF
@@ -279,7 +282,7 @@ _df_list=$(
             o = o c
           }
           print o }'
-  } | awk 'NF && !s[$0]++' || true
+  } | sed -E 's/^헌법 원칙.*$/헌법 원칙/' | awk 'NF && !s[$0]++' || true  # 「헌법 원칙」과 「헌법 원칙 5개」는 한 주제다 — 합치지 않으면 미리보기가 9개로 셌다(r4 s1)
 )
 _n_df=$(printf '%s\n' "$_df_list" | grep -c . || true)
 # 미룬 결정·미확정 마커를 알리는 두 줄 — 종결과 미리보기가 같은 함수로 낸다(수가 갈리지 않게). $1 = 줄 머리.

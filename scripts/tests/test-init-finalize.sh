@@ -485,6 +485,23 @@ printf '\n추가 문단\n' >> PRD.md
 out=$(bash "$FIN" 2>&1); rc=$?
 [ "$rc" -eq 0 ] && [ "$(_marks)" = "2" ] && [ "$(_ifmark)" = "1" ] \
   && ok "F28.d HEAD 에 있던 표지 → 보고서 없어도 유지" || nope "F28.d" "rc=$rc marks=$(_marks) if=$(_ifmark)"
+# F28.e 리뷰 보고서가 있는데 --preview 기록이 없으면 알린다 · 리뷰보다 새로 고친 설계 문서도 알린다(둘 다 막지 않는다)
+R="$TMP/f28e"; _mkdesigned "$R"; mkdir -p .specops/.init-design
+printf 'DESIGN-REVIEW-MODE: init\nDESIGN-REVIEW-RESULT: PASS\nCritical: 0건\n' > .specops/.init-design/design-review.md
+printf '.init-*\n' > .specops/.gitignore; git add .specops/.gitignore
+touch -t 202001010000 .specops/.init-design/design-review.md
+out=$(bash "$FIN" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '미리보기(--preview) 기록이 없습니다' \
+  && printf '%s' "$out" | grep -q '설계 리뷰 뒤에 고쳐진 문서: .*api-spec.md' \
+  && ok "F28.e 리뷰 있고 미리보기 기록 없음 · 리뷰 뒤 고친 문서 → 두 알림(종결은 통과)" || nope "F28.e" "rc=$rc out=$(printf '%s' "$out" | grep 'ℹ️' | cut -c1-160)"
+# F28.f 리뷰가 문서보다 나중이면 조용하다
+R="$TMP/f28f"; _mkdesigned "$R"; mkdir -p .specops/.init-design
+printf 'DESIGN-REVIEW-MODE: init\nDESIGN-REVIEW-RESULT: PASS\nCritical: 0건\n' > .specops/.init-design/design-review.md
+printf '.init-*\n' > .specops/.gitignore; git add .specops/.gitignore
+touch -t 202001010000 .specops/memory/api-spec.md .specops/memory/data-model.md .specops/memory/screens-overview.md 2>/dev/null
+out=$(bash "$FIN" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ! printf '%s' "$out" | grep -q '설계 리뷰 뒤에 고쳐진 문서' \
+  && ok "F28.f 리뷰가 문서보다 나중 → 리뷰 뒤 수정 알림 없음" || nope "F28.f" "rc=$rc out=$(printf '%s' "$out" | grep 'ℹ️' | cut -c1-160)"
 
 # F29 — FR 이 마일스톤 시드 3행 그대로면 알린다(막지 않는다) · 분해했으면 조용하다
 R="$TMP/f29"; _mkstaged "$R"

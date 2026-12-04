@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **`init-finalize.sh` 가 종결 때 두 가지를 더 알린다**(소스 점검 · 20261204, 막지 않는다). ① 설계 리뷰까지 돈 흐름인데 게이트용 `--preview` 기록이 없으면 승인 때 본 수와 대조하지 못했다고 알린다. ② 설계 리뷰 보고서보다 새로 고쳐진 api-spec·data-model·screens 문서를 이름으로 알린다(리뷰가 보지 못한 상태). 잠금: `test-init-finalize.sh` F28.e·f.
+- `init-project.md` 사용 예의 답변 파일 값(`kind=4`·`principles=skip` 등)이 모양만 보인 예임을 밝히고, 묻지 않고 지어 넣지 말라는 규칙을 그 자리에 되풀이한다(모델이 예시를 그대로 복사하던 것).
+
 ## [5.20.8] — 2026-12-04
 
 ### Fixed

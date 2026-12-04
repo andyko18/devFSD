@@ -2248,7 +2248,19 @@ _gov_target_note() {
 #   메시지 속 `cd x` 가 이동으로 읽히지 않고, 인용으로 감싼 경로는 빈 따옴표가 되어 확인 불가로 떨어진다.
 _gov_cmd_moves_elsewhere() {
   local c base="${_GOV_INPUT_CWD:-$PWD}" top gd kind tok list wtx=0 gdt=0 n=0 rel=0
-  c=$(_strip_quoted_strings "$(_strip_heredoc_bodies "${1:-}")")
+  c=$(_strip_heredoc_bodies "${1:-}")
+  # 따옴표로 감싼 **문자 그대로의 절대 경로**(`cd "/a/b"`·`cd '/a/b'`·`-C "/a/b"`)는 벗기기 전에 풀어 읽는다 (20261204) —
+  #   벗기면 빈 따옴표만 남아 "확인 불가 = 옮김" 이 되어, 같은 트리로 가는 `cd "<프로젝트 경로>" && git commit` 이 문서 면제를 잃었다.
+  #   `$`·백틱·`~`·공백·역슬래시가 든 경로는 풀지 않는다(변수·치환은 확인 불가 그대로) — 풀어도 아래 같은 트리 검사를 지난다.
+  c=$(printf '%s' "$c" | sed -E \
+    -e 's/(^|[;&|({`[:space:]])(cd|pushd|-C)[[:space:]]+"(\/[^"$`~[:space:]\\]*)"/\1\2 \3/g' \
+    -e $'s/(^|[;&|({`[:space:]])(cd|pushd|-C)[[:space:]]+\'(\\/[^\'$`~[:space:]\\\\]*)\'/\\1\\2 \\3/g')
+  c=$(_strip_quoted_strings "$c")
+  # git 이 아닌 명령의 `-C`(`grep -C 2`·`tar -C dir`)는 git 의 작업 폴더 옵션이 아니다 — git 낱말이 없는 조각에서는 지운다 (20261204).
+  #   git 낱말이 있는 조각의 `-C` 는 종전대로 이동으로 본다(`git grep -C 2` 같은 드문 꼴도 안전한 쪽 = 옮김으로 남는다).
+  c=$(printf '%s\n' "$c" | tr ';&|' '\n\n\n' | while IFS= read -r _s; do
+        if [[ "$_s" == *git* ]]; then printf '%s\n' "$_s"; else printf '%s\n' "${_s//-C /-X }"; fi
+      done)
   _gov_cmd_moves_git "$c" || return 1
   top=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
   gd=$(git rev-parse --absolute-git-dir 2>/dev/null) || return 0

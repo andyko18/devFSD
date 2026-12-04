@@ -655,6 +655,23 @@ out2=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc2=$?
 { [ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && ! printf '%s' "$out" | grep -q '게이트에서 본 수와 다릅니다' && ! printf '%s' "$out2" | grep -q '게이트에서 본 수와 다릅니다'; } \
   && ok "F31l 같은 수 · 미리보기 없는 종결 → 대조 경고 없음" || nope "F31l" "rc=$rc rc2=$rc2"
 
+# F31n — 종결이 막을 때 막은 줄(파일:줄:내용)을 보여 준다 (20261204)
+#   실주행 r4: 건수만 말해 상대가 어느 꺾쇠인지 찾느라 턴을 썼다(`V<YYYYMMDDHHMMSS>__<description>.sql` 같은 코드 표기).
+R="$TMP/f31n"; _mkstaged "$R"
+printf '# PRD\n\n파일명은 `V<YYYYMMDDHHMMSS>__<description>.sql` 로 둔다.\n' > PRD.md; git add PRD.md
+printf 'PRD.md\n' > .specops/.init-written
+out=$(bash "$FIN" 2>&1); rc=$?
+{ [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'PRD.md: 자리표시자 [1-9]' && printf '%s' "$out" | grep -qF 'PRD.md:3:' \
+  && printf '%s' "$out" | grep -qF 'V<YYYYMMDDHHMMSS>__<description>.sql'; } \
+  && ok "F31n 막힘 출력에 파일:줄:내용 표시" || nope "F31n" "rc=$rc out=$(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+# F31o — 「헌법 원칙」(principles=skip)과 인터뷰의 「헌법 원칙 5개」(나중에)는 한 주제다 — 미룬 결정 1개로 센다
+R="$TMP/f31o"; _mkstaged "$R"
+printf 'principles=skip\n' > .specops/.init-answers
+printf '헌법 원칙 5개\n배포\n' > .specops/.init-deferred
+pv=$(bash "$FIN" --preview 2>&1); prc=$?
+{ [ "$prc" -eq 0 ] && printf '%s' "$pv" | grep -q '미룬 결정 2개'; } \
+  && ok "F31o 헌법 원칙 중복 합침 (2개)" || nope "F31o" "prc=$prc pv=$(printf '%s' "$pv" | grep '미룬 결정' | cut -c1-200)"
+
 # ── F32 — 헌법 원칙이 비어 있으면 종결이 알린다 (20261113) ──
 #   `principles=skip` 은 정당한 답이라 막지 않는다. 그런데 종전엔 승인 요약의 산문 한 줄에만 기대, 빈 헌법이 조용히
 #   굳었다(실기록: 원칙이 자리표시자인 채 FID 60개 진행 — 구조 규칙 검사기·태스크 맥락이 이 문서를 읽는다).

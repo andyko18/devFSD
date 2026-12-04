@@ -23,11 +23,13 @@ set -u
 
 # 문자 클래스 가-힣 금지: GNU grep + LC_ALL=C 에서 "Invalid collation character"
 # → 파이프 전체가 비어 CI(T10.a/c) false-FAIL. ASCII·UTF-8 바이트 안전 패턴 사용.
-_PH='<([A-Za-z]|[^[:space:][:cntrl:]/<>])[^>]{0,40}>'
+# `=` 로 시작하는 꺾쇠는 비교 연산자(`a<=b`·`c>=d`)다 — 템플릿은 `<=` 로 시작하는 자리표시자를 쓰지 않는다.
+# 숫자 시작(`<20>`·`<1~2 문장>`)은 템플릿의 실 자리표시자라 제외하지 않는다 — 글자·숫자 바로 뒤의 `<숫자`(`x<5`)만 아래서 비교로 무력화한다.
+_PH='<([A-Za-z]|[^[:space:][:cntrl:]/<>=])[^>]{0,40}>'
 out=$(grep -HnE "$_PH" "$@" 2>/dev/null \
   | grep -v '미확정 — 근거 필요' \
-  | sed -e 's|<!--[^>]*-->||g' \
-        -e 's|\.specops/<FID>|.specops/FID|g' \
+  | sed -E -e 's/<!--([^-]|-[^-])*-->//g' -e 's/([A-Za-z0-9])<([0-9])/\1 LT \2/g' \
+  | sed -e 's|\.specops/<FID>|.specops/FID|g' \
         -e 's|screens/<name>|screens/name|g' \
         -e 's|design-screen <name>|design-screen name|g' \
         -e 's|<YYYYMMDDHHMMSS>_<description>|TIMESTAMP_DESCRIPTION|g' \

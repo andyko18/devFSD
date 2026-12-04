@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.20.8] — 2026-12-04
+
 ### Fixed
 
 - **종결이 막을 때 막은 줄을 보여 준다**(v5.20.7 재주행 r4 s1·s2·s6 · 20261204). 건수만 말해 상대가 어느 꺾쇠(`V<YYYYMMDDHHMMSS>__<description>.sql` 같은 코드 표기)인지 찾느라 턴을 썼다. 막은 문서마다 `파일:줄:내용` 을 3줄까지 160자에서 잘라 보여 준다. F31n.
@@ -4597,7 +4599,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.7...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.8...HEAD
+[5.20.8]: https://github.com/andyko18/devFSD/compare/v5.20.7...v5.20.8
 [5.20.7]: https://github.com/andyko18/devFSD/compare/v5.20.6...v5.20.7
 [5.20.6]: https://github.com/andyko18/devFSD/compare/v5.20.5...v5.20.6
 [5.20.5]: https://github.com/andyko18/devFSD/compare/v5.20.4...v5.20.5

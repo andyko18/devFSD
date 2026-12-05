@@ -2,9 +2,11 @@
 # /basic 경로의 기계 절차 (20261112 speed) — spec 1장 → 주 세션 직접 구현 → 리뷰 1회 → 검증 1회 → PR.
 #
 # Usage:
-#   basic-path.sh route <start|maintain> "<인자 원문>"   /start·/maintain·자연어 진입의 갈래 고르기(쓰지 않는다) — `ROUTE: basic|full — <이유>` + NOTICE·KIND·PROCEDURE(기본 경로 절차 파일)·ENTRY(진입 명령 파일)·OPTIONS·REQUEST 줄
+#   basic-path.sh route <start|maintain> "<인자 원문>" [slash]   /start·/maintain·자연어 진입의 갈래 고르기(쓰지 않는다) — `ROUTE: basic|full — <이유>` + NOTICE·KIND·PROCEDURE(기본 경로 절차 파일)·ENTRY(진입 명령 파일)·OPTIONS·REQUEST 줄
+#                                                        slash = 슬래시 명령으로 명시 진입했다 — .specops 가 없어도 기본 경로를 고를 수 있고, 그때 `OPEN:` 줄을 낸다(start 에 open 을 붙인다)
 #   basic-path.sh lane "<요청 한 줄>" [<FID>]   갈래 판정만 한다(쓰지 않는다) — `LANE: basic|full <신호>` 1줄
-#   basic-path.sh start <FID> "<요청 한 줄>" [maintain]   갈래 판정 → FID 폴더·진행 기록·spec 골격(기본 브랜치 위면 브랜치도) · maintain = 유지보수 골격(현재 동작 절 · AC-R-1)
+#   basic-path.sh start <FID> "<요청 한 줄>" [maintain] [open]   갈래 판정 → FID 폴더·진행 기록·spec 골격(기본 브랜치 위면 브랜치도) · maintain = 유지보수 골격(현재 동작 절 · AC-R-1)
+#                                                        open = route 가 `OPEN:` 을 냈을 때만 — .specops 가 없으면 만든다(관할을 연다)
 #   basic-path.sh approve <FID>                 사용자 승인 뒤: spec 절 확인 → 갈래 재판정 → acceptance-criteria.md 도출 · `SIGNALS:`·`EXPERTS:` 줄(켤 단계)
 #   basic-path.sh plan <FID> <태스크 수>        승인 뒤·구현 전: 켤 단계 판정 — `PLAN: yes <경로>|skip` · `EXPERTS: <에이전트…>|none` · 태스크 수가 상한 이상이면 rc 3(풀 경로로)
 #   basic-path.sh review <FID>                  구현 뒤·리뷰 dispatch 직전: 진행 기록만 남긴다(구현 완료 · 리뷰 진행 — 관제판 단계 표시)
@@ -94,6 +96,9 @@ _ko_signals() {  # <말뭉치>
   #   `컬럼` 낱말 없이 적은 열 추가("users 테이블에 age 추가")
   #   `테이블에서`·`테이블의` 형태도 같다(20261204 — "users 테이블에서 age 를 삭제한다" 가 신호 없이 기본으로 갔다). 행 정렬·조회는 추가·삭제·제거 낱말이 없어 걸리지 않는다.
   printf '%s\n' "$c" | grep -qE '테이블(에서|에|의) .{0,60}(추가|삭제|제거)' && s="$s db_schema"
+  #   테이블을 새로 두는 흔한 말씨(20261205 — "테이블을 추가한다"·"테이블 신설"·"테이블을 만든다"·"새 테이블" 이 신호 없이 기본으로 갔다.
+  #   승인 때 spec 본문 재판정도 `컬럼`·`스키마` 낱말이 없으면 못 잡았다). 화면의 표 컴포넌트도 걸릴 수 있다 — 가벼운 신호(계획·전문가)라 받는다.
+  printf '%s\n' "$c" | grep -qE '테이블(을|를|이|도)? ?(새로 |신규로 )?(추가|생성|신설|신규|만들|만든|만듦)|(^|[[:space:]])(새|신규|새로운) ?테이블' && s="$s db_schema"
   printf '%s' "$s"
 }
 
@@ -265,9 +270,13 @@ case "$ACTION" in
 
   route)
     # /start·/maintain·자연어 진입이 갈래를 고르는 한 곳. 판정은 _lane 그대로다(둘로 만들지 않는다). 쓰지 않는다.
-    #   풀: --full · --step(단계별 확인은 풀 경로의 기능) · 위험 신호 · 진입 약속어가 든 인자 · .specops 없음 · 판정 불가. 애매하면 풀.
-    KIND="${2:-}"; RAW="${3:-}"
-    case "$KIND" in start|maintain) ;; *) _die "usage: $0 route <start|maintain> \"<인자 원문>\"" ;; esac
+    #   풀: --full · --step(단계별 확인은 풀 경로의 기능) · 위험 신호 · 진입 약속어가 든 인자 · .specops 없음(자연어 진입) · 판정 불가. 애매하면 풀.
+    #   .specops 없음은 **자연어 진입**에서만 풀이다(20261205) — 슬래시 명령(`slash`)은 사용자가 이 저장소를 쓰겠다고 밝힌 것이라
+    #   관할을 여는 것이 풀 경로와 같고 비용만 다르다(실측: 첫 `/start 계산기 CLI` 가 풀 경로 — 중앙 124분). 자연어 진입은 종전대로
+    #   풀(메타 skill 이 /init-project 를 먼저 권한다 — 플러그인을 쓰지 않는 저장소가 말 한마디로 편입되지 않게).
+    KIND="${2:-}"; RAW="${3:-}"; VIA="${4:-}"
+    case "$KIND" in start|maintain) ;; *) _die "usage: $0 route <start|maintain> \"<인자 원문>\" [slash]" ;; esac
+    case "$VIA" in ""|slash) ;; *) _die "넷째 인자는 slash(슬래시 명령 진입) 뿐이다" ;; esac
     opts=""; req=""
     set -f   # 요청 문장의 * ? 가 파일 이름으로 풀리지 않게
     for w in $(printf '%s' "$RAW" | tr '\n' ' '); do
@@ -282,7 +291,11 @@ case "$ACTION" in
     case " $opts " in *" --full "*) why="--full 지정" ;; esac
     [ -n "$why" ] || case " $opts " in *" --step "*) why="--step 지정(단계별 확인은 풀 경로)" ;; esac
     [ -n "$why" ] || case "$RAW" in *'<!--'*) why="진입 약속어가 든 인자(일괄·공통부 등은 종전 경로)" ;; esac
-    [ -n "$why" ] || [ -d "$SPECOPS" ] || why="이 저장소에 $SPECOPS 가 없다(관할은 풀 경로가 연다)"
+    open=""
+    if [ -z "$why" ] && [ ! -d "$SPECOPS" ]; then
+      if [ "$VIA" = slash ]; then open=1
+      else why="이 저장소에 $SPECOPS 가 없다(자연어 진입 — 관할은 /init-project 나 슬래시 명령이 연다)"; fi
+    fi
     if [ -z "$why" ]; then
       out=$(_lane "$req" "" ""); rc=$?
       case "$rc" in
@@ -304,6 +317,7 @@ case "$ACTION" in
         echo "NOTICE: 기본 경로로 진행 — 위험 신호 없음. 풀 경로는 \`--full\`."
       fi
       echo "KIND: $KIND"
+      [ -z "$open" ] || echo "OPEN: $SPECOPS — 이 저장소에 아직 없다. 명시 진입이라 기본 경로가 관할을 연다(start 끝에 open 을 붙인다)"
       echo "PROCEDURE: $BP_ROOT/commands/basic.md"
     fi
     echo "ENTRY: $BP_ROOT/commands/$KIND.md"
@@ -333,13 +347,16 @@ case "$ACTION" in
     ;;
 
   start)
-    FID="${2:-}"; ARG="${3:-}"; MODE="${4:-}"
-    [ -n "$FID" ] && [ -n "$ARG" ] || _die "usage: $0 start <FID> \"<요청 한 줄>\" [maintain]"
-    case "$MODE" in ""|maintain) ;; *) _die "넷째 인자는 maintain(유지보수) 뿐이다" ;; esac
+    FID="${2:-}"; ARG="${3:-}"; MODE=""; OPEN=""
+    [ -n "$FID" ] && [ -n "$ARG" ] || _die "usage: $0 start <FID> \"<요청 한 줄>\" [maintain] [open]"
+    for a in "${4:-}" "${5:-}"; do
+      case "$a" in "") ;; maintain) MODE=maintain ;; open) OPEN=1 ;; *) _die "넷째·다섯째 인자는 maintain(유지보수)·open(관할 열기) 뿐이다" ;; esac
+    done
     _fid_ok "$FID"
     case "$ARG" in *$'\n'*) _die "요청은 한 줄이어야 한다" ;; esac
-    # 관할은 여는 쪽(/init-project · /start)만 연다 — 여기서 .specops 를 만들면 specops 를 쓰지 않는 저장소가 편입된다.
-    [ -d "$SPECOPS" ] || _die "이 저장소에는 $SPECOPS 가 없다 — specops 관할이 아니다(/init-project 또는 /start 로 시작한다)"
+    # 관할은 여는 쪽(/init-project · 슬래시 명령)만 연다 — 여기서 말없이 .specops 를 만들면 specops 를 쓰지 않는 저장소가 편입된다.
+    #   open 은 route 가 슬래시 명시 진입에 낸 `OPEN:` 을 받은 것이다(20261205). 만드는 시점은 아래 mkdir — 풀 신호(rc 3)면 아무것도 만들지 않는다.
+    [ -d "$SPECOPS" ] || [ -n "$OPEN" ] || _die "이 저장소에는 $SPECOPS 가 없다 — specops 관할이 아니다(/init-project 또는 슬래시 /start·/maintain 으로 시작한다)"
     [ ! -L "$SPECOPS" ] && [ ! -L "$SPECOPS/$FID" ] || _die "symlink 거부"
     [ ! -f "$SPECOPS/$FID/tasks.md" ] || _die "$FID 에는 이미 태스크 문서가 있다 — 다른 경로의 FID 는 다루지 않는다"
     lo=$(_lane "$ARG" "" ""); rc=$?

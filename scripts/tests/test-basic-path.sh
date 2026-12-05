@@ -110,6 +110,15 @@ out=$(_bp "$d" start "$FID" "빈 줄 제외 옵션 추가"); rc=$?
 nd="$TMP/nospec"; mkdir -p "$nd"; ( cd "$nd" && git init -q -b main )
 _bp "$nd" start "$FID" "옵션 추가" >/dev/null; rc=$?
 [ "$rc" = 1 ] && [ ! -e "$nd/.specops" ] && ok "S3 ★ .specops 없는 저장소 → rc 1 · 관할을 열지 않는다" || no "S3" "rc=$rc"
+# S3b~d (20261205) — 슬래시 명시 진입의 open: 관할을 연다 · 풀 신호면 그래도 아무것도 만들지 않는다 · 모르는 인자는 거부
+od="$TMP/openspec"; mkdir -p "$od"; ( cd "$od" && git init -q -b main && printf 'x\n' > a && git add a && git -c user.name=t -c user.email=t@e.com commit -qm i )
+_bp "$od" start "$FID" "결제 모듈 교체" open >/dev/null; rc=$?
+[ "$rc" = 3 ] && [ ! -e "$od/.specops" ] && ok "S3b ★ open 이어도 풀 신호 → rc 3 · .specops 를 만들지 않는다" || no "S3b" "rc=$rc"
+out=$(_bp "$od" start "$FID" "옵션 추가" maintain open); rc=$?
+[ "$rc" = 0 ] && [ -f "$od/.specops/$FID/spec.md" ] && grep -q '유지보수' "$od/.specops/$FID/spec.md" \
+  && ok "S3c open + maintain → 관할을 열고 유지보수 골격" || no "S3c" "rc=$rc $out"
+_bp "$od" start "$FID" "옵션 추가" opne >/dev/null; rc=$?
+[ "$rc" = 1 ] && ok "S3d 모르는 넷째 인자 → rc 1" || no "S3d" "rc=$rc"
 # 골격 자체가 풀 신호를 내지 않아야 한다(안내 문구의 낱말 때문에 모든 FID 가 풀이 되는 사고 방지)
 out=$(_bp "$d" lane "" "$FID" 2>&1); [ "$out" = "LANE: basic" ] || out=$(_bp "$d" lane "옵션 추가" "$FID")
 [ "$out" = "LANE: basic" ] && ok "S4 ★ spec 골격만으로는 풀 신호가 나지 않는다" || no "S4" "$out"
@@ -269,7 +278,18 @@ done
 #   그 파일을 정당하게 고치는 모든 브랜치가 로컬에서 깨진다(main 이 없는 CI 에서는 건너뛰어 보이지도 않았다).
 #   지키려던 것(일괄·무인·공통부는 갈래 판정을 부르지 않는다)은 위 G9.<명령> 3건이 본다.
 out=$(_bp "$nd" route start "정렬 버튼 추가"); printf '%s\n' "$out" | head -1 | grep -q '^ROUTE: full — .*\.specops 가 없다' && [ ! -e "$nd/.specops" ] \
-  && ok "G10 .specops 없는 저장소 → 풀(관할은 풀 경로가 연다) · 아무것도 만들지 않는다" || no "G10" "$out"
+  && ok "G10 .specops 없는 저장소 · 자연어 진입 → 풀(관할은 /init-project·슬래시가 연다) · 아무것도 만들지 않는다" || no "G10" "$out"
+# G10b~d (20261205) — 슬래시 명시 진입이면 .specops 가 없어도 기본 경로 + OPEN 줄 · 풀 신호는 그대로 풀 · 모르는 넷째 인자 거부
+out=$(_bp "$nd" route start "정렬 버튼 추가" slash)
+printf '%s\n' "$out" | head -1 | grep -q '^ROUTE: basic' && printf '%s\n' "$out" | grep -q '^OPEN: ' && [ ! -e "$nd/.specops" ] \
+  && ok "G10b ★ 슬래시 진입 · .specops 없음 → 기본 경로 + OPEN 줄 · route 는 쓰지 않는다" || no "G10b" "$out"
+out=$(_bp "$nd" route start "결제 모듈 교체" slash)
+printf '%s\n' "$out" | head -1 | grep -q '^ROUTE: full — 위험 신호' && ! printf '%s\n' "$out" | grep -q '^OPEN: ' \
+  && ok "G10c 슬래시 진입이어도 풀 신호 → 풀 · OPEN 없음" || no "G10c" "$out"
+_bp "$nd" route start "정렬 버튼 추가" slsh >/dev/null 2>&1; rc=$?
+[ "$rc" = 1 ] && ok "G10d 모르는 넷째 인자 → rc 1" || no "G10d" "rc=$rc"
+out=$(_route start "정렬 버튼 추가" slash)
+! printf '%s\n' "$out" | grep -q '^OPEN: ' && ok "G10e .specops 가 있으면 OPEN 줄을 내지 않는다" || no "G10e" "$out"
 _route start "" >/dev/null 2>&1; rc1=$?; _route start "--full" >/dev/null 2>&1; rc2=$?; _route other "x" >/dev/null 2>&1; rc3=$?
 [ "$rc1" = 1 ] && [ "$rc2" = 1 ] && [ "$rc3" = 1 ] && ok "G11 빈 요청·옵션뿐인 요청·모르는 종류 → rc 1" || no "G11" "$rc1/$rc2/$rc3"
 [ -z "$(ls -A "$g/.specops")" ] && ok "G12 route 는 아무것도 쓰지 않는다" || no "G12" "$(ls -A "$g/.specops")"
@@ -769,6 +789,12 @@ db_schema|users 테이블에 age 추가
 db_schema|테이블에 age 필드 추가
 db_schema|users 테이블에서 age 를 삭제한다
 db_schema|orders 테이블의 status 를 제거한다
+db_schema|inventory 테이블을 추가한다
+db_schema|inventory 테이블 신설
+db_schema|DB 에 재고 테이블을 만든다
+db_schema|재고 테이블을 새로 만든다
+db_schema|새 테이블 inventory 를 둔다
+db_schema|주문 테이블 신규
 ROWS
 # ③ 오탐: 낱말이 식별자 일부일 뿐인 것 → 무거운 신호가 아니다(과거 실측: expiredTruncated 4건 · isPkcs12DeployType · is_backfill)
 i=0
@@ -778,7 +804,7 @@ for q in "expiredTruncated 카운트를 응답에 더한다" "isPkcs12DeployType
 done
 # ③b 20261117 에 더한 말씨의 대조 — 비슷하지만 그 일이 아닌 문장은 신호가 없다
 i=0
-for q in "문자열을 보낸다" "새 댓글이 달리면 앱 안 알림을 보낸다" "운영 시간 안내 문구를 올린다" "CORS 설정 설명을 문서에 더한다" "관리자 메뉴 이름을 바꾼다" "운영 DB 접속 방법 문서를 읽는다" "삭제 확인 모달 문구를 바꾼다" "테이블에서 행 정렬 방식을 바꾼다" "영구 보존 정책 문서를 읽는다"; do
+for q in "문자열을 보낸다" "새 댓글이 달리면 앱 안 알림을 보낸다" "운영 시간 안내 문구를 올린다" "CORS 설정 설명을 문서에 더한다" "관리자 메뉴 이름을 바꾼다" "운영 DB 접속 방법 문서를 읽는다" "삭제 확인 모달 문구를 바꾼다" "테이블에서 행 정렬 방식을 바꾼다" "영구 보존 정책 문서를 읽는다" "결과를 테이블로 보여준다" "테이블 행을 클릭하면 상세로 이동한다" "테이블 정렬 버튼 추가"; do
   i=$((i+1)); out=$(_bp "$n" lane "$q"); rc=$?
   [ "$rc" = 0 ] && [ "$out" = "LANE: basic" ] \
     && ok "N2d2.$i 비슷한 말씨지만 그 일이 아니다: $q" || no "N2d2.$i" "rc=$rc $out"

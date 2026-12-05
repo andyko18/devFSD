@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.22.0] — 2026-12-06
+
 ### Added
 
 - **계기판 세 번째 모드 `🌉 리얼리티`**. 차 바로 뒤 낮은 시점에서 본 다리 위 도로(하늘 · 바다 · 다리 탑 · 가드레일 · 주변 차)에 파란 경로 띠와 남은 단계 점을 그린다. 달리는 동안 차선·가드레일 기둥이 다가오고, 승인 대기면 빨강 경로와 승인 톨게이트 앞 정지, 수동 작업은 경로 없이 달린다. 스위치 버튼과 `/devfsd-gauge real` 로 고르고 다음 세션에도 남는다. 전기차·내연기관 모드는 그대로.
@@ -4636,7 +4638,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.21.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.22.0...HEAD
+[5.22.0]: https://github.com/andyko18/devFSD/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/andyko18/devFSD/compare/v5.20.9...v5.21.0
 [5.20.9]: https://github.com/andyko18/devFSD/compare/v5.20.8...v5.20.9
 [5.20.8]: https://github.com/andyko18/devFSD/compare/v5.20.7...v5.20.8

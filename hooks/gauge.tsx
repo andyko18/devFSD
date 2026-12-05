@@ -1,6 +1,6 @@
 // devFSD 계기판 — 입력창 바로 위 띠. 자료 수집(progress-pane.tsx)이 채운 상태를 읽어 그리기만 한다(차단·수정 없음).
-//   그림을 그리는 화면(데스크톱 앱 등): 어두운 장면 하나 — 넓으면 그림을 칸에 깔고 글자·버튼을 겹치고, 좁으면 세로로 쌓는다. 모드 둘을 버튼으로 바꾼다:
-//     전기차 모드(기본) = 도로 보기(gauge-road.ts — 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts). 한도는 둘 다 글자.
+//   그림을 그리는 화면(데스크톱 앱 등): 어두운 장면 하나 — 넓으면 그림을 칸에 깔고 글자·버튼을 겹치고, 좁으면 세로로 쌓는다. 모드 셋을 버튼으로 바꾼다:
+//     전기차 모드(기본) = 도로 보기(gauge-road.ts — 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts) · 리얼리티 모드 = 다리 위 차 뒤 시점(gauge-reality.ts — 파란 경로 띠). 한도는 모두 글자.
 //   터미널: 그림 요소가 없어 글자 세 줄로 그린다(상태+버튼 · 단계 점 · 모델·한도·비용).
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
@@ -10,6 +10,7 @@ import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmt
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
 import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
 import { ROAD_H, ROAD_W, SCENE_BG, roadAlt, roadBand, roadSvg } from './gauge-road'
+import { REAL_H, REAL_W, realityAlt, realityBand, realitySvg } from './gauge-reality'
 import { HELP_SECTIONS } from './gauge-help'
 import { isGoverned } from './progress-pane'
 
@@ -30,8 +31,9 @@ export function wheelSvg(color: string, spin: boolean): string {
   )
 }
 
-const MODE_NAMES: Record<GaugeMode, string> = { ev: '전기차 모드', ice: '내연기관 모드' }
-const MODE_SHORT: Record<GaugeMode, string> = { ev: '⚡ 전기차', ice: '⛽ 내연기관' }
+const MODE_NAMES: Record<GaugeMode, string> = { ev: '전기차 모드', ice: '내연기관 모드', real: '리얼리티 모드' }
+const MODE_SHORT: Record<GaugeMode, string> = { ev: '⚡ 전기차', ice: '⛽ 내연기관', real: '🌉 리얼리티' }
+const MODES: readonly GaugeMode[] = ['ev', 'ice', 'real']
 // 칸 전체 장면 — 이만큼 넓으면 장면을 칸에 깔고 글자·버튼을 겹쳐 올린다. 좁으면 글자 아래 작은 그림.
 const WIDE_MIN = 60 // 이 폭부터 장면을 칸에 깔고 그림을 가운데 둔다 — 장면 높이는 고정이라 칸 높이 어림에 기대지 않는다
 // 좁은 칸에서 칸 높이가 이만큼(줄)은 돼야 그림을 넣는다 — 모자라면 그림 없이 글자와 버튼만.
@@ -39,7 +41,7 @@ const PICTURE_MIN_ROWS = 15
 const SMALL_PICTURE_H = 96
 const BAND_PX = 150
 // 어두운 장면 위 글자색 — 앱 테마와 무관하게 읽혀야 한다.
-const ON = { ink: '#EEF2F6', soft: '#C7D0DA', dim: '#8B96A5', run: '#4CC38A', alert: '#FF6B5E', hold: '#E0A030', done: '#5EA2FF', ev: '#8FC0FF', ice: '#FFB27A' }
+const ON = { ink: '#EEF2F6', soft: '#C7D0DA', dim: '#8B96A5', run: '#4CC38A', alert: '#FF6B5E', hold: '#E0A030', done: '#5EA2FF', ev: '#8FC0FF', ice: '#FFB27A', real: '#7FD3FF' }
 
 /** 장면 위 상태 글자색. */
 export function sceneTint(note: TurnNote): string {
@@ -69,7 +71,7 @@ export function guideOf(note: TurnNote, ticks: readonly DialTick[], agents: numb
 
 /** 저장된 값 → 모드. 모르는 값·없음은 기본(전기차). */
 export function modeOf(stored: unknown): GaugeMode {
-  return stored === 'ice' ? 'ice' : 'ev'
+  return stored === 'ice' || stored === 'real' ? stored : 'ev'
 }
 // 강조색 하나 — 이름 · 지금 단계 · 버튼 기호에만 쓴다. 초록은 '달리는 중' 상태 점의 뜻이라 이름에는 쓰지 않는다.
 const ACCENT = 'suggestion'
@@ -346,7 +348,7 @@ export async function setMode($: EngineInterface, mode: GaugeMode): Promise<void
 export function registerGauge(on: Parameters<Register>[0]): void {
   on('command.run', { command: COMMAND }, async ($, e) => {
     const arg = String(e.args ?? '').trim()
-    if (arg === 'ev' || arg === 'ice') {
+    if (arg === 'ev' || arg === 'ice' || arg === 'real') {
       await setMode($, arg)
 
       return { text: `devFSD 계기판을 ${MODE_NAMES[arg]}로 바꿨습니다.` }
@@ -468,7 +470,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       )
       const sceneModes = (
         <Box flexDirection="row" gap={0}>
-          {(['ev', 'ice'] as const).map(k => (
+          {MODES.map(k => (
             <Button key={`mode-${k}`} plain onPress={() => (k === mode ? undefined : setMode($, k))}>
               <Text bold={k === mode} color={k === mode ? ON[k] : ON.dim}>
                 {MODE_SHORT[k]}
@@ -481,7 +483,12 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       if (e.props.bodyColumns >= WIDE_MIN) {
         // 칸 전체 장면 — 그림을 칸에 깔고(배경색도 같은 색이라 폭 어림이 모자라도 이어 보인다) 네 귀퉁이에 글자·버튼을 겹친다.
         const px = Math.round(e.props.bodyColumns * SCENE_CELL_PX)
-        const scene = mode === 'ice' ? { source: clusterBand(cluster, px, BAND_PX), alt: clusterAlt(cluster) } : { source: roadBand(road, px, BAND_PX), alt: roadAlt(road) }
+        const scene =
+          mode === 'ice'
+            ? { source: clusterBand(cluster, px, BAND_PX), alt: clusterAlt(cluster) }
+            : mode === 'real'
+              ? { source: realityBand(road, px, BAND_PX), alt: realityAlt(road) }
+              : { source: roadBand(road, px, BAND_PX), alt: roadAlt(road) }
 
         return (
           <Box key="scene" backgroundColor={SCENE_BG} width="100%" overflow="hidden">
@@ -515,9 +522,14 @@ export function registerGauge(on: Parameters<Register>[0]): void {
 
       // 좁은 칸 — 같은 장면을 세로로 쌓는다. 칸 높이에는 한계가 있어 아래가 잘리므로 **버튼과 모드 스위치를 그림 위에** 둔다.
       //   그림은 작게 가운데 — 칸 높이가 모자라면 뺀다.
-      const natural = mode === 'ice' ? { w: CLUSTER_W, h: CLUSTER_H } : { w: ROAD_W, h: ROAD_H }
+      const natural = mode === 'ice' ? { w: CLUSTER_W, h: CLUSTER_H } : mode === 'real' ? { w: REAL_W, h: REAL_H } : { w: ROAD_W, h: ROAD_H }
       const width = Math.min(Math.round((natural.w * SMALL_PICTURE_H) / natural.h), Math.round(e.props.bodyColumns * CELL_PX))
-      const picture = mode === 'ice' ? { source: clusterSvg(cluster), alt: clusterAlt(cluster) } : { source: roadSvg(road), alt: roadAlt(road) }
+      const picture =
+        mode === 'ice'
+          ? { source: clusterSvg(cluster), alt: clusterAlt(cluster) }
+          : mode === 'real'
+            ? { source: realitySvg(road), alt: realityAlt(road) }
+            : { source: roadSvg(road), alt: roadAlt(road) }
 
       return (
         <Box key="scene" flexDirection="column" backgroundColor={SCENE_BG} width="100%" overflow="hidden" paddingX={1}>

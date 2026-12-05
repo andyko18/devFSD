@@ -7,7 +7,7 @@ import { roadAlt, roadBand, roadSvg } from './gauge-road'
 import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
-import { currentStageKey, stagesOf, withVerifyMark } from './progress-pane'
+import { currentStageKey, isResumingFlow, stagesOf, withVerifyMark } from './progress-pane'
 
 const BAND = {
   plugin: 'devfsd',
@@ -792,6 +792,22 @@ test('the road shows the car, the next stages ahead and the merge tollgate, and 
   expect(still).toContain('M-22 17') // 서 있어도 차는 있다
 })
 
+test('the path ribbon is a rainbow with blue edges and grey traffic beside it; a stop turns it red, manual work stays blue', () => {
+  const moving = roadSvg(roadOf(RUNNING, true))
+  expect(moving).toContain('linearGradient id="rb"')
+  expect(moving).toContain('fill="url(#rb)"')
+  expect(moving).toContain('class="rbf"') // 달리는 중에는 무지개가 흐른다
+  expect(roadSvg({ ...roadOf(RUNNING, true), isMoving: false })).not.toContain('class="rbf"') // 서 있으면 멈춘다
+  expect(moving).not.toMatch(/stop-color="#(F0524A|FF5A4E|FF3B30|B14CE0)"/) // 무지개에 빨강은 없다
+  expect(moving).toContain('stroke="#3B6FD8"') // 띠 양옆 파란 선
+  expect(moving).toContain('fill="#5B6675"/><rect x="-5"') // 길 옆 회색 차
+  const stop = roadSvg(roadOf([stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')], false))
+  expect(stop).not.toContain('fill="url(#rb)"') // 멈춤은 빨강
+  const free = roadSvg({ ticks: [], isAlert: false, isMoving: true, isFree: true })
+  expect(free).not.toContain('fill="url(#rb)"') // 수동 작업은 경로 없이 파랑 차선
+  expect(free).toContain('class="dash"')
+})
+
 test('waiting for approval stops the car at the approval tollgate', () => {
   const waiting = [stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')]
   const m = roadOf(waiting, false)
@@ -980,6 +996,31 @@ test('a limit at 80 percent or more is highlighted in the electric scene', async
 })
 
 // ── 일반(수동) 작업 ↔ devFSD(자율주행) ─────────────────────────────
+
+test('this turn decides manual vs self-driving: a flagged manual turn ignores a live lifecycle record, a flagged devFSD turn survives an empty or finished one', () => {
+  const live = { fid: '20261120-x', stages: FULL, working: true }
+  // 수동 → 자율주행으로 보이던 것: 끝나지 않은 작업 기록이 이 세션에 있어도 새로 시킨 일이 devFSD 가 아니면 수동이다.
+  expect(turnOf(board({ ...live, isManual: true }), true, stopsOf(FULL))).toEqual({ tone: 'free', text: '수동 작업 중' })
+  // devFSD → 수동으로 보이던 것: /start 직후 단계 기록이 없거나, 앞 작업이 끝나 있어도 devFSD skill 을 불렀으면 자율주행이다.
+  expect(turnOf(board({ fid: '20261120-x', working: true, isManual: false }), true, [])).toEqual({ tone: 'run', text: '자율주행 중' })
+  expect(turnOf(board({ fid: '20261120-old', verify: '완료', working: true, isManual: false }), true, [])).toEqual({ tone: 'run', text: '자율주행 중' })
+  expect(turnOf(board({ working: true, isManual: false }), true, [])).toEqual({ tone: 'run', text: '자율주행 중' })
+  // 지난 작업은 skill 을 불렀어도(기록이 아직 안 바뀐 사이) 종전대로.
+  expect(turnOf(board({ fid: '20261120-x', isPast: true, working: true, isManual: false }), true, [])).toEqual({ tone: 'free', text: '수동 작업 중' })
+  // 표시가 없으면 종전 판정 그대로.
+  expect(turnOf(board({ fid: '20261120-x', stages: FULL, working: true }), true, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
+})
+
+test('only a stopped, touched, unfinished devFSD job counts as resumed by the next message', () => {
+  const stopped = board({ fid: '20261120-x', stages: FULL })
+  expect(isResumingFlow(stopped)).toBe(true)
+  expect(isResumingFlow({ ...stopped, working: true })).toBe(false) // 돌고 있다 — 이어 가는 말이 아니다
+  expect(isResumingFlow({ ...stopped, verify: '완료' })).toBe(false) // 끝난 작업
+  expect(isResumingFlow({ ...stopped, isPast: true })).toBe(false)
+  expect(isResumingFlow({ ...stopped, isUntouched: true })).toBe(false)
+  expect(isResumingFlow(board({ fid: '20261120-x' }))).toBe(false) // 단계 기록 없음(직접 수정 기록)
+  expect(isResumingFlow(board({}))).toBe(false)
+})
 
 test('work that is not a devFSD lifecycle reads as manual work in blue; devFSD work reads as self-driving in green', () => {
   for (const b of [board({ working: true }), board({ fid: '20261120-x', verify: '완료', working: true }), board({ fid: '20261120-x', working: true })]) {

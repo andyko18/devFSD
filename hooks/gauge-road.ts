@@ -1,5 +1,6 @@
 // devFSD 계기판 — 전기차 모드의 도로 보기. 차 뒤 위에서 앞길을 내려다본 그림 한 장(SVG)이다. 순수 함수뿐이다(상태·엔진 호출 없음).
-//   경로 띠 = devFSD 가 갈 길 · 띠 위의 점 = 남은 단계(가까울수록 크다) · 톨게이트 = 사람이 서는 곳(승인 · 머지).
+//   경로 띠 = devFSD 가 갈 길(무지개 — 빨강 없이 초록 · 노랑 · 청록 · 파랑 · 보라가 달리는 중에는 아래로 흐른다, 양옆 파란 선) · 띠 위의 점 = 남은 단계(가까울수록 크다) · 톨게이트 = 사람이 서는 곳(승인 · 머지).
+//   길 양옆의 회색 차들은 분위기용 정지 그림이다(상태와 무관).
 //   그림 안에는 시각처럼 자주 바뀌는 값을 넣지 않는다 — 그림 문자열이 바뀌면 애니메이션이 처음부터 다시 돈다.
 //   장면은 어두운 고정 색이다(앱 테마와 무관한 화면 한 장). 움직임은 달리는 중에만, 동작 줄이기 설정이면 멈춘다.
 import type { DialTick } from './gauge-dial'
@@ -13,7 +14,14 @@ const AHEAD_MAX = 3 // 띠 위에 보이는 남은 단계 수
 const AHEAD_Y = [54, 38, 26] as const // 가까운 것부터 — 멀수록 위(소실점 쪽)
 const AHEAD_R = [3.6, 2.8, 2.2] as const
 
-const PATH = '#3DD68C' // devFSD 경로 — 초록은 자율주행
+const PATH = '#3DD68C' // devFSD 경로 — 무지개 띠의 먼 끝(초록 = 자율주행)
+const EDGE = '#3B6FD8' // 경로 띠 양옆 선
+// 무지개 띠 — 빨강은 쓰지 않는다(빨강은 사람이 설 때만 — 승인 · 실패). 한 바퀴 60 이 반복되고, 달리는 중에는 60 만큼 아래로 흘러 이음매 없이 돈다.
+const RAINBOW_PERIOD = 60
+const RAINBOW =
+  `<defs><linearGradient id="rb" gradientUnits="userSpaceOnUse" spreadMethod="repeat" x1="0" y1="${VY}" x2="0" y2="${VY + RAINBOW_PERIOD}">` +
+  '<stop offset="0" stop-color="#3DD68C"/><stop offset=".22" stop-color="#E4DC4A"/><stop offset=".45" stop-color="#35C9D8"/>' +
+  '<stop offset=".7" stop-color="#5B8CFF"/><stop offset=".88" stop-color="#9B6BFF"/><stop offset="1" stop-color="#3DD68C"/></linearGradient></defs>'
 const FREE = '#5EA2FF' // 일반(수동) 작업 — 파랑은 devFSD 경로에 쓰지 않는다
 const RED = '#FF5A4E'
 const INK = '#EEF2F6'
@@ -41,7 +49,8 @@ const STYLE =
   // 다가오는 점 — 시작부터 보인다(정지 화면·첫 장면에서도 점이 있어야 한다).
   '@keyframes c{0%,20%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(8px,18px) scale(1.6);opacity:0}}' +
   '.near{transform-box:fill-box;transform-origin:center;animation:c 2.8s cubic-bezier(.5,0,.9,.5) infinite}' +
-  '@media (prefers-reduced-motion:reduce){.dash,.pl,.pr,.bob,.blink,.near{animation:none}}' +
+  '@keyframes rf{from{transform:translateY(0)}to{transform:translateY(60px)}}.rbf{animation:rf 1.6s linear infinite}' +
+  '@media (prefers-reduced-motion:reduce){.dash,.pl,.pr,.bob,.blink,.near,.rbf{animation:none}}' +
   '</style>'
 
 /** 뒤에서 본 차 — (0,0) 이 차 가운데, 폭 약 44. `brake` 면 미등이 밝은 빨강. */
@@ -79,6 +88,14 @@ function tollgate(cx: number, top: number, s: number, label: string, blink: bool
   )
 }
 
+/** 길 양옆의 회색 차들 — 분위기용 정지 그림(상태와 무관, 애니메이션 없음). 경로 띠 밖에만 둔다. */
+function traffic(): string {
+  const at = ([x, y, k]: readonly [number, number, number]) =>
+    `<g transform="translate(${VX + x},${y}) scale(${k})"><rect x="-7" y="-6" width="14" height="9" rx="2" fill="#5B6675"/><rect x="-5" y="-4.5" width="10" height="3" rx="1" fill="#3A4452"/></g>`
+
+  return ([[-44, 60, 0.8], [-34, 42, 0.55], [-26, 30, 0.4], [40, 52, 0.7], [30, 36, 0.5], [24, 26, 0.35]] as const).map(at).join('')
+}
+
 /** 사람이 서는 단계 — 승인 · 머지. 그 단계에서 멈췄으면 톨게이트로 그린다. */
 const isHumanGate = (t: DialTick | undefined) => t?.key === 'approve' || t?.key === 'merge'
 
@@ -105,16 +122,22 @@ function roadBody(m: RoadModel): string {
     (m.isMoving
       ? ''
       : `<path d="M${VX} ${ROAD_H} L${VX} ${VY}" stroke="${isIdle ? '#3A4350' : '#5B6675'}" stroke-width="1.4" stroke-dasharray="6 12"/>`)
+  const withTraffic = isIdle ? head : head + traffic()
   if (isIdle) return head + `<g transform="translate(${VX},${ROAD_H - 22})">${car(false, true)}</g>`
 
   // 일반 작업 — 정해진 길이 없다: 흐르는 파란 차선과 달리는 차만.
-  if (m.isFree === true) return head + (m.isMoving ? driving(FREE) : '') + `<g transform="translate(${VX},${ROAD_H - 24})"><g class="bob">${car(false, false)}</g></g>`
+  if (m.isFree === true) return withTraffic + (m.isMoving ? driving(FREE) : '') + `<g transform="translate(${VX},${ROAD_H - 24})"><g class="bob">${car(false, false)}</g></g>`
 
   // 경로 띠 — 사람 앞에서 멈췄으면 톨게이트 앞에서 끊긴다.
   const stopY = 52
   const ribbon = isGateStop
     ? `<path d="M${VX - 40} ${ROAD_H} L${VX - 26} ${stopY} L${VX + 26} ${stopY} L${VX + 40} ${ROAD_H} Z" fill="${RED}" fill-opacity=".16"/><path d="M${VX} ${ROAD_H} L${VX} ${stopY}" stroke="${RED}" stroke-width="1.8"/>`
-    : `<path d="M${VX - 40} ${ROAD_H} L${VX - 2} ${VY + 2} L${VX + 2} ${VY + 2} L${VX + 40} ${ROAD_H} Z" fill="${tone}" fill-opacity=".2"/>${m.isMoving ? '' : `<path d="M${VX} ${ROAD_H} L${VX} ${VY + 4}" stroke="${tone}" stroke-width="1.8"/>`}`
+    : m.isAlert
+      ? `<path d="M${VX - 40} ${ROAD_H} L${VX - 2} ${VY + 2} L${VX + 2} ${VY + 2} L${VX + 40} ${ROAD_H} Z" fill="${tone}" fill-opacity=".2"/>${m.isMoving ? '' : `<path d="M${VX} ${ROAD_H} L${VX} ${VY + 4}" stroke="${tone}" stroke-width="1.8"/>`}`
+      : // 무지개 — 띠 모양으로 오려 낸 곳에 긴 그라데이션을 깔고, 달리는 중에는 아래로 흘린다(그림 문자열은 같아 애니메이션이 다시 시작하지 않는다).
+        `<clipPath id="rc"><path d="M${VX - 40} ${ROAD_H} L${VX - 2} ${VY + 2} L${VX + 2} ${VY + 2} L${VX + 40} ${ROAD_H} Z"/></clipPath>` +
+        `<g clip-path="url(#rc)" fill-opacity=".9"><g${m.isMoving ? ' class="rbf"' : ''}><rect x="0" y="${VY - RAINBOW_PERIOD}" width="${ROAD_W}" height="${ROAD_H - VY + RAINBOW_PERIOD}" fill="url(#rb)"/></g></g>` +
+        `<path d="M${VX - 40} ${ROAD_H} L${VX - 2} ${VY + 2} M${VX + 40} ${ROAD_H} L${VX + 2} ${VY + 2}" stroke="${EDGE}" stroke-width="1.4"/>`
 
   // 길 끝의 머지 톨게이트 — 마지막에 사람이 한 번 더 선다.
   //   눈앞에 톨게이트가 있으면 그 뒤에 가려 그리지 않는다.
@@ -130,8 +153,8 @@ function roadBody(m: RoadModel): string {
           const y = AHEAD_Y[i] ?? VY
           const r = AHEAD_R[i] ?? 2
           const pin =
-            `<circle cx="${VX}" cy="${y}" r="${r}" fill="${i === 0 ? INK : tone}"${i === 0 ? '' : ` fill-opacity="${i === 1 ? 1 : 0.7}"`}/>` +
-            `<text x="${VX + r + 4}" y="${y + 3}" font-size="${i === 0 ? 7.5 : 6.5}" fill="${i === 0 ? INK : '#C7D0DA'}"${i === 2 ? ' fill-opacity=".7"' : ''}>${esc(t.label)}</text>`
+            `<circle cx="${VX}" cy="${y}" r="${r}" fill="${INK}" stroke="${SCENE_BG}" stroke-width=".6"${i === 0 ? '' : ` fill-opacity="${i === 1 ? 1 : 0.8}"`}/>` +
+            `<text x="${VX + r + 4}" y="${y + 3}" font-size="${i === 0 ? 7.5 : 6.5}" fill="${i === 0 ? INK : '#E3E9F0'}" stroke="${SCENE_BG}" stroke-width="1.6" paint-order="stroke">${esc(t.label)}</text>`
           return i === 0 && m.isMoving ? `<g class="near">${pin}</g>` : pin
         })
         .reverse()
@@ -152,9 +175,9 @@ function roadBody(m: RoadModel): string {
     ? `<g transform="translate(${VX},${carY})"><g class="bob">${car(false, false)}</g></g>`
     : `<g transform="translate(${VX},${carY})">${car(m.isAlert, false)}</g>`
 
-  const moving = m.isMoving ? driving(tone) : ''
+  const moving = m.isMoving ? driving(m.isAlert ? tone : '#FFFFFF') : ''
 
-  return head + far + ribbon + moving + scene + halt + back + theCar
+  return RAINBOW + withTraffic + far + ribbon + moving + scene + halt + back + theCar
 }
 
 const FONT = "-apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"

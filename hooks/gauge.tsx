@@ -196,6 +196,14 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
   if (flowCur) return isBusy ? { tone: 'run', text: '자율주행 중' } : { tone: 'hold', text: '일시 멈춤' }
   // devFSD 작업이 아닌 일 — 작업이 없거나, 지난 작업·끝난 작업·단계 없는 직접 수정 기록일 뿐인데 AI 가 일하고 있다.
   //   종전에는 `대기`(또는 끝난 작업의 `진행 중`)로 보여 지금 일하는 중인지 알 수 없었다.
+  // 이번 턴이 devFSD 쪽이라고 기록돼 있으면(skill 호출 · 멈춘 작업 이어 가기) 작업 기록이 아직 없거나(단계 0개) 앞 작업이 끝나 있어도 자율주행이다 —
+  //   `/start` 직후 첫 기록이 남기 전에 수동으로 보이던 것. 반대로 사용자가 새 일을 시키고 skill 을 안 불렀으면(isManual) 남아 있는 작업 기록과 무관하게 수동이다.
+  if (isBusy && b.isManual === true) return { tone: 'free', text: '수동 작업 중' }
+  if (isBusy && b.isManual === false && !b.isPast && !b.isUntouched) {
+    const isStaleRun = b.fid !== undefined && b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)
+
+    return { tone: 'run', text: isStaleRun ? '자율주행 중 · 재검증 필요' : '자율주행 중' }
+  }
   if (isBusy && (!b.fid || b.isPast || b.isUntouched || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
   if (!b.fid || b.isPast || b.isUntouched) return { tone: 'idle', text: b.verify === '완료' ? '완료' : '대기' }
   const isStale = b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.21.0] — 2026-12-06
+
 ### Changed
 
 - **계기판 전기차 모드의 도로 보기를 무지개 경로 띠로**. 경로 띠가 빨강 없는 무지개(초록 · 노랑 · 청록 · 파랑 · 보라)이고 자율주행으로 달리는 동안 색이 아래로 흐르며 양옆에 파란 선, 길 양옆에 회색 차가 선다(분위기용 정지 그림). 승인·실패 멈춤은 그대로 빨강, 수동 작업은 그대로 파란 차선(경로 없음). 단계 점·글자에는 어두운 윤곽을 둬 띠 위에서도 읽힌다.
@@ -4630,7 +4632,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.20.9...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.21.0...HEAD
+[5.21.0]: https://github.com/andyko18/devFSD/compare/v5.20.9...v5.21.0
 [5.20.9]: https://github.com/andyko18/devFSD/compare/v5.20.8...v5.20.9
 [5.20.8]: https://github.com/andyko18/devFSD/compare/v5.20.7...v5.20.8
 [5.20.7]: https://github.com/andyko18/devFSD/compare/v5.20.6...v5.20.7

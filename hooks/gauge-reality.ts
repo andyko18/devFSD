@@ -25,24 +25,24 @@ const OUTLINE = '#0A1626' // 글자 윤곽 — 하늘·띠 위에서도 읽히�
 const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const isHumanGate = (t: DialTick | undefined) => t?.key === 'approve' || t?.key === 'merge'
 
-/** 움직임 — 다가오는 것은 소실점(vx, VY)을 중심으로 커진다. 동작 줄이기 설정이면 멈춘다. */
-function style(vx: number): string {
-  return (
-    '<style>' +
-    `.z{transform-box:view-box;transform-origin:${vx}px ${VY}px;animation:z 1.1s cubic-bezier(.5,.05,1,.5) infinite}` +
-    '@keyframes z{0%{transform:scale(.05);opacity:0}12%{opacity:1}100%{transform:scale(1.05);opacity:1}}' +
-    '@keyframes b{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}.bob{animation:b 1.5s ease-in-out infinite}' +
-    '@keyframes k{0%,100%{opacity:1}50%{opacity:.25}}.blink{animation:k 1.1s ease-in-out infinite}' +
-    '@keyframes g{0%,100%{opacity:.6}50%{opacity:.95}}.glow{animation:g 2.2s ease-in-out infinite}' +
-    '@media (prefers-reduced-motion:reduce){.z,.bob,.blink,.glow{animation:none}}' +
-    '</style>'
-  )
-}
+/**
+ * 움직임 — 클래스·키프레임 이름은 이 그림 전용(r 접두)이고, 소실점 같은 그림마다 다른 값은 넣지 않는다:
+ * 한 문서에 그림이 여러 장이면 `<style>` 이 문서 전체에 걸려, 마지막 그림의 값이 다른 그림까지 덮었다(넓은 칸에서 점선이 왼쪽에서 내려오던 것).
+ * 다가오는 것은 소실점으로 옮긴 묶음 안에서 (0,0) 기준으로 커진다. 동작 줄이기 설정이면 멈춘다.
+ */
+const STYLE =
+  '<style>' +
+  '@keyframes rz{0%{transform:scale(.05);opacity:0}12%{opacity:1}100%{transform:scale(1.05);opacity:1}}.rz{animation:rz 1.1s cubic-bezier(.5,.05,1,.5) infinite}' +
+  '@keyframes rbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}.rbob{animation:rbob 1.5s ease-in-out infinite}' +
+  '@keyframes rblink{0%,100%{opacity:1}50%{opacity:.25}}.rblink{animation:rblink 1.1s ease-in-out infinite}' +
+  '@keyframes rglow{0%,100%{opacity:.6}50%{opacity:.95}}.rglow{animation:rglow 2.2s ease-in-out infinite}' +
+  '@media (prefers-reduced-motion:reduce){.rz,.rbob,.rblink,.rglow{animation:none}}' +
+  '</style>'
 
 /** 뒤에서 본 차 — (x, y) 가 차 아래 가운데. `brake` 면 미등이 밝은 빨강으로 깜빡인다. */
 function car(x: number, y: number, s: number, body: string, brake = false, dim = false): string {
   const lamp = brake ? '#FF3B30' : '#A8322B'
-  const blink = brake ? ' class="blink"' : ''
+  const blink = brake ? ' class="rblink"' : ''
 
   return (
     `<g transform="translate(${x},${y}) scale(${s})"${dim ? ' opacity=".55"' : ''}>` +
@@ -79,12 +79,13 @@ function backdrop(lw: number, vx: number): string {
 
 /** 다가오는 차선 점선과 가드레일 기둥 — 앞으로 달리는 느낌. */
 function driving(vx: number): string {
-  const at = (x: number, y: number, w: number, h: number, fill: string, delay: number) =>
-    `<rect class="z" style="animation-delay:-${delay}s" x="${x - w / 2}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${fill}"/>`
-  const lanes = [-125, 125].map((dx, i) => [0, 0.37, 0.74].map(d => at(vx + dx, LH - 26, 5, 22, INK, d + i * 0.18)).join('')).join('')
-  const posts = [-252, 252].map(dx => [0, 0.27, 0.54, 0.81].map(d => at(vx + dx, LH - 60, 5, 56, '#8C2F2A', d)).join('')).join('')
+  // 좌표는 소실점 기준 — 묶음을 소실점으로 옮겨 두면 scale 이 늘 소실점에서 커진다.
+  const at = (dx: number, y: number, w: number, h: number, fill: string, delay: number) =>
+    `<rect class="rz" style="animation-delay:-${delay}s" x="${dx - w / 2}" y="${y - VY}" width="${w}" height="${h}" rx="1.5" fill="${fill}"/>`
+  const lanes = [-125, 125].map((dx, i) => [0, 0.37, 0.74].map(d => at(dx, LH - 26, 5, 22, INK, d + i * 0.18)).join('')).join('')
+  const posts = [-252, 252].map(dx => [0, 0.27, 0.54, 0.81].map(d => at(dx, LH - 60, 5, 56, '#8C2F2A', d)).join('')).join('')
 
-  return lanes + posts
+  return `<g transform="translate(${vx},${VY})">${lanes}${posts}</g>`
 }
 
 /** 주변 차 — 분위기용(상태와 무관). */
@@ -94,7 +95,7 @@ const traffic = (vx: number) =>
 /** 톨게이트 — 위 간판 · 양쪽 기둥과 등 · 내려진 차단봉. */
 function tollgate(vx: number, top: number, s: number, label: string, blink: boolean): string {
   const half = 62 * s
-  const cls = blink ? ' class="blink"' : ''
+  const cls = blink ? ' class="rblink"' : ''
 
   return (
     `<rect x="${vx - half}" y="${top}" width="${half * 2}" height="${11 * s}" rx="2" fill="#2E3743" stroke="#4A5566" stroke-width="${s}"/>` +
@@ -117,7 +118,7 @@ function ribbon(vx: number, endY: number, isRed: boolean, isMoving: boolean): st
 
   return (
     grad +
-    `<g${isMoving && !isRed ? ' class="glow"' : ''}><path d="M${vx - 34} ${LH - 38} L${vx - tip} ${endY} L${vx + tip} ${endY} L${vx + 34} ${LH - 38} Z" fill="${fill}"${isRed ? ' fill-opacity=".45"' : ''}/>` +
+    `<g${isMoving && !isRed ? ' class="rglow"' : ''}><path d="M${vx - 34} ${LH - 38} L${vx - tip} ${endY} L${vx + tip} ${endY} L${vx + 34} ${LH - 38} Z" fill="${fill}"${isRed ? ' fill-opacity=".45"' : ''}/>` +
     `<path d="M${vx - 34} ${LH - 38} L${vx - tip} ${endY} M${vx + 34} ${LH - 38} L${vx + tip} ${endY}" stroke="${isRed ? '#FF8A7E' : '#BFE4FF'}" stroke-width="1.3" opacity=".9"/></g>`
   )
 }
@@ -128,7 +129,7 @@ function body(m: RoadModel, lw: number): string {
   const isIdle = m.ticks.length === 0 && m.isFree !== true
   if (isIdle) return back + traffic(vx) + car(vx, LH - 8, 1.2, '#C7D0DA', false, true)
 
-  const ego = (brake: boolean) => (m.isMoving ? `<g class="bob">${car(vx, LH - 8, 1.2, '#EEF1F5')}</g>` : car(vx, LH - 8, 1.2, '#EEF1F5', brake))
+  const ego = (brake: boolean) => (m.isMoving ? `<g class="rbob">${car(vx, LH - 8, 1.2, '#EEF1F5')}</g>` : car(vx, LH - 8, 1.2, '#EEF1F5', brake))
   if (m.isFree === true) return back + (m.isMoving ? driving(vx) : '') + traffic(vx) + ego(false)
 
   const now = dialNow(m.ticks)
@@ -177,7 +178,7 @@ function svgOf(m: RoadModel, w: number, h: number, rounded: boolean): string {
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view}" preserveAspectRatio="xMidYMid slice" font-family="${FONT}">` +
-    style(lw / 2) +
+    STYLE +
     (rounded ? `<clipPath id="rclip"><rect width="${lw}" height="${LH}" rx="22"/></clipPath><g clip-path="url(#rclip)">` : '<g>') +
     body(m, lw) +
     '</g></svg>'

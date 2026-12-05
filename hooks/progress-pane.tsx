@@ -499,6 +499,16 @@ async function hasLifecycleDocs($: EngineInterface, dirs: readonly (string | und
 
 type RefreshGate = { refreshing: boolean; again: boolean }
 
+/**
+ * 멈춰 있던 devFSD 작업을 이어 가는 말인가 — 이 세션이 움직인 끝나지 않은 작업이 있고 지금 돌고 있지 않다(승인·답변 대기 · 일시 멈춤 · 실패).
+ * 같은 상태에서 곁가지 질문을 해도 이어 가기로 읽는다 — 말의 뜻은 가리지 않는다.
+ */
+export function isResumingFlow(b: Board): boolean {
+  const isBusy = b.working === true || b.running.length > 0
+
+  return !isBusy && b.fid !== undefined && b.isPast !== true && b.isUntouched !== true && (b.stages?.length ?? 0) > 0 && b.verify !== '완료'
+}
+
 /** 단계 막대·배지를 다시 계산한다. 겹치면 끝난 뒤 1회만 다시. 실패는 `?`. */
 async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate): Promise<void> {
   if (gate.refreshing) {
@@ -773,7 +783,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
       await safe(async () => {
         const fid = await readFid($, cwd)
         // devFSD skill 을 부른 세션은 그 작업을 하고 있다 — 첫 기록이 남기 전이라도 지난 작업으로 두지 않는다.
-        await update($, board, b => ({ ...b, stage, fid: fid ?? b.fid, opened: '', baseline: '', isUntouched: false, isPast: false }))
+        await update($, board, b => ({ ...b, stage, fid: fid ?? b.fid, opened: '', baseline: '', isUntouched: false, isPast: false, isManual: false }))
       })
     }
 
@@ -803,6 +813,9 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         })
         await safe(() => endJob($, note.id, note.isFailed))
         void refreshStatus($, cwd, gate)
+      } else if (textOf(e.message.content).trim() !== '') {
+        // 새 요청 — 멈춰 있던 devFSD 작업(승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill 을 부르면 풀린다.
+        await safe(() => update($, board, b => ({ ...b, isManual: !isResumingFlow(b) })))
       }
     }
 

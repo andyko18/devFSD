@@ -183,6 +183,11 @@ export type Board = {
   opened?: string
   /** devFSD: 기록이 `opened` 그대로다 — 계기판은 자율주행·내 차례로 말하지 않는다. */
   isUntouched?: boolean
+  /**
+   * devFSD: 이번 대화 턴이 어느 쪽인가 — true 는 사용자가 새로 일을 시켰고 devFSD skill 을 아직 부르지 않았다(수동 작업),
+   * false 는 devFSD skill 을 불렀거나 멈춰 있던 devFSD 작업을 이어 간다(자율주행). 없으면 종전 판정(작업 기록만 본다).
+   */
+  isManual?: boolean
   /** devFSD: 이 세션에서 움직이지 않은 지난 작업 — fid 만 남기고 단계·검증·경로는 싣지 않는다. */
   isPast?: boolean
 }

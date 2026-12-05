@@ -4,6 +4,7 @@ import type { Board, CmdBoard, StageMark } from '../types'
 import { alignCurrent, commandOf, dialModelOf, guideOf, helpLead, limitParts, modeOf, noteTint, sceneTint, shortFid, stopsOf, turnOf, wheelSvg } from './gauge'
 import { clusterAlt, clusterBand, clusterSvg, lampsOf } from './gauge-cluster'
 import { roadAlt, roadBand, roadSvg } from './gauge-road'
+import { realityAlt, realityBand, realitySvg } from './gauge-reality'
 import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
@@ -808,6 +809,47 @@ test('the path ribbon is a rainbow with blue edges and grey traffic beside it; a
   expect(free).toContain('class="dash"')
 })
 
+test('the reality view draws the bridge scene with a blue path, red only when a person must act, and no path for manual work', () => {
+  const moving = roadOf(RUNNING, true)
+  const svg = realitySvg(moving)
+  expect(svg).toContain('url(#rs)') // 하늘
+  expect(svg).toContain('stop-color="#4AA8FF"') // 파란 경로
+  expect(svg).toContain('>검증</text>')
+  expect(svg).toContain('>머지</text>') // 길 끝 머지 톨게이트
+  expect(svg).toContain('class="rz"') // 다가오는 차선·기둥
+  expect(svg).toContain('class="rbob"')
+  expect(svg).toContain('prefers-reduced-motion')
+  expect(svg).not.toContain('#FF5A4E') // 달리는 중에는 빨강이 없다
+  expect(realitySvg(moving)).toBe(svg) // 같은 상태면 같은 그림
+  expect(svg).not.toMatch(/\d+h\d+m|뒤 초기화/)
+  expect(realityAlt(moving)).toBe('리얼리티 보기 — 지금 구현, 앞에 검증 · 게이트 · PR, 길 끝에 머지 톨게이트')
+
+  const stopped = roadOf([stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')], false)
+  const stop = realitySvg(stopped)
+  expect(stop).toContain('#FF5A4E')
+  expect(stop).toContain('>승인</text>')
+  expect(stop).toContain('class="rblink"')
+  expect(stop).not.toContain('class="rz"') // 서 있다
+  expect(realityAlt(stopped)).toContain('승인 톨게이트 앞에서 정지')
+
+  const free = realitySvg({ ticks: [], isAlert: false, isMoving: true, isFree: true })
+  expect(free).not.toContain('stop-color="#4AA8FF"') // 수동 작업은 경로 없음
+  expect(free).toContain('class="rz"')
+  expect(realitySvg({ ticks: [], isAlert: false, isMoving: false })).toContain('opacity=".55"') // 대기 — 서 있는 흐린 차
+
+  const band = realityBand(moving, 1100, 150)
+  expect(band).toContain('width="1100" height="150"')
+  expect(band).toContain(`viewBox="0 0 ${Math.round((1100 * 190) / 150)} 190"`) // 하늘·바다가 칸 끝까지
+
+  // 다가오는 것은 소실점으로 옮긴 묶음 안에 있다 — 그림마다 다른 기준점을 공용 <style> 에 넣지 않는다(한 문서의 여러 그림이 서로 덮었다).
+  const wide = realityBand(moving, 1100, 150)
+  const vx = Math.round((1100 * 190) / 150) / 2
+  expect(wide).toContain(`<g transform="translate(${vx},62)"><rect class="rz"`)
+  expect(wide).not.toMatch(/transform-origin/)
+  expect(wide.match(/<style>.*<\/style>/)?.[0]).toBe(realitySvg(moving).match(/<style>.*<\/style>/)?.[0]) // 칸 크기와 무관한 같은 스타일
+  expect(wide).not.toMatch(/@keyframes (z|b|k|g|d|c)\{/) // 도로 보기와 겹치는 짧은 이름 없음
+})
+
 test('waiting for approval stops the car at the approval tollgate', () => {
   const waiting = [stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')]
   const m = roadOf(waiting, false)
@@ -876,6 +918,29 @@ test('the mode buttons switch between the road and the dial, and the choice is r
   expect(String((await ev.find({ type: 'Svg' }))?.props?.alt)).toMatch(/^도로 보기/)
   await ev.unmount()
   expect(store.get('gaugeMode')).toBe('ev')
+})
+
+test('the reality mode is a third switch and a command argument, and it is remembered', async ($, on) => {
+  started(on, true)
+  const store = new Map<string, unknown>()
+  on('store.get', (_, e) => ({ value: store.get(e.key) as never }))
+  on('store.set', (_, e) => {
+    store.set(e.key, e.value)
+
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/repo', ...START })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button', key: 'mode-real' })).toBeDefined()
+  await ui.press({ key: 'mode-real' })
+  await flush()
+  await ui.unmount()
+  const real = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(String((await real.find({ type: 'Svg' }))?.props?.alt)).toMatch(/^리얼리티 보기/)
+  await real.unmount()
+  expect(store.get('gaugeMode')).toBe('real')
+  expect(modeOf('real')).toBe('real')
+  expect(modeOf('bogus')).toBe('ev')
 })
 
 test('the command switches modes by name, and the terminal keeps its text gauge in either mode', async ($, on) => {

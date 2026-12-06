@@ -6,6 +6,9 @@
 #   quick-fix.sh seal  <FID> "<test_command>" 스테이징된 변경으로 1-태스크 문서를 만들고, 범위·리뷰를 판정하고,
 #                                             테스트를 실제로 돌려 영수증을 남긴다
 #   quick-fix.sh done  <FID> "<한 줄 요약>"   커밋 뒤 종결 기록(진행 기록 · 자유작업 로그 1줄)
+#   quick-fix.sh precheck <FID>               스테이징 뒤·리뷰 전에 범위만 판정한다(0 = 범위 안 · 3 = 초과 — 리뷰하지 않고 넘긴다)
+#   quick-fix.sh handoff <FID> "<사유>"       커밋 없이 이 FID 를 닫는다 — 범위 초과·고위험으로 유지보수 경로에 넘길 때(20261206 · /test 자동 수정).
+#                                             고친 내용은 작업 트리에 그대로 두고, 진행 기록에 종결 줄을 남겨 미완 재개 알림에 걸리지 않게 한다
 # Exit: 0 = 성공 · 3 = quick 범위 초과 · 4 = 리뷰 미충족 · 1 = 그 밖(입력 오류 · 테스트 실패 · 관할 아님)
 #
 # 강제는 여기가 아니라 훅이 한다: 커밋 때 check-task-receipt.sh 가 같은 판정기(quick-scope.sh)를 다시 부른다.
@@ -18,8 +21,9 @@ PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
 APPEND="$PLUGIN/scripts/session-progress-append.sh"
 
 _die() { echo "quick-fix: $1" >&2; exit "${2:-1}"; }
-_usage() { _die "usage: $0 {start <FID> \"<설명>\" | seal <FID> \"<test_command>\" | done <FID> \"<요약>\"}"; }
+_usage() { _die "usage: $0 {start <FID> \"<설명>\" | seal <FID> \"<test_command>\" | done <FID> \"<요약>\" | precheck <FID> | handoff <FID> \"<사유>\"}"; }
 
+[ "$ACTION" = precheck ] && [ -z "$ARG" ] && ARG="-"   # precheck 는 셋째 인자가 없다
 [ -n "$ACTION" ] && [ -n "$FID" ] && [ -n "$ARG" ] || _usage
 printf '%s' "$FID" | grep -qE '^[0-9]{8}-[a-z0-9-]+$' || _die "FID 형식이 아니다 (YYYYMMDD-kebab-slug): $FID"
 case "$ARG" in *$'\n'*) _die "설명·명령은 한 줄이어야 한다" ;; esac
@@ -84,6 +88,24 @@ case "$ACTION" in
     grep -qx "## $day" "$log" 2>/dev/null || printf '\n## %s\n\n' "$day" >> "$log"
     printf -- '- %s [fix] (%s) %s — %s\n' "$(date +%H:%M)" "$FID" "${files:-(파일 목록 없음)}" "$ARG" >> "$log"
     echo "QUICK-FIX: DONE $FID"
+    ;;
+
+  precheck)
+    # 리뷰 전에 범위만 본다 — 판정기는 범위를 먼저 보고 그다음 리뷰를 본다. 리뷰 미충족(4)이면 범위는 안이다.
+    #   범위 밖이면 리뷰를 dispatch 하기 전에 멈춘다(실측 20261207: 인증 1줄 수정이 리뷰를 다 받은 뒤 봉인에서 3 으로 끝났다)
+    [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다 — 먼저 start 를 실행한다"
+    out=$(bash "$PLUGIN/scripts/_internal/quick-scope.sh" "$FID" T1); qrc=$?
+    case "$qrc" in
+      0|4) echo "QUICK-FIX: IN-SCOPE $FID — 코드 리뷰로 간다" ;;
+      *) printf '%s\n' "$out"; echo "quick-fix: quick 범위 초과 — 리뷰하지 않는다. /maintain <설명> 으로 진행한다(고친 내용은 작업 트리에 남는다)" >&2; exit 3 ;;
+    esac
+    ;;
+
+  handoff)
+    [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
+    [ ! -f "$SPECOPS/$FID/receipts/T1.json" ] || _die "$FID 는 이미 봉인됐다 — 커밋하고 done 으로 닫는다"
+    bash "$APPEND" "$FID" /lifecycle DONE "quick-fix 이관 — 커밋 없음 · /maintain 으로 넘김: $ARG" >/dev/null || _die "진행 기록을 남길 수 없다"
+    echo "QUICK-FIX: HANDOFF $FID — 고친 내용은 작업 트리에 남았다. 유지보수 경로로 이어 간다"
     ;;
 
   *) _usage ;;

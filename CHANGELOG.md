@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.23.0] — 2026-12-06
+
 ### Fixed
 
 - **모바일 화면 테스트가 앱이 없는 기기에서 돌던 것**. 실제 Maestro 2.13.0 으로 iOS 시뮬레이터에서 돌려 보니, iOS 시뮬레이터와 Android 에뮬레이터가 둘 다 켜져 있을 때 Maestro 가 Android 를 골라 "앱이 설치돼 있지 않다"로 전부 실패했다(앱은 iOS 에만 있었다). 이제 앱이 설치된 플랫폼만 `-p ios|android` 로 지정하고, 양쪽에 다 있을 때만 Maestro 가 고르게 둔다. appId 가 iOS·Android 에 나뉘어 있으면 `SKIP (NO_APP)` 이다.
@@ -4652,7 +4654,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.22.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.23.0...HEAD
+[5.23.0]: https://github.com/andyko18/devFSD/compare/v5.22.0...v5.23.0
 [5.22.0]: https://github.com/andyko18/devFSD/compare/v5.21.0...v5.22.0
 [5.21.0]: https://github.com/andyko18/devFSD/compare/v5.20.9...v5.21.0
 [5.20.9]: https://github.com/andyko18/devFSD/compare/v5.20.8...v5.20.9

@@ -49,7 +49,7 @@ cat > "$BIN/xcrun" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   'simctl list devices booted') [ "${STUB_IOS:-1}" = 1 ] && printf -- '== Devices ==\n-- iOS 18.0 --\n    iPhone 16 (ABCD) (Booted)\n'; exit 0 ;;
-  'simctl get_app_container booted '*) case " ${STUB_APPS-com.example.app} " in *" $4 "*) echo /x; exit 0 ;; esac; exit 1 ;;
+  'simctl get_app_container booted '*) case " ${STUB_IOS_APPS-${STUB_APPS-com.example.app}} " in *" $4 "*) echo /x; exit 0 ;; esac; exit 1 ;;
 esac
 exit 1
 EOF
@@ -57,7 +57,7 @@ cat > "$BIN/adb" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   devices) printf 'List of devices attached\n'; [ -n "${STUB_ADB:-}" ] && printf 'emulator-5554\t%s\n' "$STUB_ADB"; exit 0 ;;
-  'shell pm path '*) case " ${STUB_APPS-com.example.app} " in *" $4 "*) echo "package:/data/app/$4"; exit 0 ;; esac; exit 1 ;;
+  'shell pm path '*) case " ${STUB_ANDROID_APPS-${STUB_APPS-com.example.app}} " in *" $4 "*) echo "package:/data/app/$4"; exit 0 ;; esac; exit 1 ;;
 esac
 exit 1
 EOF
@@ -93,7 +93,7 @@ sb=$(_mk); : > "$STUB_ARGS"
 out=$(_m "$sb" env); rc=$?
 [ "$rc" = 0 ] && printf '%s' "$out" | tail -n 1 | grep -q '^E2E-RUN: PASS (모바일 2개 · 통과 2)$' && ok "MB1 flow 전부 통과 → PASS (모바일 2개)" || nope "MB1" "rc=$rc out=$out"
 a=$(grep '^args=' "$STUB_ARGS")
-printf '%s' "$a" | grep -q -- 'test --format junit --output .specops/'"$F"'/e2e/maestro-report.xml --test-output-dir .specops/'"$F"'/e2e/maestro' \
+printf '%s' "$a" | grep -q -- 'test -p ios --format junit --output .specops/'"$F"'/e2e/maestro-report.xml --test-output-dir .specops/'"$F"'/e2e/maestro' \
   && printf '%s' "$a" | grep -q 'app/.maestro/login.yaml' && printf '%s' "$a" | grep -q 'app/.maestro/menu.yaml' \
   && ! printf '%s' "$a" | grep -q 'open-menu.yaml\|config.yaml\|node_modules' \
   && ok "MB2 ★ FID 표지가 있는 flow 만 한 번에 junit 으로 돌린다(조각 flow · config.yaml · node_modules 제외)" || nope "MB2" "$a"
@@ -126,6 +126,16 @@ out=$(_m "$(_mk)" env STUB_IOS=0 STUB_ADB=unauthorized); rc=$?
 [ "$rc" = 0 ] && grep -q '^args=' "$STUB_ARGS" && ok "MB12 Android 에뮬레이터만 켜져 있어도 돈다" || nope "MB12" "rc=$rc out=$out"
 out=$(_m "$(_mk)" env STUB_APPS=com.nothing); rc=$?
 [ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'SKIP (NO_APP — 켜진 기기에 앱이 설치돼 있지 않다: com.example.app' && ok "MB13 ★ 기기에 앱이 없으면 SKIP(NO_APP) · appId 를 댄다" || nope "MB13" "rc=$rc out=$out"
+# 기기가 둘 다 켜져 있을 때 앱이 있는 플랫폼을 -p 로 지정한다(실주행 20261206: 지정이 없으면 Maestro 가 앱 없는 Android 를 골랐다)
+: > "$STUB_ARGS"; out=$(_m "$(_mk)" env STUB_ADB=device STUB_ANDROID_APPS=com.nothing); rc=$?
+[ "$rc" = 0 ] && grep -q '^args=test -p ios --format junit' "$STUB_ARGS" && ok "MB13b ★ iOS·Android 가 둘 다 켜져 있고 앱이 iOS 에만 있으면 -p ios 로 돌린다" || nope "MB13b" "rc=$rc out=$out $(cat "$STUB_ARGS")"
+: > "$STUB_ARGS"; out=$(_m "$(_mk)" env STUB_ADB=device STUB_IOS_APPS=com.nothing); rc=$?
+[ "$rc" = 0 ] && grep -q '^args=test -p android --format junit' "$STUB_ARGS" && ok "MB13c 앱이 Android 에만 있으면 -p android" || nope "MB13c" "rc=$rc out=$out $(cat "$STUB_ARGS")"
+: > "$STUB_ARGS"; out=$(_m "$(_mk)" env STUB_ADB=device); rc=$?
+[ "$rc" = 0 ] && grep -q '^args=test --format junit' "$STUB_ARGS" && ok "MB13d 양쪽에 다 있으면 지정하지 않는다(Maestro 가 고른다)" || nope "MB13d" "rc=$rc out=$out $(cat "$STUB_ARGS")"
+sb=$(_mk); printf '# FID: %s\nappId: com.second.app\n---\n- launchApp\n' "$F" > "$sb/app/.maestro/second.yaml"
+out=$(_m "$sb" env STUB_ADB=device STUB_IOS_APPS=com.example.app STUB_ANDROID_APPS=com.second.app); rc=$?
+[ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'SKIP (NO_APP — appId 가 한 플랫폼에 다 설치돼 있지 않다' && ok "MB13e ★ appId 가 iOS·Android 에 나뉘어 있으면 SKIP(NO_APP)" || nope "MB13e" "rc=$rc out=$out"
 sb=$(_mk); sed -i.bak 's/^appId: com.example.app$/appId: ${APP_ID}/' "$sb/app/.maestro/login.yaml" "$sb/app/.maestro/menu.yaml"; rm -f "$sb"/app/.maestro/*.bak
 out=$(_m "$sb" env STUB_APPS=com.nothing); rc=$?
 [ "$rc" = 0 ] && ok "MB14 변수로 넘기는 appId(\${APP_ID})는 설치 검사를 건너뛴다(오탐 방지)" || nope "MB14" "rc=$rc out=$out"

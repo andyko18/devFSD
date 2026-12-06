@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **모바일 화면 테스트가 앱이 없는 기기에서 돌던 것**. 실제 Maestro 2.13.0 으로 iOS 시뮬레이터에서 돌려 보니, iOS 시뮬레이터와 Android 에뮬레이터가 둘 다 켜져 있을 때 Maestro 가 Android 를 골라 "앱이 설치돼 있지 않다"로 전부 실패했다(앱은 iOS 에만 있었다). 이제 앱이 설치된 플랫폼만 `-p ios|android` 로 지정하고, 양쪽에 다 있을 때만 Maestro 가 고르게 둔다. appId 가 iOS·Android 에 나뉘어 있으면 `SKIP (NO_APP)` 이다.
+- 실주행으로 확인한 것: 결과 XML 모양(`<testcase>` 안 `<failure>`, `status` 속성), 종료 코드 1(실패), 통과 시 0, 실패 flow 이름·사유 표시, 커버리지의 `@AC` 태그 집계. 한국어 시뮬레이터에서는 화면 글자가 한국어("설정")로 보이므로 flow 의 단언 문구도 그 언어로 쓴다.
+
 ### Added
 
 - **모바일 앱 화면 테스트를 Maestro 로 돌린다**. `/init-project` 는 iOS·Android·Flutter·React Native 에 화면 테스트 도구로 Maestro 를 고르지만, 이를 돌리는 곳이 없었다(통합 테스트 절차에 "모바일 앱은 아직 다루지 않는다"고 적혀 있었다). 이제 실제 브라우저 시나리오와 같은 스위치(`browser_e2e.mode` · 기본 꺼짐)와 같은 판정 규칙으로 `.maestro/` 아래 flow 를 돌린다.
@@ -11,7 +16,7 @@
   - **준비 안 됨**: `maestro` 가 없거나, 켜진 시뮬레이터·에뮬레이터가 없거나, 앱이 설치돼 있지 않으면 `SKIP (NO_TOOL|NO_DEVICE|NO_APP)` 과 안내를 낸다. 설치·기동·빌드는 하지 않는다.
   - **시나리오 규칙**: 첫 줄은 `# FID:`, flow 의 `name:` 에는 `@AC-<id>` 를 붙인다. 커버리지 비율에 모바일 flow 를 함께 센다. AI 판정 명령(`assertWithAI` 등)이 든 flow 는 돌리지 않고 FAIL 이다. 실패가 통과로 보이고 스크린샷을 외부로 올리기 때문이다. 템플릿은 `templates/maestro-flow.yaml` 이다.
   - **웹·모바일 혼합**(Capacitor 등): 둘 다 돌린다. 하나라도 FAIL 이면 FAIL, 하나라도 SKIP 이면 PASS 가 아니다. 웹만 있는 프로젝트의 동작은 그대로다.
-  - 실제 Maestro·시뮬레이터로는 아직 돌려 보지 않았다. 명령 인자·XML 모양·종료 코드는 Maestro 소스를 보고 맞춘 stub 으로 검사했다.
+  - 실제 Maestro 2.13.0 · iOS 18.4 시뮬레이터에서 통과·실패·혼합 실행을 확인했다(아래 Fixed). 검사 스위트는 Maestro 소스를 보고 맞춘 stub 을 쓴다. Android 에뮬레이터 단독 실행과 Flutter·React Native 앱은 아직 돌려 보지 않았다.
 
 ## [5.22.0] — 2026-12-06
 

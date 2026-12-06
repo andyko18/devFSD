@@ -10,6 +10,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretool-governance.sh\"",
+            "timeout": 60,
             "async": false
           }
         ]
@@ -20,6 +21,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/save-review-report.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]
@@ -32,6 +34,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]
@@ -44,6 +47,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/posttool-governance.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]
@@ -56,6 +60,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/ensure-session-progress.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]
@@ -66,6 +71,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-governance.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]
@@ -76,6 +82,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/freecomment-capture.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]
@@ -88,6 +95,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
             "async": true
           }
         ]
@@ -98,6 +106,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
             "async": true
           }
         ]
@@ -110,6 +119,7 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/save-review-report.sh\"",
+            "timeout": 30,
             "async": false
           }
         ]

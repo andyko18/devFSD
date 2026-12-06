@@ -118,6 +118,8 @@ e2e_resolve() {
 # 관찰 기록 한 줄 — 막았을 판정인지와 요약. 쓰지 못해도 판정을 바꾸지 않는다
 e2e_observe_record() {
   local fid="$1" kind="$2" would="$3" detail="$4" f="$SPECOPS/e2e-observe.jsonl" ts
+  # /test 가 돌린 실행은 게이트 관찰 통계에 넣지 않는다(lifecycle 밖 실행 — scripts/test-run.sh)
+  [ -z "${DEVFSD_E2E_NO_OBSERVE_LOG:-}" ] || return 0
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   mkdir -p "$SPECOPS" 2>/dev/null || return 0
   if command -v jq >/dev/null 2>&1; then

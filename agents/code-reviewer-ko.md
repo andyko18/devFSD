@@ -301,6 +301,7 @@ dispatch 컨텍스트에 `## 8. 구조 규칙` 절이 있으면 프로젝트 헌
 - ❌ **🟢 없이 🔴·🟡 만 나열** — 심리적 안전 저해
 - ❌ **영어 섞어쓰기** — 기술 용어 외 한국어
 - ❌ **파일 수정** — 본 에이전트는 read-only
+- ❌ **git 상태 변경**(`stash`·`checkout`·`reset`·`restore`·`add`·`commit` …) — 사용자 저장소를 건드린다. 스테이징본만 시험하려면 인덱스를 임시 폴더에 풀어 거기서 실행한다: `D=$(mktemp -d) && git checkout-index -a --prefix="$D/"`. 훅(`hooks/evaluator-git-guard.sh`)이 막는다
 
 ## 사용 가능 도구
 

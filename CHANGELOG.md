@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **리뷰 에이전트가 Bash 로 사용자 저장소의 git 상태를 바꿀 수 있던 것**. 평가자(`role: evaluator`)는 Write/Edit 가 박탈되지만 Bash 는 남아 있어, 실주행(20261207)에서 code-reviewer-ko 가 스테이징본만 시험하려고 `git stash push --keep-index` 를 실행했다(뒤에 drop 했지만 도중에 실패하면 작업이 stash 에 묶인다). 이제 pretool 훅이 평가자 에이전트(훅 입력의 `agent_type`)의 git 쓰기 하위명령을 막는다(`hooks/evaluator-git-guard.sh` — 읽기 목록 밖은 쓰기로 본다). deny 사유와 리뷰어 본문은 대체 방법(`git checkout-index -a --prefix=<임시 폴더>/` 로 인덱스를 풀어 거기서 시험)을 준다. 평가자 목록은 에이전트 frontmatter 가 단일 소스다. 주 세션·구현 에이전트·관할 밖(`.specops` 없음)은 판정하지 않는다. `bash -c '…'` 같은 래퍼 안쪽은 보지 않는다(pretool 의 F-3 경계와 같다).
+
 ## [5.25.0] — 2026-12-06
 
 ### Fixed

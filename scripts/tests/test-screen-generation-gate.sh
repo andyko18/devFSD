@@ -9,6 +9,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 BATCH="$PLUGIN/commands/start-all.md"
 SPECIFY="$PLUGIN/skills/specifying-ko/SKILL.md"
+SCREEN="$PLUGIN/skills/specifying-ko/screen-design.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 PASS=0; FAIL=0
 
 # T1: Phase 2.5 — 구 판정 문구 부재 (AC-3, 양방향 단언 ①)
@@ -52,17 +53,17 @@ grep -qF 'risk-profile.json' "$BATCH" \
   || nope "T1.e risk-profile 경로" "json 경로 부재 또는 구 경로 잔존"
 
 # T2: Step 5.5 — 동일 판정 (AC-4 ①)
-[ "$(grep -cF 'design-screen.sh --check' "$SPECIFY")" -eq 1 ] \
+[ "$(grep -cF 'design-screen.sh --check' "$SCREEN")" -eq 1 ] \
   && ok  "T2.a specifying-ko 에 --check 판정 호출 정확히 1회" \
-  || nope "T2.a Step 5.5 판정" "count=$(grep -cF 'design-screen.sh --check' "$SPECIFY")"
+  || nope "T2.a Step 5.5 판정" "count=$(grep -cF 'design-screen.sh --check' "$SCREEN")"
 
 # T2.b: 필수 섹션 완성 요건 (AC-4 ② — lifecycle 안/밖 비대칭 해소)
-grep -qF '필수 8섹션' "$SPECIFY" \
+grep -qF '필수 8섹션' "$SPECIFY" && grep -qF '필수 8섹션' "$SCREEN" \
   && ok  "T2.b Step 5.5 에 .md 필수 8섹션 완성 요건 명시" \
   || nope "T2.b 채움 요건" "'필수 8섹션' 앵커 없음 — 비대칭 잔존"
 
 # T3: 마커 제거 명시 (AC-12 ③) — 두 경로 모두
-for f in "$BATCH" "$SPECIFY"; do
+for f in "$BATCH" "$SCREEN"; do
   n=$(basename "$f")
   grep -qF '마커 줄을 삭제' "$f" \
     && ok  "T3.$n 마커 제거 지시 명시" \

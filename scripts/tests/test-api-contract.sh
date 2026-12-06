@@ -210,7 +210,7 @@ ev="$D/.specops/$VF/evidence.md"
   && ok "A12 run-verification — evidence 절 · 경고 · VERIFY PASS·rc 0 불변" || nope "A12" "rc=$rc out=$out err=$err"
 
 # A13 (배선): specifying Step 5.6 이 판정기를 부르고 막지 않는다 · 템플릿이 칸 계약을 안내한다
-SP="$PLUGIN/skills/specifying-ko/SKILL.md"
+SP="$PLUGIN/skills/specifying-ko/interface-design.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 { grep -qF 'scripts/_internal/check-api-contract.sh <FID>' "$SP" && grep -qF '막지 않는다 — 종료 코드와 무관하게 Step 6 진행' "$SP" \
   && grep -qF '| Method | Path | Auth | Request | Response | Status | 비고 |' "$PLUGIN/templates/api-spec.md" \
   && grep -q '^### 목록 정책' "$PLUGIN/templates/api-spec.md" && grep -q '^### 멱등 정책' "$PLUGIN/templates/api-spec.md" \

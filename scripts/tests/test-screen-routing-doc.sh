@@ -21,12 +21,12 @@ printf '%s' "$TBL" | grep -qiE 'lifecycle 자동' && printf '%s' "$TBL" | grep -
 # AC-3: design-screens.md 고유 cross-ref
 grep -q '§화면 설계 경로 분업' "$DSS" && ok "AC-3 design-screens cross-ref(고유)" || nope "AC-3" "고유 cross-ref 없음"
 # AC-4: specifying Step5.5 cross-ref
-awk '/^5\.5\./,/^6\. /' "$SP" | grep -qE '/design-screen' && ok "AC-4 Step5.5 cross-ref" || nope "AC-4" "cross-ref 없음"
+{ awk '/^5\.5\./,/^6\. /' "$SP"; cat "$PLUGIN/skills/specifying-ko/screen-design.md" "$PLUGIN/skills/specifying-ko/interface-design.md"; } | grep -qE '/design-screen' && ok "AC-4 Step5.5 cross-ref" || nope "AC-4" "cross-ref 없음"
 
-# AC-R-1: Step5.5 기존 로직 보존
-awk '/^5\.5\./,/^6\. /' "$SP" | grep -q 'ui-ux-pro-max' && nope "AC-R-1" "외부 디자인 플러그인 호출 잔존" \
-  || { awk '/^5\.5\./,/^6\. /' "$SP" | grep -q 'DESIGN.md' && ok "AC-R-1 Step5.5 DESIGN.md 단일 출처" || nope "AC-R-1" "DESIGN.md 지시 소실"; }
-! awk '/^5\.5\./,/^6\. /' "$SP" | grep -q '§auto' && ok "AC-R-1b Step 5.5~6 에 도달 불가 §auto 문단 없음 (20261024)" || nope "AC-R-1b" "5.5~6 구간에 §auto 잔존"
+# AC-R-1: Step5.5 기존 로직 보존 (20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — 본문은 screen-design.md)
+{ awk '/^5\.5\./,/^6\. /' "$SP"; cat "$PLUGIN/skills/specifying-ko/screen-design.md" "$PLUGIN/skills/specifying-ko/interface-design.md"; } | grep -q 'ui-ux-pro-max' && nope "AC-R-1" "외부 디자인 플러그인 호출 잔존" \
+  || { { awk '/^5\.5\./,/^6\. /' "$SP"; cat "$PLUGIN/skills/specifying-ko/screen-design.md" "$PLUGIN/skills/specifying-ko/interface-design.md"; } | grep -q 'DESIGN.md' && ok "AC-R-1 Step5.5 DESIGN.md 단일 출처" || nope "AC-R-1" "DESIGN.md 지시 소실"; }
+! { awk '/^5\.5\./,/^6\. /' "$SP"; cat "$PLUGIN/skills/specifying-ko/screen-design.md" "$PLUGIN/skills/specifying-ko/interface-design.md"; } | grep -q '§auto' && ok "AC-R-1b Step 5.5~6 에 도달 불가 §auto 문단 없음 (20261024)" || nope "AC-R-1b" "5.5~6 구간에 §auto 잔존"
 # AC-R-2: design-screen Process 보존
 grep -q '^## Process' "$DS" && grep -q 'design-screen.sh' "$DS" && ok "AC-R-2 Process 보존" || nope "AC-R-2" "Process 소실"
 

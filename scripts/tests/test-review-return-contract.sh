@@ -39,14 +39,14 @@ done
 # ── T2 부모 문서 공통 리터럴 (implementing-ko) ──
 for d in skills/implementing-ko/SKILL.md; do
   for lit in '판정 SoT = reviews 파일' 'report 부재 시 부모 fallback 저장' 'dispatch-log 행은 부모가 기록'; do
-    if grep -qF "$lit" "$PLUGIN/$d"; then ok "T2.a $d · $lit"
+    if cat "$PLUGIN/$(dirname "$d")"/*.md | grep -qF "$lit"; then ok "T2.a $d(+보조 문서) · $lit"   # 20261206: fallback 상세는 review-save.md
     else nope "T2.a $d" "'$lit' 부재"; fi
   done
 done
 if grep -qF 'hooks/save-review-report.sh' "$PLUGIN/skills/implementing-ko/SKILL.md"; then ok "T2.b implementing-ko 훅 경로 명시"
 else nope "T2.b implementing-ko 훅 경로"; fi
 # fallback 확장 — 형식 오류·이동 실패로 옛 report 가 남아 옛 판정을 읽는 경로 차단 (Phase C T4 🟡)
-if grep -qF '반환에 훅 요약이 없으면 파일 존재와 무관하게 덮어쓰기 저장' "$PLUGIN/skills/implementing-ko/SKILL.md"; then ok "T2.c implementing-ko fallback 덮어쓰기 조건"
+if grep -qF '반환에 훅 요약이 없으면 파일 존재와 무관하게 덮어쓰기 저장' "$PLUGIN/skills/implementing-ko/review-save.md"; then ok "T2.c implementing-ko fallback 덮어쓰기 조건"
 else nope "T2.c implementing-ko fallback 덮어쓰기 조건 부재"; fi
 # ── T3 propagation edge ──
 if grep -qF '"id": "review-return-summary"' "$PLUGIN/scripts/_internal/propagation-matrix.jsonl"; then ok "T3.a propagation edge 존재"

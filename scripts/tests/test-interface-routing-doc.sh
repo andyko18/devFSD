@@ -59,7 +59,7 @@ grep -qE 'localStorage / IndexedDB|localStorage·IndexedDB' "$PLUGIN/templates/d
   && ok "AC-13 data-model 유형 확장" || nope "AC-13" "localStorage 유형 없음"
 
 # AC-R-1: Step5.6 기존 로직 보존
-awk '/^5\.6\./,/^6\. /' "$SP" | grep -q '채택된 정의방식' && ok "AC-R-1 Step5.6 로직 보존" || nope "AC-R-1" "기존 로직 소실"
+grep -q '채택된 정의방식' "$PLUGIN/skills/specifying-ko/interface-design.md" && ok "AC-R-1 Step5.6 로직 보존" || nope "AC-R-1" "기존 로직 소실"
 
 # AC-14: verify 역방향 안전망 클라이언트 스토리지 커버 (P1-4 audit 20260710)
 grep -qE 'localStorage|objectStore' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \

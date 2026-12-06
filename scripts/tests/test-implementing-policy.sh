@@ -6,6 +6,7 @@ PASS=0; FAIL=0
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PLUGIN=$(dirname "$PLUGIN")
 F="$PLUGIN/skills/implementing-ko/SKILL.md"
+FX="$PLUGIN/skills/implementing-ko/fix-round.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 
 # T1.a: cap=2 정책 명시
 grep -q "cap=2" "$F" \
@@ -13,12 +14,12 @@ grep -q "cap=2" "$F" \
   || { FAIL=$((FAIL+1)); echo "FAIL T1.a cap=2 부재"; }
 
 # T1.b: Phase B HARD GATE 메시지
-grep -qE "HARD-GATE.*Phase B" "$F" \
+grep -qE "HARD-GATE.*Phase B" "$FX" \
   && { PASS=$((PASS+1)); echo "PASS T1.b Phase B HARD GATE"; } \
   || { FAIL=$((FAIL+1)); echo "FAIL T1.b Phase B HARD GATE 부재"; }
 
 # T1.c: Phase C HARD GATE 메시지
-grep -qE "HARD-GATE.*Phase C" "$F" \
+grep -qE "HARD-GATE.*Phase C" "$FX" \
   && { PASS=$((PASS+1)); echo "PASS T1.c Phase C HARD GATE"; } \
   || { FAIL=$((FAIL+1)); echo "FAIL T1.c Phase C HARD GATE 부재"; }
 
@@ -176,7 +177,7 @@ _has 'tid 단위다' && _has '재리뷰는 하지 않는다' && _has '옛 `-B-fe
   || { FAIL=$((FAIL+1)); echo "FAIL T4.i B FAIL tid 단위 채택·cap 비소모·stale feedback 안내 부재"; }
 
 # ── T5 수정 라운드 — end-loaded 는 재리뷰 없이 verify (20261112 speed) ──
-_fx=$(awk '/^### 수정 라운드/ { f=1; next } f && /^## |^### / { exit } f { print }' "$F")
+_fx=$(awk '/^### 수정 라운드/ { f=1; next } f && /^## |^### / { exit } f { print }' "$FX")
 _fxh() { printf '%s' "$_fx" | grep -qF -- "$1"; }
 _fxh '**수정 라운드 1회**' && _fxh '고친 뒤 B·C 를 다시 부르지 않는다' && _fxh '**재리뷰 없이** `verifying-evidence-ko` 로 간다' \
   && { PASS=$((PASS+1)); echo "PASS T5.a 수정 라운드 1회 · 재리뷰 없이 verify"; } \
@@ -235,7 +236,7 @@ _budh '**보안 전문가 패스가 발동한 FID**' && _budh 'strict 로 보고
   && { PASS=$((PASS+1)); echo "PASS T7.b 고위험(보안 패스 발동)은 상한 제외 · 계약 밖 점검 추가 금지"; } \
   || { FAIL=$((FAIL+1)); echo "FAIL T7.b strict 제외/계약 밖 금지 문구 부재"; }
 # 구현 단계 리뷰어 예산 (20261112-reviewer-run-cap) — lite·standard 상한은 그대로, strict 에도 상한, 전체 스위트는 위험도 무관 금지
-_ibud=$(awk '/^### 리뷰어 실행 예산/ { f = 1; next } f && /^## / { exit } f' "$F")
+_ibud=$(awk '/^### 리뷰어 실행 예산/ { f = 1; next } f && /^## / { exit } f' "$F"; cat "$PLUGIN/skills/implementing-ko/slow-suite-budget.md")
 _ibh() { printf '%s' "$_ibud" | grep -qF -- "$1"; }
 _ibh '핵심 실행 2회 이내' && _ibh '되돌려-관찰 3회 이내' \
   && { PASS=$((PASS+1)); echo "PASS T7.c 구현 단계 리뷰어 예산 — lite·standard 상한(B 2회·C 3회) 불변"; } \

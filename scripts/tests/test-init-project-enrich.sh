@@ -10,7 +10,7 @@ BM_SKILL="$PLUGIN/skills/brainstorming-ko/SKILL.md"
 BM_CMD="$PLUGIN/commands/brainstorming.md"
 E2E_SKILL="$PLUGIN/skills/e2e-test-ko/SKILL.md"
 PROCESS_TPL="$PLUGIN/templates/process-design.md"
-SPEC_SKILL="$PLUGIN/skills/specifying-ko/SKILL.md"
+SPEC_SKILL="$PLUGIN/skills/specifying-ko/context-scan.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 PASS=0; FAIL=0
 t() { # $1=id $2=desc $3=ERE pattern $4=file
   if grep -qE "$3" "$4"; then

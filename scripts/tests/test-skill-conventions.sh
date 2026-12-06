@@ -359,7 +359,9 @@ fi
 #   규칙을 언급하지 않는 상황 질문): 상단 안내가 없으면 0/6 이 그 규칙을 적용했고(파일을 다시 읽지 않는다), 있으면 5/6 이 적용했다.
 #   그래서 (a) 긴 본문은 맨 위에 안내 블록을 두고 (b) 긴 본문의 목록을 잠가 새로 늘지 않게 한다.
 _long_limit=19500    # 20,000 에서 여유 — 첨부 전체가 20,000자라 남는 본문은 그보다 조금 짧다
-_long_allow="decomposing-ko e2e-test-ko implementing-ko planning-ko specifying-ko verifying-evidence-ko"
+# 20261206: decomposing·implementing·planning·specifying·verifying-evidence 는 조건부 절을 같은 폴더 보조 문서로 옮겨 상한 아래로 내렸다.
+#   e2e-test-ko 는 사용자가 /e2e-test 로만 부르는 수동 skill 이라(chain 안에서 압축을 겪을 일이 드물다) 안내 블록으로 둔다.
+_long_allow="e2e-test-ko"
 _long_now=""; _long_noguide=""
 for _f in "$PLUGIN"/skills/*/SKILL.md; do
   _n=$(basename "$(dirname "$_f")")
@@ -381,6 +383,21 @@ if [ -z "$_long_new" ]; then
   PASS=$((PASS+1)); echo "PASS: T14.b ${_long_limit}자 넘는 본문이 새로 늘지 않았다"
 else
   FAIL=$((FAIL+1)); echo "FAIL: T14.b 본문이 ${_long_limit}자를 넘었다 — 뒤쪽을 보조 파일로 나누거나, 안내 블록을 넣고 이 테스트의 _long_allow 에 사유와 함께 올린다:$_long_new"
+fi
+# T14.c: 본문이 「같은 디렉터리 `<파일>.md`」로 가리키는 보조 문서는 그 skill 폴더에 실재한다
+#   (보조 문서로 옮긴 규칙은 포인터가 끊기면 아무도 읽지 않는다 — 이름을 바꾸거나 지울 때 여기서 걸린다)
+_ptr_miss=""; _ptr_n=0
+for _f in "$PLUGIN"/skills/*/SKILL.md; do
+  _d=$(dirname "$_f")
+  for _p in $(grep -oE '같은 디렉터리 `[A-Za-z0-9._-]+\.md`' "$_f" | sed -E 's/.*`([^`]+)`/\1/' | sort -u); do
+    _ptr_n=$((_ptr_n+1))
+    [ -f "$_d/$_p" ] || _ptr_miss="$_ptr_miss $(basename "$_d")/$_p"
+  done
+done
+if [ -z "$_ptr_miss" ] && [ "$_ptr_n" -ge 20 ]; then
+  PASS=$((PASS+1)); echo "PASS: T14.c 「같은 디렉터리」 포인터 ${_ptr_n}개가 모두 실재 파일을 가리킨다"
+else
+  FAIL=$((FAIL+1)); echo "FAIL: T14.c 끊긴 포인터(${_ptr_n}개 중):${_ptr_miss:- 없음 — 포인터 수가 20 미만(추출이 깨졌다)}"
 fi
 
 # T15: 추적 파일에 개인 절대 경로가 없다 (20261123 — 공개 저장소에 작업자 홈 경로 4곳이 들어가 있었다).

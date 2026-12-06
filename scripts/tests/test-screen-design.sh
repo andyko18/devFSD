@@ -120,7 +120,7 @@ miss=""; for n in 'frontend-design-guide.md' 'frontend-design 원문이 우선' 
 grep -qF '강조색은 화면당 한 곳' "$G" && no "T7d" "지나친 절제 규칙(강조 한 곳)이 남아 있다 — 블라인드 비교에서 판단 지원 부족의 원인" || ok "T7d '강조색은 화면당 한 곳' 규칙 제거"
 
 # T8 — 생성 지시 3곳 연결 (Step 5.5 · /design-screen · /design-screens)
-for f in skills/specifying-ko/SKILL.md commands/design-screen.md commands/design-screens.md; do
+for f in skills/specifying-ko/screen-design.md commands/design-screen.md commands/design-screens.md; do
   grep -qF 'frontend-design-guide.md' "$PLUGIN/$f" && grep -qF 'screen-design-guide.md' "$PLUGIN/$f" && grep -qF 'screen-shot.sh' "$PLUGIN/$f" \
     && ok "T8 $f — frontend-design 원문 → 보충 → 찍고 다듬기" || no "T8 $f" "원문·보충·촬영 연결 없음"
 done

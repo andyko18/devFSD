@@ -74,7 +74,18 @@ engine_check() {
     ok "PP-7b ($label) test ${n_pass}/${expected} pass"
   else
     echo "$out" | tail -15; ng "PP-7b ($label) test rc=$rc pass=${n_pass:-?}/${expected} fail=${n_fail:-?}"
+    _engine_fail_detail "$out" "$label"
   fi
+}
+
+# PP-7b 실패의 원인을 남긴다 (20261207) — run-all 은 실패한 스위트의 `^FAIL` 줄 5개만 보여 주고 출력을 지운다.
+#   릴리즈 사전 검증에서 361/369 로 한 번 떨어졌는데 어느 테스트인지 남지 않았고, 부하·동시 실행으로도 재현되지 않았다.
+#   그래서 엔진의 `(fail) <이름>` 줄과 다음 줄(원인)을 `FAIL-DETAIL` 로 올리고(집계에는 넣지 않는다 — 판정은 위 ng 1건),
+#   전체 출력은 작업 트리 밖 임시 폴더에 남긴다(작업 트리에 쓰지 않는다 — 스위트 격리 규약).
+_engine_fail_detail() {  # <엔진 출력> <label>
+  local log="${TMPDIR:-/tmp}"; log="${log%/}/devfsd-pp7b-$2-last-failure.log"
+  printf '%s\n' "$1" > "$log" 2>/dev/null && echo "FAIL-DETAIL PP-7b ($2) 엔진 전체 출력: $log"   # run-all 은 5줄만 보이므로 경로를 먼저
+  printf '%s\n' "$1" | awk -v l="$2" '/^\(fail\) /{n=substr($0,8); getline d; sub(/^[[:space:]]+/,"",d); printf "FAIL-DETAIL PP-7b (%s) %s — %s\n", l, n, substr(d,1,160)}' | head -6
 }
 
 # ── self: SKIP 경로 자기 검사 ─────────────────────────────────────────
@@ -83,6 +94,21 @@ if want self && [ -z "${PP_INNER:-}" ]; then
   [ "$rc" -eq 0 ] && echo "$out" | grep -q '^SKIP PP-7' && ok "PP-9 CLI 없으면 SKIP·PASS" || { echo "$out" | tail -5; ng "PP-9 CLI 없으면 SKIP·PASS (rc=$rc)"; }
   out=$(PP_REQUIRE_ENGINE=1 PP_INNER=1 PROGRESS_PANE_CLAUDE_BIN=/nonexistent/claude bash "$SELF" --part=engine 2>&1); rc=$?
   [ "$rc" -ne 0 ] && ! echo "$out" | grep -q '^SKIP PP-7' && ok "PP-9b PP_REQUIRE_ENGINE=1 이면 CLI 없을 때 SKIP 이 아니라 실패" || { echo "$out" | tail -5; ng "PP-9b PP_REQUIRE_ENGINE=1 인데 SKIP·PASS (rc=$rc)"; }
+  # PP-9c 엔진 테스트가 실패하면 실패한 테스트 이름·원인·전체 출력 경로가 FAIL 줄로 올라온다 (가짜 CLI — 엔진 출력 형식 `(fail) <이름>` + 다음 줄 원인)
+  fake="$WORK/fake-claude"; ftmp="$WORK/fake-tmp"; mkdir -p "$ftmp"
+  printf '%s\n' '#!/usr/bin/env bash' \
+    'case "$1 $2" in "plugin validate") echo ok ;; "plugin test") [ "${3:-}" = --help ] && exit 0' \
+    '  printf "(pass) a [1ms]\n(fail) gauge keeps the lane [2ms]\n  Expected 3 but got 4\n\n 1 pass\n 1 fail\nRan 2 tests across 1 files.\n"; exit 1 ;; esac' > "$fake"
+  chmod +x "$fake"
+  out=$(TMPDIR="$ftmp" PP_INNER=1 PROGRESS_PANE_CLAUDE_BIN="$fake" bash "$SELF" --part=engine 2>&1); rc=$?
+  { [ "$rc" -ne 0 ] && echo "$out" | grep -q '^FAIL PP-7b (mod) test rc=1 pass=1/2 fail=1' \
+    && echo "$out" | grep -qF 'FAIL-DETAIL PP-7b (mod) gauge keeps the lane [2ms] — Expected 3 but got 4' \
+    && echo "$out" | grep -qF "FAIL-DETAIL PP-7b (mod) 엔진 전체 출력: $ftmp/devfsd-pp7b-mod-last-failure.log" \
+    && grep -qF '(fail) gauge keeps the lane' "$ftmp/devfsd-pp7b-mod-last-failure.log"; } \
+    && ok "PP-9c 엔진 실패 시 실패 테스트 이름·원인·전체 출력 경로를 FAIL 줄로 남긴다" \
+    || { echo "$out" | tail -8; ng "PP-9c 엔진 실패 상세 누락 (rc=$rc)"; }
+  # FAIL-DETAIL 은 집계에 넣지 않는다 — 판정은 PP-7b 1건이다
+  echo "$out" | tail -1 | grep -qE 'FAIL=2$' && ok "PP-9d FAIL-DETAIL 은 실패 수에 들지 않는다(PP-7a·PP-7b 2건)" || ng "PP-9d 실패 수: $(echo "$out" | tail -1)"
 fi
 
 # ── engine: mod 소스 단독 조립본 엔진 검사 (self 가 CLI 없이 부른다) ──────

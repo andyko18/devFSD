@@ -411,6 +411,15 @@ S2=$(_sb); _t10_mk "$S2"
 SPECOPS_RUN_ALL_JOBS=4 bash "$S2/scripts/tests/run-all.sh" --quiet >"$ROOT/t10e.out" 2>/dev/null; _rc10e=$?
 { [ ! -e "$S2/.specops" ] && [ "$_rc10e" -eq "$_rc10" ] && [ "$(sed "s#$S2#SB#g" "$ROOT/t10e.out")" = "$(sed "s#$S#SB#g" "$ROOT/t10.out")" ]; } \
   && ok "T10.e ★ .specops/ 가 없으면 폴더·기록을 만들지 않는다 · stdout·rc 동일" || nope "T10.e" "rc=$_rc10e exists=$([ -e "$S2/.specops" ] && echo y || echo n)"
+# 실패한 스위트의 전체 출력 보존 (20261207) — .specops/failed-suites/<경로_치환>.out · 경로는 stderr · 통과 스위트는 남기지 않는다
+_fd="$S/.specops/failed-suites"; _ffb="$_fd/scripts_tests_test-bad.sh.out"
+{ [ "$(ls "$_fd" 2>/dev/null | wc -l | tr -d ' ')" -eq 1 ] && grep -qx 'FAIL bad' "$_ffb" && grep -qx 'PASS=0 FAIL=1' "$_ffb" \
+  && grep -qxF "  전체 출력: $_ffb" "$ROOT/t10.err" && ! grep -q '전체 출력' "$ROOT/t10.out"; } \
+  && ok "T10.f 실패 스위트의 전체 출력만 .specops/failed-suites/ 에 남고 경로는 stderr 로" || nope "T10.f" "ls=[$(ls "$_fd" 2>/dev/null)] err=[$(grep '전체 출력' "$ROOT/t10.err")]"
+# 다음 실행은 지난 실패 출력을 비운다 — 이번에 통과했으면 남은 파일이 없다
+_suite "$S" bad 'echo "PASS=1 FAIL=0"'
+SPECOPS_RUN_ALL_JOBS=4 bash "$S/scripts/tests/run-all.sh" --quiet >/dev/null 2>&1
+[ ! -e "$_ffb" ] && ok "T10.g 다음 실행이 지난 실패 출력을 비운다" || nope "T10.g" "남음: $(ls "$_fd" 2>/dev/null)"
 
 echo ""
 finish

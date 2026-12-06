@@ -1,4 +1,4 @@
-# 실제 브라우저 시나리오 (integration-test-ko 보조 문서 · 선택 기능)
+# 실제 브라우저·모바일 앱 시나리오 (integration-test-ko 보조 문서 · 선택 기능)
 
 > `skills/integration-test-ko/SKILL.md` Step 3c 에서 참조. `e2e-coverage.sh <FID>` 가 `SKIP (OFF …)` 가 **아닐 때만** 읽는다.
 > 기본은 꺼져 있다 — `.specops/config.yaml` 의 `browser_e2e.mode: observe`(지켜보기) 또는 `enforce`(막기)로 켠 프로젝트에서만 돈다.
@@ -48,6 +48,17 @@ AC-R-1 none — 빌드 설정 검사
 - 단언은 관측값으로 한다 — 보이는 글자 · role · 포커스된 요소 · URL · 보낸 요청의 메서드 · 경로 · 헤더. "오류가 안 났다"만으로 통과시키지 않는다.
 - 고정 대기(`waitForTimeout` · sleep)와 재시도를 쓰지 않는다.
 
+#### 모바일 앱 — Maestro flow
+
+`test-strategy.md` 의 E2E 도구가 Maestro 인 프로젝트(`/init-project` 가 iOS · Android · Flutter · React Native 에 고른다)는 같은 분류·같은 게이트로 **Maestro flow** 를 쓴다. 웹과 모바일이 둘 다 있으면(Capacitor 등) 둘 다 쓴다.
+
+- 위치는 하류의 `.maestro/` 폴더, 이름은 `<화면>-<AC>.yaml`. 처음이면 `templates/maestro-flow.yaml` 을 본뜬다.
+- 첫 줄 `# FID: <FID>`, flow 의 `name:` 에 `@AC-<id>` 태그(`tags: [AC-3]` 처럼 `@` 없이 쓰면 세지 않는다). `runFlow` 로 부르는 조각 flow 에는 FID 줄을 달지 않는다 — 단독으로 돌지 않는다.
+- 요소 이름은 **앱을 띄워 확인한 것**만 쓴다(화면 명세의 라벨 · 접근성 id). 추측한 글자로 쓰지 않는다. Flutter 는 `Semantics` 라벨 · `identifier` 로 잡힌다.
+- 단언은 보이는 글자 · id 로 한다(`assertVisible` · `assertNotVisible`). 단언에 `optional: true` 를 달지 않는다. 고정 대기 대신 `extendedWaitUntil`.
+- **AI 판정 명령(`assertWithAI` · `assertNoDefectsWithAI` · `extractTextWithAI`)은 쓰지 않는다** — 기본값이 optional 이라 실패가 통과로 보이고 스크린샷을 외부로 올린다. 실행기가 돌리기 전에 FAIL 로 막는다.
+- Maestro 설치 · 시뮬레이터 기동 · 앱 빌드·설치는 프로젝트 몫이다. 실행기는 하지 않고 SKIP 사유로 알린다. iOS 는 시뮬레이터만 된다(실기기는 Maestro 가 아직 지원하지 않는다).
+
 ### 3. 돌린다
 
 ```bash
@@ -59,7 +70,9 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/e2e-run.sh <FID>
 | `E2E-RUN: PASS` | 4 로 간다 |
 | `E2E-RUN: FAIL` | 먼저 시나리오 쪽 잘못인지 본다(DOM 을 덤프하거나 스크린샷). 앱이 AC · 화면 명세와 다르게 동작하면 **시나리오를 약하게 고치지 않는다** — SKILL.md 의 FAIL 분기대로 구현을 고치고 다시 돌린다 |
 | `E2E-RUN: OBSERVE (막았을 것 — …)` | 관찰 모드다. **막지 않고 4 로 간다.** 실패한 시나리오가 앱의 결함으로 확인되면 고치는 것이 맞다(고치지 못했으면 끝 보고에 싣는다). 줄은 evidence 에 그대로 옮긴다 |
-| `E2E-RUN: SKIP (…)` | **PASS 로 적지 않는다.** `NO_TOOL` 은 안내된 설치 명령을 사용자에게 보이고 `[설치 후 재실행 / 미실행으로 기록]` 을 묻는다 |
+| `E2E-RUN: SKIP (…)` | **PASS 로 적지 않는다.** `NO_TOOL` 은 안내된 설치 명령을 사용자에게 보이고 `[설치 후 재실행 / 미실행으로 기록]` 을 묻는다. 모바일의 `NO_DEVICE`(켜진 시뮬레이터·에뮬레이터 없음) · `NO_APP`(기기에 앱 미설치)도 안내 문구를 보이고 같은 두 갈래로 묻는다 |
+
+같은 명령이 `.maestro/` flow 를 찾으면 모바일 실행기(`mobile-e2e-run.sh` — `maestro test --format junit`)로 넘긴다. 판정은 결과 XML 과 종료 코드 둘 다로 하고, 결과 XML 이 없으면 FAIL 이다. 웹·모바일이 둘 다 있으면 한 줄로 합친다 — 하나라도 FAIL 이면 FAIL, 하나라도 SKIP 이면 PASS 가 아니다. 실패 스크린샷·로그는 `.specops/<FID>/e2e/maestro/` 에 남는다.
 
 판정할 수 없는 조건(AC 문구가 모호하다 · AC 와 화면 명세가 어긋난다 · dev 서버에서는 재현되지 않는다)은 지우지 말고 `{ todo: '<사유>' }` 로 남긴다. `판정 보류 <N>` 으로 드러나며, 사유를 evidence 에 옮기고 사용자가 정할 것은 끝 보고에 싣는다.
 
@@ -88,4 +101,4 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/e2e-coverage.sh <FID>
 
 - 꺼 둔 프로젝트에서 시나리오를 요구하지 않는다.
 - 하류 저장소에 의존성을 추가하지 않는다(사용자가 원하면 따로 한다).
-- 모바일 앱(Maestro 등)은 아직 다루지 않는다.
+- 하류에 Maestro 를 설치하거나 `maestro mcp` 를 설정에 등록하지 않는다(사용자가 원하면 따로 한다).

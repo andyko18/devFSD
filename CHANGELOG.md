@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **모바일 앱 화면 테스트를 Maestro 로 돌린다**. `/init-project` 는 iOS·Android·Flutter·React Native 에 화면 테스트 도구로 Maestro 를 고르지만, 이를 돌리는 곳이 없었다(통합 테스트 절차에 "모바일 앱은 아직 다루지 않는다"고 적혀 있었다). 이제 실제 브라우저 시나리오와 같은 스위치(`browser_e2e.mode` · 기본 꺼짐)와 같은 판정 규칙으로 `.maestro/` 아래 flow 를 돌린다.
+  - **실행**: `maestro test --format junit` 을 실행하고, 결과 XML 과 종료 코드 둘 다로 판정한다. 결과 XML 이 없으면 FAIL, testcase 가 0개면 SKIP 이다. 실패한 flow 이름과 사유, 스크린샷 위치를 보인다.
+  - **준비 안 됨**: `maestro` 가 없거나, 켜진 시뮬레이터·에뮬레이터가 없거나, 앱이 설치돼 있지 않으면 `SKIP (NO_TOOL|NO_DEVICE|NO_APP)` 과 안내를 낸다. 설치·기동·빌드는 하지 않는다.
+  - **시나리오 규칙**: 첫 줄은 `# FID:`, flow 의 `name:` 에는 `@AC-<id>` 를 붙인다. 커버리지 비율에 모바일 flow 를 함께 센다. AI 판정 명령(`assertWithAI` 등)이 든 flow 는 돌리지 않고 FAIL 이다. 실패가 통과로 보이고 스크린샷을 외부로 올리기 때문이다. 템플릿은 `templates/maestro-flow.yaml` 이다.
+  - **웹·모바일 혼합**(Capacitor 등): 둘 다 돌린다. 하나라도 FAIL 이면 FAIL, 하나라도 SKIP 이면 PASS 가 아니다. 웹만 있는 프로젝트의 동작은 그대로다.
+  - 실제 Maestro·시뮬레이터로는 아직 돌려 보지 않았다. 명령 인자·XML 모양·종료 코드는 Maestro 소스를 보고 맞춘 stub 으로 검사했다.
+
 ## [5.22.0] — 2026-12-06
 
 ### Added

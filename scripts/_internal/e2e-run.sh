@@ -11,6 +11,8 @@
 # rc: 0 PASS · 1 FAIL · 3 SKIP · 2 사용법
 #
 # 무엇을 돌리나: 이름이 `*.e2e.mjs|js|cjs` 이고 본문에 `FID: <FID>` 줄이 있는 파일을 `node --test` 로 돌린다.
+#   모바일 앱(`.maestro/` 아래 Maestro flow · 같은 FID 표지)은 mobile-e2e-run.sh 가 돌린다(20261206) —
+#   flow 만 있으면 그쪽으로 넘기고, 웹·모바일이 둘 다 있으면 둘 다 돌려 한 줄로 합친다(하나라도 FAIL → FAIL · 하나라도 SKIP → SKIP).
 #   서버를 띄우고 끄는 일은 시나리오 쪽 몫이다(templates/e2e-support.mjs 의 startServer). 이 스크립트는 서버를 모른다.
 #   파일은 하나씩 차례로 돈다(--test-concurrency=1) — 파일마다 같은 포트로 서버를 띄우면 동시에 돌 때 부딪힌다.
 #   Playwright 는 시나리오가 e2e-support.mjs 로 찾는다 — 하류 node_modules → ~/.cache/devfsd/ui-harness (ui-probe 와 같은 곳).
@@ -24,23 +26,37 @@ FID="${1:-}"
 case "$FID" in ''|*/*|*..*|-*) sed -n '4,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2 ;; esac
 
 skip() { echo "E2E-RUN: SKIP ($1)"; exit 3; }
+CONFIG="${SPECOPS_CONFIG:-$SPECOPS/config.yaml}"
+# shellcheck source=/dev/null
+. "$HERE/e2e-mode.sh"
+
+files=(); flows=()
+while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(e2e_scenario_files "$FID" web)
+[ "${DEVFSD_E2E_PART:-}" = web ] || while IFS= read -r f; do [ -n "$f" ] && flows+=("$f"); done < <(e2e_scenario_files "$FID" mobile)
+[ "${#files[@]}" -gt 0 ] || [ "${#flows[@]}" -gt 0 ] || skip "NO_SPEC — \`FID: $FID\` 줄이 있는 *.e2e 파일·.maestro flow 가 없다"
+
+# 모바일 앱(Maestro flow)만 있으면 모바일 실행기가 판정한다
+[ "${#files[@]}" -gt 0 ] || exec bash "$HERE/mobile-e2e-run.sh" "$FID"
+
+# 웹과 모바일이 둘 다 있으면(Capacitor 등) 둘 다 돌린다 — 하나라도 FAIL 이면 FAIL, 하나라도 판정 못 하면 PASS 가 아니다
+if [ "${#flows[@]}" -gt 0 ]; then
+  w_out=$(DEVFSD_E2E_PART=web bash "${BASH_SOURCE[0]}" "$FID" 2>&1); w_rc=$?
+  m_out=$(bash "$HERE/mobile-e2e-run.sh" "$FID" 2>&1); m_rc=$?
+  w_last=$(printf '%s\n' "$w_out" | tail -n 1 | sed 's/^E2E-RUN: //'); m_last=$(printf '%s\n' "$m_out" | tail -n 1 | sed 's/^E2E-RUN: //')
+  printf '%s\n' "$w_out" | sed '$d'; printf '%s\n' "$m_out" | sed '$d'
+  if [ "$w_rc" = 1 ] || [ "$m_rc" = 1 ]; then echo "E2E-RUN: FAIL (웹 $w_last · 모바일 $m_last)"; exit 1; fi
+  if [ "$w_rc" != 0 ]; then echo "E2E-RUN: SKIP (웹 $w_last · 모바일 $m_last)"; exit 3; fi
+  if [ "$m_rc" != 0 ]; then echo "E2E-RUN: SKIP (모바일 $m_last · 웹 $w_last)"; exit 3; fi
+  case "$w_last $m_last" in *OBSERVE*) echo "E2E-RUN: OBSERVE (웹 $w_last · 모바일 $m_last)"; exit 0 ;; esac
+  echo "E2E-RUN: PASS (웹 $w_last · 모바일 $m_last)"; exit 0
+fi
+
 command -v node >/dev/null 2>&1 || skip "NO_TOOL — node 없음"
-
-files=()
-while IFS= read -r f; do
-  grep -qE "FID:[[:space:]]*$FID([^A-Za-z0-9-]|\$)" "$f" 2>/dev/null && files+=("$f")
-done < <(find . \( -name node_modules -o -name .git -o -name dist -o -name build \) -prune -o \
-           -type f \( -name '*.e2e.mjs' -o -name '*.e2e.js' -o -name '*.e2e.cjs' \) -print 2>/dev/null | sort)
-[ "${#files[@]}" -gt 0 ] || skip "NO_SPEC — \`FID: $FID\` 줄이 있는 *.e2e 파일이 없다"
-
 OUT_DIR="$SPECOPS/$FID/e2e"; mkdir -p "$OUT_DIR"; OUT="$OUT_DIR/run.txt"
 limit="${DEVFSD_E2E_TIMEOUT_SEC:-600}"; case "$limit" in ''|*[!0-9]*|0) limit=600 ;; esac
 
 # shellcheck source=/dev/null
 . "$HERE/run-bounded.sh"
-CONFIG="${SPECOPS_CONFIG:-$SPECOPS/config.yaml}"
-# shellcheck source=/dev/null
-. "$HERE/e2e-mode.sh"
 e2e_resolve   # 관찰 모드면 실패해도 막지 않고 기록만 한다(판정 규칙은 e2e-mode.sh)
 DEVFSD_UI_HARNESS_DIR="${DEVFSD_UI_HARNESS_DIR:-$HOME/.cache/devfsd/ui-harness}" \
   bounded_run "$limit" node --test --test-concurrency=1 --test-reporter=tap "${files[@]}" > "$OUT" 2>&1

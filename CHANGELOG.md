@@ -6,6 +6,7 @@
 
 ### Changed
 
+- **훅마다 실행 시간 상한을 적었다**. `hooks.json` 의 훅 10개에 `timeout` 을 넣었다(커밋 판정 훅 60초 · 알림 10초 · 나머지 30초). 이전에는 Claude Code 기본값 600초가 적용돼, 훅이 멈추면 사용자가 최대 10분을 기다렸다. 값은 실측 최대치(35MB 대화 기록에서 커밋 판정 3.3~3.9초, 그 밖은 1초 이하)의 15배 이상이다. 시간을 넘기면 지금처럼 막지 않고 지나간다(fail-open) — 판정 결과는 바뀌지 않는다.
 - **긴 chain skill 5개를 압축 상한(2만 자) 아래로 나눴다**. 컨텍스트가 압축되면 Claude Code 는 호출된 skill 본문을 앞 20,000자만 다시 붙인다. `specifying-ko`(35K)·`implementing-ko`·`planning-ko`·`decomposing-ko`·`verifying-evidence-ko` 는 이를 넘어, 압축 뒤에는 뒤쪽 규칙과 `## 다음 skill` 이 빠질 수 있었다(종전에는 "다시 Read 하라"는 안내 블록에 기댔다). 이제 특정 분기·실패·발동 조건에서만 쓰는 절차만 같은 폴더 보조 문서 26개로 옮기고, 본문 그 자리에는 발동 조건과 "같은 디렉터리 `<파일>.md` 를 Read 하고 따른다"를 남겼다. 예: 화면 설계(Step 5.5) → `screen-design.md`, 인터페이스 설계(5.6) → `interface-design.md`, 수정 라운드·cap 초과 → `fix-round.md`, verify→fix 루프 → `fix-loop.md`. 규칙 문구는 바꾸지 않고 옮기기만 했다. `## 다음 skill`·Handoff·HARD-GATE 는 본문에 남았다. 5개 모두 19,500자 이하라 안내 블록을 뗐다. `e2e-test-ko` 는 사용자가 `/e2e-test` 로만 부르는 수동 skill 이라 그대로 둔다.
 - 테스트: 옮긴 문구를 잠그던 스위트는 보조 문서를 대상으로 바꿨다. `test-skill-conventions.sh` T14 의 긴 본문 허용 목록은 `e2e-test-ko` 하나로 줄었고, T14.c 가 본문의 「같은 디렉터리」 포인터가 모두 실재 파일을 가리키는지 본다.
 

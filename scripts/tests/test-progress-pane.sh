@@ -180,6 +180,7 @@ if want wiring; then
   engine_check "$pp" wiring
   # ── 보존 잠금 (FID 20261105-console-baseline T4) ──
   # PP-L1: 셸 훅 등록 전체 등가 — modules 를 뺀 나머지가 이식 전 hooks.json 의 리터럴과 같다(키·matcher·command·async 값까지)
+#   20261206: 훅마다 timeout(초)을 명시했다 — 기본 600초 대신 실측 최대치의 15배 이상 여유
   EXPECTED_SHELL_HOOKS=$(cat <<'LITERAL'
 {
   "hooks": {
@@ -189,6 +190,7 @@ if want wiring; then
           {
             "async": true,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
             "type": "command"
           }
         ],
@@ -199,6 +201,7 @@ if want wiring; then
           {
             "async": true,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
             "type": "command"
           }
         ],
@@ -211,6 +214,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/posttool-governance.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],
@@ -223,6 +227,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretool-governance.sh\"",
+            "timeout": 60,
             "type": "command"
           }
         ],
@@ -233,6 +238,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/save-review-report.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],
@@ -245,6 +251,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],
@@ -257,6 +264,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/ensure-session-progress.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],
@@ -267,6 +275,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-governance.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],
@@ -277,6 +286,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/freecomment-capture.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],
@@ -289,6 +299,7 @@ if want wiring; then
           {
             "async": false,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/save-review-report.sh\"",
+            "timeout": 30,
             "type": "command"
           }
         ],

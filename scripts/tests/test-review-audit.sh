@@ -393,4 +393,55 @@ out=$(cd "$TMPDIR" && bash "$AUDIT" F1 2>&1); ec=$?
   || nope "T5.i" "ec=$ec out='$out'"
 rm -rf "$TMPDIR"
 
+# ── T6 NEEDS_DISCUSSION 보류 (20261206) — 코드 리뷰가 사용자 판단을 요구했으면 결정 행이 있어야 통과 ──
+#   종전에는 C 의 NEEDS_DISCUSSION 이 NEEDS_FIX 와 같은 파일(report+feedback)만 남겨, 부모가 trade-off 를
+#   스스로 골라 고쳐도 검증이 열렸다(§auto 도 자동 선택 금지인데 막는 층이 없었다).
+_disc_fid() {  # $1=dir $2=C 보고서 종합 판정 줄(빈 값이면 줄 없음 — 이전 형식) $3=tid(기본 T1)
+  local tid="${3:-T1}"
+  _mkfid "$1" F1
+  {
+    printf '# 코드 리뷰 — %s\n\n## 🔴 Critical\n\n없음\n\n## 종합 판정\n\n' "$tid"
+    [ -n "$2" ] && printf '%s\n\n' "$2"
+    printf -- '- **READY_TO_MERGE**: Critical 0\n- **NEEDS_FIX**: Critical 1+\n- 🤔 **NEEDS_DISCUSSION**: 사용자 판단 필요 trade-off\n'
+  } > "$1/.specops/F1/reviews/${tid}-C-report.md"
+  cp "$1/.specops/F1/reviews/${tid}-C-report.md" "$1/.specops/F1/reviews/${tid}-C-feedback.md"
+  printf '| 1 | 2026-12-06T01:00:00Z | C:%s | code-reviewer-ko | HOLD | reviews/%s-C-report.md reviews/%s-C-feedback.md |\n' "$tid" "$tid" "$tid" > "$1/.specops/F1/dispatch-log.md"
+}
+_disc_run() { out=$(cd "$TMPDIR" && bash "$AUDIT" F1 2>&1); ec=$?; }
+
+TMPDIR=$(mktemp -d) || exit 1
+_disc_fid "$TMPDIR" '판정: NEEDS_DISCUSSION'
+_disc_run
+[ "$ec" -eq 1 ] && echo "$out" | grep -q 'NEEDS_DISCUSSION' && echo "$out" | grep -qF 'DISCUSSION:T1' \
+  && ok "T6.a C '판정: NEEDS_DISCUSSION' + 결정 행 없음 → FAIL(결정 행 형식 안내)" || nope "T6.a" "ec=$ec out='$out'"
+echo '산문: DISCUSSION:T1 은 사용자에게 물었다' >> "$TMPDIR/.specops/F1/dispatch-log.md"
+_disc_run
+[ "$ec" -eq 1 ] && ok "T6.b 산문에 적은 DISCUSSION:T1 은 결정 행이 아니다 → FAIL" || nope "T6.b" "ec=$ec out='$out'"
+echo '| 2 | 2026-12-06T01:10:00Z | DISCUSSION:T10 | 사용자 | DECIDED | 현행 유지 |' >> "$TMPDIR/.specops/F1/dispatch-log.md"
+_disc_run
+[ "$ec" -eq 1 ] && ok "T6.c 다른 tid(T10) 결정 행은 T1 을 풀지 않는다 → FAIL" || nope "T6.c" "ec=$ec out='$out'"
+echo '| 3 | 2026-12-06T01:12:00Z | DISCUSSION:T1 | 사용자 | DECIDED | 캐시 대신 매번 조회(사용자 선택) |' >> "$TMPDIR/.specops/F1/dispatch-log.md"
+_disc_run
+[ "$ec" -eq 0 ] && echo "$out" | grep -q 'REVIEW-AUDIT: PASS' && ok "T6.d 결정 행(Phase 셀 DISCUSSION:T1) → PASS" || nope "T6.d" "ec=$ec out='$out'"
+rm -rf "$TMPDIR"
+
+TMPDIR=$(mktemp -d) || exit 1
+_disc_fid "$TMPDIR" '판정: READY_TO_MERGE'
+_disc_run
+[ "$ec" -eq 0 ] && ok "T6.e '판정: READY_TO_MERGE'(설명 줄에 NEEDS_DISCUSSION 낱말) → 결정 행 없이 PASS" || nope "T6.e" "ec=$ec out='$out'"
+rm -rf "$TMPDIR"
+
+TMPDIR=$(mktemp -d) || exit 1
+_disc_fid "$TMPDIR" ''
+_disc_run
+[ "$ec" -eq 0 ] && ok "T6.f 판정 줄 없는 이전 형식 보고서 → 추정하지 않고 PASS(하위 호환)" || nope "T6.f" "ec=$ec out='$out'"
+rm -rf "$TMPDIR"
+
+TMPDIR=$(mktemp -d) || exit 1
+_disc_fid "$TMPDIR" '판정: READY_TO_MERGE'
+printf '\n## 인용\n\n판정: NEEDS_DISCUSSION\n' >> "$TMPDIR/.specops/F1/reviews/T1-C-report.md"
+_disc_run
+[ "$ec" -eq 0 ] && ok "T6.g 종합 판정 절 밖의 '판정: NEEDS_DISCUSSION' 인용은 보지 않는다 → PASS" || nope "T6.g" "ec=$ec out='$out'"
+rm -rf "$TMPDIR"
+
 finish

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **코드 리뷰가 "사용자 판단 필요"(`NEEDS_DISCUSSION`)를 내도 검증이 열리던 것**. 이 판정은 저장 파일이 `NEEDS_FIX` 와 같아서, 부모가 선택지를 스스로 골라 고쳐도 아무것도 막지 않았다(`§auto` 도 자동 선택 금지라고 적혀만 있었다). 이제 코드 리뷰어는 종합 판정 절 첫 줄에 `판정: READY_TO_MERGE|NEEDS_FIX|NEEDS_DISCUSSION` 을 고정 형태로 쓴다. 판정이 `NEEDS_DISCUSSION` 인데 dispatch-log 에 사용자 결정 행(`DISCUSSION:<tid>`)이 없으면 리뷰 감사(`check-review-audit.sh`)가 `VERIFY: PASS` 를 막고, 남길 행을 tid 마다 보여 준다. 다시 리뷰받아 판정이 바뀌면 행이 없어도 통과한다. 판정 줄이 없는 이전 형식 보고서는 추정하지 않는다.
+  - 처리 지시: 풀 경로(`dev-autonomy.md`)·기본 경로(`/basic`)는 선택지를 그대로 보이고 답을 받아 결정 행을 남긴다. `/quick-fix` 는 dispatch-log 가 없으므로, 묻고 고친 뒤 `사용자 결정:` 을 적어 리뷰를 다시 받는다(봉인은 통과 판정만 받는다).
+  - 한계: 결정 행은 자기보고다. 실제로 물었는지는 파일로 가릴 수 없다.
+
 ## [5.24.0] — 2026-12-06
 
 ### Changed

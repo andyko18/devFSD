@@ -39,6 +39,21 @@ has "$SR" '기본 경로: yes' '우선순위대로 판정' 'NEEDS_CONTEXT 를 �
 # ── 코드 리뷰어 ──
 has "$CR" '기본 경로: yes' \
   && ok "B1 코드 리뷰어도 '기본 경로: yes' 를 안다(quick 경로와 같게 SKIP 하지 않는다)" || nope "B1" "기본 경로 표시 없음"
+# B2 (20261206): C 종합 판정도 고정 한 줄 — 감사(check-review-audit)·발행 판정(release-ready)이 이 줄을 읽는다
+_crv=$(sect "$CR" '## 종합 판정')
+printf '%s\n' "$_crv" | grep -qE '^판정: READY_TO_MERGE$' && printf '%s\n' "$_crv" | grep -qE '^판정: NEEDS_FIX$' \
+  && printf '%s\n' "$_crv" | grep -qE '^판정: NEEDS_DISCUSSION$' && printf '%s\n' "$_crv" | grep -qF '첫 줄' \
+  && ok "B2 ★ 코드 리뷰어 종합 판정이 고정 한 줄 형식(READY_TO_MERGE·NEEDS_FIX·NEEDS_DISCUSSION)이다" || nope "B2" "C 종합 판정 절에 고정 판정 줄 3형태·첫 줄 규칙이 없다"
+# B3 (20261206): NEEDS_DISCUSSION 결정 기록 행이 dispatch-log 를 쓰는 두 갈래(풀·기본)에 같은 형태로 있다
+_dm=""
+for _f in "$PLUGIN/skills/implementing-ko/dev-autonomy.md" "$BA"; do
+  # 표 칸 안에서는 파이프를 `\|` 로 쓴다 — 풀어서 본다
+  grep -qF 'NEEDS_DISCUSSION' "$_f" && sed 's/\\|/|/g' "$_f" | grep -qF '| DISCUSSION:<tid> | 사용자 | DECIDED |' || _dm="$_dm $(basename "$_f")"
+done
+[ -z "$_dm" ] && ok "B3 NEEDS_DISCUSSION 결정 행(DISCUSSION:<tid>) 안내가 풀·기본 경로에 있다" || nope "B3" "없음:$_dm"
+# B4: quick 경로는 dispatch-log 가 없다 — 봉인 판정기가 통과 아닌 판정을 막으므로, 묻고 그 결정을 적어 다시 리뷰받게 한다
+grep -qF 'NEEDS_DISCUSSION' "$PLUGIN/commands/quick-fix.md" && grep -qE 'NEEDS_DISCUSSION.*(묻|사용자).*다시 받는다|NEEDS_DISCUSSION.*다시 받는다.*사용자' "$PLUGIN/commands/quick-fix.md" \
+  && ok "B4 quick-fix.md 가 NEEDS_DISCUSSION 을 스스로 고르지 않고 사용자에게 물은 뒤 다시 리뷰받게 한다" || nope "B4" "quick-fix.md 에 NEEDS_DISCUSSION 처리 없음"
 
 # ── 기본 경로 호출 쪽 ──
 n=$(grep -cF '기본 경로: yes' "$BA")

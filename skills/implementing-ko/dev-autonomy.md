@@ -56,7 +56,7 @@ wave loop 전에 아래 태스크를 모은다:
 |---|---|
 | **예상 못 한 비가역 작업·repo 밖 흔적** — 구현자가 `NEEDS_APPROVAL` 반환(사전 승인 범위 밖) | 종전대로 즉시 묻는다 — `needs-approval.md`. 끝에 알리면 이미 실행된 뒤다 |
 | **Critical 미해결** — Phase B FAIL 또는 Phase C `NEEDS_FIX` 의 지적을 수정 라운드와 전역 재시도 1회 뒤에도 고치지 못함(구현자 `BLOCKED`·관련 테스트 FAIL) | `HARD-GATE` 로 멈춘다 |
-| 리뷰어 판정 `NEEDS_DISCUSSION` | 선택지를 그대로 제시하고 판단을 기다린다(`§auto` 도 자동 선택 금지) |
+| 리뷰어 판정 `NEEDS_DISCUSSION` | 선택지를 그대로 제시하고 판단을 기다린다(`§auto` 도 자동 선택 금지). 답을 받으면 dispatch-log 에 `\| - \| <ISO-8601> \| DISCUSSION:<tid> \| 사용자 \| DECIDED \| <고른 선택지> \|` 행을 남기고 고른 대로 진행한다 — 이 행이 없으면 `check-review-audit.sh` 가 `VERIFY: PASS` 를 막는다(C 보고서의 `판정: NEEDS_DISCUSSION` 줄로 판정) |
 | 보안 스캔 Critical/High 가 수정 루프 뒤에도 남음 | `security-review-ko` 의 chain 차단 그대로 |
 | 표면은 있는데 **실행 환경이 없어** 통합·성능·보안 게이트를 돌릴 수 없다 | 각 게이트 skill 의 질문 그대로(환경 설정 후 재실행 / skip) — 조용히 SKIP 하면 검증되지 않은 채 PR 로 간다 |
 | 플랜 자체가 틀렸다(BLOCKED 4) · verify fix_loop 상한 초과 · `systematic-debugging-ko` 의 3회 이상 픽스 실패 | 종전 에스컬레이션 |

@@ -39,6 +39,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
    - FID · task id `T1` · 고친 의도 한 줄 · 리뷰 대상은 `git diff --cached`
    - 리뷰어는 `<<<REVIEW fid=<FID> tid=T1 phase=C verdict=…>>>` 블록으로 보고하고, 저장 훅이 `.specops/<FID>/reviews/T1-C-report.md` 로 옮긴다.
    - 판정이 `NEEDS_FIX` 면 고치고(다시 `git add`) **리뷰를 다시 받는다**. 리뷰 뒤에 코드를 고치면 그 리뷰는 무효다.
+   - 판정이 `NEEDS_DISCUSSION` 이면 스스로 고르지 않는다 — 보고서의 선택지와 대가를 그대로 보이고 사용자에게 묻는다. 답대로 고친 뒤(다시 `git add`) 프롬프트에 `사용자 결정: <고른 선택지>` 를 적어 **리뷰를 다시 받는다**(봉인은 통과 판정의 리뷰만 받는다). 사용자가 이 작업의 범위가 아니라고 하면 `/maintain <설명>` 을 안내한다.
 5. **봉인** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh seal <FID> "<test_command>"`
    범위·리뷰를 판정하고, 테스트를 실제로 실행해 통과하면 영수증을 남긴다. `test_command` 는 프로젝트의 테스트 명령이다 — 태스크 영수증이 받는 형태(프로젝트의 테스트 스크립트 · `pytest` · `npm test` 등)여야 한다.
    - 종료 코드 **3** = 범위 초과 → 멈추고 사용자에게 `/maintain <설명>` 을 안내한다.

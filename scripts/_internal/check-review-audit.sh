@@ -154,5 +154,30 @@ if [ -n "$contradict" ]; then
   exit 1
 fi
 
+# ── NEEDS_DISCUSSION 보류 (20261206) ──
+#   코드 리뷰가 사용자 판단(trade-off)을 요구했으면, 그 판단을 받은 기록 행(Phase 셀 `DISCUSSION:<tid>`)이 있어야 통과한다.
+#   종전에는 NEEDS_DISCUSSION 도 NEEDS_FIX 와 같은 파일(report+feedback)만 남아, 부모가 선택지를 스스로 골라 고쳐도
+#   검증이 열렸다(§auto 도 자동 선택 금지라고 적혀 있었지만 막는 층이 없었다).
+#   판정은 C 보고서 `## 종합 판정` 절의 고정 줄(`판정: NEEDS_DISCUSSION` — agents/code-reviewer-ko.md)로만 읽는다.
+#   판정 줄이 없는 이전 형식 보고서는 추정하지 않는다(설명 줄에 세 낱말이 다 있어 낱말 유무로는 가릴 수 없다).
+#   다시 리뷰받아 판정 줄이 바뀌면(같은 report 경로를 덮어쓴다) 결정 행 없이도 통과한다.
+#   한계(5원칙 5): 결정 행 자체는 자기보고다 — 사용자에게 실제로 물었는지는 파일로 판별할 수 없다.
+held=""
+for f in "$REVIEWS"/*-C-report.md; do
+  [ -f "$f" ] || continue
+  v=$(awk '/^## 종합 판정/ { f = 1; next } f && /^## / { exit } f && /^판정: (READY_TO_MERGE|NEEDS_FIX|NEEDS_DISCUSSION)$/ { print $2; exit }' "$f" 2>/dev/null)
+  [ "$v" = NEEDS_DISCUSSION ] || continue
+  base=$(basename "$f"); tid="${base%-C-report.md}"
+  [ -n "$tid" ] || continue
+  grep -Eq "^[[:space:]]*\|[^|]*\|[^|]*\|[[:space:]]*DISCUSSION:${tid}[[:space:]]*\|" "$LOG" || held="${held}${held:+ }${tid}"
+done
+if [ -n "$held" ]; then
+  echo "REVIEW-AUDIT: FAIL — 코드 리뷰가 사용자 판단(NEEDS_DISCUSSION)을 요구했는데 결정 기록이 없습니다: $held"
+  echo "  reviews/<tid>-C-report.md 의 선택지를 사용자에게 그대로 보이고 답을 받은 뒤(§auto 도 스스로 고르지 않는다),"
+  echo "  dispatch-log.md 에 tid 마다 아래 행을 남긴다. 고른 대로 고친 뒤 검증을 다시 돌린다."
+  for t in $held; do echo "  | - | <ISO-8601> | DISCUSSION:$t | 사용자 | DECIDED | <고른 선택지> |"; done
+  exit 1
+fi
+
 echo "REVIEW-AUDIT: PASS (${checked}건 대조)"
 exit 0

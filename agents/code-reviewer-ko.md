@@ -258,9 +258,16 @@ dispatch 컨텍스트에 `## 8. 구조 규칙` 절이 있으면 프로젝트 헌
 
 ## 종합 판정
 
+판정: READY_TO_MERGE
+(또는)
+판정: NEEDS_FIX
+(또는)
+판정: NEEDS_DISCUSSION
+
 - ✅ **READY_TO_MERGE**: Critical 0, Important 0~허용
 - ⚠️ **NEEDS_FIX**: Critical 1+ — implementer-ko 재dispatch
-- 🤔 **NEEDS_DISCUSSION**: 사용자 판단 필요 trade-off
+- 🤔 **NEEDS_DISCUSSION**: 사용자 판단 필요 trade-off — 이 절에 선택지(2개 이상)와 각각의 대가를 적는다. 부모가 그대로 사용자에게 보이고, 답을 dispatch-log `DISCUSSION:<tid>` 행으로 남긴다(없으면 `check-review-audit.sh` 가 검증을 막는다)
+- 판정 줄은 이 절의 **첫 줄**에 위 세 형태 중 하나로 **정확히** 쓴다(앞뒤 장식·이모지 없이 — 기계가 읽는다). 낱말은 최종 메시지 마커의 `verdict=` 와 같다
 
 ## 다음 단계
 

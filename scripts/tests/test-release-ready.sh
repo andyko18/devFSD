@@ -374,6 +374,20 @@ out=$(cd "$TD" && bash "$RR" "$FID" 2>&1); rc=$?
 [ "$rc" -eq 1 ] && echo "$out" | grep -q 'crit_high=UNRESOLVED_REVIEW' && ok "RR-16g B 보고서 '판정: NEEDS_FIX' → NOT_READY(본문에 READY_TO_MERGE 낱말이 있어도)" || nope "RR-16g" "rc=$rc out=$out"
 rm -rf "$TD"
 
+# RR-16h·i (20261206): C 보고서도 고정 판정 줄(`판정: READY_TO_MERGE|NEEDS_FIX|NEEDS_DISCUSSION`)이 답이다.
+#   C 보고서는 판정 설명 줄에 세 낱말을 모두 적으므로 낱말 유무 추정만으로는 NEEDS_FIX 를 통과로 읽는다 —
+#   needs_fix_selected 의 고정 줄 읽기(`판정: NEEDS_FIX`)가 C 에도 걸리는지 잠근다(C 에 고정 줄을 도입하며 추가한 회귀 잠금).
+TD=$(mktemp -d); FID=20260806-rr-cline
+_mk_endloaded "$TD" "$FID"
+_c_rep() { printf '# 코드 리뷰\n\n## 종합 판정\n\n판정: %s\n\n- **READY_TO_MERGE**: Critical 0\n- **NEEDS_FIX**: Critical 1+\n- **NEEDS_DISCUSSION**: 사용자 판단\n' "$1" > "$TD/.specops/$FID/reviews/T1-C-report.md"; }
+_c_rep NEEDS_FIX
+out=$(cd "$TD" && bash "$RR" "$FID" 2>&1); rc=$?
+[ "$rc" -eq 1 ] && echo "$out" | grep -q 'crit_high=UNRESOLVED_REVIEW' && ok "RR-16h C 보고서 '판정: NEEDS_FIX' → NOT_READY(설명 줄에 READY_TO_MERGE 가 있어도)" || nope "RR-16h" "rc=$rc out=$out"
+_c_rep READY_TO_MERGE
+out=$(cd "$TD" && bash "$RR" "$FID" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && echo "$out" | grep -q 'crit_high=OK' && ok "RR-16i C 보고서 '판정: READY_TO_MERGE' → READY(설명 줄에 NEEDS_FIX 가 있어도)" || nope "RR-16i" "rc=$rc out=$out"
+rm -rf "$TD"
+
 # RR-17: 과거 라운드의 -feedback.md 잔존 — 최종 report 가 깨끗하면 무시
 #        근거(implementing-ko:115·131): FAIL 이면 `-feedback.md` 병기 후 재dispatch → B/C 재실행이
 #        같은 `-report.md` 경로를 덮어쓴다. 즉 report 가 최종 판정이고 feedback 은 해소된 라운드가 남는다.

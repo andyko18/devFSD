@@ -25,8 +25,8 @@ _has "O2.a specifying §일괄 판정 — Step 1 분기 검사 안 (AC-2)" "$(_s
   '**§일괄 판정' '`<!-- step: true -->` 가 없으면 `§일괄` 이다' '(`batch`·`foundation` 은 해당 없음)' 'Step 6 에서 spec §1 에 `**§일괄**: true` 를 적고' 'once-approval.md' '`<!-- step: true -->` 줄은 FID 슬러그·대상 설명에서 뺀다'
 _has "O2.b intent 표에 §일괄 행 (AC-4)" "$(_sec "$SP" '^1\.5\. ' '^2\. ')" '| §일괄' '승인 묶음'
 _has "O2.c Step 3~5 §일괄 (AC-4)" "$(_sec "$SP" '^2\. \*\*Visual' '^5\.5\. ')" '**§일괄**: 질문을 한 번에 묶어 1회' '**§일괄**: 고르게 하지 않고' '**§일괄**: 섹션별 승인 없이'
-_has "O2.d 화면 5.5 §일괄 (AC-4)" "$(_sec "$SP" '^5\.5\. ' '^5\.6\. ')" '**§일괄 이면 화면을 모두 만든 뒤**' '화면마다 하지 않고'
-_has "O2.e IF 5.6 §일괄 (AC-4)" "$(_sec "$SP" '^5\.6\. ' '^6\. ')" '**§일괄 이면 바꾸는 인터페이스를**' '확인을 묻지 않은 채'
+_has "O2.d 화면 5.5 §일괄 (AC-4)" "$(cat "$SK/specifying-ko/screen-design.md")" '**§일괄 이면 화면을 모두 만든 뒤**' '화면마다 하지 않고'
+_has "O2.e IF 5.6 §일괄 (AC-4)" "$(cat "$SK/specifying-ko/interface-design.md")" '**§일괄 이면 바꾸는 인터페이스를**' '확인을 묻지 않은 채'
 _has "O2.h Step 6 §일괄 라벨 (AC-2)" "$(_sec "$SP" '^6\. \*\*설계 문서 작성' '^7\. ')" '**§일괄 라벨**' '`**§일괄**: true`'
 _g=$(_sec "$SP" '^### 사용자 검토 게이트' '^## ')
 _has "O2.f 스펙 검토 게이트 §일괄 — 위치 lite·trivial = 여기 · 정상 = clarifying 끝 (AC-4)" "$_g" '**[§일괄 모드]**' '승인 묶음은 clarifying-ko 끝에서' '정상 경로는 묻지 않고 clarifying-ko 를 호출한다' '아래 기존 동작은 `--step`(`<!-- step: true -->`)일 때만 적용한다' '위 trivial 통합 규칙(설계 승인 + 축약 승인 2회 전제)은 `§일괄` 에 적용하지 않는다' '**[§auto·trivial 이외 모드]** (기존 동작)'
@@ -49,17 +49,17 @@ _has "O9.a 기존 게이트 문구 보존 (AC-R-1)" "$(cat "$SP" "$CL" "$AN")" \
   '**[§auto·trivial 이외 모드]** (기존 동작)' '**BLOCKING**: 한 번에 한 질문'
 [ "$(grep -cF '분석 결과 검토. 진행? [y/n]' "$AN")" = 2 ] && ok "O9.c analyzing 검토 게이트 문구 2곳 보존 (AC-R-1)" || nope "O9.c" "$(grep -cF '분석 결과 검토. 진행? [y/n]' "$AN")"
 # ── 승인 뒤 게이트 (Task 3) ──
-_pe=$(_sec "$SK/planning-ko/SKILL.md" '^## 실행 전환' '^## ')
+_pe=$(_sec "$SK/planning-ko/exec-choice.md" '^## 실행 전환' '^## ')   # 20261206: --step 질문 절을 보조 파일로 옮겼다
 _has "O5.a planning 실행 전환 §일괄 (AC-5)" "$_pe" '**[§일괄 모드]**' '묻지 않고 서브에이전트 주도' '아래 질문은 `--step` 일 때만 한다' '어느 쪽으로 할까요?'
 _l1=$(printf '%s\n' "$_pe" | grep -nF '**[§일괄 모드]**' | head -1 | cut -d: -f1); _l2=$(printf '%s\n' "$_pe" | grep -nF '어느 쪽으로 할까요?' | head -1 | cut -d: -f1)
 { [ -n "$_l1" ] && [ -n "$_l2" ] && [ "$_l1" -lt "$_l2" ]; } && ok "O5.f §일괄 문단이 실행 방식 질문 앞 (AC-5)" || nope "O5.f" "l1=$_l1 l2=$_l2"
 _has "O5.b worktree 동의 표 §일괄 행 (AC-5)" "$(_sec "$SK/using-git-worktrees-ko/SKILL.md" '^## 생성 동의 게이트' '^## ')" '| §일괄 | 승인 묶음이 동의' '§auto/batch/§일괄 면 해당 행 적용' '`§일괄` 은 `^\*\*§일괄\*\*:[[:space:]]*true`'
 _has "O5.c decomposing 규모 초과 §일괄 승격 (AC-5)" "$(_sec "$SK/decomposing-ko/SKILL.md" '^## trivial 단축 분기' '^## 체크리스트')" '**`§일괄`** 도 묻지 않고' 'dev-decision.sh add <FID> order' '정상 경로(clarify → plan)에 올리고'
-_has "O5.d verify 상한 §일괄 (AC-5)" "$(_sec "$SK/verifying-evidence-ko/SKILL.md" '^### \[§auto 모드\] fix_loop cap 초과 처리' '^### ')" '**`§일괄`**' '사용자에게 보이고 판단을 받는다' '`§auto` 또는 `§일괄` 로 읽는다' '전역 재시도 뒤에도 남으면'
+_has "O5.d verify 상한 §일괄 (AC-5)" "$(_sec "$SK/verifying-evidence-ko/fix-loop.md" '^### \[§auto 모드\] fix_loop cap 초과 처리' '^### ')" '**`§일괄`**' '사용자에게 보이고 판단을 받는다' '`§auto` 또는 `§일괄` 로 읽는다' '전역 재시도 뒤에도 남으면'
 _has "O5.e PR 게이트 §일괄 ASSUMED (AC-5)" "$(_sec "$SK/performance-test-ko/SKILL.md" '^### 2\. 끝 보고' '^### 3\. ')" '`§일괄` 이면' "grep -n 'ASSUMED'" 'auto-state.md'
 [ "$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/SKILL.md")" = 2 ] && ok "O9.b PR 게이트 문구 2곳 보존 (AC-R-1)" || nope "O9.b" "$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/SKILL.md")"
 # 라벨 계약 — 쓰는 쪽(spec §1 `**§일괄**: true`)과 읽는 쪽 5곳의 정규식이 한 종류이고 실제로 맞는다
-_re=$(grep -ohE "grep -qE '[^']*§일괄[^']*' \.specops/<FID>/spec\.md" "$SK/specifying-ko/SKILL.md" "$SK/clarifying-ko/SKILL.md" "$SK/planning-ko/SKILL.md" "$SK/verifying-evidence-ko/SKILL.md" "$SK/performance-test-ko/SKILL.md" | sed -E "s/^grep -qE '([^']*)'.*/\1/")
+_re=$(grep -ohE "grep -qE '[^']*§일괄[^']*' \.specops/<FID>/spec\.md" "$SK/specifying-ko/SKILL.md" "$SK/clarifying-ko/SKILL.md" "$SK/planning-ko/SKILL.md" "$SK/verifying-evidence-ko/fix-loop.md" "$SK/performance-test-ko/SKILL.md" | sed -E "s/^grep -qE '([^']*)'.*/\1/")
 _n=$(printf '%s\n' "$_re" | grep -c .); _u=$(printf '%s\n' "$_re" | sort -u | grep -c .); _r1=$(printf '%s\n' "$_re" | head -1)
 { [ "$_n" = 5 ] && [ "$_u" = 1 ] && printf '**§일괄**: true\n' | grep -qE "$_r1" \
   && ! printf '**§일괄**: false\n' | grep -qE "$_r1" && ! printf '§일괄: true\n' | grep -qE "$_r1" && ! printf '**§auto**: true\n' | grep -qE "$_r1"; } \

@@ -228,7 +228,7 @@ _swap=$(printf '%s' "$_row" | awk -F'|' 'BEGIN{OFS="|"}{t=$4;$4=$5;$5=t;print}')
 # ── T18: 배치 계측 결과 배선 — 지침 ③ · 단일 경로 (FID 20261110-visual-severity-clip-overlap AC-7 ①②④) ──
 SG="$PLUGIN/templates/screen-design-guide.md"; SP="$PLUGIN/skills/specifying-ko/SKILL.md"
 _sg3=$(awk '/^## ③ /{f=1;next} f&&/^## /{exit} f' "$SG")
-_sp66=$(grep -F 'subagent_type: "devfsd:ui-designer-ko"' "$SP")
+_sp66=$(grep -F 'subagent_type: "devfsd:ui-designer-ko"' "$PLUGIN/skills/specifying-ko/expert-passes.md")   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 _t18() {  # $1=③절 $2=6.6 dispatch 줄
   local m=""
   printf '%s' "$1" | grep -qF '.probe.txt' || m="$m [guide:probe.txt]"

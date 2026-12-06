@@ -176,9 +176,9 @@ rm -rf "$tmp"
 # T1.h: 스코프 이관 규약 배선 (verify-exec-gate 잔여 backlog) — implementing-ko 에
 #   tasks.md-SoT 이관 규약 + emit-context 재실행 + disjoint 재판정 + SCOPE-MOVED 기록이 명문화돼 있어야
 #   트리거 5(whitelist 외 파일) 처리가 dispatch 파일 수기 보강(→ R11 race)으로 새지 않는다.
-IMPL_SKILL="$PLUGIN/skills/implementing-ko/SKILL.md"
-n=$(grep -c "스코프 이관 규약" "$IMPL_SKILL")
-if [ "$n" -eq 1 ] && grep -q "SCOPE-MOVED" "$IMPL_SKILL" \
+IMPL_SKILL="$PLUGIN/skills/implementing-ko/scope-move.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — SKILL.md 에는 트리거 + 포인터
+n=$(grep -c "\[스코프 이관 규약\]" "$IMPL_SKILL")
+if [ "$n" -eq 1 ] && grep -q "SCOPE-MOVED" "$IMPL_SKILL" && grep -qF '`scope-move.md` 를 Read' "$PLUGIN/skills/implementing-ko/SKILL.md" \
    && grep -q "outputs-disjoint 재판정" "$IMPL_SKILL" \
    && grep -A8 "스코프 이관 규약" "$IMPL_SKILL" | grep -q "emit-context.sh"; then
   PASS=$((PASS+1)); echo "PASS T1.h 스코프 이관 규약 배선 (SoT+재emit+재판정+기록)"

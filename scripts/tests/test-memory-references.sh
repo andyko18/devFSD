@@ -9,7 +9,8 @@ PASS=0; FAIL=0
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && cd .. && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
-SKILL="$PLUGIN/skills/specifying-ko/SKILL.md"
+SKILL="$PLUGIN/skills/specifying-ko/context-scan.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — SKILL.md 에는 트리거 + 포인터
+grep -qF '`context-scan.md` 를 Read' "$PLUGIN/skills/specifying-ko/SKILL.md" || { echo "FAIL T0 SKILL.md → context-scan.md 포인터 없음"; exit 1; }
 
 
 # ── T1.a 정적: SKILL.md 가 10종 .specops/memory/*.md 모두 명시 ──

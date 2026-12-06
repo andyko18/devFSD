@@ -43,7 +43,7 @@ fi
 
 # ── T4 skill 본문 연결 (AC-5·6·12) ──
 PERF="$PLUGIN/skills/performance-test-ko/SKILL.md"
-SPEC="$PLUGIN/skills/specifying-ko/SKILL.md"
+SPEC="$PLUGIN/skills/specifying-ko/context-scan.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 
 # T4.a 추출 단계 — collect 호출 + append 연결 + batch 분기 (AC-5)
 if grep -q 'gbrain-collect.sh' "$PERF" && grep -q '## 학습 추출' "$PERF" \

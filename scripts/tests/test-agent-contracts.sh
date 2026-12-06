@@ -62,7 +62,7 @@ grep -qF 'BASE:' "$BA" && ! grep -qF '`git diff <base>...HEAD`' "$BA" \
   && ok "C2 ★ basic.md 의 diff 기준이 정의 없는 <base> 가 아니라 스크립트가 내는 BASE: 줄이다" || nope "C2" "<base> 잔존 또는 BASE: 언급 없음"
 grep -qE 'should.*nice-to-have.*backlog|backlog.*should.*nice-to-have' "$BA" \
   && ok "C3 basic.md 가 B 의 should·nice-to-have 미충족을 backlog 로 남기게 한다(PR 본문 '넘긴 것')" || nope "C3" "backlog 연결 없음"
-grep -qE 'should.*nice-to-have.*backlog|backlog.*should.*nice-to-have' "$IMP" \
+grep -qE 'should.*nice-to-have.*backlog|backlog.*should.*nice-to-have' "$PLUGIN/skills/implementing-ko/fix-round.md" \
   && ok "C4 implementing-ko 도 같은 처리(풀 경로)" || nope "C4" "implementing-ko 에 backlog 연결 없음"
 
 # ── 구현자 ──

@@ -34,6 +34,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
    FID 폴더와 진행 기록을 연다. 기본 브랜치(main/master) 위면 브랜치를 만든다.
 2. **고친다** — 동작이 바뀌는 수정이면 **실패하는 테스트를 먼저** 쓰고 실패를 확인한 뒤 고친다(`devfsd:tdd-ko`). 문구·주석·오타처럼 동작이 바뀌지 않으면 테스트 추가는 생략한다.
 3. **스테이징** — 이번 수정에 넣을 파일만 `git add <파일…>` (별도 호출). 스테이징된 것이 곧 이 수정의 범위다.
+   이어서 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh precheck <FID>` — 종료 코드 **3** 이면 범위 초과다. 리뷰를 dispatch 하지 않고 멈춰 `/maintain <설명>` 을 안내한다(봉인의 범위 판정을 리뷰 전에 미리 본다).
 4. **코드 리뷰 1회** — `devfsd:code-reviewer-ko` 를 dispatch 한다. 프롬프트에 아래를 넣는다:
    - `quick 경로: yes` (명세가 없다 — 스펙 리뷰 보고서도 없다)
    - FID · task id `T1` · 고친 의도 한 줄 · 리뷰 대상은 `git diff --cached`
@@ -66,7 +67,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
 
 ## 안티패턴
 
-- **자연어로 quick 추론 금지** — "간단히 고쳐줘" 로 이 경로를 고르지 않는다. 슬래시만.
+- **자연어로 quick 추론 금지** — "간단히 고쳐줘" 로 이 경로를 고르지 않는다. 슬래시만. 예외 하나: 사용자가 친 `/test` 가 실행기 판정(`TEST-FIX-NEXT: quick-fix`)으로 이 절차를 탄다 — 말투가 아니라 스크립트가 고른 것이다(`commands/test.md` 「quick-fix 로 고치기」). 범위를 넘으면 `quick-fix.sh handoff` 로 닫고 유지보수로 넘긴다.
 - **범위를 넘겼는데 쪼개서 여러 번 커밋** — 상한을 피하려는 분할은 금지. 넘으면 `/maintain`.
 - **리뷰 생략 · 리뷰 뒤 수정** — 훅이 막는다. 우회하지 않는다.
 - **검증 러너를 돌려 여는 것** — quick FID 는 `run-verification.sh` 가 통과해도 열리지 않는다. 범위·리뷰 조건을 맞추거나 `/maintain` 로 간다.

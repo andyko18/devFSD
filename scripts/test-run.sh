@@ -57,7 +57,8 @@ if [ -f "$INTERNAL/verify-env.sh" ]; then
   # shellcheck source=/dev/null
   . "$INTERNAL/verify-env.sh"; ve_apply "$SPECOPS/local-env" 2>/dev/null || true
 fi
-export CI="${CI:-true}"   # 감시(watch) 모드로 멈추는 러너를 막는다
+# CI 변수는 넣지 않는다 — 검증 러너와 환경이 갈리면 결과가 갈린다(Playwright 는 CI 에서 스스로 재시도해 흔들림을 가리고,
+#   jest 는 CI 에서 새 스냅숏을 쓰지 않는다). 감시(watch) 모드 대기는 명령마다 표준 입력을 /dev/null 로 막아 피한다(tr_exec).
 
 TS="$(date -u +%Y%m%dT%H%M%SZ)-$$"   # 같은 초에 두 번 돌아도 폴더가 겹치지 않게
 if [ "$SCOPE" = fid ]; then RUNS="$SPECOPS/$FID/test-runs"; else RUNS="$SPECOPS/test-runs"; fi

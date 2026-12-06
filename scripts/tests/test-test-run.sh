@@ -142,9 +142,14 @@ check "T11.b 사본 패턴 없음" '! grep -q "^_WHITELIST_PAT=" "$PLUGIN/script
 # T12 /test 실행은 e2e 관찰 통계에 안 들어간다
 check "T12 관찰 기록 생략" '( SPECOPS="$WORK/sp" DEVFSD_E2E_NO_OBSERVE_LOG=1; . "$PLUGIN/scripts/_internal/e2e-mode.sh"; e2e_observe_record F run true x ); [ ! -e "$WORK/sp/e2e-observe.jsonl" ]'
 
-# T13 명령 문서 — 슬래시 전용 · 실행기 호출
+# T13 명령 문서 — 슬래시 전용 · 실행기 호출 · "고쳐줘" 에서 /quick-fix 를 추론하지 않는다
 C="$PLUGIN/commands/test.md"
-check "T13 commands/test.md" 'grep -q "^disable-model-invocation: true" "$C" && grep -q "scripts/test-run.sh" "$C" && grep -q "커밋 게이트 증거가 아니다" "$C"'
+check "T13.a commands/test.md" 'grep -q "^disable-model-invocation: true" "$C" && grep -q "scripts/test-run.sh" "$C" && grep -q "커밋 게이트 증거가 아니다" "$C"'
+check "T13.b quick-fix 추론 금지" 'grep -q "슬래시 전용이라 \"고쳐줘\" 에서 고르지 않는다" "$C" && ! grep -q "quick-fix.md\` 를 Read" "$C"'
+check "T13.c CI 변수 강제 없음" '! grep -qE "^[^#]*export CI=" "$TR"'
+
+# T16 기록 파일은 문서로 분류된다 — 비문서 지문(커밋 게이트 신선도)·quick-fix 상한에 들어가지 않는다
+check "T16 test-runs 는 문서" '( . "$PLUGIN/scripts/_internal/file-class.sh"; fc::is_doc .specops/test-runs/.gitignore && fc::is_doc .specops/F/test-runs/x.md && fc::is_doc .specops/test-runs/20261206T000000Z-1/cmd-0.log )'
 
 echo "---"; echo "test-test-run: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

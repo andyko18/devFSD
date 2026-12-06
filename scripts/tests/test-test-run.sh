@@ -145,11 +145,103 @@ check "T12 관찰 기록 생략" '( SPECOPS="$WORK/sp" DEVFSD_E2E_NO_OBSERVE_LOG
 # T13 명령 문서 — 슬래시 전용 · 실행기 호출 · "고쳐줘" 에서 /quick-fix 를 추론하지 않는다
 C="$PLUGIN/commands/test.md"
 check "T13.a commands/test.md" 'grep -q "^disable-model-invocation: true" "$C" && grep -q "scripts/test-run.sh" "$C" && grep -q "커밋 게이트 증거가 아니다" "$C"'
-check "T13.b quick-fix 추론 금지" 'grep -q "슬래시 전용이라 \"고쳐줘\" 에서 고르지 않는다" "$C" && ! grep -q "quick-fix.md\` 를 Read" "$C"'
+check "T13.b quick-fix 추론 금지 — 고르는 것은 실행기 판정뿐" 'grep -q "슬래시 전용이라 \"고쳐줘\" 에서 고르지 않는다" "$C" && grep -q "실행기 판정(\`TEST-FIX-NEXT: quick-fix\`)으로 이 절차를 탄다" "$C"'
 check "T13.c CI 변수 강제 없음" '! grep -qE "^[^#]*export CI=" "$TR"'
 
 # T16 기록 파일은 문서로 분류된다 — 비문서 지문(커밋 게이트 신선도)·quick-fix 상한에 들어가지 않는다
 check "T16 test-runs 는 문서" '( . "$PLUGIN/scripts/_internal/file-class.sh"; fc::is_doc .specops/test-runs/.gitignore && fc::is_doc .specops/F/test-runs/x.md && fc::is_doc .specops/test-runs/20261206T000000Z-1/cmd-0.log )'
 
+# T17 자동 수정 루프 판정 — 실행기가 계속/정지와 다음 경로를 정한다 (모델이 회차를 세지 않는다)
+#   테스트 래퍼(scripts/check.sh)는 고치면 안 되는 파일 — 고칠 곳은 구현(src/calc.sh)
+mkrepo r17; mkdir -p src
+printf '#!/bin/bash\necho 1\n' > src/calc.sh
+printf '#!/bin/bash\n[ "$(bash src/calc.sh)" = 2 ] || { echo "AssertionError: calc 기대 2"; exit 1; }\necho ok\n' > scripts/check.sh
+printf '#!/bin/bash\nw=(alpha beta gamma delta epsilon); n=$(cat .vary 2>/dev/null || echo 0); echo $((n+1)) > .vary\necho "AssertionError: ${w[$n]}"; exit 1\n' > scripts/vary.sh
+printf '.vary\n' >> .gitignore; git add -A; git commit -qm calc
+cfg "bash scripts/check.sh"; run --rerun 0 --fix-round 0
+check "T17.a 첫 실패 → CONTINUE 1/3 · 다음 quick-fix" 'printf "%s" "$OUT" | grep -q "^TEST-FIX: CONTINUE (고칠 차례 1/3" && printf "%s" "$OUT" | grep -qx "TEST-FIX-NEXT: quick-fix" && [ "$(printf "%s" "$OUT" | tail -n 1 | cut -c1-14)" = "TEST-RUN: FAIL" ]'
+run --rerun 0 --fix-round 0
+check "T17.b 열린 루프에서 0 회차 → 거부 rc 3" '[ "$RC" = 3 ] && printf "%s" "$OUT" | grep -q "열린 자동 수정 루프가 있다" && printf "%s" "$OUT" | tail -n 1 | grep -q "^TEST-RUN: SKIP"'
+run --rerun 0 --fix-round 1
+check "T17.c 같은 실패 반복 → STOP · 다음 maintain" 'printf "%s" "$OUT" | grep -q "^TEST-FIX: STOP (같은 실패가 되풀이된다" && printf "%s" "$OUT" | grep -qx "TEST-FIX-NEXT: maintain"'
+run --rerun 0 --fix-round 0; printf '#!/bin/bash\necho 2\n' > src/calc.sh; run --rerun 0 --fix-round 1
+check "T17.d 구현을 고쳐 통과 → STOP 통과 · 다음 report" 'printf "%s" "$OUT" | grep -q "^FIX-GUARD: OK (구현 1개" && printf "%s" "$OUT" | grep -q "^TEST-FIX: STOP (통과 — 1회 고침)" && printf "%s" "$OUT" | grep -qx "TEST-FIX-NEXT: report" && [ "$RC" = 0 ]'
+run --rerun 0 --fix-round 3
+check "T17.e 회차 건너뜀 → STOP 기록 불일치" '[ "$RC" = 3 ] && printf "%s" "$OUT" | grep -q "루프 기록이 맞지 않는다"'
+git checkout -q -- src/calc.sh
+run --rerun 0 --fix-round 0; printf '#!/bin/bash\necho ok\n' > scripts/check.sh; run --rerun 0 --fix-round 1
+check "T17.f 테스트 래퍼를 고치면 테스트 전에 STOP · 다음 report" '[ "$RC" = 3 ] && printf "%s" "$OUT" | grep -q "^TEST-FIX: STOP (수정 범위 — 테스트 파일" && printf "%s" "$OUT" | grep -qx "TEST-FIX-NEXT: report" && ! printf "%s" "$OUT" | grep -q "^TEST-RUN: PASS"'
+git checkout -q -- scripts/check.sh
+run --rerun 0 --fix-round 0; run --rerun 0 --fix-round 0 --fix-reset; printf '#!/bin/bash\ntoken=$(check_jwt x)\necho 1\n' > src/calc.sh; run --rerun 0 --fix-round 1
+check "T17.g --fix-reset 로 새 루프 · 고위험 수정 → 다음 maintain" 'printf "%s" "$OUT" | grep -q "고위험 신호: auth" && printf "%s" "$OUT" | grep -qx "TEST-FIX-NEXT: maintain" && [ "$RC" = 3 ]'
+git checkout -q -- src/calc.sh
+run --rerun 0 --fix-round 0 --fix-reset; printf 'test:\n  commands:\n    - bash scripts/pass.sh\n' > .specops/config.yaml; run --rerun 0 --fix-round 1
+check "T17.h config.yaml 을 고치면 STOP" '[ "$RC" = 3 ] && printf "%s" "$OUT" | grep -q "테스트 실행 설정을 고쳤다(.specops/config.yaml)"'
+run --rerun 0 --fix-round 0
+check "T17.h2 판정기가 멈춘 루프는 0 회차로 못 지운다" '[ "$RC" = 3 ] && printf "%s" "$OUT" | grep -q "직전 루프를 수정 범위 판정기가 멈췄다"'
+cfg "bash scripts/check.sh"; run --rerun 0 --fix-round 0 --fix-reset; run --fix-close
+check "T17.h3 --fix-close 는 열린 루프를 닫는다" '[ "$RC" = 3 ] && printf "%s" "$OUT" | grep -q "^TEST-FIX: STOP (루프를 닫았다"'
+run --rerun 0 --fix-round 0
+check "T17.h3b 닫은 뒤 0 회차는 거부되지 않는다" 'printf "%s" "$OUT" | grep -q "^TEST-FIX: CONTINUE"'
+printf 'cov\n' > coverage.out; printf '#!/bin/bash\necho run >> coverage.out\n[ "$(bash src/calc.sh)" = 2 ] || { echo "AssertionError: calc 기대 2"; exit 1; }\necho ok\n' > scripts/check.sh
+git add -A; git commit -qm cov; run --rerun 0 --fix-round 0 --fix-reset; printf '#!/bin/bash\necho 2\n' > src/calc.sh; run --rerun 0 --fix-round 1
+check "T17.h4 첫 실행이 바꾼 산출물은 수정으로 안 친다" '[ "$RC" = 0 ] && printf "%s" "$OUT" | grep -q "^FIX-GUARD: OK (구현 1개" && ! printf "%s" "$OUT" | grep -q "coverage.out"'
+git checkout -q -- src/calc.sh coverage.out
+cfg "bash scripts/vary.sh"; rm -f .vary
+for k in 0 1 2 3; do run --rerun 0 --fix-round "$k"; done
+check "T17.i 실패가 매번 달라도 상한 3회에서 STOP · 다음 maintain" 'printf "%s" "$OUT" | grep -q "^TEST-FIX: STOP (상한 3회" && printf "%s" "$OUT" | grep -qx "TEST-FIX-NEXT: maintain"'
+cfg "bash scripts/flaky.sh"; rm -f .count; run --fix-round 0
+check "T17.j 흔들림은 고치지 않는다" 'printf "%s" "$OUT" | grep -q "^TEST-FIX: STOP (흔들림"'
+check "T17.k 루프 기록·기준점은 작업 트리 밖" 'gd=$(git rev-parse --absolute-git-dir); [ -f "$gd/devfsd-test-fix.tsv" ] && [ -f "$gd/devfsd-test-fix-base" ] && [ -z "$(git status --porcelain -- . ":(exclude).specops")" ]'
+run --no-fix
+check "T17.l --no-fix 는 TEST-FIX 줄 없음" '! printf "%s" "$OUT" | grep -q "^TEST-FIX"'
+run --no-fix --fix-round 0
+check "T17.m --no-fix 는 --fix-round 보다 우선" '! printf "%s" "$OUT" | grep -q "^TEST-FIX"'
+check "T17.n .specops 없으면 다음 direct" '( cd "$WORK" && : > dl.tsv; FIXROUND=1 VERDICT=FAIL RECORD=0 LOOPF="$WORK/dl.tsv" SCOPE_KEY=all; V=(); CMDS=(); WHY=(); tr_fail_fp() { cat >/dev/null; printf 7; }; . "$PLUGIN/scripts/_internal/test-run-fix.sh"; fix_decide; [ "$FIX_NEXT" = direct ] )'
+
+# T17 지문 — 이름 속 숫자는 남기고, 주소·임시 폴더·번호는 지운다
+fp_of() { printf '%s\n' "$1" > "$WORK/fp.log"; printf 'cmd\t%s\tx\n' "$WORK/fp.log" | ( TR_PLUGIN=$PLUGIN; . "$PLUGIN/scripts/_internal/test-run-lib.sh"; tr_fail_fp ); }
+check "T17.o 이름 속 숫자가 다르면 지문이 다르다" '[ "$(fp_of "AssertionError in test_a1")" != "$(fp_of "AssertionError in test_a2")" ]'
+check "T17.p 주소·임시 폴더·줄 번호만 다르면 같은 지문" '[ "$(fp_of "TypeError at 0x7ffe12 /tmp/a1/x.js:12")" = "$(fp_of "TypeError at 0x8ab /tmp/zz/y.js:40")" ]'
+
+# T18 수정 범위 판정기 — 구현 코드의 작은 수정만 OK
+G="$PLUGIN/scripts/_internal/test-fix-guard.sh"
+mkrepo r18; mkdir -p src; for k in 1 2 3 4 5 6; do printf 'x = %s\n' "$k" > "src/m$k.py"; done
+printf '{"name":"x"}\n' > package.json; printf 'def test_a():\n    pass\n' > test_a.py; git add -A; git commit -qm base
+gcheck() { GOUT=$(bash "$G" check 2>&1); GRC=$?; }
+check "T18.a 기준점 없이 check → rc 2" '( bash "$G" check >/dev/null 2>&1; [ $? = 2 ] )'
+echo "staged" > src/m1.py; git add src/m1.py; cached=$(git diff --cached --name-only)
+bash "$G" snapshot >/dev/null
+check "T18.b snapshot 은 실 인덱스를 안 바꾼다" '[ "$(git diff --cached --name-only)" = "$cached" ] && [ -z "$(git status --porcelain --untracked-files=all -- . ":(exclude).specops" | grep -v "^M  src/m1.py")" ]'
+printf 'x = 99\n' > src/m2.py; gcheck
+check "T18.c 구현 작은 수정 → OK" '[ "$GRC" = 0 ] && printf "%s" "$GOUT" | grep -q "^FIX-GUARD: OK (구현 1개" && ! printf "%s" "$GOUT" | grep -q "m1.py"'
+printf 'def test_a():\n    assert True\n' > test_a.py; gcheck
+check "T18.d 테스트 수정 → STOP report" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "테스트 파일·테스트 설정을 고쳤다(test_a.py)" && printf "%s" "$GOUT" | grep -qx "FIX-GUARD-NEXT: report"'
+git checkout -q -- test_a.py; printf '{"name":"y"}\n' > package.json; gcheck
+check "T18.e 의존성 설정 → STOP" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "의존성·빌드 설정"'
+git checkout -q -- package.json; rm src/m3.py; gcheck
+check "T18.f 파일 삭제 → STOP" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "파일을 지웠다"'
+git checkout -q -- src/m3.py; chmod +x src/m3.py; gcheck
+check "T18.g 실행 권한 변경 → STOP" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "실행 권한(모드)을 바꿨다"'
+chmod -x src/m3.py; printf 'token = check_jwt(x)\n' >> src/m2.py; gcheck
+check "T18.h 고위험 신호 → STOP maintain" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "고위험 신호: auth" && printf "%s" "$GOUT" | grep -qx "FIX-GUARD-NEXT: maintain"'
+printf 'x = 99\n' > src/m2.py; for k in 3 4 5 6; do printf 'y = 1\n' >> "src/m$k.py"; done; printf 'z = 1\n' > src/m7.py; gcheck
+check "T18.i 구현 6개 → STOP 상한" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "구현 파일 6개 (자동 수정 상한 5개)"'
+GOUT=$(TEST_FIX_MAX_FILES=9 bash "$G" check 2>&1); GRC=$?
+check "T18.j 상한은 환경 변수로" '[ "$GRC" = 0 ]'
+git checkout -q -- src; rm -f src/m7.py
+printf 'test:\n  commands:\n    - bash tools/run.sh\n' > .specops/config.yaml; bash "$G" snapshot >/dev/null; mkdir -p tools; printf 'echo\n' > tools/run.sh; gcheck
+check "T18.k config 가 부르는 래퍼 스크립트는 테스트다" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "테스트 파일·테스트 설정을 고쳤다(tools/run.sh)"'
+
+# T19 quick-fix handoff — 봉인 전 FID 를 커밋 없이 닫는다 · 봉인된 FID 는 거부
+QF="$PLUGIN/scripts/quick-fix.sh"
+mkrepo r19; git checkout -qb work; Q=20261206-test-fix-x; mkdir -p ".specops/$Q"
+check "T19.a handoff → 종결 기록" 'bash "$QF" handoff "$Q" "범위 초과" 2>&1 | grep -q "^QUICK-FIX: HANDOFF" && grep -q "quick-fix 이관" .specops/session-progress.md'
+mkdir -p ".specops/$Q/receipts"; printf '{}\n' > ".specops/$Q/receipts/T1.json"
+check "T19.b 봉인된 FID 는 handoff 거부" '! bash "$QF" handoff "$Q" "x" >/dev/null 2>&1'
+
+# T13 명령 문서 — quick-fix·유지보수 경로
+check "T13.d test.md 다음 경로 표" '( for k in "TEST-FIX-NEXT" "quick-fix 로 고치기" "유지보수로 넘기기" "quick-fix.sh handoff" "--fix-reset" "--fix-close" "쪼개서 여러 번 커밋하지 않는다" "한 회차 안의 재시도 상한"; do grep -qF -- "$k" "$C" || exit 1; done )'
+check "T13.e quick-fix.md 에 /test 예외" 'grep -q "TEST-FIX-NEXT: quick-fix" "$PLUGIN/commands/quick-fix.md"'
 echo "---"; echo "test-test-run: PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

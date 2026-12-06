@@ -72,5 +72,6 @@ report() {
   done
   if [ "$SCOPE" = fid ]; then _rp_ac_table | tee "$WORK/ac.txt"; fi
   [ -n "$TRACES" ] && { echo "## trace"; echo; printf '%s\n' "$TRACES" | sed 's/^/- /'; echo; }
+  [ -n "${FIX_LINE:-}" ] && printf "%s\nTEST-FIX-NEXT: %s\n" "${FIX_LINE}" "${FIX_NEXT}"
   echo "TEST-RUN: $VERDICT ($SUMMARY)"
 }

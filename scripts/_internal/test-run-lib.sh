@@ -210,6 +210,31 @@ tr_excerpt() {
   } | sed 's/VERIFY:/VERIFY(원문):/g'
 }
 
+# 실패 지문 — 실패한 명령과 그 실패 줄(숫자는 N 으로)을 합친 해시. 같은 실패가 되풀이되는지 자동 수정 루프가 본다
+#   인자: `<명령>\t<로그>\t<사유>` 줄들(표준 입력). 실패가 없으면 `-`
+#   정규화: 따로 선 숫자(시간·개수·값)만 N — 이름 속 숫자(test_a1·case_2)는 남긴다(다른 테스트가 같은 지문이 되지 않게) ·
+#   0x 주소·임시 폴더·UUID 는 지운다(같은 실패가 매번 다른 지문이 되지 않게) · 실패 줄이 없으면 로그 끝 20줄, 로그가 없으면 사유로
+_tr_fp_norm() {
+  sed -E -e 's/0x[0-9a-fA-F]+/0xX/g' \
+    -e 's#(/private)?/(tmp|var/folders)/[^[:space:]:"]*#TMP#g' \
+    -e 's/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/UUID/g' \
+    -e 's/(^|[^A-Za-z0-9_])[0-9]+(\.[0-9]+)?/\1N/g' -e 's/(^|[^A-Za-z0-9_])[0-9]+(\.[0-9]+)?/\1N/g'
+}
+tr_fail_fp() {
+  local cmd log why body="" lines
+  while IFS=$'\t' read -r cmd log why; do
+    [ -n "$cmd" ] || continue
+    body="${body}${cmd}"$'\n'
+    lines=""
+    [ -f "$log" ] && lines=$(grep -E '(^|[^A-Za-z])(FAIL|FAILED|not ok|✗|✕|×|panic:)|[A-Za-z]*(Error|ERROR|Exception)' "$log" 2>/dev/null)
+    [ -z "$lines" ] && [ -f "$log" ] && lines=$(tail -n 20 "$log" 2>/dev/null)
+    [ -n "$lines" ] || lines="$why"
+    body="${body}$(printf '%s\n' "$lines" | _tr_fp_norm | sort -u)"$'\n'
+  done
+  [ -n "$body" ] || { printf -- '-'; return 0; }
+  printf '%s' "$body" | cksum | cut -d' ' -f1   # 10진 그대로 — mawk 의 %x 는 2^31 위를 자른다
+}
+
 # 셸을 거치지 않고 실행 — 허용 패턴을 통과한 명령만 온다. `cd <하위> && ` 는 서브셸에서
 tr_exec() {
   local cmd="$1" log="$2" limit="$3" sub

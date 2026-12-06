@@ -7,6 +7,8 @@
 #   <FID>   그 기능의 tasks.md 태스크별 test_command + 수용 기준(AC) 대조 + 그 기능의 실제 브라우저·모바일 시나리오
 #   --url   떠 있는 화면 주소 — 실제 브라우저로 열어 접근성(axe)·넘침·콘솔 오류를 본다(ui-probe · config test.urls 도 읽는다)
 #   --rerun 실패한 명령을 다시 돌리는 횟수(기본 2 · config test.rerun) — 다시 돌려 통과하면 "흔들림"이다
+#   --fix-round <0~9>  자동 수정 루프의 회차(0 = 첫 실행). 마지막 줄 위에 `TEST-FIX: …` · `TEST-FIX-NEXT: quick-fix|direct|maintain|report`
+#   --fix-reset  열린·멈춘 루프를 버리고 0 회차부터(사용자 확인 뒤) · --fix-close  루프를 닫는다(테스트 안 돌림) · --no-fix  루프를 안 쓴다
 # 출력(마지막 줄):
 #   TEST-RUN: PASS|FAIL|FLAKY|SKIP (범위 <범위> · 항목 N · 통과 p · 실패 f · 흔들림 k · 환경 e · 건너뜀 s)
 # rc: 0 PASS · 1 FAIL · 3 SKIP(환경·0건 실행·허용 밖·판정 못 함) · 4 FLAKY · 2 사용법
@@ -26,13 +28,18 @@ INTERNAL="$TR_PLUGIN/scripts/_internal"
 # shellcheck source=/dev/null
 . "$INTERNAL/run-bounded.sh"
 
-usage() { sed -n '4,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '4,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
-SCOPE=all; FID=""; URLS=(); RERUN=""
+SCOPE=all; FID=""; URLS=(); RERUN=""; FIXROUND=""; NOFIX=""; FIXRESET=""; FIXCLOSE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --url) [ $# -ge 2 ] || usage; URLS+=("$2"); shift 2 ;;
     --rerun) [ $# -ge 2 ] || usage; RERUN="$2"; shift 2 ;;
+    --fix-round) [ $# -ge 2 ] || usage; FIXROUND="$2"; shift 2
+      case "$FIXROUND" in [0-9]) ;; *) usage ;; esac ;;
+    --no-fix) NOFIX=1; shift ;;
+    --fix-reset) FIXRESET=1; shift ;;
+    --fix-close) FIXCLOSE=1; shift ;;
     -h|--help) usage ;;
     전체|all) SCOPE=all; shift ;;
     바뀐것|바뀐|changed) SCOPE=changed; shift ;;
@@ -57,6 +64,12 @@ if [ -f "$INTERNAL/verify-env.sh" ]; then
   # shellcheck source=/dev/null
   . "$INTERNAL/verify-env.sh"; ve_apply "$SPECOPS/local-env" 2>/dev/null || true
 fi
+# 자동 수정 루프 — 테스트 전 관문(0 회차: 열린 루프 거부·기준점 / 1 회차 이상: 수정 범위 판정)
+# shellcheck source=/dev/null
+. "$INTERNAL/test-run-fix.sh"
+[ -z "$FIXCLOSE" ] || fix_close
+[ -z "$NOFIX" ] || FIXROUND=""
+[ -z "$FIXROUND" ] || fix_pre
 # CI 변수는 넣지 않는다 — 검증 러너와 환경이 갈리면 결과가 갈린다(Playwright 는 CI 에서 스스로 재시도해 흔들림을 가리고,
 #   jest 는 CI 에서 새 스냅숏을 쓰지 않는다). 감시(watch) 모드 대기는 명령마다 표준 입력을 /dev/null 로 막아 피한다(tr_exec).
 
@@ -84,6 +97,7 @@ case "$SCOPE" in
       while IFS= read -r f; do CHANGED+=("$f"); done < <(tr_changed_files)
       if [ "${#CHANGED[@]}" -eq 0 ]; then
         echo "  바뀐 파일 없음 (기준 브랜치 대비·작업 트리 · 문서 제외)"
+        [ -z "$FIXROUND" ] || { _fix_row SKIP - STOP; printf 'TEST-FIX: STOP (바뀐 파일 없음)\nTEST-FIX-NEXT: report\n'; }
         echo "TEST-RUN: SKIP (범위 바뀐것 · 바뀐 파일 0개)"; exit 3
       fi
     fi
@@ -182,6 +196,9 @@ elif [ "$flaky" -gt 0 ]; then VERDICT=FLAKY; RC=4
 else VERDICT=PASS; RC=0; fi
 SUMMARY="범위 $SCOPE_LABEL · 항목 $total · 통과 $pass · 실패 $fail · 흔들림 $flaky · 환경 $envn · 건너뜀 $skipn"
 
+# ── 자동 수정 루프 판정 (--fix-round · scripts/_internal/test-run-fix.sh) ──
+[ -z "$FIXROUND" ] || fix_decide
+
 # 실패한 명령이 남긴 브라우저 trace(Playwright) — 이번 실행 뒤에 생긴 것만
 TRACES=$(find . -path ./node_modules -prune -o -path ./.git -prune -o \( -name 'trace.zip' -o -name '*.trace.zip' \) -newer "$MARK" -print 2>/dev/null | head -n 10)
 
@@ -206,7 +223,8 @@ screen() {
   if [ "$RECORD" = 1 ]; then echo "  기록: $RUNS/$TS.md (로그 $WORK/)"
   else echo "  기록 안 함 — .specops/ 가 없는 저장소다(관할 밖)"; fi
   echo "  (커밋 게이트 증거 아님 — 커밋 전 검증은 lifecycle verify 가 한다)"
-  case "$VERDICT" in
+  [ -n "$FIX_LINE" ] && printf '%s\nTEST-FIX-NEXT: %s\n' "$FIX_LINE" "$FIX_NEXT"
+  [ -z "$FIXROUND" ] && case "$VERDICT" in
     FAIL)  echo "  다음: \"고쳐줘\" 라고 하면 실패를 고치고 같은 범위로 다시 돌린다" ;;
     FLAKY) echo "  다음: 흔들린 명령은 코드 결함이 아닐 수 있다 — 고치기 전에 원인(순서·시간·외부 의존)을 먼저 본다" ;;
     SKIP)  [ "$envn" -gt 0 ] && echo "  다음: 환경 문제다 — 도구 설치·서비스 기동·.specops/local-env 를 확인하고 다시 돌린다" ;;

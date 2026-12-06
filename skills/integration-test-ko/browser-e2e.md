@@ -57,7 +57,7 @@ AC-R-1 none — 빌드 설정 검사
 - 요소 이름은 **앱을 띄워 확인한 것**만 쓴다(화면 명세의 라벨 · 접근성 id). 추측한 글자로 쓰지 않는다. Flutter 는 `Semantics` 라벨 · `identifier` 로 잡힌다.
 - 단언은 보이는 글자 · id 로 한다(`assertVisible` · `assertNotVisible`). 단언에 `optional: true` 를 달지 않는다. 고정 대기 대신 `extendedWaitUntil`.
 - **AI 판정 명령(`assertWithAI` · `assertNoDefectsWithAI` · `extractTextWithAI`)은 쓰지 않는다** — 기본값이 optional 이라 실패가 통과로 보이고 스크린샷을 외부로 올린다. 실행기가 돌리기 전에 FAIL 로 막는다.
-- Maestro 설치 · 시뮬레이터 기동 · 앱 빌드·설치는 프로젝트 몫이다. 실행기는 하지 않고 SKIP 사유로 알린다. iOS 는 시뮬레이터만 된다(실기기는 Maestro 가 아직 지원하지 않는다).
+- Maestro 설치 · 시뮬레이터 기동 · 앱 빌드·설치는 프로젝트 몫이다. 실행기는 하지 않고 SKIP 사유로 알린다. iOS 는 시뮬레이터만 된다(실기기는 Maestro 가 아직 지원하지 않는다). 단언 문구는 시뮬레이터·에뮬레이터의 언어로 쓴다(한국어 기기면 "설정").
 
 ### 3. 돌린다
 

@@ -83,7 +83,7 @@ while IFS= read -r ac; do
   case "$kind" in
     browser)
       n_browser=$((n_browser + 1))
-      if printf '%s\n' "$tags" | grep -qx "$ac"; then n_cover=$((n_cover + 1)); else problems="$problems  - $ac 시나리오 없음(@$ac 태그를 단 *.e2e 파일이 없다)\n"; fi ;;
+      if printf '%s\n' "$tags" | grep -qx "$ac"; then n_cover=$((n_cover + 1)); else problems="$problems  - $ac 시나리오 없음(@$ac 태그를 단 *.e2e 파일·.maestro flow 가 없다)\n"; fi ;;
     backend|none)
       [ "$kind" = backend ] && n_backend=$((n_backend + 1)) || n_none=$((n_none + 1))
       if [ -z "$reason" ]; then n_noreason=$((n_noreason + 1)); problems="$problems  - $ac $kind 인데 사유가 없다\n"; fi ;;

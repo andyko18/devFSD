@@ -31,7 +31,7 @@ CONFIG="${SPECOPS_CONFIG:-$SPECOPS/config.yaml}"
 # shellcheck source=/dev/null
 . "$HERE/run-bounded.sh"
 
-flows=()
+flows=(); platform_args=()
 while IFS= read -r f; do [ -n "$f" ] && flows+=("$f"); done < <(e2e_scenario_files "$FID" mobile)
 [ "${#flows[@]}" -gt 0 ] || skip "NO_SPEC — \`FID: $FID\` 줄이 있는 .maestro/*.yaml 이 없다"
 
@@ -58,17 +58,25 @@ if [ -n "$app_ids" ]; then
   command -v adb >/dev/null 2>&1 && adb devices 2>/dev/null | awk 'NR > 1 && $2 == "device" { found = 1 } END { exit !found }' && android=1
   [ "$ios" = 1 ] || [ "$android" = 1 ] \
     || skip "NO_DEVICE — 켜진 iOS 시뮬레이터·Android 에뮬레이터(기기)가 없다. 켜기: maestro start-device --platform ios|android (iOS 는 시뮬레이터만 된다)"
-  missing=""
+  # 플랫폼마다 모든 appId 가 있는지 본다 — 둘 다 켜져 있을 때 Maestro 는 임의로 한쪽(실주행에서 Android)을 골라
+  #   앱이 있는 쪽이 아닌 기기에서 돌았다(20261206). 앱이 한쪽에만 있으면 그 플랫폼을 `-p` 로 지정한다
+  missing=""; ios_ok=$ios; android_ok=$android
   while IFS= read -r id; do
     case "$id" in ''|*'$'*) continue ;; esac   # 변수로 넘기는 appId 는 여기서 알 수 없다 — Maestro 가 판정한다
-    have=0
-    [ "$ios" = 1 ] && xcrun simctl get_app_container booted "$id" >/dev/null 2>&1 && have=1
-    [ "$have" = 0 ] && [ "$android" = 1 ] && adb shell pm path "$id" 2>/dev/null | grep -q '^package:' && have=1
-    [ "$have" = 1 ] || missing="$missing $id"
+    have_ios=0; have_android=0
+    [ "$ios" = 1 ] && xcrun simctl get_app_container booted "$id" >/dev/null 2>&1 && have_ios=1
+    [ "$android" = 1 ] && adb shell pm path "$id" 2>/dev/null | grep -q '^package:' && have_android=1
+    [ "$have_ios" = 1 ] || ios_ok=0
+    [ "$have_android" = 1 ] || android_ok=0
+    [ "$have_ios" = 1 ] || [ "$have_android" = 1 ] || missing="$missing $id"
   done <<EOF
 $app_ids
 EOF
   [ -z "$missing" ] || skip "NO_APP — 켜진 기기에 앱이 설치돼 있지 않다:$missing (빌드해 설치한 뒤 다시 돌린다)"
+  [ "$ios_ok" = 1 ] || [ "$android_ok" = 1 ] \
+    || skip "NO_APP — appId 가 한 플랫폼에 다 설치돼 있지 않다(iOS 와 Android 에 나뉘어 있다)"
+  if [ "$ios_ok" = 1 ] && [ "$android_ok" = 0 ]; then platform_args=(-p ios)
+  elif [ "$android_ok" = 1 ] && [ "$ios_ok" = 0 ]; then platform_args=(-p android); fi
 fi
 
 OUT_DIR="$SPECOPS/$FID/e2e"; mkdir -p "$OUT_DIR"
@@ -77,7 +85,7 @@ rm -f "$XML"   # 지난 결과로 판정하지 않는다
 limit="${DEVFSD_E2E_TIMEOUT_SEC:-600}"; case "$limit" in ''|*[!0-9]*|0) limit=600 ;; esac
 
 e2e_resolve   # 관찰 모드면 실패해도 막지 않고 기록만 한다
-MAESTRO_CLI_NO_ANALYTICS=1 bounded_run "$limit" maestro test --format junit --output "$XML" --test-output-dir "$ART" "${flows[@]}" \
+MAESTRO_CLI_NO_ANALYTICS=1 bounded_run "$limit" maestro test ${platform_args[@]+"${platform_args[@]}"} --format junit --output "$XML" --test-output-dir "$ART" "${flows[@]}" \
   < /dev/null > "$OUT" 2>&1
 rc=$?
 if bounded_timed_out "$rc"; then skip "TIMEOUT — ${limit}초 초과($OUT)"; fi

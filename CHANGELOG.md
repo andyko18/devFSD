@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.26.0] — 2026-12-07
+
 ### Added
 
 - `/test` — lifecycle 밖에서 테스트만 돌리는 명령. 범위 `전체`(config `test.commands` → 매니페스트 감지)·`바뀐것`(jest·vitest related · node:test·pytest 같은 이름 테스트 · go 패키지 — 못 대면 전체로 대체하고 그렇게 적는다)·`<FID>`(태스크별 `test_command` + 수용 기준 대조표 + 그 기능의 브라우저·모바일 시나리오). 명령마다 통과·실패·흔들림(다시 돌려 통과 · `--rerun` 기본 2)·환경(rc 126/127·도구·연결·시간 초과)·건너뜀(0건 실행·허용 밖)으로 나누고, 판정 못 한 것은 통과로 적지 않는다. 실패 발췌·이번 실행의 Playwright trace, `--url` 로 떠 있는 화면의 접근성(axe)·넘침·콘솔 오류(ui-probe). 기록은 커밋 해시·작업 트리 깨끗함 여부와 함께 `.specops/test-runs/`·`.specops/<FID>/test-runs/` 에 쌓인다(`.specops/` 없는 저장소는 기록 안 함). **커밋 게이트 증거가 아니다** — `VERIFY:` 줄을 내지 않고 판정 상태·evidence.md 를 건드리지 않으며, 실행 허용 형식은 검증 러너의 것을 그대로 읽는다(`scripts/test-run.sh` · `scripts/_internal/test-run-lib.sh` · `test-run-report.sh` · 스위트 `test-test-run.sh`).
@@ -4685,7 +4687,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.25.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.26.0...HEAD
+[5.26.0]: https://github.com/andyko18/devFSD/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/andyko18/devFSD/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/andyko18/devFSD/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/andyko18/devFSD/compare/v5.22.0...v5.23.0

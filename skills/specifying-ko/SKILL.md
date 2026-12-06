@@ -10,8 +10,6 @@ user-invocable: false
 
 # Engine 스킬 — 아이디어를 설계로 (specifying)
 
-> **압축 대비 (본문이 길다)**: 컨텍스트가 압축되면 이 본문은 앞 20,000자만 다시 붙는다. 본문이 `[... skill content truncated for compaction` 으로 끝나 있으면 뒤쪽 규칙이 빠진 상태다 — 이 skill 의 규칙을 적용하거나 다음 단계로 넘어가기 전에 이 SKILL.md 를 Read 로 다시 읽는다.
-
 아이디어를 자연스러운 대화로 완성된 설계·스펙으로 탈바꿈시킨다. 현재 프로젝트 맥락을 먼저 이해한 뒤, 아이디어를 정교화하는 질문을 **한 번에 하나씩** 던진다. 무엇을 만들지 이해되면 설계를 제시하고 사용자 승인을 받는다.
 
 <HARD-GATE>
@@ -57,51 +55,7 @@ user-invocable: false
      → **있으면 + UI 기능**: 기존 화면 목록 표시 — "현재 N개 화면: {name1}, {name2} ..." (신규는 Step 5.5 · **batch는 Phase 2.5-A**에서 설계)
      → **있으면 + 비UI 기능**: 무시 (screens/ 존재만 확인)
      → **없으면 + UI 기능**: `screens/` 자동 생성 예정 (신규: Step 5.5 · **batch: `/start-all` Phase 2.5-A → 2.5-B IF**)
-   - **`.specops/memory/*` 부트스트랩 산출물 자동 감지** (v2.0 신규 — `/init-project` 산출):
-     - `.specops/memory/` 부재 → **graceful skip** (기존 dogfood 회귀 보호 — 부트스트랩되지 않은 프로젝트도 specifying-ko 정상 동작)
-     - 존재 시: `ls .specops/memory/*.md 2>/dev/null` 결과를 spec.md `§참조` 에 자동 인용 (Step 6 작성 시):
-
-       | 감지 파일 | spec.md §참조 인용 (bullet) |
-       |---|---|
-       | `constitution.md` | 헌법 준수 — `.specops/memory/constitution.md` |
-       | `requirements.md` | FR/NFR 마스터 — `.specops/memory/requirements.md` |
-       | `architecture.md` | 시스템 컴포넌트 — `.specops/memory/architecture.md` |
-       | `frontend-architecture.md` | 프론트 아키텍처 — `.specops/memory/frontend-architecture.md` |
-       | `backend-architecture.md` | 백엔드 아키텍처 — `.specops/memory/backend-architecture.md` |
-       | `api-spec.md` | IF 설계서 — `.specops/memory/api-spec.md` |
-       | `data-model.md` | 테이블 설계서 — `.specops/memory/data-model.md` |
-       | `process-design.md` | 프로세스 설계서 — `.specops/memory/process-design.md` |
-       | `screens-overview.md` | 화면 목록 마스터 — `.specops/memory/screens-overview.md` |
-       | `test-strategy.md` | 테스트 전략 — `.specops/memory/test-strategy.md` |
-       | `project-context.md` | 프로젝트 컨텍스트 — `.specops/memory/project-context.md` |
-       | `decisions.md` | 결정 원장 — `.specops/memory/decisions.md` |
-
-     - **프로세스 연결** — `process-design.md` 가 있으면 이 기능이 속한 프로세스 ID(`P-NNN`)를 찾아 spec §1 에 `**프로세스**: P-NNN <이름>` 을 적고, 그 블록의 트리거·결과·예외를 AC 도출의 입력으로 쓴다. 대응 프로세스가 없으면 `**프로세스**: 해당 없음 (신규 — process-design.md 갱신 필요)` 로 적는다(문서 자체는 여기서 고치지 않는다)
-     - 레거시: `memory/intent.md` 가 프로세스 형식으로 남아 있으면 프로세스 설계서로 인용하고 `process-design.md` 로의 이관을 1줄 안내한다(자동 변경 금지)
-
-     - **`.specops/memory/brainstorming-*.md` PRD-first 합성** (v2.2 신규):
-       - `ls .specops/memory/brainstorming-*.md 2>/dev/null` — 부재 시 graceful skip (AC-1)
-       - 존재 시: 최신 파일(`ls -t | head -1` 수정 시간 기준) 읽기 → 핵심 인사이트(문제·대상·방향) 추출 → spec.md **§1 개요** 하단에 아래 블록 주입 (AC-2):
-         ```markdown
-         > **브레인스토밍 컨텍스트** (`<실제 파일명>`):
-         > - 문제: <Startup: ## 현재 상태 요약 / Builder: ## 핵심 감탄 포인트 요약>
-         > - 대상: <Startup: ## 고객 증거 §Q3 인물 / Builder: ## 핵심 감탄 포인트에서 추론 — 없으면 "미명시">
-         > - 방향: <Startup: ## 최소 버전 Spec / Builder: ### 선택된 방향>
-         ```
-       - §참조에도 동일 파일 citation bullet 추가 (기존 패턴 유지, AC-3)
-     - 위 표에 없는 `.specops/memory/*.md` 추가 산출물도 동일 패턴 (`brainstorming-*.md` 제외 — 위 PRD-first 합성 처리). (AC-5)
-     - **회귀 보호 계약**: 본 분기는 spec.md §참조에 **인용만 추가**한다. 다른 섹션·내용을 변경하지 않는다 (T24 회귀 검증 대상). 단, `brainstorming-*.md` 감지 시 §1 개요 합성은 예외 (PRD-first 패턴, AC-4).
-   - **`CONTEXT.md` 프로젝트 컨텍스트 자동 감지** (v2.1 신규):
-     - `ls CONTEXT.md 2>/dev/null` — 부재 시 graceful skip
-     - 존재 시: spec.md `§참조`에 `"프로젝트 컨텍스트 — \`CONTEXT.md\`"` 인용
-   - **`docs/adr/*.md` Architecture Decision Records 자동 감지** (v2.1 신규):
-     - `ls docs/adr/*.md 2>/dev/null | wc -l` — 0이면 graceful skip
-     - N > 0이면: spec.md `§참조`에 `"아키텍처 결정 기록 — \`docs/adr/\` (N건)"` 인용
-   - **gbrain 과거 인사이트 환류** (v2.3 신규 — learning-loop):
-     - `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/gbrain-recall.sh "<args 원문 — entry HTML 주석 줄 제외>"` 실행
-     - learnings.jsonl 부재 또는 매칭 0건 → graceful skip (환류 블록 미출력)
-     - 결과 있으면 (≤3건): spec.md `§참조` 에 각 건을 `- 과거 인사이트 (gbrain, <fid>): <insight>` bullet 로 인용
-     - **회귀 보호 계약**: §참조에 인용만 추가 — 다른 섹션·내용 무변경 (memory 감지 표와 동일)
+   - **맥락 자동 인용** — `.specops/memory/`·`CONTEXT.md`·`docs/adr/`·`.specops/memory/learnings.jsonl` 중 하나라도 있으면 같은 디렉터리 `context-scan.md` 를 Read 하고 따른다(§참조 인용 · 프로세스 연결 · brainstorming §1 합성 · gbrain 환류). 모두 없으면 graceful skip. **회귀 보호 계약**: §참조에 인용만 추가한다(brainstorming §1 합성만 예외).
    - **유지보수·foundation·batch 분기 진입 신호 검사** (Phase A) — **순서 고정**:
      - args 첫 줄이 `<!-- entry: maintain -->` HTML 주석이면 [유지보수 분기] 진입
      - args 첫 줄이 `<!-- entry: foundation -->` HTML 주석이면 **[foundation 분기]** 진입 — Step 5.5는 **셸 전용**(allowlist `app-shell`·`layout`·`login` + `<!-- foundation-shell -->`). 기능 화면 금지. 공통부 컴포넌트(라우팅·레이아웃·인증·공통 UI·DB 스키마)를 spec.md §2 포함 항목으로 DAG 의도 추출(독립/의존 표기). **단 Step 5.6(인터페이스 설계)은 적용한다** — foundation 은 DB 스키마·공통 API 의 본진이므로 design-first 가 가장 중요: 공통부 DB 스키마는 `data-model.md`, 공통 제공 API 는 `api-spec.md` 에 **먼저 반영**. (**역할 분리**: §2 DAG 추출 = 구현 **태스크 분해** 단위 / Step 5.6 `data-model`·`api-spec` 갱신 = **설계 기준 계약** — 둘은 다른 산출물이며 **모두 수행**한다.) spec.md §참조에 `.specops/memory/frontend-architecture.md`·`backend-architecture.md`·`data-model.md`·`api-spec.md` 자동 인용(기존 memory 감지 표 재사용)
@@ -110,22 +64,7 @@ user-invocable: false
        - **★ 유지보수 오분류 백스톱** (soft — 하드강제 아님, 5원칙4 주권): [신규 분기]로 왔으나 요청이 **이미 구현된 코드·동작의 수정**(버그 수정·리팩터·기존 기능 변경)이면, 메타스킬 유지보수 분류나 `<!-- entry: maintain -->` 라벨이 누락됐을 수 있다(라벨은 모델-prepend 프로즈라 훅 강제 없음). 신규로 계속하기 전 사용자에게 **1회 확인**: "이 요청이 기존 코드 수정이면 `analyzing-ko` 선행이 회귀 안전망(current-state·impact-analysis + 회귀 AC-R 데이터/동작 보존)을 켭니다 — [신규 진행 / 유지보수 전환]?". `유지보수 전환` 응답 시 `analyzing-ko` 부터(★ HARD GATE) 재진입. **오탐 방지 계약**: 순수 신규 창작이 "개선·변경" 어휘를 포함하는 건 흔하므로, **기존 산출물(코드·스키마·API)을 실제로 건드리는 경우에만** 확인한다 — 신규 창작이면 묻지 말 것. 근거: 라벨 누락 시 analyzing HARD GATE 통째 skip → 유지보수가 신규로 처리돼 회귀 AC 미적용(커맨드 감사 20260719 [MED] — 관찰 실패 0의 백스톱).
      - **§일괄 판정 (기본 — 20261023)**: 신규·유지보수 분기에서 args 앞쪽 주석 줄에 `<!-- step: true -->` 가 없으면 `§일괄` 이다(`batch`·`foundation` 은 해당 없음). Step 6 에서 spec §1 에 `**§일괄**: true` 를 적고, spec 이전(Step 1~5.6)과 `analyzing-ko` 는 이 args 판정을 쓴다. `§일괄` 이면 이 skill 의 사람 확인 — 명확화 질문 · 접근 선택 · intent 게이트 · 설계 섹션 승인 · 화면별 승인 · IF 확인 · 계약 칸 질문 · 유지보수 오분류 확인 · trivial 축약 제안 · 스펙 검토 — 은 같은 디렉터리 `once-approval.md` 를 Read 해 따른다(질문은 Step 3 에서 묶음 1회, 나머지는 승인 묶음). `<!-- step: true -->` 면 각 절의 기존 동작 그대로다. `<!-- step: true -->` 줄은 FID 슬러그·대상 설명에서 뺀다(주석 줄).
 
-   **[유지보수 분기]** (Phase C 적용 — 본문 축약, analyzing-ko 결과 참조):
-     - `analyzing-ko` 가 이미 호출되어 `.specops/<FID>/current-state.md` + `.specops/<FID>/impact-analysis.md` 가 산출되어 있어야 함
-     - 본 skill 은 두 산출물을 **참조만** — 재분석 안 함
-     - spec.md `§참조` 에 `current-state.md` + `impact-analysis.md` 경로 자동 포함
-     - Step 3 명확화 질문으로 진행 (이후 순차 체크리스트로 Step 5.5/5.6 도달)
-     - **★ 기존 API/스키마 수정 시 Step 5.6(인터페이스 design-first) 적용** — 변경된 엔드포인트/테이블을 구현 전 `api-spec.md`·`data-model.md` 에 반영(신규와 동일). 파괴적 스키마는 `impact-analysis.md §2`(expand-contract·data-down)·회귀 AC-R-2(데이터 보존) 연계.
-
-     **Phase A 단독 시점 fallback** (analyzing-ko 부재 시 — Phase A 만 적용된 환경):
-     - 본 skill 이 5 항목 mini-checklist 직접 실행:
-       1. 변경 대상 파일·진입점 식별 (`grep -rn`, `Read`)
-       2. 호출자/의존 매핑
-       3. 기존 테스트 커버리지 확인
-       4. 관찰 가능 동작 1~3 건 캡처
-       5. 회귀 위험 1 줄 메모
-     - 산출물: `.specops/<FID>/current-state.md` (templates/current-state.md 기반)
-     - ★ HARD GATE: "분석 결과 검토. 진행? [y/n]"
+   **[유지보수 분기]**: `analyzing-ko` 산출 `current-state.md`·`impact-analysis.md` 를 **참조만** 한다(재분석 금지) — 같은 디렉터리 `maintain-branch.md` 를 Read 하고 따른다(§참조 자동 포함 · 기존 API/스키마 수정 시 Step 5.6 적용 · analyzing-ko 산출이 없으면 Phase A mini-checklist fallback + ★ HARD GATE).
 
 1.5. **Intent 캡처 (spec 이전)** — 요청을 요청자의 말로 옮긴 `.specops/<FID>/intent.md` 를 먼저 남긴다. 5절: 문제(요청 원문 인용) · 기대 결과 · 영향 사용자·시스템 · 제약 · 열린 질문(IQ-n · 없으면 `- 없음`). 템플릿 `templates/intent.md`. **판정 SoT = `scripts/_internal/check-intent.sh`** (구현 직전 emit-context 가 존재·채움 재검 — 도입 전 FID·비날짜 FID 는 SKIP). 승인된 intent 는 **커밋해 공유한다**(PR 에서 보이고 git 이력이 감사 추적이 된다): `git check-ignore -q .specops/<FID>/intent.md` 가 rc 1(추적 대상)일 때만 `git add .specops/<FID>/intent.md` → 별도 호출로 `git commit -m "docs(intent): <FID>"`. 무시되는 프로젝트(구 `.specops/.gitignore`)는 건너뛴다.
 
@@ -137,72 +76,16 @@ user-invocable: false
    | auto (`/start-all-auto` batch) | 추정 항목에 `(ASSUMED)` · spec §1 에 `**자동 결정 intent**` 1줄 | 자동 통과(PR 게이트 다이제스트로 집계) |
    | §일괄 (기본 · 신규·유지보수) | 분기별 내용 그대로 | 독립 게이트·설계 승인 통합 없음 → 승인 묶음에 싣는다(`once-approval.md`) · 승인되면 `Status: accepted` |
 
-2. **Visual Companion 제안** (시각 질문이 예상되면) — 자체 메시지로만. 명확화 질문과 섞지 말 것. 아래 Visual Companion 섹션 참조
+2. **Visual Companion 제안** (시각 질문이 예상되면) — 자체 메시지로만. 명확화 질문과 섞지 말 것. `visual-companion.md` 참조
 3. **명확화 질문** — 한 번에 하나, 목적·제약·성공 기준 이해 · **§일괄**: 질문을 한 번에 묶어 1회(많아야 4개 — `once-approval.md`)
 4. **2~3 접근 제안** — 트레이드오프와 권고 제시 · **§일괄**: 고르게 하지 않고 추천안으로 설계하고 버린 대안을 승인 묶음에 싣는다
 5. **설계 제시** — 섹션을 복잡도에 맞춰 스케일, 각 섹션 후 사용자 승인 확인 (**§일괄**: 섹션별 승인 없이 승인 묶음에 싣는다)
 5.5. **[UI 기능인 경우] 인라인 화면 설계** — 설계 승인 직후 실행:
 
-   > lifecycle 밖에서 개별/일괄 화면을 따로 손보려면 `/design-screen`(단수)·`/design-screens`(복수). 본 Step 5.5 는 lifecycle 내 자동 처리다.
-
-   **[batch 분기]**: 본 Step **SKIP**. `/start-all` Phase 2.5-A가 전 FR 화면을 **1회 통합** 설계한다 — 여기서 `screens/*`를 만들거나 승인 루프를 돌리지 않는다. UI면 Step 6 §참조에 예정 화면 이름만 기재. Step 5.6도 SKIP이므로 **Step 6으로 진행**.
-
-   **[foundation 분기] — 셸 전용 Step 5.5 (20260812)**: 전면 SKIP **아님**. UI 신호(FE arch / decisions UI 있음 / project-context 프론트 실값 — `foundation-kind.sh`와 동형)이면 **셸 screens만** 설계한다.
-   - **allowlist 슬러그(정확 일치)**: `app-shell` · `layout` · `login` 만 생성·수정 허용. `dashboard`/`home` 등 기능 화면은 **거부** — "기능 화면은 `/start-all` Phase 2.5-A".
-   - 각 셸 `.md` 제목 직후에 **의무** 마커: `<!-- foundation-shell -->`. 짝 `.html`은 동일 slug면 Phase 2.5-A baseline에 자동 포함.
-   - 채움 요건·껍데기 판정은 아래 **[공통]**과 동일(필수 8섹션).
-   - 권장 최소: `app-shell` 1장. UI KIND인데 셸 0장이면 **WARN** 1줄(`app-shell` 권장) 후 Step 5.6 진행(HARD 아님 — 순수 토큰/컴포넌트 foundation false-block 방지).
-   - 비UI foundation → 본 Step **SKIP** → Step 5.6.
-   - Phase 2.5-A는 이 셸을 기계적으로 불변 검사한다(`check-foundation-shell-baseline.sh`). 의도적 셸 변경은 `/start-foundation` 또는 `/design-screen`(셸 슬러그)만.
-
-   **[공통 — 껍데기 판정·채움 요건]** (모드 무관 적용 · batch 제외 · foundation 셸에는 적용):
-   - 화면 파일이 **이미 있으면** 먼저 판정한다:
-     `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/design-screen.sh --check screens/{name}.md screens/{name}.html`
-     - exit 1(정상) → 재사용. 재생성 금지 (false-trigger 방지). 단 `<미확정 — 근거 필요>` 중 이번 기능이 확정하는 것은 **그 마커만** 채운다(init 보강·설계 완료분).
-     - exit 0(껍데기) → 재사용 금지. 아래 생성 루프를 그대로 진행해 덮어쓴다.
-   - **`.md` 채움 요건**: `screens/{name}.md` 는 **필수 8섹션**(목적 · Layout · Components · States · Interactions · 필드 정의표 · 데이터 소스 · 에러 메시지)을 실제 내용으로 완성한다. 조건부 4섹션(RBAC 권한별 표시 · 반응형 브레이크포인트 · 접근성 · 진입/이탈 경로)은 **해당할 때만** 넣는다 — 미해당 섹션을 `—` 로 채우지 않는다. (`/design-screen(s)` 와 동일 요건 — lifecycle 안/밖 비대칭 해소)
-   - **DESIGN.md 준수**: 화면 작성 시 `DESIGN.md` **§2 타이포·§3 간격** · §6 레이아웃 패턴 · §6.1 화면 원형 · §7 상태 표현 · §8 원칙/안티패턴 · §9 AI 지침을 읽고 따른다 (DESIGN.md 부재 시 skip).
-   - **입력 접근성**: 입력(input·select·textarea)마다 label 의 for 속성과 입력 id 를 같은 값으로 짝지어 연결한다(label 이 입력을 감싸거나 aria-label 도 허용 — for 없이 형제로만 둔 label 은 연결이 아니다). 라디오·체크박스는 선택지마다 자기 label 을 두고 그룹 이름은 fieldset 과 legend 로 둔다. 템플릿 html 의 주석 속 입력 예시를 복사해 쓴다.
-   - **저장 시 껍데기 마커 줄을 삭제**한다 (`.md`·`.html` 양쪽). 마커가 남으면 verify backstop 이 껍데기로 경고한다.
-
-   - **§일괄 이면 화면을 모두 만든 뒤** 경로 목록만 승인 묶음에 싣는다 — 아래 2(보여 주고 수정 요청 수렴)·3(승인)을 화면마다 하지 않고 1 로 만든 화면을 바로 저장한다. 수정 요청은 승인 묶음에서 받는다.
-   - 이 기능에 필요한 화면 목록을 자동 판단하여 명시:
-     > "이 기능에 필요한 화면은 N개입니다: {name1}({설명}), {name2}({설명}) ..."
-   - **[design system]**: 프로젝트 `DESIGN.md` 가 화면 스타일의 유일한 출처다 — 각 화면 생성 시 [공통] 의 DESIGN.md 준수 지시를 따른다(부재 시 `templates/screen.html` 기본 토큰).
-   - 각 화면을 순서대로 설계:
-     1. `templates/frontend-design-guide.md`(frontend-design 원문)를 그대로 따라 HTML 을 만든다(별도 질문 없이) — 디자인 계획(색·서체·레이아웃·원칙)을 화면 `.md` 의 `## 디자인 계획` 절에 먼저 쓰고, 흔한 기본값인지 검토한 뒤 작성한다. 업무 화면 보충(판단 지원·상태·토큰 이름)은 `templates/screen-design-guide.md`. 그 ③대로 `screen-shot.sh` 로 1280·390 두 장을 찍어 Read 로 보고 1~2회 다듬는다(찍지 못하면 그렇다고 적는다 — 20261109)
-     2. 사용자에게 보여주고 수정 요청 수렴 → 수정 요청 시 재생성 루프
-     3. 승인 → `screens/{name}.md` + `screens/{name}.html` 저장 (`mkdir -p screens` 선행)
-   - 모든 화면 완료 후 Step 5.6 진행
+   UI 기능이면 화면을 만들기 **전에** 같은 디렉터리 `screen-design.md` 를 Read 하고 따른다 — [batch 분기] SKIP(Step 6 §참조에 예정 화면 이름만) · [foundation 분기] 셸 전용(allowlist `app-shell`·`layout`·`login` + `<!-- foundation-shell -->` · 기능 화면 금지) · [공통] 껍데기 판정·필수 8섹션 · 화면별 생성 루프(§일괄 은 경로 목록만 승인 묶음). 비UI 면 Step 5.6. lifecycle 밖은 `/design-screen`·`/design-screens`.
 5.6. **[API/스키마 기능인 경우] 인라인 인터페이스 설계** — 설계 승인 직후 실행 (화면 Step 5.5 와 **대칭** — 인터페이스도 design-first):
 
-   > **적용 조건**: 이번 기능이 **API 엔드포인트**(제공) · **DB 스키마**(테이블·필드) · **클라이언트 영속 데이터**(localStorage·IndexedDB) 중 하나를 신설·변경한다. 순수 UI·CLI 로직만이면 본 스텝 skip.
-   > **대상 산출물**: `.specops/memory/api-spec.md`(IF 설계서) · `.specops/memory/data-model.md`(테이블 설계서) — 영향받는 것만. 화면이 `screens/`(화면별 파일)을 생성하듯, 인터페이스는 이 **마스터 문서의 해당 섹션을 갱신**한다.
-   > **원칙**: 구현이 이 설계를 따른다(design-first). 구현 중 불가피하게 벗어나면 `verifying-evidence-ko` 의 "memory 설계 동기화 점검"(역방향 안전망)이 사후 감지한다.
-   > lifecycle 밖에서 개별/일괄 인터페이스를 따로 손보려면 `/design-interface`(단수)·`/design-interfaces`(복수). 본 Step 5.6 은 lifecycle 내 자동 처리다. (분업 기준: `commands/design-interface.md` §인터페이스 설계 경로 분업)
-
-   **[batch 분기]**: 본 Step **SKIP**. `/start-all` Phase 2.5-B가 전 FR 인터페이스를 **화면 설계(A) 직후** 1회 통합한다 — 여기서 api-spec/data-model을 갱신하지 않는다. API/스키마면 Step 6 §참조에 예정 엔드포인트·테이블 이름만 기재 후 **Step 6으로 진행**.
-
-   **[foundation 분기] — baseline 마커 의무 (20260812)**: 공통 테이블·공통 API(라우팅·auth·health·베이스 스키마 등)를 `api-spec.md`·`data-model.md`에 쓸 때 **반드시** 아래 마커 안에 둔다. Phase 2.5-B 는 이 구간을 기계적으로 불변 검사한다(`check-foundation-if-baseline.sh`).
-   ```html
-   <!-- foundation-baseline:start -->
-   … 공통 엔드포인트 행 / 공통 엔티티 …
-   <!-- foundation-baseline:end -->
-   ```
-   - 마커 **밖**에 FR 전용 엔티티를 foundation이 쓰지 않는다(공통부 범위).
-   - 공통 IF를 실제로 안 건드린 foundation(순수 모듈·프론트 셸만)은 마커 0 허용 → 이후 Phase 2.5 검사는 SKIP.
-   - 의도적 baseline 변경은 batch가 아니라 `/start-foundation` 또는 `/design-interface`로만.
-
-   - **§일괄 이면 바꾸는 인터페이스를** 명시하고 확인을 묻지 않은 채 아래대로 memory 문서를 갱신한다 — 바꾼 행은 승인 묶음에 싣는다. memory 문서가 없어 생성 여부를 물어야 하는 경우와 계약 칸 점검 `WARN` 도 승인 묶음에 싣는다.
-   - 이번 기능이 건드리는 인터페이스/스키마를 명시:
-     > "이 기능은 다음 인터페이스를 추가/변경합니다: {POST /orders — 주문 생성}, {orders 테이블 — id·user_id·status ...}"
-   - 사용자 확인 후 해당 memory 문서 섹션을 **구현 전에 먼저 갱신**:
-     - `api-spec.md`: **채택된 정의방식 섹션**(§1 Markdown 표 또는 §2 OpenAPI/§3 GraphQL/§4 RPC 중 init 8f 에서 선택·보존된 것)에 엔드포인트·요청/응답 스키마·인증 반영 (동일 메서드+경로/테이블 행이 이미 있으면 신규 추가 대신 **해당 행 갱신** — 중복 행 금지)
-     - `data-model.md`: §3 엔티티 표·§2 ERD·§4 인덱스 반영
-     - **클라이언트 스토리지**(localStorage·IndexedDB): `data-model.md` §1 유형=해당 스토리지(localStorage/IndexedDB)로 §3 엔티티·저장 키 반영 (기존 서버 DB 유형이 있으면 §1 에 `+` 복수 표기 — 덮어쓰기 금지) (HTTP api-spec 아님). 부재 시 생성 확인
-   - memory 문서가 **부재**하면(예: UI-only 로 init 되어 api-spec 미생성) → 생성 여부를 사용자에게 확인 (제공 API 인지 외부 소비 인지 구분 — 제공이면 `templates/api-spec.md`, 외부 소비면 `templates/api-spec-consumer.md` 기반 생성)
-   - 반영 완료 후 Step 6 진행
-   **[계약 칸 점검 — 경고 전용 (20261021)]**: `api-spec.md` 를 고쳤으면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-api-contract.sh <FID>` 를 한 번 실행한다(바꾼 행만 · Status 열·오류 형식·오류 코드·목록 정책·멱등 정책·rate limit·버전 전략). `WARN` 줄이 있으면 대화형은 사용자에게 보여 주고 지금 채울지 묻는다. 막지 않는다 — 종료 코드와 무관하게 Step 6 진행(같은 판정을 검증 러너가 evidence.md `### api-contract` 에 다시 남긴다). **보안 칸**: `api-spec.md` 또는 `data-model.md` 를 고쳤으면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-security-design.sh <FID>` 를 한 번 실행한다(바꾼 행의 Auth 칸·URL 민감정보·응답 민감 필드 · 인증 방식·권한 모델·CORS·CSRF·개인정보 분류·보존·삭제 칸 · 위험 기능 결정) — `WARN` 은 위와 같이 다루고, 이것도 막지 않는다(같은 판정을 검증 러너가 evidence.md `### security-design` 에 다시 남긴다).
+   **적용 조건**: 이번 기능이 **API 엔드포인트**(제공) · **DB 스키마**(테이블·필드) · **클라이언트 영속 데이터**(localStorage·IndexedDB) 중 하나를 신설·변경하면 같은 디렉터리 `interface-design.md` 를 Read 하고 따른다 — [batch 분기] SKIP · [foundation 분기] `<!-- foundation-baseline:start -->` 마커 의무 · `api-spec.md`·`data-model.md` 를 **구현 전에 먼저 갱신** · 계약 칸·보안 칸 점검(경고 전용). 순수 UI·CLI 로직이면 skip. lifecycle 밖은 `/design-interface`·`/design-interfaces`.
    **[통합 뷰 갱신 — 5.5·5.6 직후 1회]**: 5.5·5.6 에서 화면·인터페이스를 만들거나 고쳤으면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh` 를 1회 실행해 출력된 경로를 알리고 사용자 검토(8) 질문(§일괄 은 승인 묶음)에 싣는다. rc≠0 은 1줄 알림만(막지 않는다). batch 분기면 실행하지 않는다(Phase 2.5-E 몫).
 6. **설계 문서 작성** — `.specops/<FID>/spec.md` + `acceptance-criteria.md`로 저장하고 커밋(git 이 무시하는 경로면 커밋 생략 — `git check-ignore -q`)
    - **AC 필수 필드 (기계 검증)** — AC 블록마다 `### AC-<n>: <제목>` 헤더 + **Given·When·Then·우선순위** 를 반드시 채운다. `**우선순위**` 값은 `must`·`should`·`nice-to-have` 중 하나. 판정 SoT = `scripts/_internal/check-ac-format.sh` (구현 직전 `emit-context.sh` 가 자동 호출 — 미충족 시 dispatch 가 열리지 않는다). **`**우선순위**` 는 서식이 아니라 스위치다** — 없으면 `emit-context` 의 must AC 역방향 커버리지 검사가 그 AC 를 보지 못해, 필수 AC 가 태스크 매핑 없이 통과하고 영영 구현되지 않는다. 쓰지 않는 템플릿 골격 AC(`<...>`·`...`)는 **남기지 말고 삭제**한다(골격 잔존도 차단 대상).
@@ -228,23 +111,13 @@ user-invocable: false
 
      **근거**: clarify Q-B 결정 — trivial 자동 판정 시점은 analyzing-ko current-state.md §1 메타 사전 추정. Phase A 단독 시점에는 specifying-ko Step 1 mini-checklist §1 라인 범위 메타로 대체. 라벨은 clarifying-ko 단계에서 갱신 가능.
 
-     **★ 신규 trivial 단축 경로 (완주율 개선 — 20260714-trivial-new-shortcut)**: 신규 분기에서 설계 승인 직후, 예상 산출이 **단일 파일·소규모(수 라인)** 라 판단되면 사용자에게 **명시적으로** 제안한다 — "이 작업은 소규모라 clarify·plan 단계를 생략(specify → decompose → implement → verify)할 수 있습니다. 축약할까요?". **사용자가 승인해야만** `§유형: trivial` 부여 (자기선언 우선 — 오분류 안전판). 이 경로는 **clarify·plan ceremony 만** 건너뛴다 — decompose·implement·**verify/TDD/security teeth 는 그대로 유지**되므로 오분류돼도 검증 게이트가 안전망이다. `batch`·`foundation` 분기는 이 축약 대상이 아니다 (요구 규모가 본질적으로 크므로). args 에 `<!-- full: true -->` 줄이 있으면(`--full`) 이 단축을 제안하지 않고 유지보수 `≤ 5` 의 자동 `trivial` 도 붙이지 않는다(`유지보수`).
+     **★ 신규 trivial 단축 경로**: 신규 분기에서 설계 승인 직후 예상 산출이 **단일 파일·소규모(수 라인)** 면 — 제안하기 **전에** 같은 디렉터리 `trivial-shortcut.md` 를 Read 하고 따른다(**사용자 승인해야만** `§유형: trivial` · clarify·plan ceremony 만 생략 · `batch`·`foundation` 제외 · `<!-- full: true -->` 면 제안하지 않고 유지보수 `≤ 5` 자동 `trivial` 도 붙이지 않는다).
 
      라벨이 `유지보수` 면 acceptance-criteria.md 의 "## 회귀 방지 AC (유지보수 FID 필수)" 섹션이 자동 활성 — 「스프린트 계약」 evaluator 가 `AC-R-*` ≥ 1 강제(**AC-R-1** 동작 보존 필수 · DB·스키마를 바꾸면 AC-R-2 데이터 보존).
 
    - **성공지표 작성 유도 (권장 — should)**: §유형이 `trivial`이 아니면 spec.md §1 개요 하위 `### 성공지표` 서브섹션에 measurable target을 작성한다(정량 우선, 불가 시 정성+검증방법). **권장 — 미작성이 evaluator FAIL은 아니나**, 기능 가치 입증·learning-loop 추적을 위해 작성 강력 권고. trivial FID는 면제.
-6.5. **[데이터를 다루는 spec] 요구사항 전문가 패스** — spec.md·AC 를 저장한 직후, 자체 검토(7) 전에 부른다. spec 이 입력 데이터를 받아 저장·계산·판정하거나 외부 소스·배치를 다루면 발동한다. 화면 문구·설정·문서만 바꾸는 spec 은 부르지 않는다. 판단이 서지 않으면 부른다(측정: 데이터 규칙 빈칸 결함을 plan-reviewer 0/6 · 이 전문가 6/6 · 결함 없는 대조군 헛지적 0/3).
-   - **제외**: `§batch` · `§유형: trivial` · promote(`promote-fid`) · foundation 은 부르지 않는다(기록 행도 남기지 않는다). 유지보수 분기는 부른다.
-   - **dispatch**: `Agent` 도구, `subagent_type: "devfsd:req-designer-ko"` · 입력은 경로만 — `.specops/<FID>/spec.md` · `acceptance-criteria.md` · `intent.md` · `.specops/memory/requirements.md`·`data-model.md`·`api-spec.md`(있으면).
-   - **반영**: `.specops/<FID>/experts/req.md` 의 지적은 spec·AC 에 반영하거나 기각하고 같은 파일 끝 `## 반영` 에 `반영(spec §/AC-N)` 또는 `기각(근거)` 1줄씩 적는다. `## 확인 필요` 질문은 spec §8 열린 질문으로 옮긴다(clarifying-ko 가 사용자에게 묻는다).
-   - **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(부모가 대신 검토하지 않는다). `experts/req.md` 가 없으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | req-expert | req-designer-ko | 산출 없음 | - |` 를 남기고 7 로 진행한다.
-   - **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | req-expert | req-designer-ko | 반영 | experts/req.md (지적 N · 반영 N · 기각 N · 질문 N) |`. 발동하지 않으면 `| <N> | <ISO-8601> | req-expert | - | SKIP | 데이터 표면 없음 |` 1행.
-6.6. **[기능 화면을 만들거나 고친 FID] 화면 전문가 패스** — 6.5 뒤, 자체 검토(7) 전에 부른다. 이번 FID 가 Step 5.5 에서 기능 화면 `screens/<name>.md` 를 만들거나 고쳤으면 발동한다(측정: 화면 상태 빈칸 결함을 design-reviewer 5/6 · 이 전문가 6/6 · 결함 없는 대조군 헛지적 0/3). spec·AC 가 있어야 하므로 화면 설계(5.5) 직후가 아니라 여기서 부른다.
-   - **제외**: `§batch`(`/start-all` Phase 2.5 A2 가 batch 당 1회 맡는다) · `§유형: trivial` · foundation 셸 화면(`<!-- foundation-shell -->`)만 바꾼 경우는 부르지 않는다(기록 행도 남기지 않는다). 화면 변경이 없으면 부르지 않고 SKIP 행을 남긴다. 유지보수 분기는 부른다.
-   - **dispatch**: `Agent` 도구, `subagent_type: "devfsd:ui-designer-ko"` · 입력은 경로만 — 이번에 만든·고친 `screens/<name>.md`·`.html` · `.specops/<FID>/spec.md` · `acceptance-criteria.md` · `DESIGN.md`(있으면) · 촬영 폴더 `.specops/<FID>/shots/`(Step 5.5 가 찍었으면 — `<name>@1280.png`·`@390.png` 와 배치 계측 결과 `<name>.probe.txt`).
-   - **반영**: `.specops/<FID>/experts/ui.md` 의 지적은 화면 파일에 반영하거나 기각하고 같은 파일 끝 `## 반영` 에 `반영(screens/<name>.md §)` 또는 `기각(근거)` 1줄씩 적는다. `## 확인 필요` 질문은 spec §8 열린 질문으로 옮긴다(clarifying-ko 가 사용자에게 묻는다). 사용자 검토(8)에서 바뀐 화면 행을 함께 보여 준다.
-   - **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(부모가 대신 검토하지 않는다). `experts/ui.md` 가 없으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | ui-expert | ui-designer-ko | 산출 없음 | - |` 를 남기고 7 로 진행한다.
-   - **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | ui-expert | ui-designer-ko | 반영 | experts/ui.md (지적 N · 반영 N · 기각 N · 질문 N) |`. 화면 변경이 없으면 `| <N> | <ISO-8601> | ui-expert | - | SKIP | 화면 변경 없음 |` 1행.
+6.5. **[데이터를 다루는 spec] 요구사항 전문가 패스** — spec·AC 저장 직후, 자체 검토(7) 전. spec 이 입력 데이터를 받아 저장·계산·판정하거나 외부 소스·배치를 다루면 발동(판단이 서지 않으면 부른다). 제외: `§batch`·`§유형: trivial`·promote·foundation(기록 행도 없음). 발동하면 같은 디렉터리 `expert-passes.md` 의 「6.5」를 Read 하고 따른다(`devfsd:req-designer-ko` dispatch · `experts/req.md` 반영 · dispatch-log 기록). 발동하지 않으면 dispatch-log 에 `| <N> | <ISO-8601> | req-expert | - | SKIP | 데이터 표면 없음 |` 1행.
+6.6. **[기능 화면을 만들거나 고친 FID] 화면 전문가 패스** — 6.5 뒤, 자체 검토(7) 전. Step 5.5 에서 기능 화면 `screens/<name>.md` 를 만들거나 고쳤으면 발동. 제외: `§batch`·`§유형: trivial`·foundation 셸 화면만 바꾼 경우(기록 행도 없음). 발동하면 같은 디렉터리 `expert-passes.md` 의 「6.6」을 Read 하고 따른다(`devfsd:ui-designer-ko` dispatch · `experts/ui.md` 반영 · dispatch-log 기록). 화면 변경이 없으면 `| <N> | <ISO-8601> | ui-expert | - | SKIP | 화면 변경 없음 |` 1행.
 7. **스펙 자체 검토** — 플레이스홀더·모순·모호성·범위 인라인 점검 (아래 참조)
 8. **사용자 스펙 검토** — 파일 검토를 사용자에게 요청, 승인 대기 (**§일괄**: `### 사용자 검토 게이트` 의 [§일괄 모드])
 9. **session-progress append** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /specify 완료 "spec.md, AC.md" "<기능명>"` (첫 진입이라 신규 FID 섹션 생성)
@@ -252,66 +125,7 @@ user-invocable: false
 
 ## 프로세스 흐름
 
-```
-프로젝트 맥락 탐색
-    ↓
-args 첫 줄 = "<!-- entry: maintain -->"? ── yes ──▶ [유지보수 분기] … → Step 3
-    │
-    └── no ──▶ "<!-- entry: foundation -->"? ── yes ──▶ **[foundation 분기]** …
-                    │
-                    └── no ──▶ "<!-- entry: batch -->"? ── yes ──▶ **[batch 분기]** …
-                                    │
-                                    └── no ──▶ [신규 분기] ↓
-    ↓
-DESIGN.md 존재? ── yes ──▶ spec.md §참조에 "DESIGN.md 디자인 시스템 준수" 포함
-    │                              ↓
-    └── no (UI 기능이면 /init-project 안내 — Phase 6 에서 DESIGN.md 생성)
-    ↓
-screens/ 존재? ── yes ──▶ 기존 화면 목록 표시 (참고용)
-    │
-    └── no
-    ↓
-시각 질문 예상? ── yes ──▶ Visual Companion 제안 (단독 메시지)
-    │                              ↓
-    └── no ──▶ 명확화 질문 (한 번에 하나) ◀───┘
-                  ↓
-              2~3 접근 제안 + 추천
-                  ↓
-              설계 섹션 제시 ── 사용자 승인?
-                  ↑                │
-                  └── no, 수정     │ yes
-                                   ↓
-                         UI 기능? ── yes ──▶ 필요 화면 목록 자동 판단
-                              │                      ↓
-                              │              HTML artifact 생성 ── 수정 요청?
-                              │                      ↑                  │ no
-                              │                      └──────────────────┘
-                              │                           승인
-                              │                      ↓
-                              │              screens/{name}.md + .html 저장
-                              │                      ↓
-                              │              화면 더 있음? ── yes ──▶ 다음 화면
-                              │                      │ no
-                              └── no ────────────────┘
-                                   ↓
-                          API/스키마 기능? ── yes ──▶ api-spec/data-model design-first 갱신 (Step 5.6)
-                                   │                          ↓
-                                   └── no ─────────────────────┘
-                                   ↓
-                              설계 문서 작성 (spec.md — §참조에 screens/ + api-spec/data-model 포함)
-                                   ↓
-                              데이터를 다루는 spec? ── yes ──▶ 요구사항 전문가 패스 (Step 6.5)
-                                   ↓
-                              화면을 만들거나 고쳤나? ── yes ──▶ 화면 전문가 패스 (Step 6.6)
-                                   ↓
-                              스펙 자체 검토 (인라인 수정)
-                                   ↓
-                              사용자 스펙 검토 ── 변경 요청?
-                                   │              ↑
-                                   │ 승인         │
-                                   ↓              │
-                              devfsd:clarifying-ko 호출
-```
+흐름도는 같은 디렉터리 `process-flow.md` (규칙은 위 체크리스트가 기준).
 
 **종착점은 `devfsd:clarifying-ko` 호출이다.** 본 스킬은 프론트엔드 설계 스킬이나 MCP 빌더 등 어떤 구현 스킬도 호출하지 않는다. specifying 이후 유일한 스킬은 **clarifying-ko**이다.
 
@@ -384,13 +198,7 @@ screens/ 존재? ── yes ──▶ 기존 화면 목록 표시 (참고용)
 
 ### NFR 작성 규약
 
-spec §NFR 의 호환성 항목 (`bash 4+`, `Python 3.10+`, `Node.js 18+` 등) 은 **실측 최저 버전 우선 기재**. 확신 없거나 검증 미완료 시 `<ver>+ (실측 미확인)` 형식으로 한계 고백 (원칙 5). 기존 아티팩트의 NFR 을 맹목 복제 금지.
-
-예:
-- ✅ `bash 3.2+ (macOS 실측 · Linux 미검증)`
-- ❌ `bash 4+` (실제로 bash 3.2 에서 동작하는데 과도 기재)
-
-**근거**: dogfood FID `20260422-csv-lines` 에서 spec NFR-2 가 `bash 4+` 로 기재됐으나 실측 bash 3.2.57 에서 9/9 PASS — 구현 자체가 bash 4+ 전용 문법 (연상배열 · `[[ ]]`) 미사용. specifying-ko 가 `wc-lines` NFR-2 를 맹목 복제한 흔적. 「스프린트 계약」(`docs/harness-principles.md`) 상 spec 은 후속 단계 읽기 전용이라 재진입 전까지 수정 불가 — 작성 시점에 정확해야 함 (FRICTION-LOG F-13).
+spec §NFR 에 호환성 항목(`bash 3.2+`·`Python 3.10+` 등)을 적을 때는 **실측 최저 버전**을 쓴다 — 적기 전에 같은 디렉터리 `nfr-compat.md` 를 Read 한다(미확인이면 `(실측 미확인)` · 기존 NFR 맹목 복제 금지).
 
 ## 설계 이후 단계
 
@@ -420,7 +228,7 @@ spec §NFR 의 호환성 항목 (`bash 4+`, `Python 3.10+`, `Node.js 18+` 등) �
 
 자체 검토 완료 즉시 **자동 통과** — 사용자 응답 대기 없이 다음 단계로 간다(clarifying-ko). handoff/dispatch-log에 "spec auto-approved (§auto mode)" 기록.
 
-**[trivial 게이트 통합]** (`§유형: trivial` + 신규 trivial 단축 경로 — 20260716 dogfood 관찰 A): 사용자는 직전에 **설계 승인 + trivial 축약 승인** 2회를 이미 응답했다. spec.md 가 승인된 설계와 **내용 동일**하면(자체 검토에서 신규 논점·범위 변화 없음 확인) 본 게이트를 **통합 통과** — 별도 스펙 승인 응답을 요구하지 않고 "스펙 저장 완료(설계 승인 내용과 동일) — decomposing 진행" 1줄 고지 후 진행한다. **단** spec 작성 중 설계 제시에 없던 결정·범위 변화가 생겼으면 게이트를 **유지**한다(동일 내용일 때만 통합 — 주권 불변). trivial 4연속 게이트(포맷Q·설계승인·축약승인·스펙승인)의 마지막 중복 1개를 제거해 단축 경로의 완주율 이득을 보전한다.
+**[trivial 게이트 통합]** (`§유형: trivial` + 신규 trivial 단축 경로): 같은 디렉터리 `trivial-shortcut.md` 「사용자 검토 게이트 통합」을 따른다(설계와 내용 동일할 때만 통합 통과 · 아니면 게이트 유지).
 
 **[§일괄 모드]** (`grep -qE '^\*\*§일괄\*\*:[[:space:]]*true' .specops/<FID>/spec.md`): `§유형: trivial` 단축 경로면 여기서 `once-approval.md` 의 승인 묶음을 제시하고, 승인되면 그 문서의 기록을 남긴 뒤 `## 다음 skill` 의 단축 경로로 간다. 정상 경로는 묻지 않고 clarifying-ko 를 호출한다 — 승인 묶음은 clarifying-ko 끝에서 받는다. 아래 기존 동작은 `--step`(`<!-- step: true -->`)일 때만 적용한다. 위 trivial 통합 규칙(설계 승인 + 축약 승인 2회 전제)은 `§일괄` 에 적용하지 않는다 — 이 문단이 대신한다.
 
@@ -455,22 +263,7 @@ spec §NFR 의 호환성 항목 (`bash 4+`, `Python 3.10+`, `Node.js 18+` 등) �
 
 ## Visual Companion
 
-브레인스토밍 중 목업·다이어그램·시각 옵션을 보여주는 브라우저 기반 동반 도구. **도구이지 모드가 아님**. 동반 도구를 수용한다는 것은 시각 처리가 유리한 질문에 사용 가능하다는 뜻 — 모든 질문이 브라우저를 거친다는 뜻이 **아님**.
-
-**제안 방법**: 향후 질문이 시각 콘텐츠(목업·레이아웃·다이어그램)를 포함할 것으로 예상되면, 한 번만 동의를 구함:
-
-> "지금 하는 작업 중 일부는 제가 웹 브라우저로 보여드리는 편이 설명이 쉬울 수 있습니다. 진행하면서 목업·다이어그램·비교 등 시각 자료를 준비할 수 있고요. 이 기능은 새 기능이라 토큰 소모가 많을 수 있습니다. 써보시겠어요? (로컬 URL 열기 필요)"
-
-**이 제안은 반드시 자체 메시지**. 명확화 질문·맥락 요약·다른 콘텐츠와 섞지 말 것. 사용자 응답 대기. 거절 시 텍스트 전용 브레인스토밍 진행.
-
-**질문별 결정**: 동의 후에도 **각 질문마다** 브라우저/터미널 결정. 기준: **사용자가 글로 읽는 것보다 보는 편이 이해가 쉬운가?**
-
-- **브라우저** — 시각 콘텐츠 자체 (목업·와이어프레임·레이아웃 비교·아키텍처 다이어그램·사이드바이 디자인)
-- **터미널** — 텍스트 (요구 질문·개념 선택·트레이드오프 목록·A/B/C/D 옵션·범위 결정)
-
-UI 주제 질문이 자동으로 시각 질문인 건 아님. "이 맥락에서 personality란?"은 개념 질문 — 터미널. "어떤 위저드 레이아웃이 나은가?"는 시각 질문 — 브라우저.
-
-사용법: `bash "${CLAUDE_PLUGIN_ROOT}"/skills/brainstorming-ko/scripts/start-server.sh` → 브라우저 오픈 → `helper.js`의 `sendToVisualCompanion(html)` 호출.
+시각 질문(목업·레이아웃·다이어그램)이 예상될 때만 — 제안하기 **전에** 같은 디렉터리 `visual-companion.md` 를 Read 하고 따른다(단독 메시지로 1회 동의 · 질문별 브라우저/터미널 결정). 도구이지 모드가 아니다.
 
 ## 참조
 

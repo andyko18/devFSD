@@ -64,7 +64,7 @@ reference_upstream: specops-ko 독자 추가
 
 - `commands/start.md` — 자매 진입로 (신규)
 - `commands/basic.md` · `scripts/basic-path.sh` — 기본 경로와 갈래 판정(`route`)·승격(`promote`)
-- `skills/specifying-ko/SKILL.md` Step 1 — maintenance 분기
+- `skills/specifying-ko/SKILL.md` Step 1 — maintenance 분기 (본문 `skills/specifying-ko/maintain-branch.md`)
 - `skills/using-specops-ko/SKILL.md` — 메타 skill 신호 매칭
 
 ---

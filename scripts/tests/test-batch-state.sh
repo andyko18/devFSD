@@ -476,7 +476,7 @@ grep -q '_inject_design_palette' "$PLUGIN/commands/init-project.md" \
   && ok "T5.b Phase11 재주입 지시" || nope "T5.b 재주입" "없음"
 grep -q '복수 표기' "$PLUGIN/templates/data-model.md" \
   && ok "T5.c 하이브리드 복수 표기" || nope "T5.c 복수표기" "없음"
-grep -q '해당 행 갱신' "$PLUGIN/skills/specifying-ko/SKILL.md" \
+grep -q '해당 행 갱신' "$PLUGIN/skills/specifying-ko/interface-design.md" \
   && ok "T5.d Step5.6 dedup" || nope "T5.d dedup" "없음"
 
 # ══════════════════════════════════════════════════════════════════════════

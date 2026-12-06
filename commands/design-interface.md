@@ -74,7 +74,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh
 
 ## 참조
 - `commands/design-interfaces.md` — 복수 일괄
-- `skills/specifying-ko/SKILL.md` Step 5.6 — lifecycle 인라인 동일 로직
+- `skills/specifying-ko/SKILL.md` Step 5.6 — lifecycle 인라인 동일 로직 (본문 `skills/specifying-ko/interface-design.md`)
 - `templates/api-spec.md`·`api-spec-consumer.md`·`data-model.md`
 
 ---

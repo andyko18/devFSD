@@ -1504,7 +1504,7 @@ grep -q '후속 릴리즈' "$PLUGIN/skills/using-specops-ko/SKILL.md" && { _d=1;
 grep -q 'sync` 로 상태 셀' "$PLUGIN/commands/start-all.md" && { _d=1; echo "  start-all: sync 가 칸을 고친다고 적음(sync 는 행만 추가한다)"; }
 grep -q '상태 셀' "$PLUGIN/commands/init-project.md" && { _d=1; echo "  init-project: 표에 없는 '상태 셀'을 가리킴(실제는 목적 칸)"; }
 grep -q '다시 게이트' "$PLUGIN/commands/init-project.md" || { _d=1; echo "  init-project: 수정 뒤 재승인 지시 없음"; }
-grep -q '미확정 — 근거 필요.*채운다\|채운다.*미확정 — 근거 필요' "$PLUGIN/skills/specifying-ko/SKILL.md" || { _d=1; echo "  specifying-ko: 재사용 화면의 미확정 항목을 메우라는 지시 없음"; }
+grep -q '미확정 — 근거 필요.*채운다\|채운다.*미확정 — 근거 필요' "$PLUGIN/skills/specifying-ko/screen-design.md" || { _d=1; echo "  specifying-ko: 재사용 화면의 미확정 항목을 메우라는 지시 없음"; }
 [ "$_d" = "0" ] && ok "T36.c 문서의 낡은 문구 0 · 재승인·미확정 메움 지시 존재" || nope "T36.c" "위 항목 참고"
 
 # ── T37 (20261113) — bash 가 아는 값은 bash 가 채운다 · 종료 안내는 종류를 따른다 ──

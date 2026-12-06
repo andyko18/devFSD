@@ -15,7 +15,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 AFP="$PLUGIN/scripts/_internal/attempt-fp.sh"
 RUN="$PLUGIN/scripts/_internal/run-verification.sh"
-SKILL="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+SKILL="$PLUGIN/skills/verifying-evidence-ko/fix-loop.md"   # 20261206: fix 루프 절을 SKILL.md 에서 보조 파일로 옮겼다(압축 2만 자 상한)
 SH="${BASH:-bash}"
 TMP=$(mktemp -d) || { echo "FATAL: mktemp 실패" >&2; exit 1; }
 trap 'rm -rf "$TMP"' EXIT

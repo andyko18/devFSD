@@ -15,12 +15,12 @@ grep -q '미연결' "$C" && ok "AC-R-2a clarify fallback" || nope "AC-R-2a" "fal
 grep -q 'ASSUMED.*유지' "$C" && ok "AC-R-3a clarify 주권보존" || nope "AC-R-3a" "주권 미존재"
 
 # T2: planning §auto cap advisor + fallback
-P="$PLUGIN/skills/planning-ko/SKILL.md"
+P="$PLUGIN/skills/planning-ko/cap-exceed.md"   # 20261206: cap 초과 절을 보조 파일로 옮겼다
 grep -q 'advisor().*1회 자문' "$P" && ok "AC-3 planning advisor" || nope "AC-3" "advisor 미존재"
 grep -q 'graceful fallback' "$P" && ok "AC-R-2b planning fallback" || nope "AC-R-2b" "fallback 미존재"
 
 # T3: verifying §auto fix_loop advisor + fallback
-V="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+V="$PLUGIN/skills/verifying-evidence-ko/fix-loop.md"   # 20261206: fix 루프 절을 보조 파일로 옮겼다
 grep -q 'advisor().*자문 시도' "$V" && ok "AC-4 verify advisor" || nope "AC-4" "advisor 미존재"
 grep -q 'graceful fallback' "$V" && ok "AC-R-2c verify fallback" || nope "AC-R-2c" "fallback 미존재"
 

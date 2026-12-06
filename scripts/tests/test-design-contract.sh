@@ -81,7 +81,8 @@ SECS
 # 배선 리터럴 4파일 (AC-1·AC-4·AC-5·AC-10 + 20260829-design-consume-sync AC-1)
 # start-all.md 는 Phase 2.5-A 가 [공통] 블록을 상속하지 않아 별도 기재가 필요하다
 #   (실측 20260829: specifying-ko 만 §2·§3 보유 → batch 화면만 새 축을 몰랐다)
-for f in skills/specifying-ko/SKILL.md commands/design-screen.md commands/design-screens.md commands/start-all.md; do
+# specifying-ko 의 Step 5.5 본문은 screen-design.md 에 있다 (20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다)
+for f in skills/specifying-ko/screen-design.md commands/design-screen.md commands/design-screens.md commands/start-all.md; do
   _wire_n=$(grep -cF '**DESIGN.md 준수**' "$PLUGIN/$f" 2>/dev/null || true)
   _line=$(grep -F '**DESIGN.md 준수**' "$PLUGIN/$f" 2>/dev/null | head -1)
   if [ "${_wire_n:-0}" -eq 1 ] \
@@ -104,7 +105,7 @@ done
 #   여기서는 존재가 아니라 **집합 동일성**을 잠근다 — 축이 늘든 줄든 4파일이 같이 움직여야 한다.
 #   줄 전체에서 추출한다: start-all 배선줄 꼬리의 batch 부연에는 § 토큰이 0건이다(실측 20260829).
 #   미래에 부연이 §를 달면 여기서 **보이는 FAIL** 이 난다 — 무음 드리프트보다 낫다(§2 앵커와 같은 tripwire 입장).
-_canon_f="skills/specifying-ko/SKILL.md"
+_canon_f="skills/specifying-ko/screen-design.md"
 _sect_of() {
   grep -F '**DESIGN.md 준수**' "$PLUGIN/$1" 2>/dev/null | head -1 \
     | grep -oE '§[0-9]+(\.[0-9]+)?' | LC_ALL=C sort -u | tr '\n' ' '
@@ -145,9 +146,9 @@ _ia_ok() {  # <줄 전문> → 핵심 토큰 6개가 모두 있으면 0
 }
 _ia_line() { grep -F '**입력 접근성**' "$PLUGIN/$1" 2>/dev/null | sed 's/^[[:space:]]*//'; }
 _ia_n() { grep -cF '**입력 접근성**' "$PLUGIN/$1" 2>/dev/null || true; }
-_ia_canon=$(_ia_line skills/specifying-ko/SKILL.md)
+_ia_canon=$(_ia_line skills/specifying-ko/screen-design.md)
 _ia_bad=""
-for f in skills/specifying-ko/SKILL.md commands/design-screen.md commands/design-screens.md commands/start-all.md; do
+for f in skills/specifying-ko/screen-design.md commands/design-screen.md commands/design-screens.md commands/start-all.md; do
   if [ "$(_ia_n "$f")" != "1" ]; then _ia_bad="$_ia_bad $(basename "$f")(건수 $(_ia_n "$f"))"; continue; fi
   _l=$(_ia_line "$f")
   _ia_ok "$_l" || _ia_bad="$_ia_bad $(basename "$f")(토큰 누락)"
@@ -215,7 +216,7 @@ _tb=$(cd "$PLUGIN" && grep -rhoE -- '--waiver-expires-at "[0-9]{4}-[0-9]{2}-[0-9
 
 
 # E10 소비측 배선 (AC-5)
-grep -q '§2 타이포·§3 간격' "$PLUGIN/skills/specifying-ko/SKILL.md" \
+grep -q '§2 타이포·§3 간격' "$PLUGIN/skills/specifying-ko/screen-design.md" \
   && ok "E10 Step 5.5 소비 목록에 §2·§3" || nope "E10" "소비측 미배선"
 grep -q -- '--text-base' "$PLUGIN/templates/screen.html" \
   && ok "E11 screen.html 타입 토큰" || nope "E11" "토큰 부재"

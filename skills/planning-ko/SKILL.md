@@ -10,8 +10,6 @@ user-invocable: false
 
 # Engine 스킬 — 구현 플랜 작성 (planning)
 
-> **압축 대비 (본문이 길다)**: 컨텍스트가 압축되면 이 본문은 앞 20,000자만 다시 붙는다. 본문이 `[... skill content truncated for compaction` 으로 끝나 있으면 뒤쪽 규칙이 빠진 상태다 — 이 skill 의 규칙을 적용하거나 다음 단계로 넘어가기 전에 이 SKILL.md 를 Read 로 다시 읽는다.
-
 ## 개요
 
 엔지니어가 **코드베이스 컨텍스트 0이고 안목도 의심스럽다**고 가정하고, 포괄적 구현 플랜을 작성한다. 각 태스크에서 건드릴 파일, 테스트(완성 코드), 구현 명세(시그니처·핵심 로직), 참조할 문서, 테스트 방법까지 모두 문서화. 전체 플랜을 **bite-sized 태스크**로 제공. DRY·YAGNI·TDD·잦은 커밋.
@@ -184,24 +182,7 @@ git commit -m "feat: 특정 기능 추가"
 
 ### [§batch 분기] plan-reviewer DEFER (Phase 2 batch 1회)
 
-```bash
-grep -qE '^\*\*§batch\*\*:' .specops/<FID>/spec.md && echo BATCH || echo SINGLE
-```
-
-**`**§batch**` 감지 시** (`/start-all` Phase 1):
-
-1. 자체 검토(위 절)까지 완료 후 **`plan-reviewer-ko` dispatch 하지 않음**
-2. 외부 critic(`critic-ask.sh`) **per-FR 미호출**
-3. decomposing-ko 진입 **허용** — 아래 「FAIL 시 decomposing 차단」HARD GATE는 **본 경로에 적용하지 않음**(검사는 `/start-all` Phase 2)
-4. `.specops/<FID>/dispatch-log.md`에 기록:
-   `| <N> | <ISO-8601> | plan-reviewer | DEFERRED | — | Phase 2 batch |`
-5. session-progress: `/plan 완료 "plan.md (plan-reviewer DEFERRED → Phase 2 batch)"`
-6. handoff Remaining에 `plan-reviewer DEFERRED → Phase 2 batch` 명시
-7. 즉시 `## 실행 전환` / `## 다음 skill`(decomposing-ko)
-
-**금지**: §batch인데 Phase 1에서 plan-reviewer를 돌리는 것(비용·시점 계약 위반).
-
-**비-batch** (`/start`·foundation 등 §batch 부재): 아래 기존 독립 리뷰 절차 **그대로**.
+`grep -qE '^\*\*§batch\*\*:' .specops/<FID>/spec.md` 가 맞으면(`/start-all` Phase 1) **plan-reviewer 를 dispatch 하지 않는다** — 같은 디렉터리 `batch-defer.md` 를 Read 하고 그 절차(DEFERRED 기록 · critic 미호출 · decomposing 직행)를 따른다. 아래 절들은 비-batch 전용이다.
 
 ### dispatch 직전 사전검사 (필수 — 20260809)
 
@@ -229,63 +210,20 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-boundary.sh <FID> > .s
 - **종료 코드와 무관하게 진행한다** — 0(판정 완료·경고 포함·SKIP)도 2(판정 불가 항목 있음)도 막지 않는다. 출력은 plan-reviewer 가 `## 경계 대조` 에서 읽는다(Minor 로만).
 - 출력 줄: `[경고]`(경계 약속 절·칸) · `[소유 밖] <경로>`(파일 구조 목록이 소유 경로 밖) · `RULE <ID> …`(파일이 닿는 헌법 구조 규칙) · `[판정 불가] …`(없는 것이 아니라 확인하지 못한 것).
 
-### 전문가 패스 병렬 실행 (DB·구조·API·보안 — 20261024)
+### 전문가 패스 (DB·구조·API·보안·테스트 — 발동 판단은 여기서, 절차는 보조 파일)
 
-아래 DB·구조·API·보안 네 절의 **발동 판단**은 각 절 기준 그대로 먼저 끝내고, 발동한 패스는 **한 메시지에서 동시에 dispatch** 한다 — 각 절 첫 줄의 "X 전문가 패스 뒤" 는 읽는 순서이지 실행 순서가 아니다. `§batch` 는 네 절 모두 미적용(각 절 그대로).
+경계 대조 뒤, plan-reviewer 를 부르기 **전에** 다섯 패스의 발동을 판단한다. `§batch` 는 다섯 패스 모두 미적용(기록 행도 남기지 않는다) · `§auto` 는 그대로 부른다. 판단이 서지 않으면 부른다.
 
-1. 판단 — 보안 절이 쓰는 `check-security-design.sh` 를 먼저 1회 실행한 뒤 네 절의 발동 여부를 정한다. 발동하지 않은 절은 각 절 SKIP 기록 행을 남긴다.
-2. dispatch — 발동한 패스를 한 메시지의 `Agent` 호출 여러 개로 함께 보낸다. 입력은 각 절 `dispatch` 줄 그대로다(모두 같은 plan.md — 서로의 반영 전). dispatch-log 에 `| <N> | <ISO-8601> | expert-parallel | - | 동시 dispatch | <발동한 패스 목록> |` 1행(2개 이상 발동했을 때만 — 0~1개면 이 행 없이 각 절 그대로).
-3. 반영 — 모두 돌아오면 DB → 구조 → API → 보안 순서로 반영한다(각 절 반영 규칙 그대로). 두 전문가가 같은 plan 자리를 다르게 고치라고 하면 하나로 합쳐 쓰고 두 파일의 `## 반영` 에 같은 1줄(`반영(… — <다른 전문가> 지적과 합침)`)을 남긴다. 합칠 수 없게 맞서면 각 절 규칙대로 한쪽을 `기각(근거)` 으로 적는다.
-4. 실패 — 한 패스가 모델 불가·산출 없음이면 그 패스만 각 절 규칙대로 다시 부른다. 나머지 반영은 그 결과를 기다리지 않고 진행하고, 다시 부른 패스는 돌아온 뒤 맨 뒤에 반영한다(이 패스만 반영 순서와 "서로의 반영 전" 입력의 예외 — 다른 반영이 끝난 plan.md 를 받는다).
-4-1. 재판단 — 반영으로 plan.md 가 바뀌었으면 `check-security-design.sh` 를 다시 1회 실행하고, 발동하지 않았던 절은 바뀐 plan 으로 발동 기준을 다시 본다. 새로 발동한 패스는 반영이 끝난 plan.md 로 부르고 맨 뒤에 반영한다(4 의 예외와 같은 방식 — SKIP 행은 두고 반영 행을 더한다).
-5. 다음 — 이 절의 패스가 돌아오기를 기다리지 않는다. 발동한 패스와 테스트 전문가 패스·plan-reviewer 1회차를 **같은 메시지**에서 함께 dispatch 하고(아래 「1회차 동시 dispatch」), 3 의 반영과 사전검사·경계 대조 재실행 1회는 모두 돌아온 뒤 한 번에 한다.
+| 패스 | 발동 — plan §2 파일 구조·태스크가 이것을 만들거나 바꾸면 | 에이전트 |
+|---|---|---|
+| DB | 마이그레이션·SQL·스키마·ORM 모델·`data-model.md`·upsert·대량 적재·테스트 DB fixture (작은 변경이고 DDL·`data-model.md` 변경이 없으면 생략) | `devfsd:db-designer-ko` |
+| 구조 | 새 폴더·모듈·계층 · 새 의존 방향 · spec 의 새 도메인 개념(엔티티·상태) | `devfsd:arch-designer-ko` |
+| API | 엔드포인트 추가·변경·삭제 · 라우트·컨트롤러·GraphQL 스키마 파일 | `devfsd:api-designer-ko` |
+| 보안 | 인증·인가·세션 · 외부 입력 경계(업로드·웹훅·외부 URL·LLM 호출) · 개인정보 필드 — 먼저 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-security-design.sh <FID>` 1회, `[승인 대상]` 줄이 있으면 발동 | `devfsd:security-designer-ko` |
+| 테스트 | 테스트 파일(`test_*.py`·`*_test.py`·`*.test.*`·`*.spec.*`·`tests/`·`__tests__/`·`scripts/tests/`) | `devfsd:test-designer-ko` |
 
-### DB 전문가 패스 (DB 를 건드릴 때만 — 20261020)
-
-경계 대조 뒤, plan-reviewer 를 부르기 **전에** 판단한다. plan §2 파일 구조나 태스크가 **DB 산출물**(마이그레이션·SQL·스키마·ORM 모델·`data-model.md`·upsert·대량 적재 코드·테스트 DB fixture)을 만들거나 바꾸면 발동한다. 단어가 언급되기만 하고 그런 파일·태스크가 없으면 발동하지 않는다. 파일 구조·태스크로 판단이 서지 않으면 부른다(긴 plan 에서 DB 결함은 plan-reviewer 를 통과했다: Argus 실제 계획서 2개 0/2). `§batch` 는 이 패스 미적용(후속 FID — 기록 행도 남기지 않는다) · `§auto` 는 그대로 부른다.
-
-- **작은 변경 생략 (20261117)**: 작은 변경(plan §2 구현 파일 — 테스트·문서 제외 — 5개 이하, `decomposing-ko` 「작은 변경은 묶는다」 와 같은 기준)이고 **마이그레이션·DDL·`data-model.md` 변경이 없으면**(upsert 호출·테스트 DB fixture 수준) 이 패스를 부르지 않는다. dispatch-log 에 `| <N> | <ISO-8601> | db-expert | - | SKIP | 작은 변경 · DDL 없음 |` 1행. 스키마·마이그레이션이 있으면 작아도 부른다(DB 결함이 plan-reviewer 를 통과한 실측 0/2). 절감 1.6~2.8달러 은 추정 — 품질 영향 미측정.
-
-- **dispatch**: `Agent` 도구, `subagent_type: "devfsd:db-designer-ko"` · 입력은 경로만 — `.specops/<FID>/spec.md` · `plan.md` · `.specops/memory/data-model.md`(있으면) · `${CLAUDE_PLUGIN_ROOT}/skills/planning-ko/db-expert/engines/`.
-- **반영**: 에이전트가 쓴 `.specops/<FID>/experts/db.md` 의 지적과 `## 확인 필요` 질문마다(질문은 코드베이스·사용자에게 전제를 확인한 뒤) plan.md 에 반영하거나 기각하고, 같은 파일 끝 `## 반영` 절에 `반영(plan §/Task N)` 또는 `기각(근거)` 1줄씩 적는다. plan.md 가 바뀌었으면 위 '사전검사'(check-plan-predispatch.sh)와 '경계 대조 입력'(check-plan-boundary.sh) 의 두 스크립트를 다시 실행한 뒤 plan-reviewer 를 부른다 — 뒤의 전문가 패스(구조·API·보안·테스트)도 돌면 재실행은 마지막 전문가 패스 뒤에 한 번만 한다(입력은 그대로 — 전문가 파일을 넘기지 않는다).
-- **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(plan-reviewer 의 모델 불가 fallback 과 같은 원칙 — 부모가 대신 검토하지 않는다). `experts/db.md` 가 만들어지지 않았으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | db-expert | db-designer-ko | 산출 없음 | - |` 를 남기고 plan-reviewer 로 진행한다.
-- **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기 `reconcile-check.sh` 가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | db-expert | db-designer-ko | 반영 | experts/db.md (지적 N · 반영 N · 기각 N) |`. 발동하지 않으면 `| <N> | <ISO-8601> | db-expert | - | SKIP | DB 표면 없음 |` 1행.
-
-### 구조 전문가 패스 (새 모듈·계층·도메인 개념을 만들 때만 — 20261023)
-
-DB 전문가 패스 뒤, plan-reviewer 를 부르기 **전에** 판단한다. plan §2 파일 구조가 **새 폴더·새 모듈·새 계층**을 만들거나, 경계 약속의 허용 의존에 **새 의존 방향**이 생기거나, spec 에 **새 도메인 개념**(엔티티·상태)이 생기면 발동한다. 기존 파일 수정뿐이거나 문서·테스트만 바꾸면 발동하지 않는다. 파일 구조·태스크로 판단이 서지 않으면 부른다(Argus 실제 계획 2건에서 구조 결함은 plan-reviewer 0/6 · 이 전문가 5/6 · 결함 없는 대조군 헛지적 0/3). `§batch` 는 이 패스 미적용(기록 행도 남기지 않는다) · `§auto` 는 그대로 부른다.
-
-- **dispatch**: `Agent` 도구, `subagent_type: "devfsd:arch-designer-ko"` · 입력은 경로만 — `.specops/<FID>/spec.md` · `plan.md` · `.specops/memory/backend-architecture.md`·`frontend-architecture.md`(있으면) · `${CLAUDE_PLUGIN_ROOT}/skills/planning-ko/arch-expert/patterns/`.
-- **반영**: `.specops/<FID>/experts/arch.md` 의 지적과 `## 확인 필요` 질문마다(질문은 코드베이스·사용자에게 전제를 확인한 뒤) plan.md 에 반영하거나 기각하고, 같은 파일 끝 `## 반영` 절에 `반영(plan §/Task N)` 또는 `기각(근거)` 1줄씩 적는다. 앞의 전문가 패스와 이 패스 중 하나라도 plan.md 를 바꿨으면 '사전검사'·'경계 대조 입력' 의 두 스크립트는 마지막 전문가 패스 뒤에 한 번만 다시 실행하고 plan-reviewer 를 부른다.
-- **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(부모가 대신 검토하지 않는다). `experts/arch.md` 가 만들어지지 않았으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | arch-expert | arch-designer-ko | 산출 없음 | - |` 를 남기고 다음 전문가 패스로 진행한다.
-- **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | arch-expert | arch-designer-ko | 반영 | experts/arch.md (지적 N · 반영 N · 기각 N) |`. 발동하지 않으면 `| <N> | <ISO-8601> | arch-expert | - | SKIP | 구조 표면 없음 |` 1행.
-
-### API 전문가 패스 (엔드포인트를 바꿀 때만 — 20261021)
-
-구조 전문가 패스 뒤, plan-reviewer 를 부르기 **전에** 판단한다. plan 이나 `api-spec.md` 가 엔드포인트를 추가·변경·삭제하거나, plan §2 가 라우트·컨트롤러·GraphQL 스키마 파일을 만들거나 고치면 발동한다. 읽기 전용 내부 함수만 바꾸면 발동하지 않는다. 파일 구조·태스크로 판단이 서지 않으면 부른다. 빈칸·형식(경로·명명·상태코드·페이지 크기·멱등 정책·미정 칸)은 판정기(check-api-contract.sh)가 먼저 잡고 전문가는 판단이 필요한 계약(호환성·메서드 의미·응답 형태·오류·커서·멱등 키)을 본다. `§batch` 는 이 패스 미적용(batch 는 design-reviewer-ko 가 본다 — 기록 행도 남기지 않는다) · `§auto` 는 그대로 부른다.
-
-- **dispatch**: `Agent` 도구, `subagent_type: "devfsd:api-designer-ko"` · 입력은 경로만 — `.specops/<FID>/spec.md` · `plan.md` · `.specops/memory/api-spec.md`(있으면) · `${CLAUDE_PLUGIN_ROOT}/skills/planning-ko/api-expert/patterns/`.
-- **반영**: `.specops/<FID>/experts/api.md` 의 지적과 `## 확인 필요` 질문마다(질문은 코드베이스·사용자에게 전제를 확인한 뒤) plan.md 에 반영하거나 기각하고, 같은 파일 끝 `## 반영` 절에 `반영(plan §/Task N)` 또는 `기각(근거)` 1줄씩 적는다. 앞의 전문가 패스와 이 패스 중 하나라도 plan.md 를 바꿨으면 '사전검사'·'경계 대조 입력' 의 두 스크립트는 마지막 전문가 패스 뒤에 한 번만 다시 실행하고 plan-reviewer 를 부른다.
-- **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(부모가 대신 검토하지 않는다). `experts/api.md` 가 만들어지지 않았으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | api-expert | api-designer-ko | 산출 없음 | - |` 를 남기고 plan-reviewer 로 진행한다.
-- **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | api-expert | api-designer-ko | 반영 | experts/api.md (지적 N · 반영 N · 기각 N) |`. 발동하지 않으면 `| <N> | <ISO-8601> | api-expert | - | SKIP | API 표면 없음 |` 1행.
-
-### 보안 전문가 패스 (인증·인가·입력 경계·개인정보를 다룰 때만 — 20261022)
-
-API 전문가 패스 뒤, plan-reviewer 를 부르기 **전에** 판단한다. plan §2 파일 구조나 태스크가 **인증·인가·세션**(로그인·토큰·권한 검사·역할), **외부 입력 경계**(파일 업로드·웹훅 수신·서버가 가져오는 외부 URL·LLM 호출), **개인정보 필드**(새 컬럼·응답 필드)를 만들거나 바꾸면 발동한다. 판단 전에 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-security-design.sh <FID>` 를 한 번 실행해 `[승인 대상]` 줄이 있으면 발동한다(plan §2 파일 경로·tasks outputs 의 위험 기능 신호를 판정기가 읽는다). 단어가 언급되기만 하고 그런 파일·태스크가 없으면 발동하지 않는다. 파일 구조·태스크로 판단이 서지 않으면 부른다. 칸 빈칸·문서로 보이는 결함(Auth 칸·URL 민감정보·응답 민감 필드·CORS·미정 칸·승인 대상)은 판정기가 먼저 잡고 전문가는 판단이 필요한 설계(신뢰 경계·인가·토큰 수명·재설정·mass assignment·보존·삭제)를 본다. `§batch` 는 이 패스 미적용(후속 FID — 기록 행도 남기지 않는다) · `§auto` 는 그대로 부른다.
-
-- **dispatch**: `Agent` 도구, `subagent_type: "devfsd:security-designer-ko"` · 입력은 경로만 — `.specops/<FID>/spec.md` · `plan.md` · `.specops/memory/api-spec.md`·`data-model.md`(있으면) · `${CLAUDE_PLUGIN_ROOT}/skills/planning-ko/security-expert/patterns/`.
-- **반영**: `.specops/<FID>/experts/security.md` 의 지적과 `## 확인 필요` 질문마다(질문은 코드베이스·사용자에게 전제를 확인한 뒤) plan.md 에 반영하거나 기각하고, 같은 파일 끝 `## 반영` 절에 `반영(plan §/Task N)` 또는 `기각(근거)` 1줄씩 적는다. 앞의 전문가 패스와 이 패스 중 하나라도 plan.md 를 바꿨으면 '사전검사'·'경계 대조 입력' 의 두 스크립트는 마지막 전문가 패스 뒤에 한 번만 다시 실행하고 plan-reviewer 를 부른다.
-- **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(부모가 대신 검토하지 않는다). `experts/security.md` 가 만들어지지 않았으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | security-expert | security-designer-ko | 산출 없음 | - |` 를 남기고 plan-reviewer 로 진행한다.
-- **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | security-expert | security-designer-ko | 반영 | experts/security.md (지적 N · 반영 N · 기각 N) |`. 발동하지 않으면 `| <N> | <ISO-8601> | security-expert | - | SKIP | 보안 표면 없음 |` 1행.
-
-### 테스트 전문가 패스 (테스트 파일을 만들거나 고칠 때 — 20261022)
-
-보안 전문가 패스 뒤, plan-reviewer 를 부르기 **전에** 판단한다. plan §2 파일 구조나 태스크가 **테스트 파일**(`test_*.py`·`*_test.py`·`*.test.*`·`*.spec.*`·`tests/`·`test/`·`__tests__/`·`scripts/tests/` 같은 테스트 경로)을 만들거나 고치면 발동한다. 문서·설정만 바꾸는 plan 은 발동하지 않는다 — grep 으로 문서를 확인하는 RED 스텝만 있고 테스트 파일을 고치지 않는 plan 도 마찬가지다. 판단이 서지 않으면 부른다(Argus 에서 테스트 검증력 결함 79건이 plan-reviewer 를 통과했다 — 틀린 구현도 통과하는 단언·규칙을 안 태우는 픽스처·공허한 가드). 반영 순서는 전문가 패스 가운데 마지막이다(실행은 다른 패스·plan-reviewer 1회차와 동시다 — 「1회차 동시 dispatch」). `§batch` 는 이 패스 미적용(후속 FID — 기록 행도 남기지 않는다) · `§auto` 는 그대로 부른다.
-
-- **dispatch**: `Agent` 도구, `subagent_type: "devfsd:test-designer-ko"` · 입력은 경로만 — `.specops/<FID>/spec.md` · `acceptance-criteria.md` · `plan.md` · `.specops/memory/test-strategy.md`(있으면).
-- **반영**: `.specops/<FID>/experts/test.md` 의 지적과 `## 확인 필요` 질문마다(질문은 코드베이스·사용자에게 전제를 확인한 뒤) plan.md 에 반영하거나 기각하고, 같은 파일 끝 `## 반영` 절에 `반영(plan §/Task N)` 또는 `기각(근거)` 1줄씩 적는다. 수용 기준별 설계표의 "떨어뜨리는 잘못된 구현" 칸은 plan 의 해당 테스트 스텝에 옮긴다(구현자의 되돌려-관찰 대상이 된다). 앞의 전문가 패스와 이 패스 중 하나라도 plan.md 를 바꿨으면 '사전검사'·'경계 대조 입력' 의 두 스크립트는 마지막 전문가 패스 뒤에 한 번만 다시 실행하고 plan-reviewer 를 부른다.
-- **모델 불가·산출 없음**: opus 를 쓸 수 없으면 같은 에이전트를 가용 모델 override 로 다시 dispatch 한다(부모가 대신 검토하지 않는다). `experts/test.md` 가 만들어지지 않았으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 `| <N> | <ISO-8601> | test-expert | test-designer-ko | 산출 없음 | - |` 를 남기고 plan-reviewer 로 진행한다.
-- **기록** (결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다): dispatch-log 에 `| <N> | <ISO-8601> | test-expert | test-designer-ko | 반영 | experts/test.md (지적 N · 반영 N · 기각 N) |`. 발동하지 않으면 `| <N> | <ISO-8601> | test-expert | - | SKIP | 테스트 파일 없음 |` 1행.
+- **하나라도 발동하면 dispatch 전에** 같은 디렉터리 `expert-passes.md` 를 Read 하고 그 절차(입력 경로·반영·`## 반영` 줄·모델 불가·dispatch-log 기록·병렬 실행 규칙)를 따른다. 발동한 패스는 plan-reviewer 1회차와 **같은 메시지**에서 함께 dispatch 한다(아래 「1회차 동시 dispatch」).
+- 발동하지 않은 패스는 dispatch-log 에 `| <N> | <ISO-8601> | <db|arch|api|security|test>-expert | - | SKIP | <표면 없음 사유> |` 1행을 남긴다(결과 칸에 `DONE`·`IMPL` 을 쓰지 않는다 — 재개 판독기가 구현 증거로 읽는다).
 
 ### 1회차 동시 dispatch (테스트 전문가 ∥ plan-reviewer — 20261109)
 
@@ -320,7 +258,7 @@ API 전문가 패스 뒤, plan-reviewer 를 부르기 **전에** 판단한다. p
 
 ### 비-batch — plan-reviewer dispatch
 
-**작은 변경 생략 (20261117)**: 작은 변경(구현 파일 5개 이하 — 위 DB 절과 같은 기준)이고 **전문가 패스(DB·구조·API·보안·테스트)가 하나도 발동하지 않았으면**(문서·설정만 바꾸는 경우) plan-reviewer·이해 검사를 부르지 않고 자체 검토만으로 `## 실행 전환` 한다. dispatch-log 에 `| <N> | <ISO-8601> | plan-reviewer | - | SKIP | 작은 변경 · 전문가 패스 없음 |` 1행. 테스트·DB·API·보안·새 구조 중 하나라도 걸리면 작아도 부른다(1회차 Critical 합 72건 — 가장 큰 안전망이라 좁게만 연다). 이 SKIP 은 `§batch` DEFER 와 다르다 — 외부 critic 도 부르지 않는다.
+**작은 변경 생략 (20261117)**: 작은 변경(구현 파일 5개 이하 — `decomposing-ko` 「작은 변경은 묶는다」 와 같은 기준)이고 **전문가 패스(DB·구조·API·보안·테스트)가 하나도 발동하지 않았으면**(문서·설정만 바꾸는 경우) plan-reviewer·이해 검사를 부르지 않고 자체 검토만으로 `## 실행 전환` 한다. dispatch-log 에 `| <N> | <ISO-8601> | plan-reviewer | - | SKIP | 작은 변경 · 전문가 패스 없음 |` 1행. 테스트·DB·API·보안·새 구조 중 하나라도 걸리면 작아도 부른다(1회차 Critical 합 72건 — 가장 큰 안전망이라 좁게만 연다). 이 SKIP 은 `§batch` DEFER 와 다르다 — 외부 critic 도 부르지 않는다.
 
 자체 검토 통과 후 `devfsd:plan-reviewer-ko` 서브에이전트를 dispatch해 plan.md를 독립 검증한다. 이 리뷰어는 **spec 대조 2관점(스펙 커버리지·스펙 정합) + 엔지니어링 4관점(TDD·플레이스홀더·파일경계·타입일관성)** 6관점을 fresh 시각으로 수행한다 (구 general-purpose Plan Document Reviewer 의 spec 대조 역할을 전용 Evaluator 로 흡수 — 20260723, dispatch 1회로 단일화).
 
@@ -336,16 +274,11 @@ API 전문가 패스 뒤, plan-reviewer 를 부르기 **전에** 판단한다. p
 | `PLAN-REVIEW-RESULT: PASS` | `## 실행 전환` 진행 (decomposing-ko 허용) |
 | `PLAN-REVIEW-RESULT: FAIL` · Critical=0 (1회차·2회차 공통) | Important 를 모두 반영하고 진행 — 재dispatch 없음. 반영 불가 Important 가 있으면 사용자에게 묻는다 |
 | `PLAN-REVIEW-RESULT: FAIL` · Critical≥1 (1회차) | **decomposing-ko 진입 차단** — 이슈 목록 기반 plan.md 수정 → 재dispatch (1회 허용) |
-| `PLAN-REVIEW-RESULT: FAIL` · Critical≥1 (2회차) | 아래 「cap 초과 — 단일 대화형」(`§auto` 면 [§auto 모드]) |
+| `PLAN-REVIEW-RESULT: FAIL` · Critical≥1 (2회차) | 아래 「cap 초과」 → `cap-exceed.md` |
 
-**cap 초과 — 단일 대화형** (`§auto`·`§batch` 아님): 반환 전문을 `.specops/<FID>/plan-review.md` 에 저장하고 [§auto 모드] 와 같은 grep 으로 Critical=0 을 판정한다(눈으로 세지 않는다).
-- Critical=0 이고 남은 Important 를 **모두** plan.md 에 반영할 수 있으면 반영 후 3회차 리뷰 없이 진행 — 기록: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh add <FID> skip "plan-reviewer 3회차 생략 — Important <N>건 반영" "<요지>"`(PR 직전 보고에 보인다) · dispatch-log 판정 칸 `FAIL→진행(Critical 0 · Important <N> 반영)` · 비고 칸 `Critical: 0건 · Important: <N>건 반영`. 외부 critic 은 반영 **후** 1회.
-- 아니면 `HARD-GATE: plan-reviewer cap 초과 — 사용자 결정 필요` 로 중단 — Critical≥1 · `Critical:` 줄 없음 · spec·AC 변경이나 사용자가 골라야 하는 Important · 애매함.
+**cap 초과** (2회차도 `PLAN-REVIEW-RESULT: FAIL` · Critical≥1): 반환 전문을 `.specops/<FID>/plan-review.md` 에 저장하고, 같은 디렉터리 `cap-exceed.md` 를 Read 해 그 판정(단일 대화형 · `§auto` — 둘 다 `grep -qE '^Critical:[[:space:]]*0([^0-9]|$)'` 기계 판정, 눈으로 세지 않는다)을 따른다. Critical≥1 이면 무인이라도 `HARD-GATE` 로 멈춘다.
 
 **Evaluator 모델 불가 fallback (P1 — 20260718)**: `plan-reviewer-ko`(opus 고정)도 모델 불가(한도·접근) 시 dispatch 가 실패한다. 이때 **부모 self-review 로 후퇴 금지** — 같은 `plan-reviewer-ko` 를 **독립 서브에이전트로 가용 모델 override 재dispatch**(Agent `model` 인자)해 Generator↔Evaluator 분리를 보존한다. dispatch-log 에 `plan-reviewer-ko (모델 fallback: <지정 모델> 불가 → <모델>)` 기록. 상세 규약은 `skills/implementing-ko/SKILL.md` "Evaluator 모델 불가 fallback" 참조(동일 원칙).
-
-**[§auto 모드]** (`grep -qE '^\*\*§auto\*\*:[[:space:]]*true' .specops/<FID>/spec.md`):
-cap 초과 시 리뷰어 반환 전문을 `.specops/<FID>/plan-review.md` 에 저장하고 **그 파일을 기계 판정**한다 — `grep -qE '^Critical:[[:space:]]*0([^0-9]|$)' .specops/<FID>/plan-review.md` 가 맞을 때만 Critical=0 이다(plan-reviewer 는 `Critical: <N>건` 줄을 낸다. 줄이 없거나 형식이 다르면 Critical 이 있는 것으로 본다). 눈으로 세지 않는다 — 무인에서 오판하면 Critical plan 이 자동 통과하고 사람이 없다. **Critical≥1 이면 무인이라도 `HARD-GATE: plan-reviewer Critical cap — 사용자 결정` 으로 정지**한다(`/start-all` Phase 2·2.5-D 와 같은 판정 — 진입 경로에 따라 답이 달라지지 않는다). **Critical=0(Important 만 남음)** 일 때만 HARD GATE 대신 **자동 통과** (가역 — plan은 verify/review 단계가 검증). dispatch-log.md에 "plan-reviewer cap 초과(Important <N>건) → §auto 자동통과" 기록. cap 초과 자동통과 **직전** `advisor()` 1회 자문 시도 → 권고 요지를 dispatch-log.md에 기록(보조 입력 — plan 판정 권한 없음, 가역 게이트라 자동 진행). `advisor()` 미연결 시 자문 없이 자동통과 진행(graceful fallback — 하드 의존 금지).
 
 **dispatch-log.md 기록** (`.specops/<FID>/dispatch-log.md` — 부재 시 `templates/dispatch-log.md` 복사):
 
@@ -353,15 +286,7 @@ cap 초과 시 리뷰어 반환 전문을 `.specops/<FID>/plan-review.md` 에 �
 
 ### 외부 critic 병행 (advisory — multimodel-critic)
 
-**비-batch만**: plan-reviewer **최종 PASS 직후** 1회 (cap 초과 자동통과 경로 포함 — §auto·단일 대화형 모두. 자동통과도 진행 확정이므로 동일 호출. FAIL 루프 중에는 미호출):
-
-1. `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/critic-ask.sh "${CLAUDE_PLUGIN_ROOT}"/templates/critic-prompt-plan.md --files .specops/<FID>/plan.md`
-2. 의견 출력 시 (`CRITIC[<provider>]:`): 요지 1~2문장을 plan.md §8 에 행 추가 —
-   `| <ts> | 외부 critic (<provider>) | <요지> | 참고 | §N |`
-3. `CRITIC: SKIP/FAIL` → dispatch-log 1줄만 기록 (plan.md §8 미기재 — 잡음 방지)
-4. **advisory**: 외부 의견은 참고 입력 — PASS/FAIL **판정 권한 없음** (판정은 plan-reviewer 소관)
-
-**§batch**: per-FR critic **미호출**. `/start-all` Phase 2 batch plan-review **PASS 후** 오케스트레이터가 대표 plan 1개 또는 전 plan 경로로 critic **최대 1회**(또는 dispatch-log에 `CRITIC: SKIP (batch defer)`). 판정 권한 없음은 동일.
+비-batch 에서 plan-reviewer **최종 PASS 직후**(cap 초과 자동통과 포함) 1회 — 같은 디렉터리 `external-critic.md` 를 Read 하고 그 절차(`critic-ask.sh` · plan.md §8 기재 · 판정 권한 없음)를 따른다. FAIL 루프 중·`§batch` per-FR 에는 부르지 않는다.
 
 ## 5원칙 주입 (specops-ko 고유)
 
@@ -375,25 +300,7 @@ cap 초과 시 리뷰어 반환 전문을 `.specops/<FID>/plan-review.md` 에 �
 
 ## 실행 전환
 
-**[§일괄 모드]** (`grep -qE '^\*\*§일괄\*\*:[[:space:]]*true' .specops/<FID>/spec.md`): 아래 질문을 하지 않는다 — 묻지 않고 서브에이전트 주도(`devfsd:implementing-ko`)로 간다 — 승인 묶음이 이미 승인했다. 정한 사실은 handoff Decided 에 1줄 남긴다. 아래 질문은 `--step` 일 때만 한다.
-
-플랜 저장 후 실행 방식 선택 제시:
-
-> "플랜을 `.specops/<FID>/plan.md`에 저장했습니다. 두 가지 실행 옵션:
->
-> **1. 서브에이전트 주도 (권장)** — 태스크별 fresh 서브에이전트 dispatch, 태스크 간 리뷰, 빠른 반복
->
-> **2. 인라인 실행** — 본 세션에서 배치 실행, 체크포인트마다 리뷰
->
-> 어느 쪽으로 할까요?"
-
-**서브에이전트 주도 선택 시**:
-- 필수 하위 스킬: `devfsd:implementing-ko`
-- 태스크별 fresh 서브에이전트 + 2단계 리뷰
-
-**인라인 실행 선택 시**:
-- 하위 스킬: `devfsd:decomposing-ko`로 태스크 분할 후 인라인 순차 실행
-- 체크포인트마다 리뷰
+`grep -qE '^\*\*§일괄\*\*:[[:space:]]*true' .specops/<FID>/spec.md` 가 맞으면 묻지 않고 서브에이전트 주도(`devfsd:implementing-ko`)로 간다 — 정한 사실은 handoff Decided 에 1줄. 아니면(`--step`) 같은 디렉터리 `exec-choice.md` 를 Read 하고 그 질문(서브에이전트 주도 / 인라인)을 한다.
 
 ## plan.md 필수 섹션
 
@@ -424,17 +331,7 @@ foundation-manifest 는 **사전 선언된** 공통부 재사용만 게이트한
 
 ## foundation 분기 — manifest 산출 지시
 
-spec.md §유형=`foundation` 인 플랜은 **반드시** 태스크 목록 마지막에 다음 태스크를 포함한다:
-
-> **[foundation 전용 마지막 태스크]** 공통부 구현 완료 후 `templates/foundation-manifest.md` 를 기반으로 실제 모듈 경로·역할을 채워 `.specops/memory/foundation-manifest.md` 에 저장한다.
->
-> 템플릿의 모듈 5행(라우팅·인증·레이아웃·공통 컴포넌트·DB 스키마)과 기술 스택 3항목은 **웹/풀스택 기준 예시**다. **프로젝트 유형에 맞게 교체하고 해당 없는 행·항목은 삭제**한다 — CLI/라이브러리 foundation 이면 인자 파싱·로깅·설정 로더 등 실제 제공 모듈로 바꾼다. placeholder(`<경로>`·`<확정된 프레임워크>`)를 그대로 남기면 `check-foundation-manifest.sh` 가 미채움으로 판정해 `VERIFY: FAIL` 이 난다(실측 20260806: 무관 행 방치가 모델의 자연스러운 선택이라 이 안내가 없으면 CLI foundation 이 반복 실패한다).
-
-> **manifest 가 이미 있으면 덮어쓰지 않는다** — 기존 표에 행을 더하거나 고친다(verify 가 사라진 모듈명을 경고한다). 표의 경로는 저장소에 **실재**해야 한다 — 하나도 없으면 `VERIFY: FAIL`.
-
-이 태스크가 없으면 후속 `/start <기능>` 시 decomposing-ko HARD GATE 가 `foundation-manifest.md` 를 발견하지 못해 재사용 게이트가 동작하지 않는다.
-
-**강제**: 이는 산문 권고가 아니다 — `verifying-evidence-ko` 의 **foundation manifest 산출 게이트**가 §유형=foundation 인 FID 완료 시 `.specops/memory/foundation-manifest.md` 존재+채움을 검사하여 누락 시 `VERIFY: FAIL` 로 완료를 차단한다(태스크 누락·파일 미작성 모두). 즉 manifest 없이는 foundation lifecycle 이 완료 선언될 수 없다.
+spec.md §유형=`foundation` 인 플랜은 태스크 목록 **마지막에 manifest 산출 태스크를 반드시** 둔다 — 같은 디렉터리 `foundation-manifest.md` 를 Read 하고 그 문안대로 쓴다(없으면 `verifying-evidence-ko` 의 foundation manifest 산출 게이트가 `VERIFY: FAIL`). foundation 이 아니면 읽지 않는다.
 
 ## session-progress append (v0.4-pre P1 신설)
 

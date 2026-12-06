@@ -14,6 +14,9 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 cd "$PLUGIN" || exit 1
 
+# implementing-ko 는 SKILL.md + 같은 폴더 보조 문서 합본으로 본다 (20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다).
+_IMPB=$(mktemp "${TMPDIR:-/tmp}/gp-impl.XXXXXX"); cat skills/implementing-ko/*.md > "$_IMPB"
+
 # has <file> <regex...> — 모든 패턴이 파일에 존재하면 0
 has() {
   local f="$1"; shift
@@ -138,7 +141,8 @@ else
 fi
 
 # ── batch plan-reviewer DEFER ──
-if has skills/planning-ko/SKILL.md 'plan-reviewer DEFER|DEFERRED → Phase 2 batch' '§batch' 'dispatch 하지 않음'; then
+if has skills/planning-ko/batch-defer.md 'plan-reviewer DEFER|DEFERRED → Phase 2 batch' '§batch' 'dispatch 하지 않음' \
+   && has skills/planning-ko/SKILL.md '§batch 분기\] plan-reviewer DEFER' 'batch-defer\.md` 를 Read'; then   # 20261206: 절차는 보조 파일, SKILL.md 는 판정+포인터
   ok "planning-ko batch plan-reviewer DEFER 존재"
 else
   nope "planning-ko batch DEFER 소실" "Phase 1 FR마다 reviewer 회귀 위험"
@@ -283,19 +287,19 @@ fi
 
 # ── 20261005 전체 스위트 병행 · 리뷰어 실행 예산 (implementing-ko) ──
 # Phase A 직후 run-all 백그라운드 병행(리뷰 대기와 겹침) + 리뷰어 실행량 상한. 문구가 사라지면 병행·예산이 조용히 꺼진다.
-if has skills/implementing-ko/SKILL.md '전체 스위트 병행' 'run-all\.sh --quiet' 'run-all\.log' '증거가 아니다' '수정 라운드의 마지막 커밋 뒤 전체 스위트를 \*\*한 번\*\* 다시 백그라운드로' 'verify 가 그 결과를 재사용' 'FAILED. 줄을 사용자에게 알리되' '임시 복사본'; then
+if has "$_IMPB" '전체 스위트 병행' 'run-all\.sh --quiet' 'run-all\.log' '증거가 아니다' '수정 라운드의 마지막 커밋 뒤 전체 스위트를 \*\*한 번\*\* 다시 백그라운드로' 'verify 가 그 결과를 재사용' 'FAILED. 줄을 사용자에게 알리되' '임시 복사본'; then
   ok "implementing-ko 전체 스위트 병행 계약 존재 (백그라운드·log·비증거·수정 라운드·FAIL 알림·실 트리 변조 금지)"
 else
   nope "implementing-ko 전체 스위트 병행 계약 소실" "병행 실행 절차 또는 안전 규칙 부재"
 fi
 # 20261114 — 태스크 커밋마다 전체 스위트를 앞단에서 돌린 실측(3태스크 4회 27분)을 막는 문장
-if has skills/implementing-ko/SKILL.md '태스크 커밋 전에는 돌리지 않는다' '태스크 커밋은 receipt' \
+if has "$_IMPB" '태스크 커밋 전에는 돌리지 않는다' '태스크 커밋은 receipt' \
    && has scripts/split-session.sh '태스크 커밋 전에 전체 스위트를 돌리지 않는다'; then
   ok "implementing-ko·자식 세션 프롬프트 — 태스크 커밋 전 전체 스위트 금지"
 else
   nope "태스크 커밋 전 전체 스위트 금지 문장 소실" "implementing-ko 또는 split-session.sh child_prompt"
 fi
-if has skills/implementing-ko/SKILL.md '리뷰어 실행 예산' '핵심 실행 2회' '되돌려-관찰 3회' '전체 소비자 스위트 재실행은 하지 않는다' 'B 4회 이내·C 6회 이내' '위험도와 무관하게' '대상 스위트가 느린 경우' '실행 상한을 숫자로' '계약 밖 점검' 'RED 1회·GREEN 1회·되돌려-관찰 1회' 'B·C 각 1회 필수'; then
+if has "$_IMPB" '리뷰어 실행 예산' '핵심 실행 2회' '되돌려-관찰 3회' '전체 소비자 스위트 재실행은 하지 않는다' 'B 4회 이내·C 6회 이내' '위험도와 무관하게' '대상 스위트가 느린 경우' '실행 상한을 숫자로' '계약 밖 점검' 'RED 1회·GREEN 1회·되돌려-관찰 1회' 'B·C 각 1회 필수'; then
   ok "implementing-ko 리뷰어 실행 예산 존재 (B 2회·C 3회·strict B 4회·C 6회·전체 스위트 금지(위험도 무관)·느린 대상 스위트 규칙·구현자 실행 상한)"
 else
   nope "implementing-ko 리뷰어 실행 예산 소실" "리뷰어 재실행이 다시 무제한이 된다 (느린 대상 스위트 규칙·구현자 실행 상한 포함)"
@@ -347,7 +351,7 @@ fi
 # ── 개발 구간 무질문 정책 (20261008-dev-no-ask) ─────────────
 #   실측: 하류 3개 프로젝트의 개발 중 질문 40건 중 33건은 플러그인 게이트가 아니라 세션이 스스로 물은 것이었다.
 #   정책 문서·본문 포인터·끝 보고 배선이 하나라도 빠지면 "묻지도 않고 알리지도 않는" 상태가 된다.
-I=skills/implementing-ko/SKILL.md
+I=$_IMPB   # SKILL.md + 보조 문서 합본
 A=skills/implementing-ko/dev-autonomy.md
 P=skills/performance-test-ko/SKILL.md
 if has "$I" '^## 개발 구간 무질문' 'dev-autonomy\.md' 'dev-decision\.sh'; then
@@ -448,8 +452,9 @@ else
   nope "batch 게이트 FAIL 복귀" "복귀 절이 없거나 '수정 후 재실행' 문구가 남았다"
 fi
 # 무인 모드의 plan 리뷰 한도 초과: 진입 경로와 무관하게 Critical 이 남으면 정지
-if has skills/planning-ko/SKILL.md 'Critical≥1 이면 무인이라도 `HARD-GATE: plan-reviewer Critical cap' 'Critical=0\(Important 만 남음\)' \
-   && grep -qF "grep -qE '^Critical:[[:space:]]*0([^0-9]|\$)' .specops/<FID>/plan-review.md" skills/planning-ko/SKILL.md \
+if has skills/planning-ko/cap-exceed.md 'Critical≥1 이면 무인이라도 `HARD-GATE: plan-reviewer Critical cap' 'Critical=0\(Important 만 남음\)' \
+   && grep -qF "grep -qE '^Critical:[[:space:]]*0([^0-9]|\$)' .specops/<FID>/plan-review.md" skills/planning-ko/cap-exceed.md \
+   && grep -qF '`cap-exceed.md` 를 Read' skills/planning-ko/SKILL.md \
    && has commands/start-all.md 'Critical≥1.*§auto 모두' \
    && [ "$(grep -cE '\^Critical:\[\[:space:\]\]\*0`? 줄이 (\*\*)?있을 때만' commands/start-all.md)" -ge 2 ]; then
   ok "무인 plan 리뷰 한도 초과 — planning·batch(/start-all·/start-all-auto) 모두 Critical 이면 정지"
@@ -529,7 +534,7 @@ if [ -z "$_ms_bad" ]; then ok "T-diet.meta 메타 SKILL.md ${_ms_bytes}B ≤ 500
 else nope "T-diet.meta" "$_ms_bad"; fi
 
 # 단일 대화형 plan 리뷰 한도 초과: Critical 0 이고 Important 를 모두 반영하면 묻지 않고 진행 · 아니면 정지 (20261019-plan-review-cap-autopass)
-SKP=skills/planning-ko/SKILL.md
+SKP=skills/planning-ko/cap-exceed.md   # 20261206: cap 초과 절을 보조 파일로 옮겼다
 if has "$SKP" 'cap 초과 — 단일 대화형' 'Important 를 \*\*모두\*\* plan\.md 에 반영' 'dev-decision\.sh add <FID> skip' \
      'FAIL→진행\(Critical 0' 'HARD-GATE: plan-reviewer cap 초과 — 사용자 결정 필요' 'spec·AC 변경이나 사용자가 골라야 하는 Important · 애매함' \
    && has "$SKP" '\[§auto 모드\] 와 같은 grep 으로 Critical=0' 'Critical=0 이고 남은 Important' 'Critical≥1 · `Critical:` 줄 없음' 'CLAUDE_PLUGIN_ROOT\}"/scripts/dev-decision\.sh add <FID> skip' \
@@ -583,7 +588,17 @@ grep -qF '상한 ÷ 컬럼 수' skills/planning-ko/db-expert/engines/postgres.md
 [ -z "$_dbe_bad" ] && ok "DB 전문가 엔진 파일 6개 — 머리 주석 · 미대조 없음 · 규칙 ≥5" || nope "DB 전문가 엔진 파일" "$_dbe_bad"
 
 # planning-ko DB 전문가 패스 — 경계 대조 뒤·plan-reviewer 전 · 비batch · 발동 조건 · dispatch · 반영 · 재검사 · 기록(DONE 금지) (20261020-db-designer-agent)
-_PL=skills/planning-ko/SKILL.md
+#   20261206: 전문가 패스 다섯 절은 압축 2만 자 상한 때문에 같은 폴더 expert-passes.md 로 옮겼다. SKILL.md 에는 발동 표 + 포인터만 있다.
+#   아래 위치·문구 검사는 "SKILL.md 의 표 바로 뒤에 보조 파일을 끼운 합본" 위에서 그대로 돈다 — 표가 경계 대조 뒤·plan-reviewer 앞에 있어야 순서 검사가 통과한다.
+_PL_SRC=skills/planning-ko/SKILL.md; _PL_AUX=skills/planning-ko/expert-passes.md
+_PL=$(mktemp "${TMPDIR:-/tmp}/gp-planning.XXXXXX")
+awk -v aux="$_PL_AUX" '/^### 1회차 동시 dispatch/ && !done { while ((getline l < aux) > 0) print l; print ""; done=1 } { print }' "$_PL_SRC" > "$_PL"
+if grep -q '^### 전문가 패스 (DB·구조·API·보안·테스트' "$_PL_SRC" && grep -qF '`expert-passes.md` 를 Read' "$_PL_SRC" && [ -s "$_PL_AUX" ] \
+   && ! grep -q '^### DB 전문가 패스' "$_PL_SRC" && grep -q '^### DB 전문가 패스' "$_PL"; then
+  ok "planning-ko 전문가 패스 — SKILL.md 발동 표 + expert-passes.md 포인터(절 본문은 보조 파일에만)"
+else
+  nope "planning-ko 전문가 패스 분할" "발동 표·포인터·보조 파일 중 빠진 것이 있거나 절 본문이 SKILL.md 에 남았다"
+fi
 _l_db=$(grep -n '^### DB 전문가 패스' "$_PL" | head -1 | cut -d: -f1)
 _l_bd=$(grep -n '^### 경계 대조 입력' "$_PL" | head -1 | cut -d: -f1)
 _l_pr=$(grep -n '^### 비-batch — plan-reviewer dispatch' "$_PL" | head -1 | cut -d: -f1)
@@ -862,7 +877,20 @@ else
 fi
 
 # specifying-ko Step 6.5 요구사항 전문가 — 6 < 6.5 < 7 · 절 범위(6.5 줄 ~ 7 줄 앞)에서만 문구 · 제외 5종 · §8 이관 · 기록 3종(DONE 금지) (20261023-req-expert-integrate)
-_SPK=skills/specifying-ko/SKILL.md
+# 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — 6.5·6.6 절차와 흐름도를 원래 자리에 펼친 합본으로 위치·문구를 본다
+_SPK=$(mktemp "${TMPDIR:-/tmp}/gp-spec.XXXXXX")
+awk -v ep=skills/specifying-ko/expert-passes.md -v pf=skills/specifying-ko/process-flow.md '
+  function body(f,  l, on) { on = 0; while ((getline l < f) > 0) { if (!on && l ~ /^(6\.5\. |```)/) on = 1; if (on) print l } close(f) }
+  /^6\.5\. / { body(ep); next }
+  /^6\.6\. / { next }
+  /^흐름도는 같은 디렉터리 `process-flow\.md`/ { body(pf); next }
+  { print }' skills/specifying-ko/SKILL.md > "$_SPK"
+if grep -qF '`expert-passes.md` 의 「6.5」를 Read' skills/specifying-ko/SKILL.md && grep -qF '`expert-passes.md` 의 「6.6」을 Read' skills/specifying-ko/SKILL.md \
+   && grep -qF '`process-flow.md`' skills/specifying-ko/SKILL.md && [ "$(grep -c '^6\.[56]\. ' "$_SPK")" = 2 ]; then
+  ok "specifying-ko 분할 — SKILL.md 6.5·6.6·흐름도가 보조 문서를 가리키고 합본에 한 번씩 펼쳐진다"
+else
+  nope "specifying-ko 분할" "포인터 또는 합본 펼침 누락"
+fi
 _l_s6=$(grep -n '^6\. \*\*설계 문서 작성\*\*' "$_SPK" | head -1 | cut -d: -f1)
 _l_s65=$(grep -n '^6\.5\. ' "$_SPK" | head -1 | cut -d: -f1)
 _l_s7=$(grep -n '^7\. \*\*스펙 자체 검토\*\*' "$_SPK" | head -1 | cut -d: -f1)
@@ -1046,4 +1074,5 @@ else
   nope "integration-test-ko 전부 skip" "문구 없음 또는 옛 'PASS로 간주' 줄 잔존"
 fi
 
+rm -f "$_PL" "$_IMPB" "$_SPK"
 finish

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.25.0] — 2026-12-06
+
 ### Fixed
 
 - **코드 리뷰가 "사용자 판단 필요"(`NEEDS_DISCUSSION`)를 내도 검증이 열리던 것**. 이 판정은 저장 파일이 `NEEDS_FIX` 와 같아서, 부모가 선택지를 스스로 골라 고쳐도 아무것도 막지 않았다(`§auto` 도 자동 선택 금지라고 적혀만 있었다). 이제 코드 리뷰어는 종합 판정 절 첫 줄에 `판정: READY_TO_MERGE|NEEDS_FIX|NEEDS_DISCUSSION` 을 고정 형태로 쓴다. 판정이 `NEEDS_DISCUSSION` 인데 dispatch-log 에 사용자 결정 행(`DISCUSSION:<tid>`)이 없으면 리뷰 감사(`check-review-audit.sh`)가 `VERIFY: PASS` 를 막고, 남길 행을 tid 마다 보여 준다. 다시 리뷰받아 판정이 바뀌면 행이 없어도 통과한다. 판정 줄이 없는 이전 형식 보고서는 추정하지 않는다.
@@ -4672,7 +4674,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.24.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.25.0...HEAD
+[5.25.0]: https://github.com/andyko18/devFSD/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/andyko18/devFSD/compare/v5.23.0...v5.24.0
 [5.23.0]: https://github.com/andyko18/devFSD/compare/v5.22.0...v5.23.0
 [5.22.0]: https://github.com/andyko18/devFSD/compare/v5.21.0...v5.22.0

@@ -195,6 +195,7 @@ devfsd doctor 돌려줘        # 말로 요청한다 — `/` 메뉴에는 자주
 | **`/start`** | 신규 기능 1건. 위험 신호(인증·권한 · DB 스키마 · 데이터 삭제·이관 · API 응답 형태 · 되돌릴 수 없는 외부 작업)를 스크립트가 판정해 **없으면 기본 경로**(spec 1장 승인 → 주 세션 직접 구현 → 스펙·코드 리뷰 + 보안 스캔 동시 1회 → 검증 1회 → PR), 가벼운 신호(인증·권한 · DB 스키마 · API 계약)면 **기본 경로 안에서 단계를 켜고**(유지보수 분석 문서 · 결정만 적은 계획 · 그 신호의 전문가 1종), 무거운 신호(데이터 삭제·이관 · 되돌릴 수 없는 외부 작업 · 결제·개인정보 · 파일 삭제·배포)거나 태스크 4개 이상이면 **풀 경로**(설계 문서·plan 리뷰·전문가 검토·게이트 3종)로 가고 어느 쪽인지 1줄로 알린다. `--full` 은 무조건 풀 |
 | **`/maintain`** | 기존 코드 수정. 같은 판정 — 기본 경로는 spec 1장에 현재 동작과 "기존 동작 유지" 수용 기준(`AC-R-1`)을 받고, 풀 경로는 영향 분석을 먼저 한다 |
 | **`/quick-fix`** | 몇 줄짜리 수정 — 명세·분해 문서 없이 테스트 실행 + 코드 리뷰 1회. 크기 상한과 고위험 신호를 커밋 때 훅이 판정하고, 넘으면 `/maintain` 으로 간다 |
+| `/test` | 테스트를 돌리고 **실패하면 자동으로 고쳐 다시 돌린 뒤 결과를 알린다** — `전체`·`바뀐것`·`<FID>`(수용 기준 대조표 포함) 범위. 명령마다 통과·실패·흔들림(다시 돌려 통과)·환경으로 나누고, 실패 발췌·Playwright trace, `--url` 로 떠 있는 화면의 접근성(axe)까지 본다. 고치는 길은 실행기가 정한다 — 작은 수정은 `/quick-fix` 절차(코드 리뷰·범위 상한·커밋), 크거나 위험하거나 같은 실패가 되풀이되면 유지보수 경로(승인 게이트에서 멈춘다). 테스트·의존성은 고치지 않고 · 최대 3회. `--no-fix` 면 실행·보고만. 결과는 커밋 해시와 함께 `.specops/…/test-runs/` 에 쌓인다. **커밋 게이트 증거는 아니다**(커밋 전 검증은 lifecycle verify) |
 | `/start-foundation` | 공통부(라우팅·인증·레이아웃·공통 스키마) 먼저 개발 (1회) |
 | `/start-all` | `requirements.md` FR 표 전체 일괄 구현 (무인 변형 `start-all-auto` 는 말로 요청 — 가역 게이트 자동 통과, batch PR만 확인). 갈래 자동 고르기는 적용하지 않는다(종전 풀 경로) |
 | `/design-screen(s)` · `/design-interface(s)` | lifecycle 밖 화면·인터페이스 단발 설계 |
@@ -287,6 +288,7 @@ FID 포맷은 `YYYYMMDD-kebab-slug`.
 새 기능   /start "만들 것 한 줄"
 고치기    /maintain "고칠 것 한 줄"        몇 줄이면 /quick-fix
 현황      /status
+테스트    /test  (전체 · 바뀐것 · <FID>)
 
 내가 할 일   ① 질문에 답 (최대 2번)  ② 승인 (1번)  ③ PR 병합
 막혔을 때    커밋 차단 = 정상 → 검증 후 다시 · 모르겠으면 "추천대로"
@@ -515,7 +517,7 @@ specops 는 Claude Code 에서 **Sonnet 과 Opus 만** 쓰도록 서브에이전
 ```
 devFSD/
 ├── .claude-plugin/     plugin.json · marketplace.json
-├── commands/           슬래시 진입로 25건
+├── commands/           슬래시 진입로 26건
 ├── hooks/              SessionStart · PreToolUse · PostToolUse · Stop · Notification
 │                       + rules.jsonl(규칙) · chain.yaml(chain edge 단일 SoT)
 ├── skills/             flat: skills/<name>/SKILL.md × 26

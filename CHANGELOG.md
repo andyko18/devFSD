@@ -4,8 +4,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `/test` — lifecycle 밖에서 테스트만 돌리는 명령. 범위 `전체`(config `test.commands` → 매니페스트 감지)·`바뀐것`(jest·vitest related · node:test·pytest 같은 이름 테스트 · go 패키지 — 못 대면 전체로 대체하고 그렇게 적는다)·`<FID>`(태스크별 `test_command` + 수용 기준 대조표 + 그 기능의 브라우저·모바일 시나리오). 명령마다 통과·실패·흔들림(다시 돌려 통과 · `--rerun` 기본 2)·환경(rc 126/127·도구·연결·시간 초과)·건너뜀(0건 실행·허용 밖)으로 나누고, 판정 못 한 것은 통과로 적지 않는다. 실패 발췌·이번 실행의 Playwright trace, `--url` 로 떠 있는 화면의 접근성(axe)·넘침·콘솔 오류(ui-probe). 기록은 커밋 해시·작업 트리 깨끗함 여부와 함께 `.specops/test-runs/`·`.specops/<FID>/test-runs/` 에 쌓인다(`.specops/` 없는 저장소는 기록 안 함). **커밋 게이트 증거가 아니다** — `VERIFY:` 줄을 내지 않고 판정 상태·evidence.md 를 건드리지 않으며, 실행 허용 형식은 검증 러너의 것을 그대로 읽는다(`scripts/test-run.sh` · `scripts/_internal/test-run-lib.sh` · `test-run-report.sh` · 스위트 `test-test-run.sh`).
+- `/test` 자동 수정 — 실패하면 고치고 같은 범위로 다시 돌려 결과를 보고한다(`--no-fix` 로 끔). **고치는 길은 실행기가 정한다**(`--fix-round` · `TEST-FIX: CONTINUE|STOP` + `TEST-FIX-NEXT: quick-fix|direct|maintain|report`): 작은 수정은 `/quick-fix` 절차(코드 리뷰 1회·범위 상한·테스트 영수증·커밋 — 사용자가 친 `/test` 가 스크립트 판정으로 고르므로 슬래시 전용 규칙의 예외로 문서화), 상한 3회·직전 회차와 같은 실패 지문·크거나 위험한 수정은 유지보수 경로(승인 게이트에서 멈춘다), 통과·흔들림·판정 못 함은 보고만. 루프 기록은 작업 트리 밖 `<git-dir>/devfsd-test-fix.tsv` 다. 0 회차는 열린 루프·판정기가 멈춘 루프가 있으면 거부하고(`--fix-reset` · 끝낸 루프는 `--fix-close`) 기준점을 실행기가 직접 남긴다 — 첫 실행 뒤 기준점을 옮겨 그 실행이 만든 산출물(커버리지·리포트)은 수정으로 치지 않는다(`settle`). 한 회차 안의 재시도 상한(리뷰 NEEDS_FIX·봉인 실패 2번째면 넘김)과 상한 회피용 분할 커밋 금지는 문서로 정했다. 1 회차부터는 테스트 전에 실행기가 `scripts/_internal/test-fix-guard.sh check` 를 돌린다 — 테스트·테스트 설정·스냅숏·픽스처·config 의 테스트 래퍼, `.specops/config.yaml`·`local-env`, 의존성·빌드 설정, 삭제·바이너리·모드 변경이면 `report`, quick-fix 와 같은 고위험 신호·구현 5개·200줄 초과면 `maintain`. 실패 지문은 이름 속 숫자는 남기고 0x 주소·임시 폴더·UUID 를 지운다. `quick-fix.sh handoff <FID> "<사유>"` — 봉인 전 quick FID 를 커밋 없이 닫는다(유지보수로 넘길 때). `quick-fix.sh precheck <FID>` — 스테이징 뒤 리뷰 전에 범위만 판정해, 범위 밖 수정에 리뷰를 쓰지 않는다(`/quick-fix`·`/test` 둘 다 · 실주행 20261207: 인증 1줄 수정이 리뷰를 다 받은 뒤 봉인에서 넘어갔다). 고위험 신호 집합은 propagation `fix-guard-risk-signals` 로 quick-scope 와 묶었다.
+- `e2e-mode.sh` `e2e_observe_record` — `DEVFSD_E2E_NO_OBSERVE_LOG` 가 있으면 관찰 기록을 남기지 않는다(`/test` 실행이 게이트 관찰 통계를 흐리지 않게).
+
 ### Fixed
 
+- **`/quick-fix` 로 커밋할 때마다 "verify 를 안 했다"(R-1) 거짓 감사 경고가 남던 것**. 실주행(20261207)에서 봉인·리뷰·영수증을 다 거친 커밋에도 경고가 남았고, 모델이 이 경고를 "주의" 로 사용자에게 전했다. quick 경로는 검증 대신 영수증·리뷰·범위로 커밋을 연다. 그래서 posttool 감사는 방금 커밋이 봉인 그대로인지(커밋 파일 ⊆ 영수증 outputs, 작업 트리 지문 = 봉인 때)를 `check-task-receipt.sh --committed` 로 확인하고, 맞으면 기록하지 않는다. 봉인 뒤 작업 트리가 바뀐 경우, outputs 밖 파일을 커밋한 경우, 명세가 있는 FID 는 종전대로 감사한다.
 - **리뷰 에이전트가 Bash 로 사용자 저장소의 git 상태를 바꿀 수 있던 것**. 평가자(`role: evaluator`)는 Write/Edit 가 박탈되지만 Bash 는 남아 있어, 실주행(20261207)에서 code-reviewer-ko 가 스테이징본만 시험하려고 `git stash push --keep-index` 를 실행했다(뒤에 drop 했지만 도중에 실패하면 작업이 stash 에 묶인다). 이제 pretool 훅이 평가자 에이전트(훅 입력의 `agent_type`)의 git 쓰기 하위명령을 막는다(`hooks/evaluator-git-guard.sh` — 읽기 목록 밖은 쓰기로 본다). deny 사유와 리뷰어 본문은 대체 방법(`git checkout-index -a --prefix=<임시 폴더>/` 로 인덱스를 풀어 거기서 시험)을 준다. 평가자 목록은 에이전트 frontmatter 가 단일 소스다. 주 세션·구현 에이전트·관할 밖(`.specops` 없음)은 판정하지 않는다. `bash -c '…'` 같은 래퍼 안쪽은 보지 않는다(pretool 의 F-3 경계와 같다).
 
 ## [5.25.0] — 2026-12-06

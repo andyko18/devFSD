@@ -81,7 +81,9 @@ while IFS= read -r rule; do
     R-1|R-2)
       # 감사 스코프 = 방금 일어난 액션의 범위 (R-1: HEAD~1..HEAD, R-2: base...HEAD) —
       # working-tree 기준(is_docs_only_change)은 커밋 직후 .specops 잔여 dirty 에 걸려 감사 침묵 (T8.e)
-      if ! is_docs_only_audit_scope "$local_id"; then
+      # quick 경로의 봉인 그대로인 커밋(R-1)은 verify 부재가 아니다 — 영수증으로 열린 경로다 (_quick_commit_sealed)
+      if ! is_docs_only_audit_scope "$local_id" \
+         && ! { [ "$local_id" = R-1 ] && _quick_commit_sealed "$fid" "$tool_cmd"; }; then
         result=$(apply_lookback_rule "$rule" "$transcript" "$tool_name" "$tool_cmd" 2>/dev/null || true)
       fi
       ;;

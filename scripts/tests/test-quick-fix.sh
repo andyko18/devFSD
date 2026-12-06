@@ -435,6 +435,34 @@ sb=$(_mk); _SBS="$_SBS $sb"; mkdir -p "$sb/real"; ln -s "$sb/real" "$sb/.specops
 out=$(cd "$sb" && bash "$QF" start "$F" "x" 2>&1); rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'symlink' && ok "R5.c FID 폴더가 symlink → 거부" || nope "R5.c" "rc=$rc out=$out"
 
+# ── P1 posttool R-1 감사 — 봉인 그대로인 quick 커밋은 "verify 부재" 가 아니다 (20261207 실주행) ──
+POST="$PLUGIN/hooks/posttool-governance.sh"
+PTR="$PLUGIN/scripts/tests/governance/fixtures/transcripts/r1-commit-without-verify.jsonl"
+[ -f "$PTR" ] || { echo "FATAL: transcript 픽스처 부재 $PTR" >&2; exit 1; }
+_post() {  # <sb> → friction 의 R-1 줄 수
+  ( cd "$1" && jq -nc --arg c "$MSG" --arg t "$PTR" '{tool_name:"Bash", tool_input:{command:$c}, transcript_path:$t}' \
+      | CLAUDE_PROJECT_DIR="$1" bash "$POST" >/dev/null 2>&1 )
+  cat "$1"/.specops/*/friction-log.jsonl "$1"/.specops/friction-log.jsonl 2>/dev/null | grep -c '"rule_id":"R-1"'
+}
+_sealed_commit() {  # <sb> — 범위 안 수정 · 통과 리뷰 · 영수증 · 커밋
+  ( cd "$1" && printf 'echo v2\n' > src/a.sh && git add src/a.sh ) >/dev/null 2>&1
+  _review "$1" PASS; _hand_receipt "$1" "src/a.sh"
+  ( cd "$1" && git -c user.name=t -c user.email=t@e.com commit -qm "fix: a (Task: T1)" ) >/dev/null 2>&1
+}
+sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; _sealed_commit "$sb"
+n=$(_post "$sb")
+[ "$n" = 0 ] && ok "P1.a ★ 봉인 그대로인 quick 커밋 → R-1 감사 경고 없음" || nope "P1.a" "R-1 줄 $n"
+sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; _sealed_commit "$sb"; printf 'echo v3\n' > "$sb/src/a.sh"
+n=$(_post "$sb")
+[ "$n" -ge 1 ] && ok "P1.b 봉인 뒤 작업 트리가 바뀌었으면 감사한다(영수증과 맞지 않음)" || nope "P1.b" "R-1 줄 $n"
+sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; printf '# spec\n' > "$sb/.specops/$F/spec.md"; _sealed_commit "$sb"
+n=$(_post "$sb")
+[ "$n" -ge 1 ] && ok "P1.c 명세가 있는 FID(정식 경로)는 종전대로 감사한다" || nope "P1.c" "R-1 줄 $n"
+sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; _sealed_commit "$sb"
+( cd "$sb" && printf 'echo z\n' > src/z.sh && git add src/z.sh && git -c user.name=t -c user.email=t@e.com commit -qm "more (Task: T1)" ) >/dev/null 2>&1
+n=$(_post "$sb")
+[ "$n" -ge 1 ] && ok "P1.d 같은 영수증으로 outputs 밖 파일을 커밋 → 감사한다" || nope "P1.d" "R-1 줄 $n"
+
 # 샌드박스 정리 — 경로를 하나씩 따옴표로 넘긴다(_SBS 는 mktemp 경로를 공백으로 이은 목록이다)
 for _d in $_SBS; do rm -rf "$_d"; done
 echo ""

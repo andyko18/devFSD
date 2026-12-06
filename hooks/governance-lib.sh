@@ -1917,6 +1917,16 @@ _receipt_cause() {
 }
 # quick 구조 — 명세(spec.md)가 없는 FID. tasks.md 존재를 이미 확인한 자리(R-1 영수증 가지)에서만 부른다.
 _quick_structure() { [ ! -f ".specops/${1:-}/spec.md" ]; }
+# posttool R-1 감사: 방금 커밋이 quick 경로의 봉인 그대로인가 (20261207 — 실주행에서 /quick-fix 커밋마다 "verify 부재" 거짓 경고).
+#   quick 경로는 검증 대신 영수증·리뷰·범위로 연다(release-ready 도 quick 의 verify 를 N/A 로 본다). 커밋 뒤라 스테이징이 비므로
+#   영수증 검사기의 --committed 모드로 "HEAD 파일 ⊆ outputs ∧ 작업 트리 지문 = 봉인 때" 를 묻는다. 정식·기본 경로는 건드리지 않는다.
+_quick_commit_sealed() {  # <fid> <커밋 명령>
+  local fid="${1:-}" task
+  [ -n "$fid" ] && [ -f ".specops/$fid/tasks.md" ] && _quick_structure "$fid" || return 1
+  task=$(_infer_commit_task "${2:-}"); [ -n "$task" ] || return 1
+  [ -f "$_CHECK_TASK_RECEIPT_SH" ] || return 1
+  bash "$_CHECK_TASK_RECEIPT_SH" "$fid" "$task" --committed >/dev/null 2>&1
+}
 # pretool deny 안내의 receipt 원인 문안 — $1=cause 코드 $2=tool_cmd. 알 수 없는 cause(n/a 등)는 빈 출력.
 #   pretool 의 `*)` case 한 줄이 부른다 — 문안 본체를 여기(파일 끝)에 두어 pretool·lib 의 줄번호 핀을 보존한다.
 #   ★ 실제로 일어난 일만 말한다(거짓 원인 → 재시도 낭비·BYPASS): 절단은 선언이 해석 id 로 **시작**할 때만이다.

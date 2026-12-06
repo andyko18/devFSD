@@ -239,6 +239,11 @@ mkrepo r19; git checkout -qb work; Q=20261206-test-fix-x; mkdir -p ".specops/$Q"
 check "T19.a handoff → 종결 기록" 'bash "$QF" handoff "$Q" "범위 초과" 2>&1 | grep -q "^QUICK-FIX: HANDOFF" && grep -q "quick-fix 이관" .specops/session-progress.md'
 mkdir -p ".specops/$Q/receipts"; printf '{}\n' > ".specops/$Q/receipts/T1.json"
 check "T19.b 봉인된 FID 는 handoff 거부" '! bash "$QF" handoff "$Q" "x" >/dev/null 2>&1'
+Q2=20261206-test-fix-y; mkdir -p ".specops/$Q2"; printf 'module.exports = 1;\n' > calc.js; git add calc.js
+check "T19.c precheck — 범위 안이면 리뷰 전이라도 0" 'bash "$QF" precheck "$Q2" 2>&1 | grep -q "^QUICK-FIX: IN-SCOPE"'
+printf 'const t = check_jwt(token);\nmodule.exports = t;\n' > auth.js; git add auth.js
+check "T19.d precheck — 고위험 신호면 3 (리뷰하지 않는다)" '( bash "$QF" precheck "$Q2" >/dev/null 2>&1; [ $? = 3 ] )'
+check "T19.e 문서 — precheck 를 리뷰 전에" 'grep -q "quick-fix.sh precheck" "$PLUGIN/commands/test.md" && grep -q "quick-fix.sh precheck" "$PLUGIN/commands/quick-fix.md"'
 
 # T13 명령 문서 — quick-fix·유지보수 경로
 check "T13.d test.md 다음 경로 표" '( for k in "TEST-FIX-NEXT" "quick-fix 로 고치기" "유지보수로 넘기기" "quick-fix.sh handoff" "--fix-reset" "--fix-close" "쪼개서 여러 번 커밋하지 않는다" "한 회차 안의 재시도 상한"; do grep -qF -- "$k" "$C" || exit 1; done )'

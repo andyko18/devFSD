@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **`/init-project` 가 모바일 스택의 화면 테스트 게이트를 관찰 모드로 켠다**. 화면 테스트 도구로 Maestro 를 고른 스택(iOS·Android·Flutter·React Native)이면 `.specops/config.yaml` 에 `browser_e2e.mode: observe` 를 적고 init 커밋에 담는다. 게이트 기본이 꺼짐이라, Maestro 를 골라 두고도 설정을 직접 고치지 않으면 모바일 화면 테스트가 한 번도 돌지 않았다. `observe` 는 막지 않고 기록만 하며, `enforce` 로 올리는 것은 사용자가 정한다. 이미 `browser_e2e` 설정이 있으면 그대로 두고, 웹·CLI 스택은 건드리지 않는다.
+
 ## [5.23.0] — 2026-12-06
 
 ### Fixed

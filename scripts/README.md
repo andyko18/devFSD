@@ -157,7 +157,7 @@ bash scripts/tests/llm-eval/test-llm-eval.sh        # runner 단위 테스트 (s
 - `docs/ARCHITECTURE.md` §7
 - `hooks/README.md` — v0.2 evaluator 메타 훅 + post-implement·pre-commit
 
-## e2e-coverage.sh · e2e-run.sh — 실제 브라우저 시나리오 (선택 기능 · 기본 끔)
+## e2e-coverage.sh · e2e-run.sh — 실제 브라우저·모바일 앱 시나리오 (선택 기능 · 기본 끔)
 
 `integration-test-ko` Step 3c 가 부른다(절차: `skills/integration-test-ko/browser-e2e.md`). 켜는 곳: `.specops/config.yaml`
 
@@ -170,8 +170,10 @@ browser_e2e:
 - **새 게이트는 `observe` 부터**: 막았을 판정이 `.specops/e2e-observe.jsonl`(`ts`·`fid`·`kind`·`would_block`·`detail`)에 쌓인다. 오탐을 본 뒤 `enforce` 로 올린다.
 - **설정은 기준 브랜치 값보다 느슨해질 수 없다** (`_internal/e2e-mode.sh`): config 가 git 에 추적되면 기본 브랜치와의 갈림점 값과 작업 트리 값 가운데 더 엄한 쪽을 쓴다 — 같은 변경에서 `min_coverage` 를 낮추거나 `mode` 를 내려도 효력이 없고 `게이트 설정:` 알림이 나온다. 환경변수도 엄하게만 바꾼다. 느슨하게 바꾸려면 그 변경을 먼저 기본 브랜치에 넣는다. 한계: config 가 추적되지 않는 저장소(`.specops/` 전체 ignore)에서는 대조할 수 없어 알림만 낸다 · FID 마다 새로 만드는 `e2e-scope.txt` 는 이 방식으로 지키지 못한다(사유 필수·건수 표시로 드러낸다).
 
-- `_internal/e2e-coverage.sh <FID> [--force]` — `acceptance-criteria.md` 의 AC 를 `e2e-scope.txt`(AC 마다 `browser`|`backend — 사유`|`none — 사유`)로 가르고, `FID: <FID>` 줄이 있는 `*.e2e.mjs` 의 `@AC-<id>` 태그와 대조한다. `E2E-COVERAGE: PASS|FAIL|SKIP` 한 줄 · rc 0·1·3. 분류에서 빠진 AC · 사유 없는 제외는 FAIL 이다(분모를 줄여 비율을 맞추지 못하게).
-- `_internal/e2e-run.sh <FID>` — 그 파일들을 `node --test` 로 하나씩 돌린다. `E2E-RUN: PASS|FAIL|SKIP` 한 줄 · 전문은 `.specops/<FID>/e2e/run.txt` · 상한 `DEVFSD_E2E_TIMEOUT_SEC`(기본 600). 0개 실행 · 도구 없음 · 시간 초과는 PASS 가 아니라 SKIP 이다.
+- `_internal/e2e-coverage.sh <FID> [--force]` — `acceptance-criteria.md` 의 AC 를 `e2e-scope.txt`(AC 마다 `browser`|`backend — 사유`|`none — 사유`)로 가르고, `FID: <FID>` 줄이 있는 `*.e2e.mjs` 와 `.maestro/` flow 의 `@AC-<id>` 태그와 대조한다. `E2E-COVERAGE: PASS|FAIL|SKIP` 한 줄 · rc 0·1·3. 분류에서 빠진 AC · 사유 없는 제외는 FAIL 이다(분모를 줄여 비율을 맞추지 못하게).
+- `_internal/e2e-run.sh <FID>` — 그 파일들을 `node --test` 로 하나씩 돌린다. `E2E-RUN: PASS|FAIL|SKIP` 한 줄 · 전문은 `.specops/<FID>/e2e/run.txt` · 상한 `DEVFSD_E2E_TIMEOUT_SEC`(기본 600). 0개 실행 · 도구 없음 · 시간 초과는 PASS 가 아니라 SKIP 이다. `.maestro/` flow 가 있으면 아래 모바일 실행기로 넘기고, 웹·모바일이 둘 다 있으면 둘 다 돌려 한 줄로 합친다(하나라도 FAIL → FAIL · 하나라도 SKIP → SKIP).
+- `_internal/mobile-e2e-run.sh <FID>` (20261206) — 모바일 앱 시나리오. `.maestro/` 아래 `FID: <FID>` 줄이 있는 Maestro flow 를 `maestro test --format junit` 한 번으로 돌리고 결과 XML(`<testcase>` · `<failure>`)과 종료 코드로 판정한다. 결과 XML 없음 → FAIL · testcase 0개 → SKIP. `maestro` 없음 · 켜진 시뮬레이터/에뮬레이터 없음 · 앱 미설치는 `SKIP (NO_TOOL|NO_DEVICE|NO_APP)` — 설치·기동·빌드는 하지 않는다. AI 판정 명령(`assertWithAI` 등)이 든 flow 는 돌리지 않고 FAIL. 분석 안내는 `MAESTRO_CLI_NO_ANALYTICS=1` 로 끄고 stdin 을 닫는다. 관찰 기록 `kind` 는 `run-mobile`. 전문 `maestro-run.txt` · XML `maestro-report.xml` · 스크린샷·로그 `maestro/`(모두 `.specops/<FID>/e2e/` 아래).
+- `templates/maestro-flow.yaml` — flow 예시(첫 줄 FID · `name:` 에 `@AC-<id>` · 단언 규칙).
 - `templates/e2e-support.mjs` — 하류의 e2e 폴더에 복사해 쓰는 지원 모듈(Playwright 탐색 · 브라우저 · 서버 기동 · 요청 가로채기). Playwright 는 하류 `node_modules` → `~/.cache/devfsd/ui-harness` 순으로 찾는다 — 하류에 의존성을 추가하지 않는다.
 
 ## split-session.sh — 구현 구간을 새 대화 맥락(자식 세션)에서 실행

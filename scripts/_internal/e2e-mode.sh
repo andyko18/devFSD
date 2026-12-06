@@ -3,6 +3,7 @@
 #
 # 사용: . e2e-mode.sh ; e2e_resolve          → E2E_MODE(off|observe|enforce) · E2E_MIN(0~100) · E2E_NOTES(줄바꿈 구분 알림)
 #       e2e_observe_record <FID> <coverage|run> <true|false> <요약>   → $SPECOPS/e2e-observe.jsonl 에 한 줄
+#       e2e_scenario_files <FID> <web|mobile>                         → 이 FID 의 시나리오 파일 목록
 # 읽는 변수: SPECOPS(기본 .specops) · CONFIG(기본 $SPECOPS/config.yaml)
 #
 # 모드 (`.specops/config.yaml` 의 `browser_e2e.mode` · 환경변수 DEVFSD_BROWSER_E2E_MODE):
@@ -126,4 +127,23 @@ e2e_observe_record() {
     detail=$(printf '%s' "$detail" | tr -d '"\\' | tr '\n' ' ')
     printf '{"ts":"%s","fid":"%s","kind":"%s","would_block":%s,"detail":"%s"}\n' "$ts" "$fid" "$kind" "$would" "$detail" >> "$f" 2>/dev/null || true
   fi
+}
+
+# 이 FID 의 시나리오 파일 목록(정렬) — <web|mobile>
+#   web     이름이 `*.e2e.mjs|js|cjs` 인 파일
+#   mobile  `.maestro/` 폴더 아래 `*.yaml|yml` (Maestro flow · 20261206)
+#   둘 다 본문에 `FID: <FID>` 줄이 있는 것만 — `runFlow` 로 불리는 하위 flow · `.maestro/config.yaml` 은 표지가 없어 단독으로 돌지 않는다.
+#   node_modules·.git·dist·build 는 보지 않는다.
+e2e_scenario_files() {
+  local fid="$1" kind="$2" f
+  find . \( -name node_modules -o -name .git -o -name dist -o -name build \) -prune -o -type f \
+    \( \( -name '*.e2e.mjs' -o -name '*.e2e.js' -o -name '*.e2e.cjs' \) -o \( -path '*/.maestro/*' \( -name '*.yaml' -o -name '*.yml' \) \) \) \
+    -print 2>/dev/null | sort | while IFS= read -r f; do
+      case "$kind:$f" in
+        web:*.e2e.mjs|web:*.e2e.js|web:*.e2e.cjs) ;;
+        mobile:*/.maestro/*.yaml|mobile:*/.maestro/*.yml) ;;
+        *) continue ;;
+      esac
+      grep -qE "FID:[[:space:]]*$fid([^A-Za-z0-9-]|\$)" "$f" 2>/dev/null && printf '%s\n' "$f"
+    done
 }

@@ -32,7 +32,7 @@ user-invocable: false
 - 2개 이상 서비스/모듈 간 호출 경계
 - 외부 API·메시지 큐·파일시스템 연동
 - 인증/인가 흐름 (JWT·세션·OAuth 토큰 검증)
-- **화면 렌더·사용자 흐름** (SPA·컴포넌트 렌더, 클릭·폼 제출·라우팅·브라우저 상호작용 — 순수 프론트 기능 포함)
+- **화면 렌더·사용자 흐름** (SPA·컴포넌트 렌더, 클릭·폼 제출·라우팅·브라우저 상호작용 — 순수 프론트 기능 포함 · 모바일 앱 화면(SwiftUI·Compose·Flutter·React Native)도 같다)
 
 **UI 표면 검출 시 (화면 렌더·사용자 흐름 신호) — E2E 위임**:
 - 브라우저 E2E 는 **downstream 프로젝트 스택(Playwright/Cypress 등)으로 작성·실행**한다(플러그인은 브라우저 인프라 미보유 — execution 은 downstream). `e2e-runner` 에이전트가 있으면 선택적으로 활용(없어도 downstream 스택 직접 지시로 graceful — 하드 의존 금지).
@@ -166,9 +166,9 @@ evidence.md 의 INTEGRATION 줄 아래에 **브라우저 줄을 반드시** 남�
 
 `demo-ko` 는 이 폴더의 PNG 를 그대로 보여 준다.
 
-### Step 3c: 실제 브라우저 시나리오 (선택 기능 · 기본 끔)
+### Step 3c: 실제 브라우저·모바일 앱 시나리오 (선택 기능 · 기본 끔)
 
-화면 신호가 있는 FID 면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/e2e-coverage.sh <FID>` 를 1회 실행한다. `E2E-COVERAGE: SKIP (OFF …)` 면 아무것도 하지 않고 넘어간다(알리지 않는다). 그 밖이면 같은 디렉터리 `browser-e2e.md` 를 Read 해 따른다 — 수용 기준대로 실제 브라우저에서 눌러 보는 시나리오를 쓰고 돌려 비율을 잰다.
+화면 신호가 있는 FID 면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/e2e-coverage.sh <FID>` 를 1회 실행한다. `E2E-COVERAGE: SKIP (OFF …)` 면 아무것도 하지 않고 넘어간다(알리지 않는다). 그 밖이면 같은 디렉터리 `browser-e2e.md` 를 Read 해 따른다 — 수용 기준대로 실제 브라우저(웹)·시뮬레이터(모바일 앱 · Maestro)에서 눌러 보는 시나리오를 쓰고 돌려 비율을 잰다.
 
 ---
 

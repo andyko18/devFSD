@@ -3,14 +3,14 @@
 {"skill":"brainstorming-ko","bytes":15078,"lines":367}
 {"skill":"clarifying-ko","bytes":19031,"lines":232}
 {"skill":"decomposing-ko","bytes":30539,"lines":386}
-{"skill":"demo-ko","bytes":9901,"lines":128}
+{"skill":"demo-ko","bytes":9883,"lines":128}
 {"skill":"dispatching-parallel-agents-ko","bytes":9646,"lines":200}
 {"skill":"e2e-test-ko","bytes":37392,"lines":826}
 {"skill":"finishing-a-development-branch-ko","bytes":8039,"lines":178}
 {"skill":"gbrain-ko","bytes":5602,"lines":142}
 {"skill":"implementing-ko","bytes":47934,"lines":509}
 {"skill":"improve-codebase-architecture-ko","bytes":5089,"lines":156}
-{"skill":"integration-test-ko","bytes":14833,"lines":263}
+{"skill":"integration-test-ko","bytes":14971,"lines":263}
 {"skill":"karpathy-ko","bytes":4261,"lines":112}
 {"skill":"performance-test-ko","bytes":17915,"lines":382}
 {"skill":"planning-ko","bytes":53383,"lines":458}
@@ -24,4 +24,4 @@
 {"skill":"using-git-worktrees-ko","bytes":10558,"lines":296}
 {"skill":"using-specops-ko","bytes":4962,"lines":68}
 {"skill":"verifying-evidence-ko","bytes":32837,"lines":357}
-{"chain_bytes":317545,"chain_lines":4014}
+{"chain_bytes":317683,"chain_lines":4014}

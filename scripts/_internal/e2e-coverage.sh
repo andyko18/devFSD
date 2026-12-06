@@ -19,7 +19,8 @@
 #   .specops/<FID>/e2e-scope.txt            AC 마다 한 줄 — `AC-3 browser` · `AC-7 backend — <사유>` · `AC-15 none — <사유>`
 #                                           모든 AC 가 있어야 한다(빠진 AC 가 있으면 FAIL — 분모를 조용히 줄이지 못하게).
 #                                           backend·none 은 사유가 있어야 한다.
-#   시나리오 파일                            이름이 `*.e2e.mjs|js|cjs` 이고 본문에 `FID: <FID>` 줄이 있는 파일의 `@AC-<id>` 태그
+#   시나리오 파일                            이름이 `*.e2e.mjs|js|cjs` 이거나 `.maestro/` 아래 `*.yaml|yml`(모바일 · 20261206) 이고
+#                                           본문에 `FID: <FID>` 줄이 있는 파일의 `@AC-<id>` 태그 — `@` 없는 Maestro `tags: [AC-3]` 는 세지 않는다
 #                                           (node_modules·.git·dist·build 는 보지 않는다)
 # 설정 (`.specops/config.yaml` 의 `browser_e2e:` 블록 — 읽는 규칙은 e2e-mode.sh):
 #   mode: off|observe|enforce   DEVFSD_BROWSER_E2E_MODE   (기본 off · 옛 `enabled: true` 는 enforce)
@@ -66,10 +67,10 @@ acs=$(grep -oE '^### AC-[A-Za-z0-9-]+' "$AC_FILE" | sed 's/^### //' | sort -u)
 [ -r "$SCOPE" ] || skip "NO_SCOPE — $SCOPE 없음(AC 마다 browser|backend|none 한 줄)"
 
 # 시나리오 파일의 태그 — 이 FID 표지가 있는 파일만
-tags=$(find . \( -name node_modules -o -name .git -o -name dist -o -name build \) -prune -o \
-         -type f \( -name '*.e2e.mjs' -o -name '*.e2e.js' -o -name '*.e2e.cjs' \) -print 2>/dev/null \
+#   웹(*.e2e.*)과 모바일(.maestro/ flow) 둘 다 — 태그 꼴은 같다(`@AC-<id>` · Maestro 는 flow 의 `name:` 에 단다)
+tags=$( { e2e_scenario_files "$FID" web; e2e_scenario_files "$FID" mobile; } \
        | while IFS= read -r f; do
-           grep -qE "FID:[[:space:]]*$FID([^A-Za-z0-9-]|\$)" "$f" 2>/dev/null || continue
+           [ -n "$f" ] || continue
            grep -oE '@AC-[A-Za-z0-9-]+' "$f" | sed 's/^@//'
          done | sort -u)
 

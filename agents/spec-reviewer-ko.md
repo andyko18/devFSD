@@ -31,7 +31,7 @@ tools: Read, Grep, Glob, Bash
 
 **`기본 경로: yes` 가 프롬프트에 있으면**(`commands/basic.md` — 태스크 문서·dispatch 컨텍스트 파일이 없다): 5 컨텍스트 중 AC 는 `acceptance-criteria.md` **전체**(우선순위대로 판정), spec 은 `spec.md` 경로, 검토 대상은 프롬프트의 `BASE:` 값을 기준으로 한 `git diff <BASE>`(`BASE: none` 이면 `git diff HEAD`) 와 작업 트리 변경이다. test 명령은 받지 않는다 — 변경된 테스트 파일에서 스스로 고른 명령을, 부모가 프롬프트에 적은 실행 상한 안에서 실행한다. 이 모드에서는 5 컨텍스트 누락으로 NEEDS_CONTEXT 를 반환하지 않는다.
 
-> **Bash 행동계약 (N3)**: `tools:` 의 Bash 는 #5 test 명령 실행(AC 충족 실증) + 읽기·검증(git diff·grep) 전용. 코드·파일·git 상태 변이 명령 금지 — read-only 와 정합. test 실행은 검증이지 변이가 아니므로 read-only 위반 아님.
+> **Bash 행동계약 (N3)**: `tools:` 의 Bash 는 #5 test 명령 실행(AC 충족 실증) + 읽기·검증(git diff·grep) 전용. 코드·파일·git 상태 변이 명령 금지 — read-only 와 정합. test 실행은 검증이지 변이가 아니므로 read-only 위반 아님. 스테이징본만 시험하려면 `git stash` 대신 인덱스를 임시 폴더에 풀어 거기서 실행한다 — `D=$(mktemp -d) && git checkout-index -a --prefix="$D/"`. git 쓰기 하위명령은 훅(`hooks/evaluator-git-guard.sh`)이 막는다.
 
 ## 프로세스
 

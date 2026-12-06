@@ -46,6 +46,19 @@ transcript=$(echo "$input" | jq -r '.transcript_path // empty')
 #   $tool_cmd 원본은 아래 apply_lookback_rule·deny 메시지에서 그대로 쓴다 — 덮어쓰기 금지.
 tool_cmd_scan=$(_strip_heredoc_bodies "$tool_cmd")
 tool_cmd_scan=$(_strip_quoted_strings "$(_join_line_continuations "$tool_cmd_scan")")
+# 평가자 에이전트의 git 쓰기 차단 (20261207) — 리뷰어는 read-only 인데 Bash 로 `git stash` 를 실행해 사용자 저장소를 바꿨다.
+#   서브에이전트 호출에만 agent_type 이 실린다 — 주 세션 호출은 이 판정을 건너뛴다. 관할(.specops) 안에서만 본다.
+_agent_type=$(echo "$input" | jq -r '.agent_type // empty' 2>/dev/null)
+if [ -n "$_agent_type" ] && [ -d ".specops" ] && . "$script_dir/evaluator-git-guard.sh" 2>/dev/null \
+   && _is_evaluator_agent "$_agent_type" "$plugin_root" && _ev_call=$(_git_write_call "$tool_cmd_scan"); then
+  _ev_reason="평가자 에이전트(${_agent_type})는 저장소를 바꾸지 않습니다 — \`${_ev_call}\` 차단.
+읽기만 하세요: git diff · git diff --cached · git show :<경로> · git stash list.
+스테이징본만 시험하려면 인덱스를 임시 폴더에 풀어 거기서 실행하세요:
+  D=\$(mktemp -d) && git checkout-index -a --prefix=\"\$D/\" && cd \"\$D\" && <테스트 명령>"
+  jq -nc --arg r "$_ev_reason" \
+    '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
+  exit 0
+fi
 # prefilter 정규식은 rules.jsonl R-1/R-2 trigger_pattern 동적 로드 (T-H1 single-source — 구버전은 literal
 #   복제 + 정합 테스트였으나, VAR=val 인용값 클래스 도입(20260716-batch-dogfood widening: `FOO='a b' git commit`
 #   이 prefix 체인을 끊어 트리거를 통째로 비껴감 — 인식 확대 = deny-superset = 차단 우세라 evasion 방어

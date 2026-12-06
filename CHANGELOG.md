@@ -13,6 +13,7 @@
 ### Fixed
 
 - **`/quick-fix` 로 커밋할 때마다 "verify 를 안 했다"(R-1) 거짓 감사 경고가 남던 것**. 실주행(20261207)에서 봉인·리뷰·영수증을 다 거친 커밋에도 경고가 남았고, 모델이 이 경고를 "주의" 로 사용자에게 전했다. quick 경로는 검증 대신 영수증·리뷰·범위로 커밋을 연다. 그래서 posttool 감사는 방금 커밋이 봉인 그대로인지(커밋 파일 ⊆ 영수증 outputs, 작업 트리 지문 = 봉인 때)를 `check-task-receipt.sh --committed` 로 확인하고, 맞으면 기록하지 않는다. 봉인 뒤 작업 트리가 바뀐 경우, outputs 밖 파일을 커밋한 경우, 명세가 있는 FID 는 종전대로 감사한다.
+- **리뷰 에이전트가 Bash 로 사용자 저장소의 git 상태를 바꿀 수 있던 것**. 평가자(`role: evaluator`)는 Write/Edit 가 박탈되지만 Bash 는 남아 있어, 실주행(20261207)에서 code-reviewer-ko 가 스테이징본만 시험하려고 `git stash push --keep-index` 를 실행했다(뒤에 drop 했지만 도중에 실패하면 작업이 stash 에 묶인다). 이제 pretool 훅이 평가자 에이전트(훅 입력의 `agent_type`)의 git 쓰기 하위명령을 막는다(`hooks/evaluator-git-guard.sh` — 읽기 목록 밖은 쓰기로 본다). deny 사유와 리뷰어 본문은 대체 방법(`git checkout-index -a --prefix=<임시 폴더>/` 로 인덱스를 풀어 거기서 시험)을 준다. 평가자 목록은 에이전트 frontmatter 가 단일 소스다. 주 세션·구현 에이전트·관할 밖(`.specops` 없음)은 판정하지 않는다. `bash -c '…'` 같은 래퍼 안쪽은 보지 않는다(pretool 의 F-3 경계와 같다).
 
 ## [5.25.0] — 2026-12-06
 

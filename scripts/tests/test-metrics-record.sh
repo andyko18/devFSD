@@ -144,7 +144,7 @@ if jq -e 'select(.phase=="evaluator-degradation" and .fallback==true and .model=
 else
   nope "M6a" "log=$(cat "$LOG")"
 fi
-grep -q 'evaluator-degradation' "$PLUGIN/skills/implementing-ko/SKILL.md" \
+grep -q 'evaluator-degradation' "$PLUGIN/skills/implementing-ko/evaluator-fallback.md" \
   && grep -q 'evaluator-degradation' "$PLUGIN/commands/start-all.md" \
   && ok "M6b implementing-ko·start-all 배선" \
   || nope "M6b" "doc wiring missing"

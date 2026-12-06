@@ -108,14 +108,15 @@ fi
 #   specifying-ko 사용자 검토 게이트 절에 명문화돼 있어야 한다 (내용 변화 시 게이트 유지 조건 포함).
 SP="$PLUGIN/skills/specifying-ko/SKILL.md"
 n=$(grep -c 'trivial 게이트 통합' "$SP")
-if [ "$n" -eq 1 ] && grep -q '통합 통과' "$SP" && grep -q '게이트를 \*\*유지\*\*' "$SP"; then
+TS="$PLUGIN/skills/specifying-ko/trivial-shortcut.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — 통합 조건 본문
+if [ "$n" -eq 1 ] && grep -q '통합 통과' "$TS" && grep -q '게이트를 \*\*유지\*\*' "$TS"; then
   ok "AC-GATE-MERGE trivial 스펙승인 통합 배선 (동일내용 통과 + 변화시 유지)"
 else
   nope "AC-GATE-MERGE" "통합 규약=$n 또는 유지 조건 누락"
 fi
 
 # ── AC-B-REPORT: Phase B/C 판정 file-based 감사 추적 (20260716 dogfood 관찰 B) ──
-IM="$PLUGIN/skills/implementing-ko/SKILL.md"
+IM="$PLUGIN/skills/implementing-ko/review-save.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 grep -q -- '-B-report.md' "$IM" && grep -q 'PASS 여도' "$IM" \
   && ok "AC-B-REPORT Phase B/C PASS report file-based 규약 배선" \
   || nope "AC-B-REPORT" "B-report 규약 없음"

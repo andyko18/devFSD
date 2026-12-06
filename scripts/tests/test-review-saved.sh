@@ -43,15 +43,16 @@ mkdir -p "$TD/.specops/x"; _rs mark "../.specops/x" B
 mkdir -p "$TD/.specops/20261023-ro"; : > "$TD/.specops/20261023-ro/reviews"; _rs mark 20261023-ro B
 [ "$RC" = 2 ] && ok "R1.n reviews 를 만들 수 없으면 rc 2" || nope "R1.n" "rc=$RC"
 # implementing-ko 지시 — end-loaded 산출물 규약 절 안에 mark·check 와 rc 0 이면 다시 쓰지 않는다는 문장 (AC-6)
-IMP="$PLUGIN/skills/implementing-ko/SKILL.md"
-_s=$(awk '/^### end-loaded B\/C 산출물 규약/{f=1;next} f&&/^## /{exit} f' "$IMP")
+#   20261206: fallback 저장 상세는 압축 2만 자 상한으로 같은 폴더 review-save.md 로 옮겼다 — 절 본문 = SKILL.md 규약 절 + 그 파일의 fallback 절.
+IMP="$PLUGIN/skills/implementing-ko/review-save.md"
+_s=$(awk '/^### end-loaded B\/C 산출물 규약/{f=1;next} f&&/^## /{exit} f' "$PLUGIN/skills/implementing-ko/SKILL.md"; awk '/^## fallback 저장/{f=1;next} f&&/^## /{exit} f' "$IMP")
 { printf '%s' "$_s" | grep -qF 'review-saved.sh mark <FID> <B|C>' && printf '%s' "$_s" | grep -qF 'review-saved.sh check <FID> <B|C> <tid>...' && printf '%s' "$_s" | grep -qF 'rc 0 이면 반환 도구 경로의 훅' && printf '%s' "$_s" | grep -qF 'rc 1 이면 출력된 tid 만'; } \
   && ok "R2.a implementing-ko 규약 절이 mark·check 를 지시 (AC-6)" || nope "R2.a" "절 안에 문장 없음"
 grep -qF '반환에 훅 요약이 없으면 파일 존재와 무관하게 덮어쓰기 저장' "$IMP" && ok "R2.b 종전 fallback 문장 보존 (AC-R-1)" || nope "R2.b"
 printf '%s\n' "$_s" | awk '{i=index($0,"review-saved.sh check"); j=index($0,"반환에 훅 요약이 없으면"); if(i&&j&&i<j) f=1} END{exit !f}' \
   && ok "R2.d 새 확인이 종전 덮어쓰기 문장보다 앞 (AC-6)" || nope "R2.d" "순서"
 grep -qF 'review-saved.sh check' "$PLUGIN/docs/harness-principles.md" && ok "R2.c file-based-communication-ko 도 같은 확인" || nope "R2.c"
-{ grep -F '옛 report 를 반환 전문으로 교체)' "$IMP" | grep -qF '단 `review-saved.sh check` rc 0 이면 다시 쓰지 않는다' \
+{ grep -F '판정 SoT = reviews 파일 · 훅 요약이 아니거나 report 부재면' "$PLUGIN/skills/implementing-ko/SKILL.md" | grep -qF '`review-save.md` 의 fallback 저장' \
   && grep -F '일 때만 저장' "$IMP" | grep -qF '`review-saved.sh check` rc 0 이면 저장하지 않는다' \
   && printf '%s' "$_s" | grep -qF 'rc 2(인자 오류·FID 디렉터리 없음)면 rc 1 처럼'; } \
   && ok "R2.e 흐름 블록·경로 규약에도 같은 예외 · rc 2 처리 (AC-6)" || nope "R2.e" "예외 문구 없음"

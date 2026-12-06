@@ -73,7 +73,7 @@ specops-ko Lifecycle 에서 **per-feature `/start` 사이클 이전에** 실행 
 
 - `skills/specifying-ko/SKILL.md` — foundation 분기 처리 (Step 5.5 셸 전용 · Step 5.6 적용, §유형=foundation)
 - `skills/clarifying-ko/SKILL.md` — 기술스택 BLOCKING 게이트
-- `skills/planning-ko/SKILL.md` — foundation-manifest.md 산출 지시
+- `skills/planning-ko/SKILL.md` — foundation-manifest.md 산출 지시 (본문 `skills/planning-ko/foundation-manifest.md`)
 - `skills/decomposing-ko/SKILL.md` — 재사용 HARD GATE 조건
 - `templates/foundation-manifest.md` — manifest 템플릿
 - `commands/start.md` — 기능 단위 구현 진입 슬래시 (미러링 패턴 참조)

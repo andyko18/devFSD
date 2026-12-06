@@ -11,7 +11,8 @@ SK="$PLUGIN/skills"
 # 역방향 소비처 자동 수집 (하드코딩 제거 — label_consumer backlog 해소)
 # 주의: collect 는 grep -F(리터럴) — 소비처의 `grep -q '\*\*§batch\*\*'` 코드(백슬래시 포함)를 매칭.
 #       아래 AC-5(생산 표기)의 grep(no -F)은 정규식 — 산문 마커 **§batch** 매칭. -F 제거 시 산문까지 오매칭 회귀.
-collect() { grep -rlF "$1" "$SK"/*/SKILL.md 2>/dev/null | sed 's|.*/\([^/]*\)/SKILL.md|\1|' | sort; }
+#       SKILL.md 와 같은 폴더의 보조 문서(*.md)도 그 skill 의 소비처로 센다(20261206 — 압축 2만 자 상한으로 분기 절을 보조 파일로 옮겼다).
+collect() { grep -lF "$1" "$SK"/*/*.md 2>/dev/null | sed 's|.*/skills/\([^/]*\)/[^/]*$|\1|' | sort -u; }
 BATCH_C=$(collect '\*\*§batch\*\*')
 AUTO_C=$(collect '\*\*§auto\*\*')
 

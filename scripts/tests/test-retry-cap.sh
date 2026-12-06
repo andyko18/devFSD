@@ -88,7 +88,7 @@ else
 fi
 
 # T1.d: implementing-ko 본문이 cap=2 + HARD GATE 메시지 정의 (D1 정합)
-F="$PLUGIN/skills/implementing-ko/SKILL.md"
+F="$PLUGIN/skills/implementing-ko/fix-round.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 if grep -q "cap=2" "$F" \
   && grep -qE "HARD-GATE.*Phase B" "$F" \
   && grep -qE "HARD-GATE.*Phase C" "$F"; then

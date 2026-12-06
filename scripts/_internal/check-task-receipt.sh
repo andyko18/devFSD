@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # 태스크 receipt 게이트 판정.
-# Usage: check-task-receipt.sh <FID> <task-id>
+# Usage: check-task-receipt.sh <FID> <task-id> [--committed]
 # Exit: 0=면제 가능 · 1=receipt 있으나 무효(deny) · 2=부재/판정불가(legacy fallthrough)
 #       3=quick 범위 초과 · 4=quick 리뷰 미충족 (둘 다 deny — 명세 없는 FID 에서만 난다. 아래 quick 절)
+# --committed (20261207 — posttool 감사용): 커밋 **뒤에** 묻는다. 스테이징 대신 방금 커밋(HEAD)의 파일이 outputs 안인지 보고,
+#   quick 절(범위·리뷰 — 스테이징을 보는 판정)은 건너뛴다. 그 판정은 커밋 전 pretool 이 이미 했다.
+#   "봉인한 그대로 커밋됐는가" 만 답한다 — 커밋은 작업 트리를 바꾸지 않으므로 지문 비교는 커밋 전과 같은 값이다.
 set -u
 
-FID="${1:-}"; TASK="${2:-}"
-[ -n "$FID" ] && [ -n "$TASK" ] || { echo "usage: $0 <FID> <task-id>" >&2; exit 2; }
+FID="${1:-}"; TASK="${2:-}"; COMMITTED=""
+[ "${3:-}" = "--committed" ] && COMMITTED=1
+[ -n "$FID" ] && [ -n "$TASK" ] || { echo "usage: $0 <FID> <task-id> [--committed]" >&2; exit 2; }
 
 printf '%s' "$FID" | grep -qE '^[0-9]{8}-[a-z0-9-]+$' || exit 2
 printf '%s' "$TASK" | grep -qE '^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$' || exit 2
@@ -46,8 +50,13 @@ rec_hash=$(jq -r '.test_command_hash // empty' "$receipt")
 # staged ⊆ outputs (공집합 staged 거부). bash 3.2 호환 — mapfile 미사용.
 # 비ASCII 경로(한글 파일 이름)를 따옴표·8진 이스케이프 없이 받는다 — 영수증 outputs 는 실제 경로다(20261115 실주행:
 #   한글 문서 커밋이 "staged outside outputs" 로 막혀 세션이 사용자 저장소의 core.quotepath 를 바꿔 통과했다).
-staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null || true)
-[ -n "$staged" ] || { echo "check-task-receipt: staged empty" >&2; exit 1; }
+if [ -n "$COMMITTED" ]; then
+  staged=$(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r --root --no-renames HEAD 2>/dev/null || true)
+  [ -n "$staged" ] || { echo "check-task-receipt: committed empty" >&2; exit 1; }
+else
+  staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null || true)
+  [ -n "$staged" ] || { echo "check-task-receipt: staged empty" >&2; exit 1; }
+fi
 outs=$(jq -r '.outputs[]?' "$receipt" 2>/dev/null)
 [ -n "$outs" ] || { echo "check-task-receipt: outputs empty" >&2; exit 1; }
 while IFS= read -r f; do
@@ -81,7 +90,7 @@ fi
 #   판정 기준이 구조인 이유: 모델이 쓰는 표지로 가르면 표지를 빼는 것으로 피한다. 구조로 가르면 피하는 길이
 #   명세 파일을 두는 것뿐이고, 그 경우는 종전의 정식 영수증 경로다(빈 명세 파일로도 피해진다 — 새로 생긴 구멍이
 #   아니라 종전 경로 그대로다). 정식 경로는 명세를 먼저 쓰므로 이 가지에 들어오지 않는다.
-if [ ! -f "$SPECOPS/$FID/spec.md" ]; then
+if [ -z "$COMMITTED" ] && [ ! -f "$SPECOPS/$FID/spec.md" ]; then
   bash "$PLUGIN/scripts/_internal/quick-scope.sh" "$FID" "$TASK" >&2
   case $? in
     0) ;;

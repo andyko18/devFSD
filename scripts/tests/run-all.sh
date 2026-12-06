@@ -215,6 +215,11 @@ while read -r i <&3; do
   _ra_bg=""
 done 3< "$RA_WORK/ser"
 
+# 실패한 스위트의 출력 보존 (20261207) — 아래 집계는 `^FAIL` 줄 5개만 보이고 작업 폴더는 끝에 지운다.
+#   부하에 한 번 흔들린 실패(릴리즈 사전 검증 test-progress-pane 361/369)는 재현되지 않아 원인을 잃었다.
+#   마지막 실행의 실패 출력만 남긴다(매 실행 비운다). `.specops/` 가 없으면 만들지 않는다(suite-times 와 같은 이유 — 관할).
+_FAILDIR="$PLUGIN/${SPECOPS_ROOT:-.specops}/failed-suites"
+[ -d "$(dirname "$_FAILDIR")" ] && rm -rf "$_FAILDIR" 2>/dev/null
 # 집계는 **원래 순서**로 — 끝난 순서와 무관하게 출력이 결정적이다.
 PASS=0; FAIL=0; SKIPPED=0; FAILED_SUITES=()
 i=0
@@ -245,6 +250,10 @@ for suite in "${SUITES[@]}"; do
   else
     FAIL=$((FAIL+1)); FAILED_SUITES+=("$suite")
     grep '^FAIL' "$out_f" | head -5
+    if [ -d "$(dirname "$_FAILDIR")" ] && mkdir -p "$_FAILDIR" 2>/dev/null; then
+      _ff="$_FAILDIR/$(printf '%s' "${suite#"$PLUGIN"/}" | tr '/' '_').out"
+      cp "$out_f" "$_ff" 2>/dev/null && echo "  전체 출력: $_ff" >&2   # stderr — stdout 은 .specops 유무와 무관하게 같다(T10.e)
+    fi
   fi
   _sec=$(cat "$RA_WORK/sec.$i" 2>/dev/null || true)
   case "$_sec" in ''|*[!0-9]*) _sec=0 ;; esac   # 결과를 못 남긴 스위트는 0초로 적는다(rc 가 실패를 말한다)

@@ -372,7 +372,8 @@ _init_stage_own() {
   done <<EOF
 $(_init_screen_names)
 EOF
-  for f in .specops/.gitignore .specops/session-progress.md; do
+  # config.yaml — 모바일 스택이면 init 이 browser_e2e 를 적는다(phases-artifacts.sh `_seed_mobile_e2e_gate`)
+  for f in .specops/.gitignore .specops/session-progress.md .specops/config.yaml; do
     [ -f "$f" ] && git add -- "$f" 2>/dev/null
   done
   return 0
@@ -384,7 +385,7 @@ EOF
 #   -z: 따옴표·제어문자가 든 이름을 git 이 "…" 로 감싸면 그 문자열은 경로 인자로 다시 쓸 수 없다.
 _init_staged_own() {
   local f n out
-  local -a scope=("${ARTIFACTS_ROOT[@]}" .specops/memory .specops/.gitignore .specops/session-progress.md)
+  local -a scope=("${ARTIFACTS_ROOT[@]}" .specops/memory .specops/.gitignore .specops/session-progress.md .specops/config.yaml)
   while IFS= read -r n; do
     [ -n "$n" ] && scope+=("screens/${n}.md" "screens/${n}.html")
   done <<EOF

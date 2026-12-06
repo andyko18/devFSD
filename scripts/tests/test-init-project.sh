@@ -1813,12 +1813,22 @@ if [ "$RC" -eq 0 ] && grep -qxF '### 모바일 — iOS 네이티브' "$FA" && gr
    && ! grep -qE 'Vite|React Router|breakpoints|Tailwind' "$FA" && grep -q '^\*작성: test · ' "$FA" && [ -z "$(bash "$SCAN" "$FA" 2>/dev/null)" ]; then
   ok "T43.e 모바일만 고르면 프론트 구조 문서가 플랫폼 절로 나온다(웹 칸 없음 · 꼬리 채움 · 자리표시자 0)"
 else nope "T43.e" "rc=$RC $(grep -cE 'Vite|React Router' "$FA") $(bash "$SCAN" "$FA" 2>/dev/null | head -2 | tr '\n' '|')"; fi
+# T43.e2 (20261206) 화면 테스트 도구가 Maestro 인 모바일 스택이면 실제 앱 화면 테스트 게이트를 관찰 모드로 켜 둔다(꺼진 채로는 한 번도 돌지 않는다)
+if [ "$RC" -eq 0 ] && grep -qxF 'browser_e2e:' .specops/config.yaml && grep -qE '^  mode: observe( |$)' .specops/config.yaml \
+   && printf '%s' "$OUT" | grep -qF 'browser_e2e.mode: observe' \
+   && { git diff --cached --name-only | grep -qxF .specops/config.yaml || git ls-files --error-unmatch .specops/config.yaml >/dev/null 2>&1; }; then
+  ok "T43.e2 ★ Maestro 모바일 스택 → .specops/config.yaml 에 browser_e2e.mode: observe(막지 않고 기록만) · 스테이징에 포함"
+else nope "T43.e2" "rc=$RC cfg=$(cat .specops/config.yaml 2>&1 | head -3 | tr '\n' '|')"; fi
 teardown_fixture
 _t43 'scope=frontend\nfrontend.platform=web,desktop\nfrontend.web.type=spa\nfrontend.web.stack=React\nfrontend.desktop.type=web\nfrontend.desktop.stack=Tauri\ndb.engine=없음\ndesign=1\nscreens=\napi.consumer=n\n' web React desktop Tauri
 if [ "$RC" -eq 0 ] && grep -qxF -- '- **빌드**: Vite' $M/frontend-architecture.md && grep -qxF '## 플랫폼별 구성 (웹 외)' $M/frontend-architecture.md \
    && grep -qxF '### 데스크톱 — 웹 기술 기반' $M/frontend-architecture.md && tail -1 $M/frontend-architecture.md | grep -q '^\*작성: '; then
   ok "T43.f 웹과 함께 고른 플랫폼은 웹 골격 끝(꼬리 앞)에 절로 붙는다"
 else nope "T43.f" "rc=$RC $(grep -n '^##' $M/frontend-architecture.md | tail -3 | tr '\n' ' ')"; fi
+# T43.f2 웹·데스크톱 스택은 게이트 설정을 건드리지 않는다(모바일 Maestro 만 켠다)
+if [ "$RC" -eq 0 ] && { [ ! -f .specops/config.yaml ] || ! grep -q 'browser_e2e' .specops/config.yaml; }; then
+  ok "T43.f2 웹·데스크톱 스택은 browser_e2e 설정을 쓰지 않는다"
+else nope "T43.f2" "rc=$RC $(cat .specops/config.yaml 2>&1 | head -3 | tr '\n' '|')"; fi
 teardown_fixture
 _t43 'scope=fullstack\nfrontend.platform=web\nfrontend.web.type=ssr\nfrontend.web.stack=Next.js\nbackend.framework=Next.js\ndb.engine=PostgreSQL\ndesign=1\nscreens=home\napi=1\n' web Next.js
 if [ "$RC" -eq 0 ] && [ ! -f $M/backend-architecture.md ] && grep -q '^<!-- specops:project-kind: 4 ' "$CTX" \

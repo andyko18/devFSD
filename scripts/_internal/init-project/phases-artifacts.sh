@@ -361,6 +361,27 @@ _fill_doc_tails() {
   done < "$INIT_WRITTEN_FILE"
 }
 
+# 모바일 스택(화면 테스트 도구가 Maestro)이면 실제 앱 화면 테스트 게이트를 **관찰 모드**로 켠다(20261206).
+#   게이트 기본이 꺼짐이라, Maestro 를 골라 두고도 사용자가 설정을 고치지 않으면 모바일 화면 테스트가 한 번도 돌지 않았다.
+#   observe 는 막지 않고 기록만 한다 — 오탐을 본 뒤 사용자가 enforce 로 올린다(스스로 올리지 않는다).
+#   이미 browser_e2e 설정이 있으면(사용자 선택) 그대로 둔다. 웹·CLI 스택은 건드리지 않는다.
+_seed_mobile_e2e_gate() {
+  declare -F _stack_get >/dev/null || return 0
+  local tools cfg=.specops/config.yaml
+  tools="$(_stack_get ios.e2e) $(_stack_get android.e2e) $(_stack_get mobile.e2e)"
+  case "$tools" in *[Mm]aestro*) ;; *) return 0 ;; esac
+  if [ -f "$cfg" ] && grep -qE '^browser_e2e:' "$cfg"; then
+    echo "→ .specops/config.yaml 에 browser_e2e 설정이 이미 있다 — 그대로 둔다"
+    return 0
+  fi
+  if [ -s "$cfg" ] && [ -n "$(tail -c 1 "$cfg")" ]; then printf '\n' >> "$cfg"; fi
+  {
+    echo 'browser_e2e:'
+    echo '  mode: observe        # off | observe(돌리되 막지 않고 기록) | enforce(막는다) — 모바일 앱 화면 테스트(Maestro) · 오탐을 본 뒤 enforce 로 올린다'
+  } >> "$cfg"
+  echo "→ .specops/config.yaml 에 browser_e2e.mode: observe — 모바일 Maestro 화면 테스트는 막지 않고 기록만 한다(올리기: enforce)"
+}
+
 phase_10_commit() {
   echo ""
   echo "[Phase 10] commit + .specops/.gitignore"
@@ -397,6 +418,7 @@ phase_10_commit() {
   # 스택 프로필 — 답변 파일에 적힌 스택을 아직 비어 있는 칸에 적는다(stack.sh · lib.sh 만 올린 호출자에는 없다).
   #   꼬리 채우기보다 앞이다 — 플랫폼에 맞춰 다시 쓴 문서의 꼬리도 채워야 한다.
   if declare -F _stack_apply >/dev/null; then _stack_apply; fi
+  _seed_mobile_e2e_gate
   _fill_doc_tails
   _claude_index_prune
   # stage — init 범위만(lib.sh `_init_stage_own`). screens/ 를 디렉토리째 넣지 않는다:

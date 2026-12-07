@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.26.1] — 2026-12-07
+
 ### Fixed
 
 - **`/init-project` 종결이 사용자 문서의 파일 이름 서식에 "자리표시자 미채움" 으로 막히던 것**. 실주행(20261204, 6건)에서 첫 종결이 3건 막혔다. 막은 것은 템플릿이 아니라 사용자가 문서에 쓴 코드 표기였다(`V<YYYYMMDDHHMMSS>__<description>.sql`·`<매장코드>_<YYYYMMDD>.csv`). 스캐너(`scan-enrich-placeholders.sh`)는 막힌 줄을 보여 주게 됐지만(v5.20.8), 지울 수 없는 줄이라 한 턴이 매번 들었다. 이제 백틱 조각 안에서 꺾쇠가 파일·경로·식별자 글자(`_ . / : -`·영숫자)에 붙어 있으면 표기로 보고 그 조각을 지운다. 꺾쇠만 있는 조각(`<경로>`)·공백으로 떨어진 꺾쇠(`Bearer <TOKEN>`)·백틱 밖 평문(`T<N>`)은 종전대로 잡는다. 골격 템플릿 8개가 골격 상태에서 검출되는지는 전용 스위트(S4.a)가 계속 잠근다.
@@ -4697,7 +4699,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.26.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.26.1...HEAD
+[5.26.1]: https://github.com/andyko18/devFSD/compare/v5.26.0...v5.26.1
 [5.26.0]: https://github.com/andyko18/devFSD/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/andyko18/devFSD/compare/v5.24.0...v5.25.0
 [5.24.0]: https://github.com/andyko18/devFSD/compare/v5.23.0...v5.24.0

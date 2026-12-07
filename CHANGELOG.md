@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.28.0] — 2026-12-07
+
 ### Changed
 
 - **`/start-all` 일괄 모드의 Phase 1(FR 마다 spec→clarify→plan→분해)을 FR 병렬 작업자로 돈다**. 주 세션이 먼저 계약 메모(`.specops/<BATCH_ID>/contracts.md` — FR 마다 맡는 모듈·공개 이름, FR 사이 이음새의 이름과 모양, 공유 파일 순서)를 쓰고, PENDING FR 을 한 메시지에서 작업자(서브에이전트)로 동시에 보낸다(상한 3). 작업자는 커밋·queue 쓰기를 하지 않고, intent 는 주 세션이 묶어 커밋한다. Phase 2 plan-review 가 이음새를 계약 메모와 대조한다. 스파이크(20261207 · 같은 3 FR 한 사슬): Phase 1 28.7분 → 13.5분 · 비용 같음 · FR 간 계약 지적 0 → 0. 판정은 `scripts/_internal/batch-phase1-mode.sh` — `--step`·`/start-all-auto`·PENDING 1개는 종전대로 직렬. 끄기: `.specops/config.yaml` 의 `start_all:` 블록 `phase1_parallel: false` 또는 `SPECOPS_PHASE1_PARALLEL=0`.
@@ -4709,7 +4711,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.27.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.0...HEAD
+[5.28.0]: https://github.com/andyko18/devFSD/compare/v5.27.0...v5.28.0
 [5.27.0]: https://github.com/andyko18/devFSD/compare/v5.26.1...v5.27.0
 [5.26.1]: https://github.com/andyko18/devFSD/compare/v5.26.0...v5.26.1
 [5.26.0]: https://github.com/andyko18/devFSD/compare/v5.25.0...v5.26.0

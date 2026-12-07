@@ -136,9 +136,19 @@ reference_upstream: specops-ko 독자 추가
 2. 많아야 4개를 한 메시지로 묻는다(첫 줄은 queue 머리말 `> scope:` 줄 — 있으면) — 질문마다 관련 FR · 선택지와 영향 1줄 · 추천과 근거 1줄을 맨 앞에(AskUserQuestion 이 있으면 그것으로). 넘는 것은 묻지 않고 Phase 1 체인이 ASSUMED 로 정한다. 물을 것이 없으면 건너뛴다.
 3. `.specops/<BATCH_ID>/questions.md` 의 `## 1a` 절에 질문 · 추천 · 답 · 관련 FR 을 적는다. 답은 Phase 1 args 의 `결정:` 줄로 그 FR 에 전한다.
 
+### Phase 1-0 — 실행 방식 판정과 계약 메모
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-phase1-mode.sh .specops/$BATCH_ID/queue.md
+```
+
+- `PHASE1: serial — …` → 아래 Phase 1 을 종전대로 **순서대로** 돈다(`--step`·`/start-all-auto`·PENDING 1개·스위치 꺼짐).
+- `PHASE1: parallel max=<N> …` → 먼저 `templates/batch-contracts.md` 형식으로 `.specops/<BATCH_ID>/contracts.md` 를 주 세션이 쓴다 — FR 마다 맡는 엔드포인트·테이블·모듈·공개 이름, FR 사이 이음새(이름과 모양까지), 공유 파일과 순서, 테스트 이음새, 물결. 근거는 FR 행 · `api-spec.md`·`data-model.md` · `foundation-manifest.md` · Phase 1a 답이다. 이어서 아래 「Phase 1 병렬」 로 간다. 이미 `contracts.md` 가 있으면(재진입) 다시 쓰지 않는다.
+- 근거(20261207 스파이크 · 같은 3 FR 한 사슬): Phase 1 28.7분 → 13.5분 · 비용 같음 · FR 간 계약 지적 0 → 0. 끄기: `.specops/config.yaml` 에 `start_all:` 블록 `phase1_parallel: false` 또는 `SPECOPS_PHASE1_PARALLEL=0`.
+
 ### Phase 1 — 전 FR spec→decompose (대화형)
 
-각 FR에 대해 **순서대로** 반복 (queue.md PENDING 항목):
+(`PHASE1: serial` 일 때) 각 FR에 대해 **순서대로** 반복 (queue.md PENDING 항목):
 
 1. `devfsd:specifying-ko` 호출 — args 정확히 아래 형식:
    ```
@@ -162,6 +172,29 @@ reference_upstream: specops-ko 독자 추가
 > **HARD GATE**: clarifying-ko의 BLOCKING 질문은 사용자 응답 필수. Phase 1은 대화형이다. (원장에 이미 확정된 주제는 BLOCKING에서 제외)
 > (`§일괄` 이면 체인은 묻지 않는다 — 질문은 Phase 1a·1c 묶음으로 받는다 · 위 HARD GATE 는 `--step` 모드 몫이다)
 
+#### Phase 1 병렬 (`PHASE1: parallel`)
+
+1. `contracts.md` §5 물결 1 의 PENDING FR 을 **한 메시지에서** `Agent` 로 동시에 dispatch 한다 — FR 하나에 작업자 하나 · `subagent_type: "general-purpose"` · `model: "sonnet"` · 동시 상한은 `max=<N>`(넘으면 상한만큼씩 나눠 보낸다). 물결 2 이상은 앞 물결이 모두 돌아온 뒤 같은 방식으로 보낸다.
+2. 작업자 지시문(FR 마다 아래를 채워 그대로 넘긴다 — 본문 전문 붙여넣기 금지, 경로만):
+   ```
+   너는 /start-all batch <BATCH_ID> 의 Phase 1 작업자다. FR 하나(<FR-ID>)의 문서만 만든다.
+   1. Skill 도구로 devfsd:specifying-ko 를 아래 args 로 호출하고, 각 skill 의 `## 다음 skill` 대로
+      clarifying-ko → planning-ko → decomposing-ko 까지 끝까지 돈다(묻지 않는다 — §auto 와 같이 BLOCKING 은 ASSUMED):
+        <!-- entry: batch -->
+        <!-- batch-id: <BATCH_ID> -->
+        <!-- auto: true -->
+        <!-- phase1-worker: true -->
+        <FR 원문>
+        결정: <Phase 1a 의 이 FR 답 — 있으면>
+   2. .specops/<BATCH_ID>/contracts.md 를 읽고 따른다. 어긋나야 하면 plan 의 리스크 표에 「contracts 이탈: <무엇> — <이유>」 로 적는다.
+      앞 물결 FR 의 plan.md 는 contracts.md §2 이음새 대상만 읽는다.
+   3. 금지: git commit · queue.md 쓰기 · .specops/memory/decisions.md 쓰기 · 다른 FR 의 .specops/<FID>/ 쓰기.
+   4. 끝나면 마지막에 `BATCH-PHASE1-DONE: <FID>` 1줄과, contracts.md 와 다른 점(없으면 "없음")을 3줄 이내로 반환한다.
+   ```
+3. 작업자가 돌아올 때마다 그 `BATCH-PHASE1-DONE: <FID>` 로 위 스텝 3 의 `queue-set-status.sh … PLAN_DONE <FID>` 를 **주 세션이** 부른다(queue 는 주 세션만 쓴다). `BATCH-PHASE1-DONE` 이 없거나 작업자가 실패하면 그 FR 은 PENDING 그대로 두고, 남은 작업자가 돌아온 뒤 그 FR 만 위 「Phase 1」 직렬 절차로 돈다.
+4. 물결이 끝나면 그 물결 FID 들의 `intent.md` 를 한 커밋으로 남긴다(작업자는 커밋하지 않는다 — 같은 작업 트리에서 동시 커밋은 git index 잠금이 겹친다): 추적 대상인 것만 `git add .specops/<FID>/intent.md …` → 별도 호출로 `git commit -m "docs(intent): <BATCH_ID> Phase 1 (<FR-ID>…)"`.
+5. 작업자가 반환한 「contracts.md 와 다른 점」 은 1c 질문 후보로 넘긴다(답이 정해진 것은 contracts.md 를 고친다).
+
 ### Phase 1c — 확인 묶음 1회 (`§일괄`)
 
 `mode: 일괄` 이 아니면(`--step`·`/start-all-auto`) 건너뛴다. 전 FR 이 PLAN_DONE 일 때:
@@ -169,7 +202,7 @@ reference_upstream: specops-ko 독자 추가
 1. 이 batch 의 전 FID `clarifications.md` 에서 머리줄에 `BLOCKING · ASSUMED` 가 있는 블록을 모은다(queue.md 의 FID 칸 기준 · clarifying-ko Q-block 형식과 같은 문자열).
 2. 영향이 큰 것(아키텍처·저장소·핵심 입출력 먼저)부터 많아야 4개를 한 메시지로 묻는다(첫 줄은 queue 머리말 `> scope:` 줄 — 있으면) — 추측값을 추천으로 맨 앞에. 0건이면 건너뛴다.
 3. 답이 추측과 같으면 그 블록의 `status` 를 `RESOLVED` 로 바꾼다. 머리줄의 ` · ASSUMED` 도 뗀다(재진입한 1c 가 다시 모으지 않게).
-4. 다르면 **그 FR 만** 다시 돈다: clarifications 블록을 답·`RESOLVED` 로 고침(머리줄의 ` · ASSUMED` 도 뗀다) → 답이 AC 를 바꾸면 acceptance-criteria.md 에 append → `devfsd:planning-ko` 를 그 FID 로 호출(§batch 라 plan-reviewer DEFER) → decomposing → `BATCH-PHASE1-DONE` → `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh add <FID> order "1c 답 변경 → clarify·plan·decompose 재실행" "<질문>: <추측> → <답>"`. 재실행이 plan 에서 실패하면 그 FR 을 HELD 로 바꾸지 않고 queue 상태와 FID 칸을 그대로 두며(PENDING 으로 되돌리면 재진입이 FID 를 새로 만든다), Phase 2 에 들어가지 않고 사용자에게 1줄 보고한다 — 재진입하면 1c 4번부터 그 FR 을 다시 돈다.
+4. 다르면 **그 FR 만** 다시 돈다(`contracts.md` 가 있고 그 답이 이음새를 바꾸면 contracts.md 를 먼저 고치고, 그 이음새를 쓰는 FR 도 함께 다시 돈다): clarifications 블록을 답·`RESOLVED` 로 고침(머리줄의 ` · ASSUMED` 도 뗀다) → 답이 AC 를 바꾸면 acceptance-criteria.md 에 append → `devfsd:planning-ko` 를 그 FID 로 호출(§batch 라 plan-reviewer DEFER) → decomposing → `BATCH-PHASE1-DONE` → `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh add <FID> order "1c 답 변경 → clarify·plan·decompose 재실행" "<질문>: <추측> → <답>"`. 재실행이 plan 에서 실패하면 그 FR 을 HELD 로 바꾸지 않고 queue 상태와 FID 칸을 그대로 두며(PENDING 으로 되돌리면 재진입이 FID 를 새로 만든다), Phase 2 에 들어가지 않고 사용자에게 1줄 보고한다 — 재진입하면 1c 4번부터 그 FR 을 다시 돈다.
 5. 묻지 못한 나머지는 ASSUMED 그대로 두고 `questions.md` 의 `## 1c` 절에 질문 · 추천(추측) · 답(또는 `미질문 — ASSUMED`)을 적는다.
 
 ### Phase 2 — batch plan-review + 일괄 게이트
@@ -180,7 +213,7 @@ reference_upstream: specops-ko 독자 추가
 0. **전제**: queue.md의 추적 FR이 모두 `PLAN_DONE`(또는 이후 상태). 미완이면 Phase 1 복귀.
 
 1. **Batch plan-review (필수)** — `Agent` `subagent_type: "devfsd:plan-reviewer-ko"` **1회**
-   - 컨텍스트: 전 PLAN_DONE FID의 `.specops/<FID>/spec.md` + `plan.md` **경로 목록**(본문 전문 붙여넣기 금지)
+   - 컨텍스트: 전 PLAN_DONE FID의 `.specops/<FID>/spec.md` + `plan.md` **경로 목록**(본문 전문 붙여넣기 금지) · `.specops/<BATCH_ID>/contracts.md` 가 있으면 그 경로도 — FR 간 이음새가 contracts 와 맞는지, plan 리스크 표에 적지 않은 이탈이 있는지를 cross-FR 항목으로 보게 한다
    - 부모는 stdout을 `.specops/<BATCH_ID>/plan-review.md`에 저장
    - 각 FID `dispatch-log.md`에 deferred 해소 행: `| … | plan-reviewer | plan-reviewer-ko | PASS|FAIL | batch Phase 2 |`
    - **PASS** → 선택: 외부 critic 최대 1회(대표 plan 또는 전 경로) 또는 `CRITIC: SKIP (batch defer)` 기록 → 스텝 2

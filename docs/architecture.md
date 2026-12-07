@@ -166,8 +166,8 @@ PR 생성                                                   ★ 멈춤
 | 슬래시 커맨드 | 26건 <!-- doc-lock: count:commands --> |
 | 스킬 | 26건 <!-- doc-lock: count:skills --> |
 | 서브에이전트 | 16건 <!-- doc-lock: count:agents --> |
-| 템플릿 | 39건 (`templates/*.md`) <!-- doc-lock: count:templates --> |
-| **테스트** | **237 스위트** (스위트 수는 run-all 수집 기준) <!-- doc-lock: suite-count --> |
+| 템플릿 | 40건 (`templates/*.md`) <!-- doc-lock: count:templates --> |
+| **테스트** | **238 스위트** (스위트 수는 run-all 수집 기준) <!-- doc-lock: suite-count --> |
 
 개수는 `scripts/_internal/check-doc-numbers.sh` 가 실측과 대조한다(틀리면 pre-commit·run-all 이 실패한다). 줄 수·릴리즈 횟수처럼 대조하지 않는 수치는 이 표에 두지 않는다.
 

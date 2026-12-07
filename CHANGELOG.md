@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.27.0] — 2026-12-07
+
 ### Changed
 
 - **`/start-foundation`(공통부)도 일괄 승인(`§일괄`)이 기본이다**. 실측(20261207 · sonnet 헤드리스)에서 공통부는 §일괄 대상 밖이라 intent·설계·스펙 게이트에서 따로 3번 멈췄다(같은 저장소의 `/start-all` 3 FR 은 질문 묶음 2회 + 승인 1회). 이제 질문은 최대 2회 묶음, intent·설계·스펙·셸 화면·공통 IF 를 한 번에 승인받고 PR 까지 멈추지 않는다. 예전처럼 단계마다 확인하려면 `/start-foundation --step`. 결정 원장에 스택이 없으면 스택 질문은 추천이 있어도 묶음에서 묻고 `RESOLVED` 로 적는다 — 구현 직전 `check-stack-decided.sh` 가 가정(`ASSUMED`)을 받지 않기 때문이다. 비가역·보안 Critical/High·plan 리뷰 Critical·NEEDS_DISCUSSION·NEEDS_APPROVAL 은 그대로 멈춘다 (PR #445).
@@ -4703,7 +4705,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.26.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.27.0...HEAD
+[5.27.0]: https://github.com/andyko18/devFSD/compare/v5.26.1...v5.27.0
 [5.26.1]: https://github.com/andyko18/devFSD/compare/v5.26.0...v5.26.1
 [5.26.0]: https://github.com/andyko18/devFSD/compare/v5.25.0...v5.26.0
 [5.25.0]: https://github.com/andyko18/devFSD/compare/v5.24.0...v5.25.0

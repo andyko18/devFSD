@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **`/start-foundation`(공통부)도 일괄 승인(`§일괄`)이 기본이다**. 실측(20261207 · sonnet 헤드리스)에서 공통부는 §일괄 대상 밖이라 intent·설계·스펙 게이트에서 따로 3번 멈췄다(같은 저장소의 `/start-all` 3 FR 은 질문 묶음 2회 + 승인 1회). 이제 질문은 최대 2회 묶음, intent·설계·스펙·셸 화면·공통 IF 를 한 번에 승인받고 PR 까지 멈추지 않는다. 예전처럼 단계마다 확인하려면 `/start-foundation --step`. 결정 원장에 스택이 없으면 스택 질문은 추천이 있어도 묶음에서 묻고 `RESOLVED` 로 적는다 — 구현 직전 `check-stack-decided.sh` 가 가정(`ASSUMED`)을 받지 않기 때문이다. 비가역·보안 Critical/High·plan 리뷰 Critical·NEEDS_DISCUSSION·NEEDS_APPROVAL 은 그대로 멈춘다 (PR #445).
+
 ## [5.26.1] — 2026-12-07
 
 ### Fixed

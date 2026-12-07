@@ -673,14 +673,22 @@ out2=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc2=$?
   && ok "F31l 같은 수 · 미리보기 없는 종결 → 대조 경고 없음" || nope "F31l" "rc=$rc rc2=$rc2"
 
 # F31n — 종결이 막을 때 막은 줄(파일:줄:내용)을 보여 준다 (20261204)
-#   실주행 r4: 건수만 말해 상대가 어느 꺾쇠인지 찾느라 턴을 썼다(`V<YYYYMMDDHHMMSS>__<description>.sql` 같은 코드 표기).
+#   실주행 r4: 건수만 말해 상대가 어느 꺾쇠인지 찾느라 턴을 썼다. 그때 막힌 것이 코드 표기(`V<YYYYMMDDHHMMSS>__<description>.sql`)였는데,
+#   20261207 부터 그 표기는 막지 않는다(scan-enrich-placeholders 의 코드 조각 규칙 · 아래 F31n2). 그래서 막히는 줄은 진짜 자리표시자로 둔다.
 R="$TMP/f31n"; _mkstaged "$R"
-printf '# PRD\n\n파일명은 `V<YYYYMMDDHHMMSS>__<description>.sql` 로 둔다.\n' > PRD.md; git add PRD.md
+printf '# PRD\n\n담당자는 <담당자 이름> 이고 파일명은 `V<YYYYMMDDHHMMSS>__<description>.sql` 로 둔다.\n' > PRD.md; git add PRD.md
 printf 'PRD.md\n' > .specops/.init-written
 out=$(bash "$FIN" 2>&1); rc=$?
-{ [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'PRD.md: 자리표시자 [1-9]' && printf '%s' "$out" | grep -qF 'PRD.md:3:' \
-  && printf '%s' "$out" | grep -qF 'V<YYYYMMDDHHMMSS>__<description>.sql'; } \
-  && ok "F31n 막힘 출력에 파일:줄:내용 표시" || nope "F31n" "rc=$rc out=$(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+{ [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'PRD.md: 자리표시자 1' && printf '%s' "$out" | grep -qF 'PRD.md:3:' \
+  && printf '%s' "$out" | grep -qF '<담당자 이름>'; } \
+  && ok "F31n 막힘 출력에 파일:줄:내용 표시 · 코드 표기는 세지 않고 진짜 자리표시자 1건만" || nope "F31n" "rc=$rc out=$(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
+# F31n2 — 코드 표기만 있는 문서는 종결을 막지 않는다 (실주행 6건 중 3건의 첫 종결이 이 표기에 막혔다)
+R="$TMP/f31n2"; _mkstaged "$R"
+printf '# PRD\n\n파일명은 `V<YYYYMMDDHHMMSS>__<description>.sql` 이고 일일 파일은 `<매장코드>_<YYYYMMDD>.csv` 이다.\n' > PRD.md; git add PRD.md
+printf 'PRD.md\n' > .specops/.init-written
+out=$(bash "$FIN" 2>&1); rc=$?
+{ [ "$rc" -eq 0 ] && ! printf '%s' "$out" | grep -q '자리표시자'; } \
+  && ok "F31n2 코드 표기(파일 이름 서식)만 있는 문서는 종결이 막히지 않는다" || nope "F31n2" "rc=$rc out=$(printf '%s' "$out" | tr '\n' '|' | cut -c1-400)"
 # F31o — 「헌법 원칙」(principles=skip)과 인터뷰의 「헌법 원칙 5개」(나중에)는 한 주제다 — 미룬 결정 1개로 센다
 R="$TMP/f31o"; _mkstaged "$R"
 printf 'principles=skip\n' > .specops/.init-answers

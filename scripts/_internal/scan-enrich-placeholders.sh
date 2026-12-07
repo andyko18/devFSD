@@ -18,6 +18,9 @@
 #      (`<화면A>`·`<화면B>` 는 화면 목록에서 도출 가능한 실 보강 대상 — 제외하지 않음)
 #      · 코드 표기 (20261115): 제네릭 타입(`Optional<String>` — 영숫자 2자 이상 바로 뒤의 꺾쇠, 중첩 포함)과 HTML 태그(`<button>`·`<div class="x">`).
 #        요청 원문·현재 동작 서술에 흔하고 자리표시가 아니다. `_<description>`·`T<N>` 처럼 앞이 `_`·한 글자면 종전대로 잡는다.
+#      · 코드 조각 안의 파일 이름 서식 (20261207): 백틱 조각 안에서 꺾쇠가 `_ . / : -`·영숫자에 붙어 있으면(`V<ts>__<desc>.sql`·
+#        `<매장코드>_<YYYYMMDD>.csv`·`user:<id>:profile`) 그 조각을 통째로 지운다. 꺾쇠만 있는 조각(`<경로>`)·공백으로 떨어진 꺾쇠
+#        (`Bearer <TOKEN>`)·백틱 밖 평문(`T<N>`)·백틱이 홀수 개인 줄은 종전대로 잡는다. 위 제네릭 규칙과 달리 백틱 밖에는 적용하지 않는다.
 set -u
 [ $# -ge 1 ] || { echo "Usage: $0 <file...>" >&2; exit 2; }
 
@@ -29,6 +32,17 @@ _PH='<([A-Za-z]|[^[:space:][:cntrl:]/<>=])[^>]{0,40}>'
 out=$(grep -HnE "$_PH" "$@" 2>/dev/null \
   | grep -v '미확정 — 근거 필요' \
   | sed -E -e 's/<!--([^-]|-[^-])*-->//g' -e 's/([A-Za-z0-9])<([0-9])/\1 LT \2/g' \
+  | awk -v glue='[A-Za-z0-9_./:-]<[^<>]*>|<[^<>]*>[A-Za-z0-9_./:-]' '
+      # 코드 조각 표기 (20261207): 백틱 조각 안에서 꺾쇠가 파일·경로·식별자 글자에 붙어 있으면(`V<ts>__<desc>.sql`·`<매장코드>_<YYYYMMDD>.csv`·
+      #   `user:<id>:profile`) 사용자가 쓴 파일 이름 서식이지 채울 자리가 아니다 — 그 조각을 통째로 지운다. 실주행 6건 중 3건의 첫 종결이 여기 막혔다.
+      #   꺾쇠만 있는 조각(`<경로>`)·공백으로 떨어진 꺾쇠(`Bearer <TOKEN>`)는 템플릿의 실 자리표시자라 그대로 둔다. 백틱 밖(`T<N>`)도 그대로다.
+      #   백틱이 홀수 개인 줄은 짝을 알 수 없어 건드리지 않는다(검출 우세).
+      { n = split($0, a, "`"); if (n % 2 == 0) { print; next }
+        out = a[1]
+        for (i = 2; i <= n; i++) {
+          if (i % 2 == 0) { if (a[i] !~ glue) out = out "`" a[i] "`" } else out = out a[i]
+        }
+        print out }' \
   | sed -e 's|\.specops/<FID>|.specops/FID|g' \
         -e 's|screens/<name>|screens/name|g' \
         -e 's|design-screen <name>|design-screen name|g' \

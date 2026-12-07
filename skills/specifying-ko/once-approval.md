@@ -1,7 +1,7 @@
 # 질문 묶음과 승인 묶음 (`§일괄` — specifying-ko 보조 문서)
 
 > `skills/specifying-ko/SKILL.md` Step 1 의 §일괄 판정, `skills/analyzing-ko/SKILL.md` Step 7, `skills/clarifying-ko/SKILL.md` `## §일괄 모드` 가 이 문서를 가리킨다.
-> 적용: `/start`·`/maintain` 과 자연어 진입의 기본. `--step`(`<!-- step: true -->`)이면 적용하지 않고 각 skill 의 기존 동작대로 단계마다 확인한다. `§auto`·`§batch`·foundation 은 해당 없음.
+> 적용: `/start`·`/maintain`·`/start-foundation` 과 자연어 진입의 기본. `--step`(`<!-- step: true -->`)이면 적용하지 않고 각 skill 의 기존 동작대로 단계마다 확인한다. `§auto`·`§batch` 는 해당 없음.
 > `/start-all` 은 `commands/start-all.md` 「기본 동작과 `--step`」(0번) — 질문 묶음 = Phase 1a·1c · 승인 묶음 = Phase 2.5-E.
 > 원칙: 사람에게는 **질문 묶음 최대 2회와 승인 묶음 1회**만 받고, 승인 뒤에는 **PR 생성까지** 묻지 않는다(20261114 — 승인 묶음이 PR 생성을 싣는다 · 머지는 자동으로 하지 않는다). 승인 생략은 확인 생략이지 검증 생략이 아니다 — TDD·B/C·verify·보안·R-1/R-2 는 그대로다.
 > **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
@@ -14,6 +14,7 @@
 - 1회째에 넣을 것: 목적·제약·성공 기준 · 유지보수 오분류 확인(기존 코드를 실제로 고칠 때만) · 신규 trivial 축약 제안(해당 시 — `<!-- full: true -->` 면 넣지 않는다).
 - 묶음에 넣지 못한 질문은 묻지 않고 best-guess 로 정해 `(ASSUMED)`(intent·spec) 또는 `status: ASSUMED`(clarifications)로 적는다. 승인 묶음과 PR 게이트에 보인다.
 - 질문할 것이 없으면 그 회는 건너뛴다.
+- **foundation 의 스택 질문은 추천이 있어도 묻는다** (20261207): `§유형: foundation` 이고 결정 원장(`decisions.md`)에 프론트·백엔드 스택이 확정돼 있지 않으면, 스택 확정 질문은 `ASSUMED` 로 정하지 않고 질문 묶음(2회째)에 넣는다 — 구현 직전 `check-stack-decided.sh` 가 `ASSUMED` 를 결정으로 치지 않아 거기서 막힌다. 답은 `status: RESOLVED` 로 적고 원장에 upsert 한다(clarifying-ko 의 foundation 기술스택 BLOCKING). 원장에 확정돼 있으면 묻지 않는다(init 이 정한 값).
 
 ## 2. 승인 묶음
 

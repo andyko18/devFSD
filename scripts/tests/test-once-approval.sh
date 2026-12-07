@@ -22,7 +22,7 @@ _has "O1.c 질문 묶음 규칙 (AC-3)" "$(_sec "$OA" '^## 1\. 질문 묶음' '^
 _has "O1.d 수정 요청·기록 (AC-3)" "$(_sec "$OA" '^## 3\. ' '^## 4\. ')" "다시 제시" "dev-decision.sh add <FID> approval" "Status: accepted" "/approve"
 SP="$SK/specifying-ko/SKILL.md"
 _has "O2.a specifying §일괄 판정 — Step 1 분기 검사 안 (AC-2)" "$(_sec "$SP" '진입 신호 검사' '^1\.5\. ')" \
-  '**§일괄 판정' '`<!-- step: true -->` 가 없으면 `§일괄` 이다' '(`batch`·`foundation` 은 해당 없음)' 'Step 6 에서 spec §1 에 `**§일괄**: true` 를 적고' 'once-approval.md' '`<!-- step: true -->` 줄은 FID 슬러그·대상 설명에서 뺀다'
+  '**§일괄 판정' '`<!-- step: true -->` 가 없으면 `§일괄` 이다' '신규·유지보수·foundation 분기에서' '(`batch` 는 해당 없음' 'Step 6 에서 spec §1 에 `**§일괄**: true` 를 적고' 'once-approval.md' '`<!-- step: true -->` 줄은 FID 슬러그·대상 설명에서 뺀다'
 _has "O2.b intent 표에 §일괄 행 (AC-4)" "$(_sec "$SP" '^1\.5\. ' '^2\. ')" '| §일괄' '승인 묶음'
 _has "O2.c Step 3~5 §일괄 (AC-4)" "$(_sec "$SP" '^2\. \*\*Visual' '^5\.5\. ')" '**§일괄**: 질문을 한 번에 묶어 1회' '**§일괄**: 고르게 하지 않고' '**§일괄**: 섹션별 승인 없이'
 _has "O2.d 화면 5.5 §일괄 (AC-4)" "$(cat "$SK/specifying-ko/screen-design.md")" '**§일괄 이면 화면을 모두 만든 뒤**' '화면마다 하지 않고'
@@ -34,6 +34,13 @@ printf '%s\n' "$_g" | grep -F '**[§auto 모드]**' -A3 | grep -q '§lite' && no
 _has "O2.i 스펙 검토·슬러그 줄 (AC-4)" "$(cat "$SP")" '(**§일괄**: `### 사용자 검토 게이트` 의 [§일괄 모드])' '#   args 의 주석 줄(`<!-- step: true -->` 등)은 슬러그에서 뺀다'
 _l1=$(printf '%s\n' "$_g" | grep -nF '**[§일괄 모드]**' | head -1 | cut -d: -f1); _l2=$(printf '%s\n' "$_g" | grep -nF '**[§auto·trivial 이외 모드]** (기존 동작)' | head -1 | cut -d: -f1)
 { [ -n "$_l1" ] && [ -n "$_l2" ] && [ "$_l1" -lt "$_l2" ]; } && ok "O2.g §일괄 문단이 기존 동작 앞 (AC-4)" || nope "O2.g" "l1=$_l1 l2=$_l2"
+# O2.l~ foundation 도 §일괄 (20261207 — 실측: /start-foundation 이 intent·설계·스펙 게이트 3회 + 구현 질문으로 멈췄다)
+_has "O2.l foundation §일괄 — intent 표·라벨" "$(cat "$SP")" '| 신규 · foundation (`--step`) |' '| §일괄 (기본 · 신규·유지보수·foundation) |' '(`--step`·무인·batch 는 적지 않는다)'
+printf '%s\n' "$(_sec "$SP" '진입 신호 검사' '^1\.5\. ')" | grep -qF '`foundation` 은 해당 없음' && nope "O2.m foundation 제외 문구 잔존" || ok "O2.m foundation 제외 문구 없음"
+_has "O2.n once-approval 적용 범위에 /start-foundation · foundation 스택 질문 예외" "$(cat "$OA")" '`/start`·`/maintain`·`/start-foundation` 과 자연어 진입의 기본' '`§auto`·`§batch` 는 해당 없음.' '**foundation 의 스택 질문은 추천이 있어도 묻는다**' '`check-stack-decided.sh`' '`status: RESOLVED`'
+_has "O2.o clarifying §일괄 — foundation 스택은 RESOLVED" "$(_sec "$SK/clarifying-ko/SKILL.md" '^## §일괄 모드' '^## ')" '단 foundation 스택 질문은 원장에 없으면 추천이 있어도 묻는다'
+FD="$PLUGIN/commands/start-foundation.md"
+_has "O2.p /start-foundation --step — 약속어 다음 줄 · 기본 §일괄" "$(cat "$FD")" '# /start-foundation [--step]' '약속어 줄(`<!-- entry: foundation -->`) **바로 다음 줄**' '기본은 `§일괄`(20261207)'
 AN="$SK/analyzing-ko/SKILL.md"
 _has "O3.a analyzing Step 7 §일괄 (AC-4)" "$(_sec "$AN" '^### Step 7' '^### Step 8')" '**[§일괄]**' '분석 검토는 승인 묶음으로 넘깁니다(§일괄)' 'once-approval.md' '[y/n] 을 묻지 않고 Step 8 로 간다' '아래는 `--step` 일 때의 동작이다'
 _has "O3.c analyzing Step 0 step 표지 제거 (AC-1)" "$(_sec "$AN" '^### Step 0' '^### Step 1')" '`<!-- step: true -->` 줄도 함께 뺀다'

@@ -202,7 +202,7 @@ devfsd doctor 돌려줘        # 말로 요청한다 — `/` 메뉴에는 자주
 
 **갈래 자동 고르기**: `/start`·`/maintain` 과 자연어 진입("X 만들어줘"·"Y 고쳐줘")은 같은 스크립트 판정(`scripts/basic-path.sh route`)을 거친다 — 모델이 "가벼워 보인다"로 고르지 않는다. 애매하면 풀이고, `--step` 을 붙여도 풀이다. 실측(20261112 · 기계 시간): 기본 경로 42분(원인 조사 15분 포함)·12분, 풀 경로 149~157분 — 표본은 기본 2건이고 자동 분기·승격의 실제 주행은 아직 재지 않았다.
 
-**풀 경로의 기본 동작**: `/start`·`/maintain` 과 자연어 진입은 질문을 최대 2회 묶음으로 받고 intent·설계·스펙·화면·IF·답변을 **한 번에 승인**받은 뒤 PR 생성까지 멈추지 않는다 — 승인 묶음이 PR 생성을 싣는다(머지는 자동으로 하지 않는다 · 예전처럼 PR 앞에서 묻게 하려면 `.specops/config.yaml` 에 `pr_gate: ask`)(비가역·보안 Critical/High·plan 리뷰 Critical·NEEDS_DISCUSSION 은 그대로 멈춘다). 지금까지처럼 단계마다 확인하려면 `--step` 을 붙인다 — 예: `/start --step CSV 줄 수 세기 CLI`. `/start-all` 도 같다 — 질문은 체인 전·Phase 1 끝 묶음 2회, 승인은 설계 승인(2.5-E) 1회(`/start-all --step` 은 지금처럼).
+**풀 경로의 기본 동작**: `/start`·`/maintain` 과 자연어 진입은 질문을 최대 2회 묶음으로 받고 intent·설계·스펙·화면·IF·답변을 **한 번에 승인**받은 뒤 PR 생성까지 멈추지 않는다 — 승인 묶음이 PR 생성을 싣는다(머지는 자동으로 하지 않는다 · 예전처럼 PR 앞에서 묻게 하려면 `.specops/config.yaml` 에 `pr_gate: ask`)(비가역·보안 Critical/High·plan 리뷰 Critical·NEEDS_DISCUSSION 은 그대로 멈춘다). 지금까지처럼 단계마다 확인하려면 `--step` 을 붙인다 — 예: `/start --step CSV 줄 수 세기 CLI`. `/start-all` 도 같다 — 질문은 체인 전·Phase 1 끝 묶음 2회, 승인은 설계 승인(2.5-E) 1회(`/start-all --step` 은 지금처럼). `/start-foundation` 도 같다(공통부 — 결정 원장에 스택이 없으면 스택 질문은 묶음에서 묻는다 · `/start-foundation --step` 은 지금처럼).
 
 **어느 걸 고를까**
 

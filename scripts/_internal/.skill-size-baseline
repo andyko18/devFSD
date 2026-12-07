@@ -18,10 +18,10 @@
 {"skill":"release-ko","bytes":4285,"lines":82}
 {"skill":"requesting-code-review-ko","bytes":9153,"lines":190}
 {"skill":"security-review-ko","bytes":10585,"lines":193}
-{"skill":"specifying-ko","bytes":32634,"lines":301}
+{"skill":"specifying-ko","bytes":32650,"lines":301}
 {"skill":"systematic-debugging-ko","bytes":11968,"lines":326}
 {"skill":"tdd-ko","bytes":13708,"lines":379}
 {"skill":"using-git-worktrees-ko","bytes":10558,"lines":296}
 {"skill":"using-specops-ko","bytes":4962,"lines":68}
 {"skill":"verifying-evidence-ko","bytes":27806,"lines":274}
-{"chain_bytes":249432,"chain_lines":3442}
+{"chain_bytes":249448,"chain_lines":3442}

@@ -66,7 +66,7 @@ user-invocable: false
 
    **[유지보수 분기]**: `analyzing-ko` 산출 `current-state.md`·`impact-analysis.md` 를 **참조만** 한다(재분석 금지) — 같은 디렉터리 `maintain-branch.md` 를 Read 하고 따른다(§참조 자동 포함 · 기존 API/스키마 수정 시 Step 5.6 적용 · analyzing-ko 산출이 없으면 Phase A mini-checklist fallback + ★ HARD GATE).
 
-1.5. **Intent 캡처 (spec 이전)** — 요청을 요청자의 말로 옮긴 `.specops/<FID>/intent.md` 를 먼저 남긴다. 5절: 문제(요청 원문 인용) · 기대 결과 · 영향 사용자·시스템 · 제약 · 열린 질문(IQ-n · 없으면 `- 없음`). 템플릿 `templates/intent.md`. **판정 SoT = `scripts/_internal/check-intent.sh`** (구현 직전 emit-context 가 존재·채움 재검 — 도입 전 FID·비날짜 FID 는 SKIP). 승인된 intent 는 **커밋해 공유한다**(PR 에서 보이고 git 이력이 감사 추적이 된다): `git check-ignore -q .specops/<FID>/intent.md` 가 rc 1(추적 대상)일 때만 `git add .specops/<FID>/intent.md` → 별도 호출로 `git commit -m "docs(intent): <FID>"`. 무시되는 프로젝트(구 `.specops/.gitignore`)는 건너뛴다.
+1.5. **Intent 캡처 (spec 이전)** — 요청을 요청자의 말로 옮긴 `.specops/<FID>/intent.md` 를 먼저 남긴다. 5절: 문제(요청 원문 인용) · 기대 결과 · 영향 사용자·시스템 · 제약 · 열린 질문(IQ-n · 없으면 `- 없음`). 템플릿 `templates/intent.md`. **판정 SoT = `scripts/_internal/check-intent.sh`** (구현 직전 emit-context 가 존재·채움 재검 — 도입 전 FID·비날짜 FID 는 SKIP). 승인된 intent 는 **커밋해 공유한다**(PR 에서 보이고 git 이력이 감사 추적이 된다): `git check-ignore -q .specops/<FID>/intent.md` 가 rc 1(추적 대상)일 때만 `git add .specops/<FID>/intent.md` → 별도 호출로 `git commit -m "docs(intent): <FID>"`. 무시되는 프로젝트(구 `.specops/.gitignore`)는 건너뛴다 · `<!-- phase1-worker: true -->` 면(`/start-all` 병렬 작업자) 커밋하지 않는다 — 주 세션이 묶어 커밋한다.
 
    | 분기 | 내용 | 게이트 |
    |---|---|---|
@@ -109,7 +109,7 @@ user-invocable: false
 
      **★ hybrid 금지 (20260812)**: `§유형=foundation` 과 `§batch` 를 **같은 spec.md 에 쓰지 않는다**. 공통부는 `/start-foundation`(foundation only), 기능은 `/start-all` batch(`신규`+`§batch`). 겹치면 `check-spec-label-compat.sh` 가 emit-context·verify 에서 FAIL.
 
-     **근거**: clarify Q-B 결정 — trivial 자동 판정 시점은 analyzing-ko current-state.md §1 메타 사전 추정. Phase A 단독 시점에는 specifying-ko Step 1 mini-checklist §1 라인 범위 메타로 대체. 라벨은 clarifying-ko 단계에서 갱신 가능.
+     **근거**: trivial 판정은 analyzing-ko current-state §1 메타(단독이면 Step 1 mini-checklist)로 한다. 라벨은 clarifying-ko 에서 갱신 가능.
 
      **★ 신규 trivial 단축 경로**: 신규 분기에서 설계 승인 직후 예상 산출이 **단일 파일·소규모(수 라인)** 면 — 제안하기 **전에** 같은 디렉터리 `trivial-shortcut.md` 를 Read 하고 따른다(**사용자 승인해야만** `§유형: trivial` · clarify·plan ceremony 만 생략 · `batch`·`foundation` 제외 · `<!-- full: true -->` 면 제안하지 않고 유지보수 `≤ 5` 자동 `trivial` 도 붙이지 않는다).
 

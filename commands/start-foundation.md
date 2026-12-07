@@ -10,7 +10,7 @@ specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가
 ---
 
-# /start-foundation [<공통부 설명>]
+# /start-foundation [--step] [<공통부 설명>]
 
 ## 목적
 
@@ -22,6 +22,7 @@ specops-ko Lifecycle 에서 **per-feature `/start` 사이클 이전에** 실행 
 
 0. **init 원장 우선** — `.specops/memory/project-context.md`·`decisions.md`가 있으면 clarifying이 이미 확정된 스택·인증·배포를 **재질문하지 않는다**(clarifying-ko 결정 원장 HARD). init 없이 진입했고 architecture placeholder만 있으면 기존 BLOCKING 게이트 유지.
 0b. **범위는 공통부 FR 에서 온다** — `.specops/memory/requirements.md` 가 있으면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-fr-table.sh --classify` 의 `SKIP|<FR-ID>|foundation-scope|…` 줄이 이 명령의 대상이다(설명 선두 `[공통]` 또는 `<!-- foundation-fr: … -->` 목록). 인자가 없거나 범위가 모호하면 그 FR 목록을 제시하고 이번 FID 가 다룰 FR 을 확인받는다 — 표에 없는 공통부를 임의로 더하지 않는다. 표에 공통부 FR 이 하나도 없으면 인자를 범위로 삼는다.
+0c. **기본 동작과 `--step`** — 인자가 `--step` 으로 시작하면 그 낱말(과 뒤 공백)을 떼고 `<!-- step: true -->` 줄을 약속어 줄(`<!-- entry: foundation -->`) **바로 다음 줄**에 넣는다(아래 1 에서 약속어를 붙인 뒤 — 약속어는 첫 줄이어야 foundation 분기로 간다). 그러면 지금까지처럼 intent·설계·스펙을 단계마다 확인한다. 없으면 넣지 않는다 — 기본은 `§일괄`(20261207): 질문은 최대 2회 묶음, intent·설계·스펙·AC·셸 화면·공통 IF·답변을 한 번에 승인받고 PR 게이트까지 멈추지 않는다(비가역·보안 Critical/High·plan 리뷰 Critical·NEEDS_DISCUSSION·NEEDS_APPROVAL 은 그대로 멈춘다 — `skills/specifying-ko/once-approval.md`). 스택이 결정 원장에 없으면 스택 질문은 추천이 있어도 질문 묶음에서 묻는다(구현 직전 `check-stack-decided.sh` 가 가정을 받지 않는다).
 1. `devfsd:specifying-ko` 스킬 호출 — args 첫 줄에 `<!-- entry: foundation -->` HTML 주석을 prepend 하고 나머지 args 이어붙임
 2. specifying-ko 가 foundation 분기 감지 → Step 5.5 **셸 전용**(allowlist `app-shell`·`layout`·`login` + `<!-- foundation-shell -->`, 기능 화면 금지) → **Step 5.6 인터페이스 design-first** — 이번 공통부가 **API 엔드포인트(제공)·DB 스키마(테이블·필드)·클라이언트 영속 데이터(localStorage·IndexedDB) 중 하나를 신설·변경할 때만** 적용한다(`specifying-ko` Step 5.6 적용 조건 — 순수 UI·CLI 로직만이면 skip). 공통부는 DB 스키마·공통 API 의 **본진**이라 design-first 가 가장 중요하다 → 공통부 컴포넌트 spec 작성 (§유형=`foundation`)
    - **설계 통합 뷰 갱신**: 셸 화면(Step 5.5)·공통 인터페이스(Step 5.6) 설계 직후 specifying-ko 가 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh` 를 1회 실행한다 — 출력된 경로를 사용자에게 알리고 spec 검토 질문에 함께 싣는다(셸·공통 API 가 통합 뷰에 보인다). rc≠0(python3 없음·설계 문서 없음)이면 `통합 뷰 생성 못 함 — <사유>` 1줄만 알리고 진행한다(막지 않는다).

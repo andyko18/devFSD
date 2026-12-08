@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.28.2] — 2026-12-08
+
 ### Fixed
 
 - **devFSD 가 도는데 계기판이 `수동 작업 중` 으로 보이던 것**(관제판은 정상이었다). 계기판은 user 역할의 행이 붙을 때마다 새 요청으로 읽었는데, 슬래시 명령의 명령 행·본문과 Skill 호출의 skill 본문도 user 행이라 수동으로 뒤집혔다. 이제 사람이 보낸 행(`prompt`·`command`)만 요청으로 읽는다. 일을 시작하는 devFSD 명령(`/devfsd:start` 등)과 기본 경로 스크립트(`basic-path.sh`) 실행은 자율주행으로 보고, 도는 중에 끼어든 말은 상태를 바꾸지 않는다.
@@ -4721,7 +4723,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.2...HEAD
+[5.28.2]: https://github.com/andyko18/devFSD/compare/v5.28.1...v5.28.2
 [5.28.1]: https://github.com/andyko18/devFSD/compare/v5.28.0...v5.28.1
 [5.28.0]: https://github.com/andyko18/devFSD/compare/v5.27.0...v5.28.0
 [5.27.0]: https://github.com/andyko18/devFSD/compare/v5.26.1...v5.27.0

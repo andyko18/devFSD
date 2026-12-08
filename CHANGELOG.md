@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.28.1] — 2026-12-08
+
 ### Fixed
 
 - **계기판 리얼리티 모드의 글자가 밝은 하늘·회색 지면 위에서 읽히지 않던 것**. 넓은 칸 장면 양옆에 가운데로 갈수록 지워지는 어두운 바탕을 깔고(`gauge-reality.ts`), 그 위 글자만 흐린 색을 밝게 올렸다. 전기차·내연기관 모드, 좁은 칸, 터미널은 그대로다.
@@ -4715,7 +4717,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.1...HEAD
+[5.28.1]: https://github.com/andyko18/devFSD/compare/v5.28.0...v5.28.1
 [5.28.0]: https://github.com/andyko18/devFSD/compare/v5.27.0...v5.28.0
 [5.27.0]: https://github.com/andyko18/devFSD/compare/v5.26.1...v5.27.0
 [5.26.1]: https://github.com/andyko18/devFSD/compare/v5.26.0...v5.26.1

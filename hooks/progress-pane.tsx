@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Board, CmdBoard, CmdFr, CmdSeg, CmdStep, Job, StageMark } from '../types'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
+import { isLifecycleCommand, requestOf } from './session-request'
 
 const TICK_MS = 5000
 const END_TICK_MS = 1000 // 끝난 명령이 카드에서 빠지는 순간을 맞추는 보조 틱
@@ -509,6 +510,9 @@ export function isResumingFlow(b: Board): boolean {
   return !isBusy && b.fid !== undefined && b.isPast !== true && b.isUntouched !== true && (b.stages?.length ?? 0) > 0 && b.verify !== '완료'
 }
 
+/** 이 세션이 devFSD 일을 시작했다 — 첫 기록이 남기 전이라도 지난 작업·수동 작업으로 두지 않는다. */
+const claimed = (b: Board): Board => ({ ...b, opened: '', baseline: '', isUntouched: false, isPast: false, isManual: false })
+
 /** 단계 막대·배지를 다시 계산한다. 겹치면 끝난 뒤 1회만 다시. 실패는 `?`. */
 async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate): Promise<void> {
   if (gate.refreshing) {
@@ -752,6 +756,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
   // Background commands: done on their notification.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     if (e.agentId) return next(e)
+    if (isLifecycleCommand(e.command)) await safe(() => update($, board, claimed))
     if (e.run_in_background !== true) {
       const done = await next(e)
       void refreshStatus($, cwd, gate)
@@ -782,8 +787,8 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     if (stage) {
       await safe(async () => {
         const fid = await readFid($, cwd)
-        // devFSD skill 을 부른 세션은 그 작업을 하고 있다 — 첫 기록이 남기 전이라도 지난 작업으로 두지 않는다.
-        await update($, board, b => ({ ...b, stage, fid: fid ?? b.fid, opened: '', baseline: '', isUntouched: false, isPast: false, isManual: false }))
+        // devFSD skill 을 부른 세션은 그 작업을 하고 있다.
+        await update($, board, b => claimed({ ...b, stage, fid: fid ?? b.fid }))
       })
     }
 
@@ -813,9 +818,12 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         })
         await safe(() => endJob($, note.id, note.isFailed))
         void refreshStatus($, cwd, gate)
-      } else if (textOf(e.message.content).trim() !== '') {
-        // 새 요청 — 멈춰 있던 devFSD 작업(승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill 을 부르면 풀린다.
-        await safe(() => update($, board, b => ({ ...b, isManual: !isResumingFlow(b) })))
+      } else {
+        // 새 요청 — devFSD 명령이면 자율주행이다. 그 밖의 말은 도는 중(턴·백그라운드 작업)에 끼어든 것이면 그대로 두고, 멈춰 있던 devFSD 작업
+        //   (승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill·기본 경로 스크립트가 돌면 풀린다.
+        const kind = requestOf(e.door, textOf(e.message.content))
+        if (kind === 'devfsd') await safe(() => update($, board, claimed))
+        else if (kind === 'other') await safe(() => update($, board, b => (b.working === true || b.running.length > 0 ? b : { ...b, isManual: !isResumingFlow(b) })))
       }
     }
 

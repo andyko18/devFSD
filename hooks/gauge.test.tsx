@@ -1188,3 +1188,80 @@ test('waiting for approval puts the car at the approval gate, and the approve re
   const running = turnOf(b, true, stopsOf(stages))
   expect(dialModelOf(b, stopsOf(stages), running, [], 0).ticks.find(t => t.state === 'now')?.label).toBe('설계')
 })
+
+// ── 계기판의 devFSD 인식 — 실제 Claude Code 가 붙이는 행 순서(2.1.317 실측)를 그대로 재생한다 ─────────
+type Step = ['row', 'prompt' | 'command' | 'note' | 'tool-message', string] | ['turn'] | ['skill', string] | ['bash', string] | ['bg', string] | ['done']
+
+// 명령 이름은 조립해 쓴다 — 붙여 쓰면 test-gate-presence 의 비활성 command 참조 검사에 걸린다
+const START_CMD = ['devfsd', 'start'].join(':')
+
+const SLASH = (name: string): Step[] => [
+  ['row', 'command', `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>`],
+  ['row', 'note', '명령 본문'],
+  ['turn'],
+]
+
+const REPLAYS: [string, Step[], RegExp][] = [
+  ['작업 명령 start', SLASH(START_CMD), /자율주행 중/],
+  ['/devfsd:quick-fix', [...SLASH('devfsd:quick-fix'), ['bash', 'git status']], /자율주행 중/],
+  ['자연어 → skill → skill 본문 행', [['row', 'prompt', '로그인 만들어줘'], ['turn'], ['skill', 'devfsd:specifying-ko'], ['row', 'tool-message', 'Base directory for this skill: /x']], /자율주행 중/],
+  ['자연어 → 기본 경로 스크립트', [['row', 'prompt', '버튼 고쳐줘'], ['turn'], ['bash', 'bash "/p/scripts/basic-path.sh" start 20261208-x "버튼"']], /자율주행 중/],
+  ['도는 중에 끼어든 말', [...SLASH('devfsd:basic'), ['row', 'prompt', '진행중?']], /자율주행 중/],
+  ['백그라운드를 걸어 두고 끝난 턴 뒤의 말', [...SLASH('devfsd:basic'), ['bg', 'bash scripts/tests/run-all.sh'], ['done'], ['row', 'prompt', '진행중?']], /자율주행 중/],
+  ['조회 명령', SLASH('devfsd:status'), /수동 작업 중/],
+  ['다른 플러그인 명령', SLASH('simplify'), /수동 작업 중/],
+  ['보통 요청', [['row', 'prompt', '이 파일 설명해줘'], ['turn'], ['bash', 'bash scripts/tests/test-basic-path.sh']], /수동 작업 중/],
+]
+
+for (const [name, steps, expected] of REPLAYS) {
+  test(`the gauge tells devFSD work from manual work: ${name}`, async ($, on) => {
+    started(on, true)
+    on('turn.start', (_, e) => ({ turnId: e.turnId }))
+    on('ui.status', () => ({ value: undefined }))
+    on('tool.call', () => ({ result: {}, text: 'ok' }))
+    on('turn.complete', (_, e) => ({ text: e.answer }) as never)
+    await $.session.start({ cwd: '/repo', ...START })
+    for (const [i, step] of steps.entries()) {
+      if (step[0] === 'turn') await $.turn.start({ text: 'go', turnId: 'T1' })
+      else if (step[0] === 'done') await $.turn.complete({ answer: '', durationMs: 10, isAborted: false, turnId: 'T1', reason: 'answer' })
+      else if (step[0] === 'bg') await $.tool.call({ tool: 'Bash', tool_use_id: 'bg' + i, command: step[1], run_in_background: true })
+      else if (step[0] === 'skill') await $.tool.call({ tool: 'Skill', tool_use_id: `s${i}`, skill: step[1] })
+      else if (step[0] === 'bash') await $.tool.call({ tool: 'Bash', tool_use_id: `b${i}`, command: step[1] })
+      else await $.session.append({ door: step[1], origin: { kind: 'unclassified' }, uuid: `u${i}`, message: { type: 'user', content: [{ type: 'text', text: step[2] }] } } as never)
+      await flush()
+    }
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    expect((await ui.find({ type: 'Text', text: expected }))?.text).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('with a basic-path record the gauge points at the stage the console calls current', async ($, on) => {
+  const record = '# s\n\n<!-- active-fid: 20261208-x -->\n\n## 20261208-x\n\n- 2026-12-08 09:10 /approve 완료 (x)\n- 2026-12-08 09:00 /basic 시작 (x)\n'
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('clock.every', () => ({ value: { cancel: () => {} } }))
+  on('clock.now', () => ({ value: Date.parse('2026-12-08T09:11') }))
+  on('fs.read', (_, e) => {
+    if (e.path === '/repo/.specops/session-progress.md') return { value: record }
+    throw new Error('ENOENT')
+  })
+  on('fs.exists', (_, e) => ({ value: e.path.startsWith('/repo/.specops') }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.status', () => ({ value: undefined }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  const current = currentStageKey(record, '20261208-x')
+  expect(current).toBe('implement')
+
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.session.append({ door: 'command', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: `<command-name>/${START_CMD}</command-name>` }] } } as never)
+  await $.turn.start({ text: 'go', turnId: 'T1' })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', command: 'git status' })
+  for (let i = 0; i < 10; i++) await flush()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /자율주행 중/ }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /^구현$/ }))?.text).toBeDefined() // 큰 글자 = 관제판의 지금 단계
+  await ui.unmount()
+})

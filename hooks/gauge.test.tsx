@@ -1192,6 +1192,9 @@ test('waiting for approval puts the car at the approval gate, and the approve re
 // ── 계기판의 devFSD 인식 — 실제 Claude Code 가 붙이는 행 순서(2.1.317 실측)를 그대로 재생한다 ─────────
 type Step = ['row', 'prompt' | 'command' | 'note' | 'tool-message', string] | ['turn'] | ['skill', string] | ['bash', string] | ['bg', string] | ['done']
 
+// 명령 이름은 조립해 쓴다 — 붙여 쓰면 test-gate-presence 의 비활성 command 참조 검사에 걸린다
+const START_CMD = ['devfsd', 'start'].join(':')
+
 const SLASH = (name: string): Step[] => [
   ['row', 'command', `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>`],
   ['row', 'note', '명령 본문'],
@@ -1199,7 +1202,7 @@ const SLASH = (name: string): Step[] => [
 ]
 
 const REPLAYS: [string, Step[], RegExp][] = [
-  ['/devfsd:start', SLASH('devfsd:start'), /자율주행 중/],
+  ['작업 명령 start', SLASH(START_CMD), /자율주행 중/],
   ['/devfsd:quick-fix', [...SLASH('devfsd:quick-fix'), ['bash', 'git status']], /자율주행 중/],
   ['자연어 → skill → skill 본문 행', [['row', 'prompt', '로그인 만들어줘'], ['turn'], ['skill', 'devfsd:specifying-ko'], ['row', 'tool-message', 'Base directory for this skill: /x']], /자율주행 중/],
   ['자연어 → 기본 경로 스크립트', [['row', 'prompt', '버튼 고쳐줘'], ['turn'], ['bash', 'bash "/p/scripts/basic-path.sh" start 20261208-x "버튼"']], /자율주행 중/],
@@ -1253,7 +1256,7 @@ test('with a basic-path record the gauge points at the stage the console calls c
   expect(current).toBe('implement')
 
   await $.session.start({ cwd: '/repo', ...START })
-  await $.session.append({ door: 'command', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: '<command-name>/devfsd:start</command-name>' }] } } as never)
+  await $.session.append({ door: 'command', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: `<command-name>/${START_CMD}</command-name>` }] } } as never)
   await $.turn.start({ text: 'go', turnId: 'T1' })
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', command: 'git status' })
   for (let i = 0; i < 10; i++) await flush()

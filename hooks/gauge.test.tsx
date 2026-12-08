@@ -943,6 +943,31 @@ test('the reality mode is a third switch and a command argument, and it is remem
   expect(modeOf('bogus')).toBe('ev')
 })
 
+test('on the reality band the text sits on a dark scrim in brighter colours, and the other modes keep theirs', async ($, on) => {
+  started(on, true)
+  await $.session.start({ cwd: '/repo', ...START })
+  const model = { ticks: [], isAlert: false, isMoving: false }
+  expect(realityBand(model, 1100, 150)).toContain('fill="url(#rtl)"')
+  expect(realityBand(model, 1100, 150)).toContain('fill="url(#rtr)"')
+  expect(realitySvg(model)).not.toContain('url(#rtl)') // 작은 그림 위에는 글자가 없다
+
+  const wide = { ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface: 'desktop' as const }
+  const helpColor = async (props: typeof wide) => {
+    const ui = await $.ui.mount(props)
+    const found = (await ui.findAll({ type: 'Text' })).filter(one => /^\? 도움말$/.test(one.text ?? '')).at(-1)?.props?.color
+    await ui.unmount()
+
+    return found
+  }
+  expect(await helpColor(wide)).toBe('#8B96A5') // 전기차(기본)
+  const ui = await $.ui.mount(wide)
+  await ui.press({ key: 'mode-real' })
+  await flush()
+  await ui.unmount()
+  expect(await helpColor(wide)).toBe('#E2E8F0')
+  expect(await helpColor({ ...wide, props: { ...wide.props, bodyColumns: 40 } })).toBe('#8B96A5') // 좁은 칸은 글자가 그림 밖
+})
+
 test('the command switches modes by name, and the terminal keeps its text gauge in either mode', async ($, on) => {
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })

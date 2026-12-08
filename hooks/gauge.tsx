@@ -43,6 +43,9 @@ const BAND_PX = 150
 // 어두운 장면 위 글자색 — 앱 테마와 무관하게 읽혀야 한다.
 const ON = { ink: '#EEF2F6', soft: '#C7D0DA', dim: '#8B96A5', run: '#4CC38A', alert: '#FF6B5E', hold: '#E0A030', done: '#5EA2FF', ev: '#8FC0FF', ice: '#FFB27A', real: '#7FD3FF' }
 
+// 리얼리티 넓은 칸 — 글자가 밝은 그림 위에 얹혀 흐린 두 색을 한 단계씩 올린다(바탕은 gauge-reality.ts 의 scrim).
+const ON_PICTURE = { dim: '#E2E8F0', soft: '#FFFFFF' }
+
 /** 장면 위 상태 글자색. */
 export function sceneTint(note: TurnNote): string {
   if (note.tone === 'free') return ON.done
@@ -422,12 +425,17 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       const wheel = isDriving ? wheelSvg(isFree ? ON.done : ON.run, !isFree) : undefined
 
       // 장면에 올리는 조각들 — 넓은 칸은 네 귀퉁이에 겹치고, 좁은 칸은 위에서 아래로 쌓는다.
+      const isOnPicture = mode === 'real' && e.props.bodyColumns >= WIDE_MIN
+      const faint = isOnPicture ? ON_PICTURE.dim : ON.dim
+      const soft = isOnPicture ? ON_PICTURE.soft : ON.soft
+      // 대기의 상태 글자색은 흐린 색이다 — 그림 위에서는 함께 올린다.
+      const noteColor = sceneTint(note) === ON.dim ? faint : sceneTint(note)
       const headline = (
         <Box flexDirection="row" gap={1} alignItems="flex-start">
           {wheel !== undefined ? <Svg source={wheel} width={WHEEL_PX} height={WHEEL_PX} alt={isFree ? '멈춘 핸들 — 수동 작업' : '도는 핸들 — 자율주행'} isInteractive /> : ''}
           <Box flexDirection="column">
-          <Text color={ON.dim} wrap="truncate-end">
-            <Text color={sceneTint(note)} bold>
+          <Text color={faint} wrap="truncate-end">
+            <Text color={noteColor} bold>
               {wheel !== undefined ? '' : '● '}
               {note.text}
             </Text>
@@ -438,33 +446,33 @@ export function registerGauge(on: Parameters<Register>[0]): void {
               {big}
             </Text>
           ) : ''}
-          <Text size={isIdle ? 'heading' : 'body'} color={ON.soft} wrap={big === undefined ? 'wrap' : 'truncate-end'}>
+          <Text size={isIdle ? 'heading' : 'body'} color={soft} wrap={big === undefined ? 'wrap' : 'truncate-end'}>
             {guide}
           </Text>
           </Box>
         </Box>
       )
       const modelText = (
-        <Text color={ON.dim}>
+        <Text color={faint}>
           {model}
           {m.effort ? ` · ${m.effort}` : ''}
         </Text>
       )
       const limitText = (l: DialModel['limits'][number]) => (
-        <Text bold={l.pct >= HOT_PCT} color={l.pct >= HOT_PCT ? ON.hold : ON.dim}>
+        <Text bold={l.pct >= HOT_PCT} color={l.pct >= HOT_PCT ? ON.hold : faint}>
           {`${l.name.replace(/^Claude /, '')} ${Math.round(l.pct)}%`}
         </Text>
       )
       const sceneButtons = (
         <Box flexDirection="row" flexWrap="wrap" gap={0}>
           <Button key="help" plain onPress={() => togglePane($, { id: HELP_PANE, title: HELP_TITLE })}>
-            <Text color={ON.dim}>? 도움말</Text>
+            <Text color={faint}>? 도움말</Text>
           </Button>
           <Button key="console" plain onPress={() => togglePane($, { id: CONSOLE_PANE, title: CONSOLE_TITLE, columns: 66, rows: 8 })}>
-            <Text color={ON.dim}>↗ 관제판</Text>
+            <Text color={faint}>↗ 관제판</Text>
           </Button>
           <Button key="hide" plain onPress={() => update($, gaugeView, x => ({ ...x, isHidden: true }))}>
-            <Text color={ON.dim}>× 숨기기</Text>
+            <Text color={faint}>× 숨기기</Text>
           </Button>
         </Box>
       )
@@ -472,7 +480,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         <Box flexDirection="row" gap={0}>
           {MODES.map(k => (
             <Button key={`mode-${k}`} plain onPress={() => (k === mode ? undefined : setMode($, k))}>
-              <Text bold={k === mode} color={k === mode ? ON[k] : ON.dim}>
+              <Text bold={k === mode} color={k === mode ? ON[k] : faint}>
                 {MODE_SHORT[k]}
               </Text>
             </Button>
@@ -500,7 +508,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
             <Box position="absolute" top={1} right={2} flexDirection="column" alignItems="flex-end">
               {modelText}
               {dial.limits.length > 0 ? (
-                <Text color={ON.dim}>
+                <Text color={faint}>
                   {dial.limits.map((l, i) => (
                     <Text>
                       {i > 0 ? '  ·  ' : ''}

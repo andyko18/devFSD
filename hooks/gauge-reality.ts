@@ -170,8 +170,23 @@ function body(m: RoadModel, lw: number): string {
 
 const FONT = "-apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"
 
-/** 그림 한 장 — 폭 w · 높이 h. 높이를 논리 190 에 맞추고 폭은 칸 비율대로 늘린다(장면은 가운데). */
-function svgOf(m: RoadModel, w: number, h: number, rounded: boolean): string {
+const SCRIM = '#06101C'
+const SCRIM_REACH = 0.45 // 양옆에서 가운데 쪽으로 덮는 폭의 비율 — 다리와 차는 남긴다
+
+/** 글자 바탕 — 칸 전체 장면은 네 귀퉁이에 글자가 얹힌다. 밝은 하늘·구름 위에서도 읽히게 양옆을 어둡게 하고 가운데로 갈수록 지운다. */
+function scrim(lw: number): string {
+  const side = Math.round(lw * SCRIM_REACH)
+  const fade = (id: string, from: number, to: number) =>
+    `<linearGradient id="${id}" x1="${from}" y1="0" x2="${to}" y2="0"><stop offset="0" stop-color="${SCRIM}" stop-opacity=".84"/><stop offset=".68" stop-color="${SCRIM}" stop-opacity=".76"/><stop offset="1" stop-color="${SCRIM}" stop-opacity="0"/></linearGradient>`
+
+  return (
+    `<defs>${fade('rtl', 0, 1)}${fade('rtr', 1, 0)}</defs>` +
+    `<rect width="${side}" height="${LH}" fill="url(#rtl)"/><rect x="${lw - side}" width="${side}" height="${LH}" fill="url(#rtr)"/>`
+  )
+}
+
+/** 그림 한 장 — 폭 w · 높이 h. 높이를 논리 190 에 맞추고 폭은 칸 비율대로 늘린다(장면은 가운데). `isBand` 면 글자 바탕을 깐다. */
+function svgOf(m: RoadModel, w: number, h: number, isBand: boolean): string {
   const lw = Math.max(480, Math.round((w * LH) / h))
   // 너무 좁은 칸이면 가운데를 오려 보인다(도로와 차가 늘 보이게).
   const view = Math.round((w * LH) / h) < 480 ? `${Math.round((lw - (w * LH) / h) / 2)} 0 ${Math.round((w * LH) / h)} ${LH}` : `0 0 ${lw} ${LH}`
@@ -179,20 +194,21 @@ function svgOf(m: RoadModel, w: number, h: number, rounded: boolean): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${view}" preserveAspectRatio="xMidYMid slice" font-family="${FONT}">` +
     STYLE +
-    (rounded ? `<clipPath id="rclip"><rect width="${lw}" height="${LH}" rx="22"/></clipPath><g clip-path="url(#rclip)">` : '<g>') +
+    (isBand ? '<g>' : `<clipPath id="rclip"><rect width="${lw}" height="${LH}" rx="22"/></clipPath><g clip-path="url(#rclip)">`) +
     body(m, lw) +
+    (isBand ? scrim(lw) : '') +
     '</g></svg>'
   )
 }
 
 /** 작은 그림(좁은 칸) — 300×96, 둥근 모서리. */
 export function realitySvg(m: RoadModel): string {
-  return svgOf(m, REAL_W, REAL_H, true)
+  return svgOf(m, REAL_W, REAL_H, false)
 }
 
 /** 칸 전체 장면(넓은 칸) — 하늘·바다·갓길은 칸 끝까지, 도로와 차는 가운데. 글자와 버튼은 네 귀퉁이에 겹쳐 올린다. */
 export function realityBand(m: RoadModel, w: number, h: number): string {
-  return svgOf(m, w, h, false)
+  return svgOf(m, w, h, true)
 }
 
 /** 그림을 못 보는 독자를 위한 설명 — 도로 보기와 같은 내용. */

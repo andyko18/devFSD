@@ -224,7 +224,17 @@ test('a governed repo shows the gauge at session start with its three buttons', 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ text: /대기/ })).toBeDefined()
   expect(await ui.find({ type: 'Button' })).toBeDefined()
-  expect(await ui.find({ text: /engine/ })).toBeUndefined()
+  // 다른 줄이 함께 보이는지는 단언하지 않는다 — 새 엔진은 띠를 플러그인별 줄로 쌓는다(2.1.317 은 대체, 2.1.337 은 병치).
+  await ui.unmount()
+})
+
+// 셸이 하위 폴더로 옮긴 뒤 모드를 다시 불러오면 session.start 의 cwd 는 그 하위 폴더다 — 판정은 프로젝트 폴더로 한다(20261209 실사용).
+test('a reload while the shell sits in a subfolder keeps the gauge — the project root is judged', async ($, on) => {
+  started(on, true)
+  on('session.root', () => ({ value: '/repo' }))
+  await $.session.start({ cwd: '/repo/app/src/main', ...START })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button' })).toBeDefined()
   await ui.unmount()
 })
 

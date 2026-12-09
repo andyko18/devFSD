@@ -341,8 +341,10 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     if (cfg.openOnStart) void openPane($, cfg).catch(() => undefined)
     await refreshStatus($, cfg)
     const done = await next(e)
-    await progressStart($, e.cwd, { watch: cfg.ciWatch, intervalSec: cfg.ciIntervalSec })
-    await gaugeStart($, e.cwd) // devFSD: 계기판(입력창 위 띠)
+    // devFSD: 셸의 `cd` 는 e.cwd 를 옮긴다 — 모드를 다시 불러온 순간 하위 폴더에 있으면 `.specops` 를 못 찾았다. 프로젝트 폴더로 본다.
+    const projectDir = await $.session.root().catch(() => e.cwd)
+    await progressStart($, projectDir, { watch: cfg.ciWatch, intervalSec: cfg.ciIntervalSec })
+    await gaugeStart($, projectDir) // devFSD: 계기판(입력창 위 띠)
     if (resumedWindow > 0) {
       await readCompactWindow($, resumedWindow)
       await refreshStatus($, cfg)

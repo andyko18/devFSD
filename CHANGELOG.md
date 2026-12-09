@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.28.3] — 2026-12-09
+
 ### Fixed
 
 - **작업 중에 `/reload-plugins` 를 하면 계기판이 사라지던 것**. 셸이 하위 폴더에 가 있는 순간 다시 불러오면 그 하위 폴더에서 `.specops` 를 찾아 관할 밖으로 판정했고, `/devfsd-gauge` 로도 돌아오지 않았다. 이제 관제판·계기판은 셸의 현재 폴더가 아니라 세션의 프로젝트 폴더를 본다.
@@ -4727,7 +4729,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.3...HEAD
+[5.28.3]: https://github.com/andyko18/devFSD/compare/v5.28.2...v5.28.3
 [5.28.2]: https://github.com/andyko18/devFSD/compare/v5.28.1...v5.28.2
 [5.28.1]: https://github.com/andyko18/devFSD/compare/v5.28.0...v5.28.1
 [5.28.0]: https://github.com/andyko18/devFSD/compare/v5.27.0...v5.28.0

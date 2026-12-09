@@ -2,7 +2,7 @@
 # 진행 기록(자료 수집) mod 배선·동작 (FID 20261030-progress-pane-mod · 진행 패널 화면은 20261120 에 걷어냈다)
 #   --part=self   : 이 스위트의 SKIP 경로 (claude CLI 없으면 PP-7 을 SKIP 하고 PASS 로 끝나는지)
 #   --part=mod    : STAGE_NAMES 의 skill 실재(+변이) · mod 소스 단독 엔진 검사(임시 조립본)
-#   --part=wiring : hooks.json modules·plugin.json types 배선 · classic 6종·명령 경로 보존 · 변이 4건 · .claude-plugin/types/ 무시 · 엔진 검사(실 배선 사본)
+#   --part=wiring : hooks.json modules·plugin.json types 배선 · classic 7종·명령 경로 보존 · 변이 4건 · .claude-plugin/types/ 무시 · 엔진 검사(실 배선 사본)
 #   --part=docs   : README 안내 · CHANGELOG ### Added (버전 절 무관 — 릴리즈가 [Unreleased] 를 [X.Y.Z] 로 바꿔도 통과)
 #   인자 없음(all) : self + mod(엔진 제외) + wiring + docs — run-all 이 이것을 돈다.
 #   엔진 검사(PP-7)는 claude CLI 가 있고 `plugin test` 를 알 때만 임시 사본에서 돈다(실 트리에 쓰지 않는다). 없으면 SKIP.
@@ -15,7 +15,7 @@ SELF="$PLUGIN/scripts/tests/test-progress-pane.sh"
 PART=all
 for a in "$@"; do case "$a" in --part=*) PART=${a#--part=} ;; esac; done
 CLAUDE_BIN=${PROGRESS_PANE_CLAUDE_BIN:-claude}
-CLASSIC="Notification,PostToolUse,PreToolUse,SessionStart,Stop,SubagentStop"
+CLASSIC="Notification,PostToolUse,PreToolUse,SessionStart,Stop,StopFailure,SubagentStop"
 EVENTS="session.start command.run tool.call session.append ui.render"
 ok() { echo "PASS $1"; PASS=$((PASS+1)); }
 ng() { echo "FAIL $1"; FAIL=$((FAIL+1)); }
@@ -183,7 +183,7 @@ if want wiring; then
   HJ="$PLUGIN/hooks/hooks.json"; PJ="$PLUGIN/.claude-plugin/plugin.json"
   wiring_ok "$PLUGIN" && ok "PP-1 modules·types 파일 존재" || ng "PP-1 modules·types 파일 존재"
   ev=$(jq -r '.hooks | keys | join(",")' "$HJ" 2>/dev/null)
-  [ "$ev" = "$CLASSIC" ] && ok "PP-2 classic 6종 보존" || ng "PP-2 classic 6종 보존 ($ev)"
+  [ "$ev" = "$CLASSIC" ] && ok "PP-2 classic 7종 보존" || ng "PP-2 classic 7종 보존 ($ev)"
   miss=""
   for f in $(jq -r '.hooks[][].hooks[].command' "$HJ" | grep -oE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' | sed 's#^${CLAUDE_PLUGIN_ROOT}/##' | sort -u); do
     [ -f "$PLUGIN/$f" ] || miss="$miss $f"
@@ -269,6 +269,17 @@ if want wiring; then
           }
         ],
         "matcher": "SubagentHandback"
+      },
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "AskUserQuestion"
       }
     ],
     "SessionStart": [
@@ -317,6 +328,29 @@ if want wiring; then
           }
         ],
         "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "async": true,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
       }
     ],
     "SubagentStop": [

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.28.4] — 2026-12-10
+
 ### Fixed
 
 - **`/start`·`/start-all` 이 중간에 멈춰도 알림이 오지 않던 것**. 알림은 입력창이 1분 놀 때(idle_prompt)만 울렸는데 데스크톱 앱은 이 신호를 거의 보내지 않는다. 이제 응답이 끝날 때 울린다 — `답변 대기`(질문으로 끝남) · `완료 · PR #N` · `작업 멈춤`, 오류로 멈추면 `멈춤(오류)`, 질문 카드를 띄우기 직전 `질문 대기`. `.specops/` 가 있는 저장소에서 1분 넘게 걸린 응답만 울리고(오류는 항상), 같은 멈춤을 두 번 알리지 않는다.
@@ -4733,7 +4735,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.4...HEAD
+[5.28.4]: https://github.com/andyko18/devFSD/compare/v5.28.3...v5.28.4
 [5.28.3]: https://github.com/andyko18/devFSD/compare/v5.28.2...v5.28.3
 [5.28.2]: https://github.com/andyko18/devFSD/compare/v5.28.1...v5.28.2
 [5.28.1]: https://github.com/andyko18/devFSD/compare/v5.28.0...v5.28.1

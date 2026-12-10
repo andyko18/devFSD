@@ -21,6 +21,13 @@ FIX_SAFE="$P/scripts/tests/fixtures/sast/safe.sh"
 n=$(grep -c '^  - id:' "$RULES" 2>/dev/null || true); n=${n:-0}
 [ "$n" -ge 2 ] && ok "T1.b AC-1 룰 $n 개 (2 이상)" || nope "T1.b AC-1 룰 개수" "n=$n"
 
+# T2.a 하류 언어 룰 파일 존재·룰 수 (python 5 · js-ts 4)
+for _rf in python-sast.yml:5 js-ts-sast.yml:4; do
+  _f="$P/scripts/_internal/semgrep-rules/${_rf%%:*}"; _want=${_rf##*:}
+  _n=$(grep -c '^  - id:' "$_f" 2>/dev/null || true); _n=${_n:-0}
+  [ "$_n" = "$_want" ] && ok "T2.a ${_rf%%:*} 룰 $_n 개" || nope "T2.a ${_rf%%:*} 룰 개수" "n=$_n want=$_want"
+done
+
 # T1.c 픽스처 존재·실행권한
 { [ -f "$FIX" ] && [ -x "$FIX" ]; } && ok "T1.c 픽스처 존재·exec" || nope "T1.c 픽스처" "$FIX"
 
@@ -90,6 +97,52 @@ print(len(d['paths']['scanned']),
   else
     ok "T1.g AC-6 음성 대조 픽스처 오탐 0 (scanned=$sc_n)"
   fi
+
+  # T2 하류 언어 룰셋 (FID 20261210-semgrep-langs) — bash 룰만 있던 시절 하류 Python·TS 는 semgrep 룰 0개로
+  #   "완주 receipt" 를 받았다. 언어마다 양성(룰 id·행 정확히) · 음성 대조(scanned≥1 · errors=0 · 매치 0)를 잠근다.
+  _sast_lang() {  # <라벨> <룰 파일> <양성 픽스처> <음성 픽스처> <기대 양성 목록>
+    local label="$1" rules="$2" pos="$3" neg="$4" want="$5" got sc er hit hits
+    SEMGREP_ENABLE_VERSION_CHECK=0 semgrep --config "$rules" --json "$pos" > "$TD/$label-pos.json" 2>/dev/null
+    got=$(python3 -c "
+import json
+d=json.load(open('$TD/$label-pos.json'))
+print(sorted((r['check_id'].split('.')[-1], r['start']['line']) for r in d['results']))
+" 2>/dev/null)
+    [ "$got" = "$want" ] && ok "T2.$label 양성 룰·행 정확히" || nope "T2.$label 양성" "got=$got want=$want"
+    SEMGREP_ENABLE_VERSION_CHECK=0 semgrep --config "$rules" --json "$neg" > "$TD/$label-neg.json" 2>/dev/null
+    read -r sc er hit hits <<<"$(python3 -c "
+import json
+d=json.load(open('$TD/$label-neg.json'))
+r=d['results']
+print(len(d['paths']['scanned']), len({e.get('path') for e in d.get('errors',[]) if e.get('path')}), len(r),
+      sorted((x['check_id'].split('.')[-1], x['start']['line']) for x in r))
+" 2>/dev/null)"
+    if [ -z "${sc:-}" ] || [ "$sc" -lt 1 ] || [ "${er:-1}" -ne 0 ]; then
+      nope "T2.$label 음성 대조" "스캔 미성립 scanned=${sc:-?} errors=${er:-?}"
+    elif [ "$hit" -ne 0 ]; then
+      nope "T2.$label 음성 대조" "안전 관용구 오탐 $hit 건 $hits — 픽스처가 아니라 룰을 고칠 것"
+    else
+      ok "T2.$label 음성 대조 오탐 0 (scanned=$sc)"
+    fi
+  }
+  RD="$P/scripts/_internal/semgrep-rules"
+  _sast_lang py "$RD/python-sast.yml" "$P/scripts/tests/fixtures/sast/vulnerable.py" "$P/scripts/tests/fixtures/sast/safe.py" \
+    "[('py-eval-var', 17), ('py-os-system-var', 16), ('py-pickle-loads', 18), ('py-sql-built-string', 7), ('py-sql-built-string', 8), ('py-sql-built-string', 9), ('py-sql-built-string', 10), ('py-sql-built-string', 11), ('py-sql-built-string', 12), ('py-sql-built-string', 13), ('py-sql-built-string', 14), ('py-subprocess-shell-true', 15)]"
+  _sast_lang ts "$RD/js-ts-sast.yml" "$P/scripts/tests/fixtures/sast/vulnerable.ts" "$P/scripts/tests/fixtures/sast/safe.ts" \
+    "[('js-child-process-exec-var', 8), ('js-child-process-exec-var', 14), ('js-eval-var', 9), ('js-eval-var', 16), ('js-innerhtml-var', 10), ('js-sql-built-string', 6), ('js-sql-built-string', 7), ('js-sql-built-string', 11), ('js-sql-built-string', 12), ('js-sql-built-string', 13)]"
+
+  # T2.prod 프로덕션 코퍼스(hooks·scripts 의 .py·.ts·.tsx·.cjs·.mjs) 오탐 0 — 새 룰이 플러그인 자기 코드에 발화하지 않는다.
+  SEMGREP_ENABLE_VERSION_CHECK=0 semgrep --config "$RD/python-sast.yml" --config "$RD/js-ts-sast.yml" --json "$P/hooks" "$P/scripts" \
+    > "$TD/lang-prod.json" 2>/dev/null
+  read -r pm ps <<<"$(python3 -c "
+import json
+d=json.load(open('$TD/lang-prod.json'))
+print(len(d['results']), sum(1 for p in d['paths']['scanned'] if p.endswith(('.py','.ts','.tsx','.cjs','.mjs','.js'))))
+" 2>/dev/null)"
+  if [ -z "${pm:-}" ]; then nope "T2.prod 코퍼스" "산출 실패"
+  elif [ "${ps:-0}" -lt 1 ]; then nope "T2.prod 코퍼스" "py·ts 파일 스캔 0 — '매치 0' 이 공허하게 참"
+  elif [ "$pm" -ne 0 ]; then nope "T2.prod 코퍼스 오탐" "매치=$pm"
+  else ok "T2.prod 프로덕션 py·ts $ps 파일 오탐 0"; fi
   rm -rf "$TD"
 else
   skip "T1.d~g semgrep 또는 python3 미설치 — 실 스캔 미실행 (PASS 집계 제외)"

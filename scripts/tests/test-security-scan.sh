@@ -131,7 +131,7 @@ if command -v semgrep >/dev/null 2>&1; then
   # AC-3-sg 룰셋 출처 표기 = 실행 receipt.
   #   대상을 hooks 출력으로 **고정**한다 — 루프의 마지막 $o 를 쓰면 코퍼스를 추가·재배치할 때
   #   검사 대상이 조용히 옮겨간다(무음 이동).
-  printf '%s' "$out_hooks" | grep -qF '(룰셋: 로컬 bash-injection)' \
+  printf '%s' "$out_hooks" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)' \
     && ok "AC-3-sg 룰셋 출처 표기" || nope "AC-3-sg 출처 표기" "out=$out_hooks"
 else
   skip "AC-5-sg·AC-6-sg·AC-3-sg semgrep 미설치 — 실 스캔 미실행 (PASS 집계 제외)"
@@ -275,7 +275,7 @@ STUB
   chmod +x "$T/bin/semgrep"
   out=$(STUB_LOG="$T/log" PATH="$T/bin:$PATH" SPECOPS_SAST_EXTERNAL=1 SPECOPS_SAST_TIMEOUT=0 bash "$SC" "$T/a.py" "$T/b.py" 2>&1); ec=$?
   calls=$(wc -l < "$T/log" | tr -d ' ')
-  { [ "$calls" = 1 ] && grep -qF "$T/a.py $T/b.py" "$T/log" && [ "$ec" = 0 ] && printf '%s' "$out" | grep -qF '(룰셋: 로컬 bash-injection)'; } \
+  { [ "$calls" = 1 ] && grep -qF "$T/a.py $T/b.py" "$T/log" && [ "$ec" = 0 ] && printf '%s' "$out" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)'; } \
     && ok "AC-4-sgstub semgrep 1회 호출에 모든 경로(a.py b.py 순서대로)가 들어간다 · 룰셋 receipt" || nope "AC-4-sgstub" "calls=$calls log=$(cat "$T/log") out=$out ec=$ec"
   rm -rf "$T"
 else
@@ -290,11 +290,40 @@ if command -v semgrep >/dev/null 2>&1; then
   o2=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$T/b.sh" "$T/a.sh" 2>&1); e2=$?
   { printf '%s' "$oa" | grep -qE 'crit=0 ' && [ "$ea" = 0 ] \
     && printf '%s%s' "$o1" "$o2" | grep -qE 'crit=1 ' && [ "$e1" = 1 ] && [ "$e2" = 1 ] \
-    && printf '%s' "$o1" | grep -qF '(룰셋: 로컬 bash-injection)' && ! printf '%s' "$o1" | grep -q 'semgrep('; } \
+    && printf '%s' "$o1" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)' && ! printf '%s' "$o1" | grep -q 'semgrep('; } \
     && ok "AC-4-sg 실 semgrep 다중 경로: 둘째만 위험해도 순서 무관 crit=1·룰셋 receipt·강등 없음" || nope "AC-4-sg" "oa=$oa o1=$o1 e1=$e1 o2=$o2 e2=$e2"
   rm -rf "$T"
 else
   skip "AC-4-sg semgrep 미설치 — 실 다중 경로 스캔 미실행 (PASS 집계 제외)"
+fi
+
+# ── 하류 언어 룰셋·룰 없는 언어 표기 (FID 20261210-semgrep-langs) ──
+#   종전엔 bash 룰 하나로 Python·TS 를 "완주" 처리했다. 이제 python·js-ts 룰이 실제로 걸리고(LANG-1·2),
+#   룰이 없는 언어가 섞이면 receipt 옆에 그 언어를 적는다(LANG-3) — 완주 표기가 그 언어까지 덮은 것처럼 읽히지 않게.
+if command -v semgrep >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+  T=$(mktemp -d)
+  printf 'def f(cur, user):\n    cur.execute(f"SELECT * FROM t WHERE n = {user}")\n' > "$T/q.py"
+  printf 'export function f(db: any, u: string) {\n  db.query(`SELECT * FROM t WHERE n = ${u}`);\n}\n' > "$T/q.ts"
+  printf 'package main\nfunc main() {}\n' > "$T/m.go"
+  op=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$T/q.py" 2>&1); ep=$?
+  ot=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$T/q.ts" 2>&1); et=$?
+  og=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$T/m.go" "$T/q.py" 2>&1)
+  od=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$T" 2>&1)
+  { [ "$ep" = 1 ] && printf '%s' "$op" | grep -qE 'crit=[1-9]' && printf '%s' "$op" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)' \
+    && ! printf '%s' "$op" | grep -qF '룰 없는 언어'; } \
+    && ok "LANG-1 Python SQL f-string → semgrep crit·receipt·룰 없는 언어 표기 없음" || nope "LANG-1" "op=$op ep=$ep"
+  { [ "$et" = 1 ] && printf '%s' "$ot" | grep -qE 'crit=[1-9]'; } \
+    && ok "LANG-2 TS SQL 템플릿 문자열 → semgrep crit" || nope "LANG-2" "ot=$ot et=$et"
+  { printf '%s' "$og" | grep -qF '(semgrep 룰 없는 언어: go)' && printf '%s' "$od" | grep -qF '(semgrep 룰 없는 언어: go)'; } \
+    && ok "LANG-3 룰 없는 언어(go)가 섞이면 파일·디렉터리 대상 모두 표기" || nope "LANG-3" "og=$og od=$od"
+  # LANG-4: 표기는 닫힌 4종이 아니다 — self-check find 밖 확장자(rs)도 디렉터리에서 표기되고, 문서·설정(md·yml)은 표기하지 않는다
+  D=$(mktemp -d); mkdir -p "$D/src"; printf 'fn main() {}\n' > "$D/src/m.rs"; printf '# t\n' > "$D/r.md"; printf 'a: 1\n' > "$D/c.yml"
+  orr=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$D" 2>&1); odc=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$D/r.md" "$D/c.yml" 2>&1)
+  { printf '%s' "$orr" | grep -qF '(semgrep 룰 없는 언어: rs)' && ! printf '%s' "$odc" | grep -qF '룰 없는 언어'; } \
+    && ok "LANG-4 rs 는 디렉터리에서 표기·md·yml 은 표기 없음" || nope "LANG-4" "orr=$orr odc=$odc"
+  rm -rf "$T" "$D"
+else
+  skip "LANG-1~3 semgrep·jq 미설치 — 하류 언어 룰셋 실 스캔 미실행 (PASS 집계 제외)"
 fi
 
 # semgrep 경로 하나가 실패해도 나머지 경로의 탐지는 살아남는다 (Phase C 보정) — PATH stub: argv 에 bad.py 가 있으면 rc 2
@@ -311,7 +340,7 @@ if command -v jq >/dev/null 2>&1; then
   o3=$(PATH="$T/bin:$PATH" SPECOPS_SAST_EXTERNAL=1 SPECOPS_SAST_TIMEOUT=0 bash "$SC" "$T/ok.py" "$T/evil.py" 2>&1); e3=$?
   { printf '%s%s' "$o1" "$o2" | grep -qE 'crit=1 ' && [ "$e1" = 1 ] && [ "$e2" = 1 ] \
     && printf '%s' "$o1" | grep -qF 'semgrep(실행실패 rc=2)' && ! printf '%s' "$o1" | grep -qF '(룰셋:' \
-    && printf '%s' "$o3" | grep -qF '(룰셋: 로컬 bash-injection)' && printf '%s' "$o3" | grep -qE 'crit=1 ' && [ "$e3" = 1 ]; } \
+    && printf '%s' "$o3" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)' && printf '%s' "$o3" | grep -qE 'crit=1 ' && [ "$e3" = 1 ]; } \
     && ok "AC-4-fallback 한 경로 semgrep 실패 → 경로별 재시도로 성한 경로 탐지 보존·강등 표기·receipt 없음 (전부 성공이면 receipt)" \
     || nope "AC-4-fallback" "o1=$o1 e1=$e1 o2=$o2 e2=$e2 o3=$o3 e3=$e3"
 else
@@ -372,7 +401,7 @@ hc=$(printf '%s' "$oc" | grep -oE 'high=[0-9]+' | head -1)
 # DOC-5: 외부 스캐너를 켠 채에도 문서 서술은 high 를 내지 않는다 (semgrep 룰은 bash 전용 — 설치된 환경에서만)
 if command -v semgrep >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   o=$(SPECOPS_SAST_EXTERNAL=1 bash "$SC" "$T/note.md" "$T/note.rst" 2>&1); e=$?
-  { [ "$e" = 0 ] && printf '%s' "$o" | grep -q 'crit=0 high=0' && printf '%s' "$o" | grep -qF '(룰셋: 로컬 bash-injection)'; } \
+  { [ "$e" = 0 ] && printf '%s' "$o" | grep -q 'crit=0 high=0' && printf '%s' "$o" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)'; } \
     && ok "DOC-5 외부 스캐너를 켠 채에도 문서 서술은 high 를 내지 않는다(룰셋 receipt 유지)" || nope "DOC-5" "o=$o e=$e"
 else
   skip "DOC-5 semgrep·jq 미설치 — 외부 스캐너를 켠 문서 스캔 미실행 (PASS 집계 제외)"

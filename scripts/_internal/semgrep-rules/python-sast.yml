@@ -1,0 +1,57 @@
+rules:
+  # 하류 Python 코드용 로컬 룰셋 (FID 20261210-semgrep-langs) — 오프라인·번들 가능하게 직접 쓴다(레지스트리 룰은
+  #   네트워크·라이선스상 번들 불가). 정밀도 우선: 음성 대조 픽스처(scripts/tests/fixtures/sast/safe.py)에서 매치 0 이 잠금이다.
+  #   severity: ERROR → crit · WARNING → high (security-scan.sh 집계). 둘 다 chain 을 막는다.
+  #   대상 밖(알려진 미탐): 변수에 먼저 담은 SQL(데이터 흐름 추적 없음) · os.popen · yaml.load · executemany 조립.
+  # SQL 을 문자열 조립(보간 f-string·+ 연결·%·format)으로 만들어 execute·text 에 넘긴다 — 매개변수 바인딩이 아니다.
+  #   + 연결은 깊이 무관(`"a" + u + "'"`·`base + " x " + u`). 리터럴끼리의 조립·보간 없는 f-string 은 제외(상수 SQL).
+  - id: py-sql-built-string
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: $C.execute($Q, ...)
+              - pattern-not: $C.execute(text(...), ...)
+          - pattern: text($Q, ...)
+      - metavariable-pattern:
+          metavariable: $Q
+          patterns:
+            - pattern-either:
+                - pattern: f"...{$X}..."
+                - pattern: <... "..." + $X ...>
+                - pattern: <... $X + "..." ...>
+                - pattern: '"..." % $X'
+                - pattern: '"...".format(...)'
+            - pattern-not: '"..." + "..."'
+            - pattern-not: '"..." % "..."'
+    message: SQL 을 문자열 조립으로 만들어 넘긴다 — 매개변수 바인딩을 쓸 것 (SQL 주입)
+    languages: [python]
+    severity: ERROR
+  - id: py-subprocess-shell-true
+    pattern: subprocess.$F(..., shell=True, ...)
+    message: subprocess 에 shell=True — 인자에 외부 값이 섞이면 명령 주입
+    languages: [python]
+    severity: WARNING
+  - id: py-os-system-var
+    patterns:
+      - pattern: os.system($X)
+      - pattern-not: os.system("...")
+    message: os.system 에 리터럴이 아닌 값 — 명령 주입
+    languages: [python]
+    severity: WARNING
+  - id: py-eval-var
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+    message: eval·exec 에 리터럴이 아닌 값 — 임의 코드 실행
+    languages: [python]
+    severity: WARNING
+  # 바이트열 역직렬화(pickle.loads)만 — 네트워크·요청 본문에서 온 바이트가 전형이다. 파일 핸들 pickle.load 는
+  #   로컬 캐시·모델 로드에 흔해 과차단이 커서 대상 밖(코드 리뷰 실측).
+  - id: py-pickle-loads
+    pattern: pickle.loads(...)
+    message: pickle 바이트열 역직렬화 — 신뢰할 수 없는 입력이면 임의 코드 실행
+    languages: [python]
+    severity: WARNING

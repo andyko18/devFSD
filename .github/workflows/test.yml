@@ -84,7 +84,7 @@ jobs:
           for t in hooks scripts; do
             out=$(bash scripts/security-scan.sh "$t" 2>&1) || true
             printf '=== %s\n%s\n' "$t" "$out"
-            if ! printf '%s' "$out" | grep -qF '(룰셋: 로컬 bash-injection)'; then
+            if ! printf '%s' "$out" | grep -qF '(룰셋: 로컬 bash-injection·python·js-ts)'; then
               echo "::error::semgrep 미실행 — 룰셋 표기 부재 ($t)"
               fail=1
             fi

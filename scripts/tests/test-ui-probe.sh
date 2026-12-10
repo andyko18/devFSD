@@ -168,6 +168,7 @@ exports.chromium = { launch: async () => ({
       },
       evaluate: async (fn, arg) => {
         const f = FIX[slug(url)] || {};
+        if (typeof fn === 'function' && fn.name === 'readVitals') return 'vitals' in f ? f.vitals : { lcp: 500, cls: 0 };
         if (typeof fn === 'function' && fn.name === 'measureLayout') {
           if (f.layoutThrow || f.layoutThrowAt === opts.viewport.width) throw new Error('layout boom');
           return 'layout' in f ? f.layout : { clip: [], overlap: [] };
@@ -176,6 +177,7 @@ exports.chromium = { launch: async () => ({
       },
       screenshot: async ({ path: p }) => fs.writeFileSync(p, png(opts.viewport.width)),
       addScriptTag: async () => {},
+      addInitScript: async () => {},
     }), close: async () => {} };
   },
   close: async () => {},
@@ -216,6 +218,36 @@ fix "{\"a\":{\"violations\":[$CC]}}"; out=$(fk --out "$TMP/p2c" --a11y-baseline 
 printf '{"_widest":1280,"a|color-contrast":2}' > "$TMP/fb/cc2.json"; out2=$(fk --out "$TMP/p2d" --a11y-baseline "$TMP/fb/cc2.json" http://h:1/a 2>&1); rc2=$?
 [ "$rc" -eq 0 ] && has "$out" '기준선 기록: a@1280 serious color-contrast(7곳)' && [ "$(printf '%s\n' "$out" | grep -c '^      · ')" = 6 ] && [ "$rc2" -eq 1 ] && has "$out2" 'color-contrast(7곳, 기준선 2곳)' && has "$out2" '      · .badge-warning — 글자 / 배경 #9a6700' \
   && ok "U8b3 기준선 기록 실행도 기록 줄 아래에 요소 상세를 낸다(막지는 않는다 — rc 0) · 기준선보다 늘어난 위반도 상세를 낸다" || no "U8b3" "rc=$rc [$out] rc2=$rc2 [$out2]"
+
+# V —  화면 속도(LCP·CLS) (20261210-ui-probe-vitals): json 에는 늘 남기고, 출력·판정은 --vitals·--vitals-max 를 줄 때만.
+#   왜: 콘솔 오류·요청 실패는 이미 보지만 속도 수치는 남는 곳이 없었다(performance-test-ko 는 "하류 스택" 에 맡겼다).
+fix '{"a":{"vitals":{"lcp":812.4,"cls":0.0213}}}'; out=$(fk --out "$TMP/v1" http://h:1/a 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ! has "$out" '화면 속도' && node -e 'const j=require(process.argv[1]); process.exit(j.results.every(r=>r.vitals&&r.vitals.lcp===812&&r.vitals.cls===0.021)?0:1)' "$TMP/v1/ui-probe.json" \
+  && ok "Va 플래그 없으면 출력 불변 · json 에 LCP(ms 정수)·CLS(소수 3자리) 저장" || no "Va" "rc=$rc [$out]"
+out=$(fk --out "$TMP/v2" --vitals http://h:1/a 2>&1); rc=$?
+[ "$rc" -eq 0 ] && has "$out" '  - a@375 화면 속도: LCP 812ms · CLS 0.021' && [ "$(printf '%s\n' "$out" | grep -c '화면 속도: ')" = 3 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'UI-PROBE: PASS (1화면·3폭 · 넘침 0 · 콘솔 오류 0 · 접근성 심각 0)' ] \
+  && ok "Vb --vitals → 폭마다 화면 속도 줄 · 판정·요약 불변" || no "Vb" "rc=$rc [$out]"
+fix '{"a":{"vitals":{"lcp":3100,"cls":0.25}}}'; out=$(fk --out "$TMP/v3" --vitals-max lcp=2500,cls=0.1 http://h:1/a 2>&1); rc=$?
+[ "$rc" -eq 1 ] && has "$out" 'UI-PROBE: FAIL' && has "$out" ' · 속도 초과 6)' && has "$out" '  - a@375 화면 속도 초과: LCP 3100ms > 2500ms' && has "$out" '  - a@1280 화면 속도 초과: CLS 0.250 > 0.1' \
+  && ok "Vc --vitals-max 초과 → FAIL rc 1 · 지표·폭마다 초과 줄 · 요약에 건수" || no "Vc" "rc=$rc [$out]"
+fix '{"a":{"vitals":{"lcp":2400,"cls":0.1}}}'; out=$(fk --out "$TMP/v4" --vitals-max lcp=2500,cls=0.1 http://h:1/a 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ! has "$out" '초과' && has "$out" '화면 속도: LCP 2400ms · CLS 0.100' \
+  && ok "Vd 기준 이하(같음 포함) → PASS · 기준이 있으면 수치 줄도 낸다" || no "Vd" "rc=$rc [$out]"
+fix '{"a":{"vitals":{"lcp":null,"cls":0}},"b":{"vitals":null}}'; out=$(fk --out "$TMP/v5" --vitals-max lcp=2500 http://h:1/a http://h:1/b 2>&1); rc=$?
+[ "$rc" -eq 0 ] && has "$out" '  - a@375 화면 속도 못 잼: LCP (기준 2500ms — 판정에서 뺐다)' && has "$out" '  - b@375 화면 속도 못 잼: 측정값 없음' && has "$out" ' · 속도 못 잼 6)' \
+  && ok "Ve 못 잰 것은 0 이 아니다 — 못 잼 줄·요약 건수 · 판정에 넣지 않는다" || no "Ve" "rc=$rc [$out]"
+fix '{"a":{"vitals":{"lcp":null,"cls":0}}}'; out=$(fk --out "$TMP/v7" --vitals http://h:1/a 2>&1); rc=$?
+[ "$rc" -eq 0 ] && has "$out" '  - a@375 화면 속도: LCP 못 잼 · CLS 0.000' \
+  && ok "Vf0 --vitals 만 줘도 못 잰 LCP 를 줄에서 빼지 않고 '못 잼' 으로 적는다" || no "Vf0" "rc=$rc [$out]"
+miss=""; for bad in '' 'lcp' 'lcp=abc' 'fcp=100' 'lcp=-1' 'cls=0' 'lcp=1,lcp=9999' 'lcp=2500.5' 'cls=0.0001'; do fk --out "$TMP/v6" --vitals-max "$bad" http://h:1/a >/dev/null 2>&1; [ $? -eq 2 ] || miss="$miss [$bad]"; done
+[ -z "$miss" ] && ok "Vf --vitals-max 형식 오류(빈 값·키·숫자·양수·중복 키·lcp 정수·cls 소수 3자리) → rc 2" || no "Vf" "rc 2 아님:$miss"
+miss=""; for f in skills/integration-test-ko/SKILL.md commands/basic.md; do
+  grep -qF -- '--vitals [--vitals-max' "$PLUGIN/$f" || miss="$miss [$f:명령]"
+  grep -F '**브라우저**: 실행(' "$PLUGIN/$f" | grep -qF '속도 초과 <N> · 속도 못 잼 <M>' || miss="$miss [$f:브라우저 줄]"
+done
+grep -qF "\`LCP < 2.5s\` → \`lcp=2500\`" "$PLUGIN/skills/integration-test-ko/SKILL.md" || miss="$miss [초→ms]"
+grep -qF '통합 단계 evidence 의 `화면 속도` 줄을 인용한다' "$PLUGIN/skills/performance-test-ko/SKILL.md" || miss="$miss [성능 단계 인용]"
+[ -z "$miss" ] && ok "Vi 화면 점검 명령이 --vitals 를 늘 붙이고 브라우저 줄에 속도 칸 · 성능 단계는 통합 수치 인용" || no "Vi" "없음:$miss"
 
 # U8c — 기록(--memory)·로그인 상태
 M="$TMP/fm/ui-probe.json"; SS="$TMP/ss.json"; echo '{"cookies":[],"origins":[]}' > "$SS"
@@ -397,6 +429,9 @@ const srv = http.createServer((req, res) => {
   let b = '<p>정상</p>';
   if (p === '/bad') b = fs.readFileSync(process.argv[3], 'utf8').trim() === '2' ? '<button type="button"></button><button type="button"></button><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">' : '<button type="button"></button>';
   if (p === '/auth') b = (req.headers.cookie || '').includes('sid=ok') ? '<p>로그인됨</p>' : '<script>console.error("no session")</script>';
+  if (p === '/ping') { res.end('ok'); return; }
+  // 폴링 앱(networkidle 이 오지 않는다) + 400ms 뒤 끼어드는 블록 — load 로 다시 연 경로의 화면 속도 읽기 시점(Vh)
+  if (p === '/poll') b = '<p>본문 문단</p><script>setInterval(() => fetch("/ping"), 200); setTimeout(() => { const d = document.createElement("div"); d.style.height = "300px"; d.textContent = "배너"; document.querySelector("main").prepend(d); }, 400)</script>';
   res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(page(b));
 });
 srv.listen(0, '127.0.0.1', () => fs.writeFileSync(process.argv[2], String(srv.address().port)));
@@ -439,7 +474,25 @@ EOF
     node "$P" --out "$R/e1" --a11y-baseline "$R/bq.json" "file://$TMP/bad.html" >/dev/null 2>&1; rc=$?
     [ "$rc" -eq 1 ] && [ "$(jstr "$R/bq.json")" = '{"_widest":1280,"bad|button-name":1}' ] && ok "U7e 실브라우저 — 넘침·콘솔 오류로 FAIL 인 최초 실행도 기준선을 쓴다(Q-A)" || no "U7e" "rc=$rc $(jstr "$R/bq.json" 2>&1)"
   fi
+  # Vh — 폴링 앱(networkidle 실패 → load 로 다시 연 경로)도 LCP 를 잡고 늦게 끼어든 밀림을 놓치지 않는다 (코드 리뷰 I-1: 대기 없으면 lcp null·cls 0 거짓 통과)
+  out=$(node "$P" --out "$R/vh" --widths 1280 --vitals-max cls=0.05 "$B/poll" 2>&1); rc=$?
+  { [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -qE 'poll@1280 화면 속도: LCP [0-9]+ms · CLS 0\.[0-9]{3}' && has "$out" 'poll@1280 화면 속도 초과: CLS'; } \
+    && ok "Vh 실브라우저 폴링 앱 — load 경로에서도 LCP 잡힘·늦은 밀림 CLS 초과 FAIL" || no "Vh" "rc=$rc [$out]"
 fi
+fi
+
+# Vg — 실브라우저 화면 속도: 글이 있는 화면은 LCP 가 잡히고, 늦게 끼어든 블록은 CLS 를 올린다 (가짜가 아닌 PerformanceObserver)
+if [ "${HAVE_BROWSER:-0}" != 1 ]; then sk "Vg (이 환경에 Playwright·브라우저 없음)"; else
+  cat > "$TMP/shift.html" <<'EOF'
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>밀림</title></head>
+<body><main><h1>재고</h1><p id="p">본문 문단입니다. 화면 아래로 밀릴 내용입니다.</p></main>
+<script>setTimeout(()=>{const d=document.createElement('div');d.style.height='400px';d.textContent='늦게 온 배너';document.querySelector('main').prepend(d);},300)</script></body></html>
+EOF
+  out=$(node "$P" --out "$TMP/vg" --widths 1280 --vitals "file://$TMP/good.html" 2>&1); rc=$?
+  out2=$(node "$P" --out "$TMP/vs" --widths 1280 --vitals-max cls=0.1 "file://$TMP/shift.html" 2>&1); rc2=$?
+  { [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -qE '  - good@1280 화면 속도: LCP [0-9]+ms · CLS 0\.000' \
+    && [ "$rc2" -eq 1 ] && printf '%s' "$out2" | grep -qE 'shift@1280 화면 속도 초과: CLS 0\.[0-9]{3} > 0\.1'; } \
+    && ok "Vg 실브라우저 — 정적 화면 LCP 잡힘·CLS 0 · 늦게 끼어든 블록은 CLS 초과 FAIL" || no "Vg" "rc=$rc [$out] rc2=$rc2 [$out2]"
 fi
 
 # U10 — 실브라우저 배치 계측 (AC-3·AC-4·AC-5): 없는 환경이면 SKIP 을 센다. 조각은 최소 재현이다(.specops 의 픽스처는 저장소에 없다)

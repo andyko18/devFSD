@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ui-probe.cjs — 웹 화면을 실제 브라우저로 여러 폭에서 열어 찍고 기계 판정한다 (20261109-ui-harness)
 // Usage: node ui-probe.cjs --out <폴더> [--widths 375,768,1280] <URL>...
-//        [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]]
+//        [--vitals | --vitals-max lcp=<ms>,cls=<값>] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]]
 //   URL 은 이미 떠 있는 화면(http://localhost:3000/tracked) 또는 file:// 경로. dev 서버는 띄우지 않는다.
 // 출력 (stdout):
 //   UI-PROBE: PASS|FAIL (<N>화면·<M>폭 · 넘침 <a> · 콘솔 오류 <b> · 접근성 심각 <c> | 접근성 SKIP(사유))
@@ -12,6 +12,8 @@
 //   배치 계측(경고 — 판정에 들어가지 않는다): `  - <화면>@<폭> 배치 경고 L-CLIP-X|L-OVERLAP|L-WRAP-CHIP|L-SCROLL-X|L-FIXED-COVER(<이름>): <설명>` · 못 잰 화면·폭은 `배치 계측 못 함: <사유>`
 //   요청 실패(경고 — 판정에 들어가지 않는다): `  - <화면>@<폭> 요청 실패 경고: <상태|사유> <메서드> <주소>` — 4xx·5xx 응답과 연결 실패.
 //     주소는 쿼리·해시·userinfo 를 뺀다(경로는 남는다). 화면·폭마다 10줄까지(넘으면 `외 N건`). 있을 때만 요약 끝에 ` · 요청 실패 <N>` 이 붙는다.
+//   화면 속도(--vitals·--vitals-max 일 때만 — 수치는 늘 ui-probe.json): `  - <화면>@<폭> 화면 속도: LCP <ms> · CLS <값>` ·
+//     기준을 넘으면 `화면 속도 초과: <지표> <값> > <기준>` 이 FAIL 로 들어가고 요약 끝에 ` · 속도 초과 <N>` · 못 잰 것은 `화면 속도 못 잼` · ` · 속도 못 잼 <N>`(판정 밖)
 //   규칙 정의: node ui-probe.cjs --rules  (ui-probe-layout.cjs 가 유일한 곳)
 //   <폴더>/ui-probe.json · <폴더>/<화면>@<폭>.png
 // rc: 0 PASS · 1 FAIL · 3 SKIP · 2 인자 오류
@@ -29,8 +31,9 @@ const { createRequire } = require('module');
 const { pathToFileURL } = require('url');
 const state = require('./ui-probe-state.cjs');
 const layout = require('./ui-probe-layout.cjs');
+const vitals = require('./ui-probe-vitals.cjs');
 
-const USAGE = 'usage: node ui-probe.cjs --out <폴더> [--widths 375,768,1280] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]] <URL>...';
+const USAGE = 'usage: node ui-probe.cjs --out <폴더> [--widths 375,768,1280] [--vitals | --vitals-max lcp=<ms>,cls=<값>] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]] <URL>...';
 
 const WARN_IMPACTS = ['critical', 'serious'];
 const A11Y_DETAIL_MAX = 5;   // 위반 줄 아래에 적는 요소 수 — 나머지는 '외 N곳' (전체는 ui-probe.json)
@@ -47,6 +50,7 @@ const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
 const REQ_FAIL_FROM = 400;            // 이 상태 코드부터 실패한 요청으로 센다
 const REQ_LINES_MAX = 10;             // 화면·폭마다 출력하는 요청 실패 줄 상한
 const REQ_ABORTED = 'net::ERR_ABORTED';   // 화면 이동이 끊은 요청 — 실패가 아니다
+const VITALS_SETTLE_MS = 1000;        // networkidle 이 오지 않아 load 로 연 화면에서 화면 속도를 읽기 전 대기
 // 예상한 응답 선언 (`--expect "<상태> <메서드> <경로>"` · 화면 기록의 expect) — 계약에 적힌 4xx 응답(로그인 화면이 로그인 여부를 보려고
 //   부르는 /me 의 401 등)을 크로미움이 콘솔 오류로 남겨 점검이 FAIL 하던 것을 선언으로 뺀다. 좁게만 받는다: 4xx 상태 하나 · 메서드 하나 ·
 //   정확한 경로 하나(와일드카드·쿼리 없음). 5xx 와 앱이 낸 콘솔 오류는 선언할 수 없다. 처리한 것과 쓰이지 않은 선언은 출력에 남긴다.
@@ -57,7 +61,7 @@ const pathOf = (u) => { try { return new URL(String(u)).pathname; } catch (_) { 
 const originOf = (u) => { try { return new URL(String(u)).origin; } catch (_) { return ''; } };
 
 function parseArgs(argv) {
-  const a = { out: '', widths: [375, 768, 1280], urls: [], memory: '', startCmd: '', storageState: '', mocks: [], expects: [], baseline: '', baselineUpdate: false, rules: false, missing: [] };
+  const a = { out: '', widths: [375, 768, 1280], urls: [], memory: '', startCmd: '', storageState: '', mocks: [], expects: [], baseline: '', baselineUpdate: false, rules: false, vitals: false, vitalsMax: null, missing: [] };
   let i = 0;
   const next = (k) => { if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) { a.missing.push(k); return ''; } i += 1; return argv[i]; };
   for (; i < argv.length; i++) {
@@ -72,6 +76,8 @@ function parseArgs(argv) {
     else if (k === '--a11y-baseline') a.baseline = next(k);
     else if (k === '--a11y-baseline-update') a.baselineUpdate = true;
     else if (k === '--rules') a.rules = true;
+    else if (k === '--vitals') a.vitals = true;
+    else if (k === '--vitals-max') a.vitalsMax = next(k);
     else a.urls.push(k);
   }
   return a;
@@ -162,10 +168,16 @@ async function probeOne(browser, url, width, out, axeFile, doAxe, ssFile, expect
     if (e) noteExpected(e, res.url()); else noteReq(String(st), method, res.url());
   });
   page.on('requestfailed', (req) => { const f = req.failure(); const why = (f && f.errorText) || 'failed'; if (why !== REQ_ABORTED) noteReq(why, req.method(), req.url()); });
-  const r = { url, width, png: '', overflow: false, consoleErrors, failedRequests, expected, a11y: null, loadError: '', layout: null };
+  const r = { url, width, png: '', overflow: false, consoleErrors, failedRequests, expected, a11y: null, loadError: '', layout: null, vitals: null };
+  await vitals.install(page);
+  let idleFailed = false;
   try {
-    await page.goto(url, { waitUntil: 'networkidle', timeout: 20000 }).catch(() => page.goto(url, { waitUntil: 'load', timeout: 20000 }));
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 20000 }).catch(() => { idleFailed = true; return page.goto(url, { waitUntil: 'load', timeout: 20000 }); });
   } catch (e) { r.loadError = String(e.message || e).slice(0, 200); r.layout = layout.unmeasured('열기 실패'); await ctx.close(); settle(); return r; }
+  // 폴링·SSE 앱은 networkidle 이 오지 않아 load 로 다시 연다 — load 직후는 LCP·늦은 밀림이 아직 없어 CLS 0 이 거짓 통과가 된다.
+  //   networkidle 경로(load 뒤 500ms 무요청)와 비슷하게 기다린 뒤 읽는다(코드 리뷰 실측: 대기 없으면 lcp null·cls 0)
+  if (idleFailed && typeof page.waitForTimeout === 'function') await page.waitForTimeout(VITALS_SETTLE_MS);
+  r.vitals = await vitals.read(page);   // 스크린샷·axe·배치 계측(스크롤)이 밀림을 만들기 전에 읽는다
   r.overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   r.png = path.join(out, `${slugOf(url)}@${width}.png`);
   await page.screenshot({ path: r.png, fullPage: true });
@@ -220,6 +232,9 @@ async function main() {
   if (a.missing.length) fail2(`${a.missing[0]} 에 값이 없다`);
   if (!a.out || a.widths.length === 0 || (a.urls.length === 0 && !a.memory)) fail2(USAGE);
   if (a.baselineUpdate && !a.baseline) fail2('--a11y-baseline-update 는 --a11y-baseline 과 함께 쓴다');
+  const vm = a.vitalsMax !== null ? vitals.parseMax(a.vitalsMax) : { max: null };   // 빈 값도 준 것이다 — 조용히 끄지 않고 거부한다
+  if (vm.error) fail2(vm.error);
+  const showVitals = a.vitals || Boolean(vm.max);
   for (const e of a.expects) if (!EXPECT_RE.test(e)) fail2(`--expect 는 "<4xx 상태> <메서드> <경로>" 하나다(예: "401 GET /api/v1/me" · 와일드카드·쿼리·5xx 는 받지 않는다): ${e}`);
   let mem = { state: 'missing' };
   const urlsFromMemory = a.urls.length === 0;
@@ -289,10 +304,11 @@ async function main() {
 
   const L = layout.summarize(results.map((r) => ({ tag: `${slugOf(r.url)}@${r.width}`, layout: r.layout })));
   const issues = [];
-  let over = 0, cerr = 0, severe = 0, minor = 0, same = 0, recorded = 0, nreq = 0, nexp = 0;
+  let over = 0, cerr = 0, severe = 0, minor = 0, same = 0, recorded = 0, nreq = 0, nexp = 0, vover = 0, vmiss = 0;
   for (const r of results) {
     const tag = `${slugOf(r.url)}@${r.width}`;
     if (r.loadError) { issues.push(`${tag} 열기 실패: ${r.loadError}`); continue; }
+    if (showVitals) { const j = vitals.judge(tag, r.vitals, vm.max); vover += j.over; vmiss += j.unmeasured; issues.push(...j.lines); }
     if (r.overflow) { over++; issues.push(`${tag} 가로 넘침: 문서 폭이 화면 폭(${r.width})보다 넓다`); }
     for (const m of r.consoleErrors) { cerr++; issues.push(`${tag} 콘솔 오류: ${m}`); }
     nreq += r.failedRequests.length;
@@ -341,11 +357,11 @@ async function main() {
   }
 
   if (!loadFail) for (const e of expects) if (!e.used) extra.push(`나오지 않은 선언: ${e.raw} (이 실행에서 그 응답이 없었다 — 더는 필요 없으면 화면 기록의 expect 에서 지운다)`);
-  const verdict = (over || cerr || severe || loadFail) ? 'FAIL' : 'PASS';
+  const verdict = (over || cerr || severe || vover || loadFail) ? 'FAIL' : 'PASS';
   let a11yNote = axeFile ? `접근성 심각 ${severe}${minor ? ` · 경미 ${minor}` : ''}` : '접근성 SKIP(axe-core 없음)';
   if (axeFile && bl.mode === 'compare') a11yNote += ` · 기준선 ${same}`;
   if (axeFile && bl.mode === 'record') a11yNote += ` · 기준선 기록 ${recorded}`;
-  console.log(`UI-PROBE: ${verdict} (${a.urls.length}화면·${a.widths.length}폭 · 넘침 ${over} · 콘솔 오류 ${cerr} · ${a11yNote}${L.note}${nreq ? ` · 요청 실패 ${nreq}` : ''}${nexp ? ` · 예상한 응답 ${nexp}` : ''})`);
+  console.log(`UI-PROBE: ${verdict} (${a.urls.length}화면·${a.widths.length}폭 · 넘침 ${over} · 콘솔 오류 ${cerr} · ${a11yNote}${L.note}${nreq ? ` · 요청 실패 ${nreq}` : ''}${nexp ? ` · 예상한 응답 ${nexp}` : ''}${vover ? ` · 속도 초과 ${vover}` : ''}${vmiss ? ` · 속도 못 잼 ${vmiss}` : ''})`);
   for (const i of issues) console.log(i.startsWith('      · ') ? i : `  - ${i}`);   // 요소 상세 줄은 위반 줄에 딸린 줄이라 머리표를 붙이지 않는다
   for (const w of L.lines) console.log(`  - ${w}`);
   for (const e of extra) console.log(e.startsWith('      · ') ? e : `  - ${e}`);

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.0] — 2026-12-10
+
 ### Added
 
 - **브라우저 점검이 화면 속도(LCP·CLS)를 잰다**. 콘솔 오류·요청 실패·넘침·접근성은 보면서 속도 수치는 남는 곳이 없었다(성능 단계의 Web Vitals 임계는 "하류 스택이 잰다" 로 비어 있었다). `ui-probe.cjs` 가 이미 연 페이지에서 브라우저 내장 `PerformanceObserver` 로 읽는다 — Lighthouse 같은 의존성을 늘리지 않는다.
@@ -4751,7 +4753,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.28.4...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.0...HEAD
+[5.29.0]: https://github.com/andyko18/devFSD/compare/v5.28.4...v5.29.0
 [5.28.4]: https://github.com/andyko18/devFSD/compare/v5.28.3...v5.28.4
 [5.28.3]: https://github.com/andyko18/devFSD/compare/v5.28.2...v5.28.3
 [5.28.2]: https://github.com/andyko18/devFSD/compare/v5.28.1...v5.28.2

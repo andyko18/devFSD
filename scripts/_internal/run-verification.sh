@@ -46,7 +46,7 @@ ATTEMPT_SH="$PLUGIN/scripts/_internal/attempt-fp.sh"
 #   실패 사유(REASON)를 임시 파일에 모아 판정 합류점(_record_result)에서 attempt-fp.sh record 에 넘긴다.
 #   관측 전용·fail-open: mktemp·쓰기 실패는 재료 없이 진행하고 VERIFY 판정·출력·종료 코드에 영향 없다.
 #   재료 원문은 임시 파일에만 있고(EXIT trap 으로 삭제) attempts.jsonl 에는 해시만 남는다.
-MATERIAL=$(mktemp 2>/dev/null) || MATERIAL=""
+MATERIAL=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null) || MATERIAL=""
 [ -n "$MATERIAL" ] && trap 'rm -f "$MATERIAL"' EXIT
 _mat_cmd() { # <cmd> <exit> <출력>
   [ -n "$MATERIAL" ] || return 0

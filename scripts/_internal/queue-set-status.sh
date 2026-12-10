@@ -98,7 +98,7 @@ if [ "$has_fid_col" -eq 1 ] && [ "$NEW" = "IMPL_DONE" ] && [ "$fid_ok" -ne 1 ]; 
 fi
 
 # 마지막 비어있지 않은 컬럼만 교체. 나머지 컬럼은 원문 그대로 둔다.
-tmp=$(mktemp) || exit 1
+tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || exit 1
 QS_FID="$NEW_FID" awk -v ln="$lineno" -v new="$NEW" -F'|' "$QUEUE_AWK_QNORM"'
   NR != ln { print; next }
   {

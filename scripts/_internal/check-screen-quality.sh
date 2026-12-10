@@ -541,7 +541,7 @@ if [ "${1:-}" = "--regress" ]; then
     _rg_unknown_line 'screens/*.md 대상 0개 (작업 트리·기준 커밋 모두) — cwd 가 repo 루트인지 확인'
     [ -n "$rg_cfg" ] && printf '%s\n' "$rg_cfg"; exit 0
   fi
-  _rg_tmp=$(mktemp -d 2>/dev/null) || { _rg_unknown_line '임시 디렉터리 생성 실패'; exit 0; }
+  _rg_tmp=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null) || { _rg_unknown_line '임시 디렉터리 생성 실패'; exit 0; }
   trap 'rm -rf "$_rg_tmp"' EXIT
   while IFS= read -r _rg_n; do
     [ -n "$_rg_n" ] && _regress_one "$_rg_n"

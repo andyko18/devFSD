@@ -85,7 +85,7 @@ cleanup() { [ -n "${pid:-}" ] && { kill -TERM -- "-$pid"; pkill -P "$pid"; kill 
 trap cleanup EXIT
 
 # 프롬프트 합성: prompt-file + 구분자 + 대상 파일들 (NFR-3 200KB 절단)
-syn=$(mktemp)
+syn=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
 cat "$PROMPT_FILE" > "$syn"
 for f in ${FILES+"${FILES[@]}"}; do
   [ -f "$f" ] || continue
@@ -123,7 +123,7 @@ _invoke_provider() {
   esac
 }
 
-out_f=$(mktemp); err_f=$(mktemp); mark=$(mktemp); rm -f "$mark"; flag=$(mktemp)
+out_f=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX"); err_f=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX"); mark=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX"); rm -f "$mark"; flag=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
 # 잡 컨트롤(set -m)로 실행기를 자기 프로세스 그룹의 리더로 띄운다 — 시간초과 때 `kill -- -$pid` 로 전 자손을 한 번에 끝낸다.
 #   종전 `pkill -P` → `kill` 두 단계는 그 사이에 본체가 띄운 새 자식을 놓쳤다(20261112-flaky-tests-stabilize 실측 12회 중 8회 잔존).
 set -m

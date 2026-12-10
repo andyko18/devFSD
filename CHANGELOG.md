@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Claude Code 샌드박스에서 `/start` 첫 단계부터 멈추던 것 — macOS `mktemp` 는 템플릿 없이 부르면 `TMPDIR` 을 무시하고 `/var/folders/…` 에 쓰는데, 샌드박스는 그 폴더 쓰기를 막는다(plugin eval 실측: `session-progress-append.sh` rc=1). scripts·hooks 의 템플릿 없는 호출 32곳을 `mktemp "${TMPDIR:-/tmp}/specops.XXXXXX"` 로 바꾸고, 평가자 에이전트 안내 문구도 같은 꼴로 고쳤다. `test-mktemp-tmpdir.sh` 가 런타임 코드의 템플릿 없는 호출 0건과 그런 호출을 거부하는 환경에서의 기록 성공을 잠근다.
+
 ## [5.29.1] — 2026-12-10
 
 ### Changed

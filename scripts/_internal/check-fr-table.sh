@@ -107,8 +107,8 @@ _is_foundation_scope() {
   return 1
 }
 
-tmp=$(mktemp)
-classify_out=$(mktemp)
+tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
+classify_out=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
 
 # FR 행 읽기 (20261009) — 첫 칸의 장식(굵게 `**`·백틱·공백)을 벗겨 ID 를 얻는다. 접미 ID(`FR-11b`)도 FR 이다.
 #   종전 정규식은 `| FR-<숫자> |` 만 읽어, `| **FR-10** |`·`| FR-11b |` 행이 건수·경고·분류 어디에도 없이 사라졌다
@@ -117,7 +117,7 @@ classify_out=$(mktemp)
 #   밀려 placeholder 가 적격 FR 로 둔갑했다(독립 리뷰가 재현). `|` 는 표 구분자라 칸 안에 올 수 없지만 awk 쪽 printf 와
 #   읽는 쪽 IFS 를 한 글자로 맞추기 쉬운 US 를 쓴다.
 real=0; ph=0; ph_ids=""; unparsed=0; unparsed_ids=""
-unp_tmp=$(mktemp)
+unp_tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
 trap 'rm -f "$tmp" "$classify_out" "$unp_tmp"' EXIT
 while IFS=$'\037' read -r rk id desc ms; do
   [ -z "$rk" ] && continue
@@ -237,7 +237,7 @@ if [ -n "$MS_SCOPE" ]; then
       }' "$classify_out")
   fi
   if [ -n "$ms_resolved" ]; then
-    scoped=$(mktemp)
+    scoped=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
     # 설명 칸에는 `|` 가 올 수 없다(표 구분자) — 마지막 칸이 마일스톤이다.
     awk -F'|' -v want="$ms_resolved" 'BEGIN { OFS = "|" }
       $1 == "ELIGIBLE" && $NF != "" && $NF != want { print "SKIP", $2, "later-milestone", $NF; next }

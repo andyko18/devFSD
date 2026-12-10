@@ -34,7 +34,7 @@ if [ -n "$MAX" ] && ! command -v jq >/dev/null 2>&1; then
   echo "redact: jq 부재 — --max 절단 불가" >&2; exit 3
 fi
 
-td=$(mktemp -d 2>/dev/null) || exit 3
+td=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null) || exit 3
 trap 'rm -rf "$td"' EXIT
 t1="$td/in"; t2="$td/mid"; t3="$td/out"
 cat > "$t1" || exit 3

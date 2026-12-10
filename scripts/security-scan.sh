@@ -56,6 +56,18 @@ _is_bash() { case "$1" in *.sh|*.bash) return 0;; esac; head -1 "$1" 2>/dev/null
 #   secret 룰은 문서에도 건다(붙여 넣은 키). 목록은 이 함수 한 곳에만 둔다. 대소문자 무시는 대괄호 패턴 — bash 3.2(macOS 기본)에 ${v,,} 가 없고,
 #   tr 같은 외부 프로세스는 디렉토리 스캔이 비-bash 파일마다 이 함수를 평가하므로 파일 수만큼 포크가 늘어난다(2000개 .py 실측 +29%).
 _is_doc() { case "$1" in *.[Mm][Dd]|*.[Mm][Aa][Rr][Kk][Dd][Oo][Ww][Nn]|*.[Tt][Xx][Tt]|*.[Rr][Ss][Tt]|*.[Aa][Dd][Oo][Cc]|*.[Jj][Ss][Oo][Nn]) return 0;; esac; return 1; }
+# 로컬 semgrep 룰이 없는 코드 언어 — 스캔 대상에 섞이면 receipt 옆에 적는다(FID 20261210-semgrep-langs).
+#   왜: receipt 는 "semgrep 이 완주했다" 일 뿐 "그 언어를 룰로 봤다" 가 아니다. 종전엔 bash 룰 하나로 하류 Python·TS 까지
+#   완주 표기를 받아, 그 코드가 정규식 self-check 만 받은 사실이 보이지 않았다.
+#   목록은 흔한 소스 확장자에서 룰 있는 언어(py·js·ts·sh)를 뺀 것이다 — 새 언어 룰을 넣으면 여기서 뺀다.
+GAP_EXTS="go rb java php rs kt kts swift cs c cc cpp cxx h hpp scala dart lua ex exs pl"
+gap_langs=""
+_note_lang() {
+  local l="${1##*.}"
+  [ "$l" != "$1" ] || return 0
+  case " $GAP_EXTS " in *" $l "*) ;; *) return 0;; esac
+  case " $gap_langs " in *" $l "*) ;; *) gap_langs="${gap_langs:+$gap_langs }$l";; esac
+}
 _selfcheck_file() {
   local f="$1"
   # secret (전 파일) → crit
@@ -68,11 +80,14 @@ _selfcheck_file() {
 }
 ran=1
 for _t in "${TARGETS[@]}"; do
-  if [ -f "$_t" ]; then _selfcheck_file "$_t"
+  if [ -f "$_t" ]; then _selfcheck_file "$_t"; _note_lang "$_t"
   else
     # 디렉토리: 텍스트 파일 순회 (.git·node_modules·.specops 제외)
     # */tests/* 제외 (C-1) — 보안 테스트 fixture 가 의도적 가짜 secret 보유 → 자기 오탐 방지
     while IFS= read -r f; do _selfcheck_file "$f"; done < <(find "$_t" -type f \( -name '*.py' -o -name '*.js' -o -name '*.ts' -o -name '*.tsx' -o -name '*.jsx' -o -name '*.sh' -o -name '*.bash' -o -name '*.go' -o -name '*.rb' -o -name '*.java' -o -name '*.php' \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.specops/*' -not -path '*/tests/*' 2>/dev/null)
+    # 룰 없는 언어 표기용 — self-check 대상(위 find)은 넓히지 않고 확장자만 모은다(같은 제외 경로)
+    _gx=(); for _e in $GAP_EXTS; do _gx+=(-o -name "*.$_e"); done
+    while IFS= read -r f; do _note_lang "$f"; done < <(find "$_t" -type f \( -false "${_gx[@]}" \) -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/.specops/*' -not -path '*/tests/*' 2>/dev/null)
   fi
 done
 
@@ -84,18 +99,24 @@ if { command -v semgrep >/dev/null 2>&1 || command -v gitleaks >/dev/null 2>&1; 
   ext_skip=1
 fi
 [ "$SAST_EXTERNAL" = 0 ] && ext_skip=1
-# semgrep (변경 코드 SAST)
-SEMGREP_RULES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/semgrep-rules/bash-injection.yml"
+# semgrep (변경 코드 SAST) — 로컬 룰셋 3개: bash(플러그인 자기 코드) · python · js-ts(하류 코드, FID 20261210-semgrep-langs).
+#   셋 다 직접 쓴 오프라인 룰이다(레지스트리 룰은 네트워크·라이선스상 번들 불가 — #58 이 레지스트리 배선을 걷어냈다).
+_sg_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/semgrep-rules"
+SEMGREP_CONFIGS=(); _sg_missing=0
+for _rf in bash-injection.yml python-sast.yml js-ts-sast.yml; do
+  [ -f "$_sg_dir/$_rf" ] || _sg_missing=1
+  SEMGREP_CONFIGS+=(--config "$_sg_dir/$_rf")
+done
 if [ "$ext_skip" = 0 ] && command -v semgrep >/dev/null 2>&1; then
   ran=1
-  if [ ! -f "$SEMGREP_RULES" ]; then
+  if [ "$_sg_missing" = 1 ]; then
     # 룰셋 부재를 분기 조건으로 처리하면 semgrep 층이 조용히 사라진다 — gitleaks 가 설치된
     #   환경에서는 ran=1 이라 SECURITY: SKIP 도 안 나오고 crit=0 이 깨끗하게 통과한다(무음 통과).
     sast_timeout_note="${sast_timeout_note} semgrep(룰셋 부재)"
     j='{}'
   else
     j=$(bounded_run "$SAST_TIMEOUT" env SEMGREP_ENABLE_VERSION_CHECK=0 \
-          semgrep --config "$SEMGREP_RULES" --json --quiet -- "${TARGETS[@]}" 2>/dev/null); src=$?
+          semgrep "${SEMGREP_CONFIGS[@]}" --json --quiet -- "${TARGETS[@]}" 2>/dev/null); src=$?
     # 한 경로가 semgrep 을 실패시키면(예: 심볼릭 링크 인자 rc=2) 나머지 경로의 탐지까지 사라진다 — 경로별로 다시 돌려 성한 경로의
     #   결과를 살린다. 실패한 경로가 하나라도 있으면 아래 강등 표기가 남고 룰셋 receipt 는 붙지 않는다(부분 스캔을 완전 스캔으로 오인 방지).
     _sg_partial=0
@@ -103,7 +124,7 @@ if [ "$ext_skip" = 0 ] && command -v semgrep >/dev/null 2>&1; then
       _sg_partial=1; j='{"results":[]}'; src_fail=0; _i=0
       while [ "$_i" -lt "$nt" ]; do
         _j1=$(bounded_run "$SAST_TIMEOUT" env SEMGREP_ENABLE_VERSION_CHECK=0 \
-              semgrep --config "$SEMGREP_RULES" --json --quiet -- "${TARGETS[$_i]}" 2>/dev/null); _rc1=$?
+              semgrep "${SEMGREP_CONFIGS[@]}" --json --quiet -- "${TARGETS[$_i]}" 2>/dev/null); _rc1=$?
         if [ "$_rc1" -gt 1 ]; then [ "$src_fail" -gt 1 ] || src_fail=$_rc1
         else j=$(printf '%s\n%s' "$j" "$_j1" | jq -s '{results: (map(.results // []) | add)}' 2>/dev/null || printf '%s' "$j"); fi
         _i=$((_i+1))
@@ -123,7 +144,7 @@ if [ "$ext_skip" = 0 ] && command -v semgrep >/dev/null 2>&1; then
     else
       # 실행 receipt — 스캔이 실제로 끝난 뒤에만 룰셋을 표기한다.
       #   분기 진입 시점에 표기하면 rc=2·시간초과에도 표기가 남아 "룰셋이 보이면 돌았다"가 거짓이 된다.
-      ruleset_note=" (룰셋: 로컬 bash-injection)"
+      ruleset_note=" (룰셋: 로컬 bash-injection·python·js-ts)"
     fi
   fi
   [ -n "$j" ] || j='{}'
@@ -196,5 +217,8 @@ fi
 # 뺀 것은 뺐다고 적는다 — 하류 저장소는 `.specops/` 를 커밋하므로 그 안의 진짜 secret 도 이 제외에 걸린다. 건수를 보고 직접 지정해 확인할 수 있게 한다.
 excl_note=""
 [ "$gl_excluded" -gt 0 ] && excl_note=" (.specops 제외 ${gl_excluded}건 — 그 폴더를 직접 지정하면 집계)"
-echo "SECURITY: crit=$crit high=$high med=$med$ruleset_note$ext_note$excl_note"
+# 룰 없는 언어 표기 — semgrep 이 완주한(receipt 가 붙은) 경우에만. 완주하지 못했으면 ext_note 가 이미 강등을 말한다.
+gap_note=""
+[ -n "$ruleset_note" ] && [ -n "$gap_langs" ] && gap_note=" (semgrep 룰 없는 언어: ${gap_langs// /·})"
+echo "SECURITY: crit=$crit high=$high med=$med$ruleset_note$gap_note$ext_note$excl_note"
 { [ "$crit" -gt 0 ] || [ "$high" -gt 0 ]; } && exit 1 || exit 0

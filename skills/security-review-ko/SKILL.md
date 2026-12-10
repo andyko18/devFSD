@@ -70,14 +70,14 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/security-scan.sh <스캔대상 디렉토리
 출력 형식:
 - 스캐너가 없어도 `SECURITY: SKIP` 은 나오지 않는다 — 설치가 필요 없는 self-check 가 항상 돈다. semgrep·gitleaks 가 둘 다 없으면 아래 줄 끝에 `(self-check only — semgrep·gitleaks 미설치)` 가 붙는다
 - `SECURITY: crit=<N> high=<N> med=<N>` — 스캔 실행됨. crit/high>0 이면 exit 1
-  - 접미 `(룰셋: 로컬 bash-injection)` 이 붙으면 semgrep 이 실제로 완주했다는 **실행 receipt** 다. 부재하면 semgrep 층이 돌지 않은 것이다(미설치·룰셋 부재·시간초과·하드 실패) — `crit=0` 만 보고 통과로 읽지 않는다
+  - 접미 `(룰셋: 로컬 bash-injection·python·js-ts)` 이 붙으면 semgrep 이 실제로 완주했다는 **실행 receipt** 다. 부재하면 semgrep 층이 돌지 않은 것이다(미설치·룰셋 부재·시간초과·하드 실패) — `crit=0` 만 보고 통과로 읽지 않는다
   - 강등 사유는 `(외부 SAST 미반영 — …)` 접미로 함께 표기된다
 
 ### Step 3: 결과 판정
 
 | 결과 | 처리 |
 |---|---|
-| `crit=0 high=0` + `(self-check only — …)` 접미 | PASS 로 진행하되 evidence.md 에 **접미까지 그대로** 남긴다 — 외부 스캐너가 돌지 않았다는 뜻이다(전체 SAST 통과로 적지 않는다) |
+| `crit=0 high=0` + `(self-check only — …)`·`(semgrep 룰 없는 언어: …)` 접미 | PASS 로 진행하되 evidence.md 에 **접미까지 그대로** 남긴다 — 전체 SAST 통과로 적지 않는다 |
 | `crit=0 high=0` (exit 0) | `SECURITY: PASS — crit=0 high=0 med=<N>` → evidence.md append → `## 다음 skill` |
 | `crit>0` 또는 `high>0` (exit 1) | → **차단 분기** (아래) |
 | 실행 자체 실패 (스크립트 없음 등) | → 사용자에게 "security-scan.sh를 찾을 수 없습니다" 보고 + 해결 후 재시도 |

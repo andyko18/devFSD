@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **보안 단계가 하류 Python·TypeScript 코드를 semgrep 룰 없이 "완주" 처리하던 것**. #58 이 레지스트리 룰셋(인증서 실패로 11일 사망)을 걷어내고 오프라인 bash 룰 하나로 바꾼 뒤, 하류 Python·TS 는 정규식 self-check 만 받는데도 `(룰셋: 로컬 bash-injection)` 완주 receipt 를 받았다 — TS 의 SQL 템플릿 문자열 주입이 `crit=0 high=0` 으로 통과했다. 이제 직접 쓴 오프라인 룰 2개가 함께 돈다:
+  - `python-sast.yml` 5개 — SQL 문자열 조립(보간 f-string·깊이 무관 `+`·`%`·`.format`)을 `execute`·SQLAlchemy `text()` 에 넘김(crit) · `shell=True` · `os.system`·`eval`·`exec` 비리터럴 · `pickle.loads`(high). 리터럴끼리의 조립은 제외, 파일 핸들 `pickle.load` 는 과차단이라 제외
+  - `js-ts-sast.yml` 4개 — SQL 템플릿 보간·깊이 무관 `+` 조립을 `query`·`execute`·`raw`·`$queryRawUnsafe`·`$executeRawUnsafe` 에 넘김(crit) · child_process(`node:` 접두·`import * as`·default·require 포함) `exec`·`execSync` 비리터럴 — 수신자를 묶어 `RegExp.exec`·DB `exec` 는 안 잡는다 · `eval`·`new Function` · `innerHTML`(high)
+  - receipt 는 `(룰셋: 로컬 bash-injection·python·js-ts)`. 룰이 없는 소스 언어(go·rb·java·php·rs·kt·swift·cs·c/cpp 등)가 섞이면 `(semgrep 룰 없는 언어: …)` 를 붙여 완주 표기가 그 언어까지 덮지 않게 한다
+  - 양성(룰·행 정확히)·음성 대조 픽스처 오탐 0·플러그인 자기 py·ts 29파일 오탐 0 을 `test-sast-rules.sh` 가 잠근다. 한계: 변수에 먼저 담은 뒤 넘기는 SQL(데이터 흐름 추적 없음) · `os.popen`·`yaml.load`·knex `whereRaw`·`insertAdjacentHTML`·`document.write` 는 잡지 않고, 상수 보간 템플릿(``${TABLE}``)은 잡는다(오탐 가능)
+
 ## [5.28.4] — 2026-12-10
 
 ### Fixed

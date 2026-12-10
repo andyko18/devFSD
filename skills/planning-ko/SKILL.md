@@ -18,7 +18,7 @@ user-invocable: false
 
 **시작 시 선언**: "planning-ko 스킬로 구현 플랜을 작성합니다."
 
-**컨텍스트**: 전용 worktree에서 실행 (specifying → clarifying 단계에서 생성됨).
+**컨텍스트**: specifying(유지보수는 analyzing)이 `git-branch-create.sh` 로 만든 작업 브랜치에서 실행한다(batch 는 `/start-all` 이 만든 브랜치).
 
 **플랜 저장 경로**: `.specops/<FID>/plan.md`
 - 사용자 선호가 있으면 그 경로 우선
@@ -130,7 +130,7 @@ git commit -m "feat: 특정 기능 추가"
 
 ## 플레이스홀더 금지
 
-각 스텝은 엔지니어가 필요한 **실제 내용**을 담아야 함. 다음은 **플랜 실패** — 절대 쓰지 말 것:
+각 스텝은 엔지니어가 필요한 **실제 내용**을 담아야 한다. 아래는 무엇을·어떻게 만들지의 결정을 구현자에게 떠넘기는 결함이라 plan 에 남기지 않는다:
 
 - "TBD", "TODO", "implement later", "fill in details"
 - "적절한 에러 처리 추가" / "유효성 검증 추가" / "엣지 케이스 처리"
@@ -138,13 +138,6 @@ git commit -m "feat: 특정 기능 추가"
 - "Task N과 유사" (테스트 코드·시그니처를 그 태스크에 다시 적는다 — 엔지니어가 순서와 무관하게 읽을 수 있음)
 - 무엇을 할지만 설명하고 **어떻게**를 보여주지 않는 스텝 — 테스트 스텝에 테스트 코드가 없거나, 구현 스텝에 시그니처·위험 로직이 없는 것(위 「구현 스텝에는 본문을 쓰지 않는다」 — 시그니처+핵심 로직을 적은 구현 스텝은 플레이스홀더가 아니다)
 - 어떤 태스크에도 정의 없는 타입·함수·메서드 참조
-
-## 기억할 것
-
-- **정확한 파일 경로** 항상
-- **테스트는 완성 코드, 구현은 시그니처·위험 로직·고정 값** — 구현 본문 전체를 plan 에 쓰지 않는다
-- **정확한 명령과 기대 출력**
-- DRY·YAGNI·TDD·잦은 커밋
 
 ## 화면 FID — 목업 CSS 이식 (20261109)
 
@@ -304,16 +297,16 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-boundary.sh <FID> > .s
 
 ## plan.md 필수 섹션
 
-plan.md 작성 시 `templates/plan.md` 구조를 **정확히** 따른다. 특히 아래 두 섹션은 **반드시** 포함:
+plan.md 는 `templates/plan.md` 구조를 따르고, 아래 두 섹션을 포함한다:
 
 1. **`## 7. 자체 검토 (5원칙 체크리스트)`** — 체크리스트 4항목 모두 기재
 2. **`## 8. Advisor 협의 기록`** — advisor() 호출 내역 또는 "해당 없음 — 본 plan 작성 중 불확실 지점 없음"
 
-`## 8. Advisor 협의 기록` 부재 시 R-5 거버넌스 규칙이 트리거된다. 반드시 작성할 것.
+`## 8. Advisor 협의 기록` 이 없으면 R-5 거버넌스 규칙이 트리거된다.
 
 ## 참조
 
-- `templates/plan.md` — 작성 포맷 (**정확히 따를 것**, 특히 §8 Advisor 협의 기록 섹션)
+- `templates/plan.md` — 작성 포맷
 - `templates/tasks.md` — 태스크 분해 포맷
 - `docs/harness-principles.md` 「아티팩트 구조 규약」 — .specops/<FID>/ 아티팩트 경로 규약
 - `skills/karpathy-ko/SKILL.md` — Think·Simplicity·Surgical·Goal 4원칙 (cross-cutting)

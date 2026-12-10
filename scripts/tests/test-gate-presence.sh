@@ -527,7 +527,7 @@ _ms_bytes=$(wc -c < "$_ms/SKILL.md" | tr -d ' '); [ "${_ms_bytes:-99999}" -le 50
 for _r in $(grep -oE '`[a-z-]+\.md`' "$_ms/SKILL.md" | tr -d '`' | sort -u); do [ -s "$_ms/$_r" ] || _ms_bad="$_ms_bad [포인터 $_r 부재]"; done
 grep -qF 'bootstrap-resume.md' "$_ms/SKILL.md" && grep -qF 'guardrails.md' "$_ms/SKILL.md" || _ms_bad="$_ms_bad [보조 문서 포인터 없음]"
 for _t in '`/init-project --resume` 권장 [y/N]' '능동 재개 제안' '**다음 단계 추론**'; do grep -qF -- "$_t" "$_ms/bootstrap-resume.md" 2>/dev/null || _ms_bad="$_ms_bad [bootstrap-resume 에 '$_t' 없음]"; done
-for _t in '## 적색 플래그' '## 5원칙 주입' 'Phase C chain 재배선' 'sales-ppt' '→ planning-ko → decomposing-ko' 'devfsd:advisor-ko'; do grep -qF -- "$_t" "$_ms/guardrails.md" 2>/dev/null || _ms_bad="$_ms_bad [guardrails 에 '$_t' 없음]"; done
+for _t in '## 적색 플래그' '## 5원칙 주입' 'Phase C chain 재배선' '→ planning-ko → decomposing-ko' 'devfsd:advisor-ko'; do grep -qF -- "$_t" "$_ms/guardrails.md" 2>/dev/null || _ms_bad="$_ms_bad [guardrails 에 '$_t' 없음]"; done
 for _t in '/lifecycle DONE' '/finishing 완료' 'PR #N 생성' 'DONE (PR'; do
   grep -qF -- "$_t" "$_ms/SKILL.md" && grep -qF -- "$_t" "$_ms/bootstrap-resume.md" || _ms_bad="$_ms_bad [종결 마커 '$_t' 본문·보조 불일치]"; done
 if [ -z "$_ms_bad" ]; then ok "T-diet.meta 메타 SKILL.md ${_ms_bytes}B ≤ 5000 · 포인터 실재 · 보조 문서 원문 · 종결 마커 일치"

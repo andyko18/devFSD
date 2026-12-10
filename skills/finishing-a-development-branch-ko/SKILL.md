@@ -52,11 +52,10 @@ git log origin/$(git branch --show-current)..HEAD --oneline 2>/dev/null \
 
 **gh CLI 가용 시**:
 ```bash
-MERGE_CONFIRMED_BY_GH=false
 PR_STATE=$(gh pr view --json state --jq '.state' 2>/dev/null)
 echo "PR state: $PR_STATE"
 ```
-- `MERGED` → `MERGE_CONFIRMED_BY_GH=true` 세팅 후 계속 진행
+- `MERGED` → 계속 진행
 - `OPEN` 또는 `CLOSED` → HARD GATE: "PR이 아직 머지되지 않았습니다. 머지 후 재실행하세요."
 - 명령 실패 (gh 미설치 등) → fallback으로 전환
 
@@ -64,7 +63,6 @@ echo "PR state: $PR_STATE"
 ```bash
 # squash-merge 에서는 git log 가 커밋 남아있음을 정상 보고 — 완전한 확인 불가
 BASE_BR=$(. "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/base-branch.sh && specops_default_branch) || BASE_BR=main
-MERGE_CONFIRMED_BY_GH=false
 FEAT_BRANCH=$(git branch --show-current)
 CMP="origin/$BASE_BR"; git rev-parse --verify -q "$CMP^{commit}" >/dev/null || CMP="$BASE_BR"   # 원격이 없으면 로컬 기본 브랜치와 비교
 UNMERGED=$(git log "$CMP".."$FEAT_BRANCH" --oneline 2>/dev/null | wc -l | tr -d ' ')
@@ -107,7 +105,7 @@ FEAT_BRANCH=$(git branch --show-current)
 # 기본 브랜치로 먼저 이동 (판정기는 현재 체크아웃 브랜치를 거부한다)
 git checkout "$BASE_BR"
 
-# ★ 삭제 안전 판정 — 판정기가 SoT (20260806 기계화)
+# 삭제 안전 판정 — 판정기가 SoT
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-branch-deletable.sh "$FEAT_BRANCH" "$BASE_BR" || {
   echo "HARD GATE: 삭제 금지 — 위 사유 확인 후 재실행"
   exit 1
@@ -117,7 +115,7 @@ git branch -d "$FEAT_BRANCH" 2>/dev/null || git branch -D "$FEAT_BRANCH"
 ```
 
 **HARD GATE 판정 SoT = `scripts/_internal/check-branch-deletable.sh`**.
-- 종전엔 `MERGE_CONFIRMED_BY_GH` 라는 **모델이 스스로 세팅하는 변수**가 게이트였다 — gh 가 실제로 `MERGED` 를 반환했는지 검증하는 층이 0곳이었고, `git branch -D` 는 pretool 훅 관할 밖(R-1/R-2 는 commit·PR 만 본다)이라 미머지 브랜치 삭제 시 **커밋이 소실**될 수 있었다.
+- 판정은 모델의 자기보고가 아니라 스크립트가 한다 — `git branch -D` 는 pretool 훅 관할 밖(R-1/R-2 는 commit·PR 만 본다)이라 미머지 브랜치를 지우면 **커밋이 소실**될 수 있다.
 - 판정 근거 2종: **① git 조상**(`merge-base --is-ancestor` — 일반 merge) **② gh PR `state=MERGED`**(squash/rebase merge 는 조상이 아니므로 이것만이 근거).
 - **fail-CLOSED**: gh 미설치·PR 없음·조회 실패 등 판정 불가는 **금지**로 처리한다. 다른 게이트의 fail-open 과 반대인 이유는 결과가 **비가역 데이터 손실**이기 때문이다 — 안전한 쪽이 "안 지움" 이다. 의도적 폐기는 사용자가 수동 `git branch -D`.
 
@@ -162,7 +160,7 @@ feat/<FID> 브랜치와 관련 worktree가 목록에 없으면 정리 성공.
 | 원칙 | 본 스킬 적용 |
 |---|---|
 | 1 **투명성** | 각 단계 실행 전 "무엇을 하려 하는지" 1줄 출력 |
-| 2 **문지기** | 미머지 상태에서 `-D` 강제 삭제 절대 금지. remote 삭제 전 반드시 확인 |
+| 2 **문지기** | 삭제는 `check-branch-deletable.sh` rc 0 일 때만(squash/rebase 머지분의 `-D` 포함). remote 삭제 전 사용자 확인 |
 | 3 **깊이** | PR 상태를 실제 확인 — "아마 머지됐겠지" 추측 금지 |
 | 4 **주권 존중** | remote branch 삭제는 사용자가 결정. 자동 삭제 금지 |
 | 5 **한계 고백** | gh CLI 미가용 시 git log fallback 사용 — "머지 여부를 완전히 확인할 수 없음" 명시 |

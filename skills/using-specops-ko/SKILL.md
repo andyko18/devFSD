@@ -14,8 +14,7 @@ user-invocable: false
 서브에이전트로 dispatch되어 특정 task를 실행 중이라면 본 skill 건너뜀.
 </SUBAGENT-STOP>
 
-<EXTREMELY-IMPORTANT>
-1% 가능성이라도 specops-ko Lifecycle skill이 적용될 수 있다면 **반드시** 호출한다.
+1% 가능성이라도 specops-ko Lifecycle skill이 적용될 수 있다면 호출한다.
 
 특히 사용자 입력이 다음 신호를 포함하면 즉시 아래 「진입 분기」로 진입:
 
@@ -42,8 +41,7 @@ user-invocable: false
 
 > **갈래 추론 금지**: "가볍게"·"짧게" 같은 말로 갈래를 **추론하지 않는다** — 기본/풀은 아래 **스크립트 판정**, `/quick-fix`·`--full`·`--step` 은 슬래시 전용.
 
-이는 협상 사항이 아니다. 합리화로 우회 금지.
-</EXTREMELY-IMPORTANT>
+"이번엔 가볍다"는 합리화로 우회하지 않는다 — 배제는 배제 조건에 해당할 때만이다.
 
 ## 진입 분기
 

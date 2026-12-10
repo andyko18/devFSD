@@ -50,7 +50,7 @@ user-invocable: false
 1. **프로젝트 맥락 탐색** — 파일·문서·최근 커밋 확인
    - 프로젝트 루트 `DESIGN.md` 존재 확인 (`ls DESIGN.md`)
      → **있으면**: 생성하는 `spec.md` §참조에 "`DESIGN.md` 디자인 시스템 준수" 포함
-     → **없으면**: UI 컴포넌트 포함 기능이면 (HTML/CSS/React/Vue 등 시각 렌더링 포함) `/init-project` 실행 안내 (Phase 6 에서 DESIGN.md 생성 — `/start-design` 은 deprecated, `/init-project` 로 통합)
+     → **없으면**: UI 컴포넌트 포함 기능이면 (HTML/CSS/React/Vue 등 시각 렌더링 포함) `/init-project` 실행 안내 (Phase 6 에서 DESIGN.md 생성)
    - 프로젝트 루트 `screens/` 존재 확인 (`ls screens/ 2>/dev/null`)
      → **있으면 + UI 기능**: 기존 화면 목록 표시 — "현재 N개 화면: {name1}, {name2} ..." (신규는 Step 5.5 · **batch는 Phase 2.5-A**에서 설계)
      → **있으면 + 비UI 기능**: 무시 (screens/ 존재만 확인)
@@ -127,7 +127,7 @@ user-invocable: false
 
 흐름도는 같은 디렉터리 `process-flow.md` (규칙은 위 체크리스트가 기준).
 
-**종착점은 `devfsd:clarifying-ko` 호출이다.** 본 스킬은 프론트엔드 설계 스킬이나 MCP 빌더 등 어떤 구현 스킬도 호출하지 않는다. specifying 이후 유일한 스킬은 **clarifying-ko**이다.
+**종착점은 `devfsd:clarifying-ko` 호출이다**(사용자가 승인한 trivial 단축 경로만 `decomposing-ko` 직행 — `## 다음 skill`). 구현 스킬은 호출하지 않는다(설계 승인 전 구현 방지).
 
 ## 프로세스 세부
 
@@ -138,9 +138,9 @@ user-invocable: false
 - 프로젝트가 단일 스펙으로 너무 크면, 서브 프로젝트로 분해 돕기: 독립 조각은 무엇인가, 어떻게 연결되는가, 어떤 순서로 만들 것인가. 그 뒤 첫 서브 프로젝트를 정상 설계 흐름으로. 각 서브 프로젝트는 자체 spec → plan → implementation 사이클
 - 적절한 규모면 질문을 하나씩 refine
 - **객관식이 가능하면 객관식**. 열린 질문도 OK
-- **한 메시지당 한 질문** — 한 주제에 탐색이 더 필요하면 여러 질문으로 쪼갠다
+- **한 메시지당 한 질문** (`--step`; §일괄은 묶음 1회) — 한 주제에 탐색이 더 필요하면 여러 질문으로 쪼갠다
 - 목적·제약·성공 기준에 집중
-- **질문 상한**: 명확화 질문은 **최대 4 회 (Q1~Q4)** 까지 수집한 뒤 설계 초안을 제시한다. Q5 이상 추가 명확화가 필요하다고 판단되면 **그 질문을 spec.md §8(열린 질문)에 기재**해 `devfsd:clarifying-ko` 로 위임 — 본 skill 의 책임은 "구현 가능한 최소 초안" 까지 (FRICTION-LOG F-15). §8 기재가 곧 위임 메커니즘이다 — clarifying-ko 는 §8 카운트로 BLOCKING 존재 여부(경량/풀 모드)를 판정하므로(clarifying-ko L54), 구두 언급만으로는 위임이 성립하지 않는다.
+- **질문 상한**: 명확화 질문은 **최대 4 회 (Q1~Q4)** 까지 수집한 뒤 설계 초안을 제시한다. Q5 이상 추가 명확화가 필요하다고 판단되면 **그 질문을 spec.md §8(열린 질문)에 기재**해 `devfsd:clarifying-ko` 로 위임 — 본 skill 의 책임은 "구현 가능한 최소 초안" 까지 (FRICTION-LOG F-15). §8 기재가 곧 위임 메커니즘이다 — clarifying-ko 는 §8 카운트로 BLOCKING 존재 여부(경량/풀 모드)를 판정하므로(clarifying-ko `## 경량 모드`), 구두 언급만으로는 위임이 성립하지 않는다.
 
 ### 접근 탐색
 
@@ -254,7 +254,7 @@ spec §NFR 에 호환성 항목(`bash 3.2+`·`Python 3.10+` 등)을 적을 때�
 
 ## 핵심 원칙
 
-- **한 번에 한 질문** — 동시에 여러 질문으로 압박 금지
+- **한 번에 한 질문** (`--step`; §일괄은 묶음 1회 — `once-approval.md`)
 - **객관식 선호** — 열린 질문보다 답하기 쉬움
 - **YAGNI 철저** — 모든 설계에서 불필요 기능 제거
 - **대안 탐색** — 결정 전 항상 2~3 접근 제시

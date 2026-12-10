@@ -37,9 +37,12 @@ specops-ko 한국어 자율 Lifecycle의 **단일 진입 슬래시**. 자연어 
 
 ## 사용 예
 
-```
-/start CSV 줄 수 세기 CLI 만들어줘
+풀 경로로 가는 예다. `--full` 없이 위험 신호가 없으면 같은 요청은 0-0 에서 기본 경로(`commands/basic.md`)로 간다.
 
+```
+/start --full CSV 줄 수 세기 CLI 만들어줘
+
+→ basic-path.sh route → ROUTE: full (--full 지정)
 → 메타 skill 활성 확인
 → devfsd:specifying-ko 호출
 → specifying-ko가 프로젝트 맥락 탐색 + 명확화 질문 시작

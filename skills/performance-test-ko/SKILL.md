@@ -257,8 +257,9 @@ cat .specops/<FID>/auto-state.md 2>/dev/null | grep escalations -A10
 
 ```bash
 FID="<현재 FID>"
-if [ -z "$(git log main..HEAD --oneline)" ]; then
-  echo "ERROR: feat/$FID 에 커밋 없음 — main과 동일. PR 생성 불가." >&2
+BASE=$(. "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/base-branch.sh && specops_default_branch) || BASE=main
+if [ -z "$(git log "$BASE"..HEAD --oneline)" ]; then
+  echo "ERROR: feat/$FID 에 커밋 없음 — $BASE 와 동일. PR 생성 불가." >&2
   exit 1
 fi
 ```

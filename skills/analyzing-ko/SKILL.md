@@ -87,10 +87,7 @@ wc -l <target-file>                           # 전체 라인 수
 grep -n "<symbol>" <target-file> | head -10  # 진입점 라인 번호
 
 # 심볼명으로 탐색 (언어 무관)
-grep -rn "<symbol>" . \
-  --include="*.md" --include="*.sh" \
-  --include="*.py" --include="*.ts" \
-  2>/dev/null | head -20
+git grep -n "<symbol>" | head -20
 
 # 섹션·함수 경계 탐색
 grep -n "^## \|^### \|^def \|^function \|^class \|^export " \
@@ -185,8 +182,7 @@ gh --version 2>/dev/null && echo "gh available" || echo "gh unavailable"
 §1 — 외부 영향:
 ```bash
 # 공유 모듈 사용처 탐색
-grep -rn "<target-module>" . \
-  --include="*.md" --include="*.sh" 2>/dev/null | head -10
+git grep -n "<target-module>" | head -10
 # API/DB 변경 여부: "해당 없음" 또는 구체 설명
 ```
 

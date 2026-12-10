@@ -31,7 +31,7 @@ reference_upstream: specops-ko 독자 추가
 ```
 
 - 색상: PASS/완료/DONE 초록, FAIL/BLOCK 빨강.
-- session-progress.md 부재(비-specops 프로젝트) → `◆ specops-ko` (graceful).
+- session-progress.md 부재(비-specops 프로젝트) · `jq` 부재 · 빈 입력 → `◆ devFSD` (graceful).
 
 ## 참조
 

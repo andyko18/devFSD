@@ -84,18 +84,18 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
      ```bash
      node "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/ui-probe.cjs --out .specops/<FID>/ui \
        --memory .specops/memory/ui-probe.json --a11y-baseline .specops/memory/ui-a11y-baseline.json \
-       [--start-cmd "<서버 시작 명령>"] [--mock screens/<이름>.html ...] [http://localhost:<port>/<경로> ...]
+       --vitals [--vitals-max lcp=<ms>,cls=<값>] [--start-cmd "<서버 시작 명령>"] [--mock screens/<이름>.html ...] [http://localhost:<port>/<경로> ...]
      bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-mock-css.sh .
      ```
-     - 화면 기록이 있으면 URL 없이 돈다. 없으면 2번에서 받은 서버 시작 명령·포트·경로로 첫 실행한다(서버는 주 세션이 띄우고 끝나면 끈다 — 하네스는 서버를 띄우지 않는다). 고친 화면의 목업은 `--mock` 으로 넘긴다.
-     - `UI-PROBE: FAIL`(가로 넘침·콘솔 오류·기준선에 없던 접근성 위반) → 고치고 다시 돌린다. 여기서 고친 것은 리뷰어가 보지 않는다(재리뷰 없음) — 관련 테스트와 검증 러너가 본다.
+     - 화면 기록이 있으면 URL 없이 돈다. 없으면 2번에서 받은 서버 시작 명령·포트·경로로 첫 실행한다(서버는 주 세션이 띄우고 끝나면 끈다 — 하네스는 서버를 띄우지 않는다). 고친 화면의 목업은 `--mock` 으로 넘긴다. `--vitals` 는 늘 붙이고, spec 비기능 요구에 LCP·CLS 임계가 있을 때만 `--vitals-max lcp=<ms>,cls=<값>` 을 더한다.
+     - `UI-PROBE: FAIL`(가로 넘침·콘솔 오류·기준선에 없던 접근성 위반·기준을 넘은 화면 속도) → 고치고 다시 돌린다. 여기서 고친 것은 리뷰어가 보지 않는다(재리뷰 없음) — 관련 테스트와 검증 러너가 본다.
      - **접근성 기준선 첫 실행**: 기준선 파일이 없던 저장소는 지금 위반을 기록만 하고 막지 않는다(`기준선 기록:` 줄 — 아래에 요소가 붙는다). 그 줄에 **이번에 만들거나 고친 화면**이 있으면 고치고 기준선 파일을 지운 뒤 다시 돌린다 — 방금 만든 위반을 기준선에 넣지 않는다. 남긴 `기준선 기록:` 줄은 `evidence.md` 에 그대로 옮긴다. `배치 경고`(`L-CLIP-X`·`L-OVERLAP`)는 판정을 바꾸지 않지만 이번 변경이 만든 것이면 고친다.
      - 찍힌 `<화면>@<폭>.png` 를 Read 로 열어 본다 — 목업(`.mock.png`)이 있으면 폭마다 나란히 보고, 눈에 띄는 차이(브라우저 기본 모양의 입력·버튼, 빠진 상태 표시)는 고친다.
      - `MOCK-CSS: WARN` → 빠진 클래스를 5번의 이식으로 돌아가 채운다. `SKIP`·`OK` 는 그대로 적는다.
      - `UI-PROBE: SKIP (…)` 이거나 서버를 띄울 수 없으면 멈추지 않는다 — **PASS 로 적지 않는다**. 미실행으로 적고 PR 본문 "미실행 게이트" 에 싣는다.
      - 검증이 끝난 뒤 `evidence.md` 에 한 줄을 남긴다(풀 경로 통합 테스트의 브라우저 줄에 `MOCK-CSS:` 를 더한 형식 — 이 경로는 사용자에게 묻지 않으므로 `USER_SKIP` 은 없다):
        ```
-       **브라우저**: 실행(<N>화면·<M>폭 · UI-PROBE: PASS|FAIL · 배치 경고 <N> · 계측 못 함 <M> · MOCK-CSS: <OK|WARN|SKIP …> · .specops/<FID>/ui/)
+       **브라우저**: 실행(<N>화면·<M>폭 · UI-PROBE: PASS|FAIL · 배치 경고 <N> · 계측 못 함 <M> · 속도 초과 <N> · 속도 못 잼 <M> · MOCK-CSS: <OK|WARN|SKIP …> · .specops/<FID>/ui/)
        **브라우저**: 미실행(NO_TOOL|NO_ENV|NO_SERVER — <한 줄 사유>)
        ```
    - **검증 명령 고르기** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh related` 의 답을 `test_command` 로 쓴다.

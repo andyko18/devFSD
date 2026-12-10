@@ -10,9 +10,9 @@
 {"skill":"gbrain-ko","bytes":5602,"lines":142}
 {"skill":"implementing-ko","bytes":30409,"lines":341}
 {"skill":"improve-codebase-architecture-ko","bytes":5089,"lines":156}
-{"skill":"integration-test-ko","bytes":14971,"lines":263}
+{"skill":"integration-test-ko","bytes":15401,"lines":264}
 {"skill":"karpathy-ko","bytes":4261,"lines":112}
-{"skill":"performance-test-ko","bytes":17915,"lines":382}
+{"skill":"performance-test-ko","bytes":18038,"lines":382}
 {"skill":"planning-ko","bytes":33390,"lines":355}
 {"skill":"receiving-code-review-ko","bytes":8962,"lines":245}
 {"skill":"release-ko","bytes":4285,"lines":82}
@@ -24,4 +24,4 @@
 {"skill":"using-git-worktrees-ko","bytes":10558,"lines":296}
 {"skill":"using-specops-ko","bytes":4962,"lines":68}
 {"skill":"verifying-evidence-ko","bytes":27806,"lines":274}
-{"chain_bytes":249448,"chain_lines":3442}
+{"chain_bytes":250001,"chain_lines":3443}

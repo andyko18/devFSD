@@ -144,10 +144,11 @@ go test ./tests/integration/... -v
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/ui-probe.cjs --out .specops/<FID>/ui \
   --memory .specops/memory/ui-probe.json --a11y-baseline .specops/memory/ui-a11y-baseline.json \
-  [--start-cmd "<서버 시작 명령>"] [--mock screens/<이름>.html ...] [http://localhost:<port>/<경로> ...]
+  --vitals [--vitals-max lcp=<ms>,cls=<값>] [--start-cmd "<서버 시작 명령>"] [--mock screens/<이름>.html ...] [http://localhost:<port>/<경로> ...]
 ```
 
 - 375·768·1280 폭 스크린샷(`<화면>@<폭>.png`) · **가로 넘침** · **콘솔 오류** · 가장 넓은 폭에서 **axe-core 접근성**(WCAG 2.1 AA, critical·serious 만 실패)
+- **화면 속도**: 명령에 `--vitals` 를 **늘** 붙인다(LCP·CLS 줄 — 판정 불변). §NFR 에 LCP·CLS 임계가 있을 때만 `--vitals-max` 를 더한다(초는 ms 로: `LCP < 2.5s` → `lcp=2500`) — 초과는 FAIL. 로컬 수치라 초과면 한 번 더 돌려 확인하고, `못 잼` 은 0 이 아니라 그대로 옮긴다.
 - **화면 기록**: `.specops/memory/ui-probe.json` 이 있으면 URL 을 주지 않아도 된다 — 하네스는 서버를 띄우지 않으니, 기록의 `startCmd` 로 서버를 띄운 뒤 점검하고 끝나면 끈다. 기록이 없으면 서버 시작 명령·포트·화면 경로를 사용자에게 **1회만** 묻고 `--start-cmd` 와 URL 로 첫 실행한다(성공하면 기록이 쓰여 다음부터 묻지 않는다). `기록 안 함:` 줄(origin 혼합·file://·열기 실패·화면 이름 중복)은 그대로 evidence 에 옮긴다.
 - **목업 나란히**: 이번 FID 가 만들거나 고친 `screens/<이름>.html` 은 `--mock` 으로 넘긴다 — 폭마다 `<이름>@<폭>.mock.png` 가 구현 PNG 옆에 남는다(판정에 들어가지 않는다).
 - **접근성 기준선**: 첫 실행은 하류의 기존 위반을 기준선에 기록하고 막지 않는다 — 출력의 `기준선 기록:` 줄을 evidence.md 에 그대로 옮겨 이번 FID 가 만든 위반이 섞였는지 사용자가 볼 수 있게 한다. 이후에는 기준선에 없던 새 위반(규칙이 새로 생기거나 노드 수가 늘어난 것)만 FAIL 이다. 기준선은 사용자가 정할 때만 `--a11y-baseline-update` 로 갱신한다.
@@ -160,7 +161,7 @@ node "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/ui-probe.cjs --out .specops/<FID>
 evidence.md 의 INTEGRATION 줄 아래에 **브라우저 줄을 반드시** 남긴다(화면 신호가 있는 FID):
 
 ```
-**브라우저**: 실행(<N>화면·<M>폭 · UI-PROBE: PASS|FAIL · 배치 경고 <N> · 계측 못 함 <M> · .specops/<FID>/ui/)
+**브라우저**: 실행(<N>화면·<M>폭 · UI-PROBE: PASS|FAIL · 배치 경고 <N> · 계측 못 함 <M> · 속도 초과 <N> · 속도 못 잼 <M> · .specops/<FID>/ui/)
 **브라우저**: 미실행(NO_TOOL|NO_ENV|NO_SERVER|USER_SKIP — <한 줄 사유>)
 ```
 

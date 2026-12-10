@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **릴리즈가 본문이 바뀐 파일의 `specops_version` 을 자동으로 올린다**. 지금까지는 "미갱신" 경고만 내고 지나가서, v5.29.0 에서 본문이 바뀐 `commands/basic.md`·`integration-test-ko`·`security-review-ko` 가 4.0.15·4.0.9·2.18.0 에 남아 있었다(이번에 5.29.0 으로 맞췄다). 이제 `release.sh` 가 직전 태그 이후 본문이 바뀐 `commands/*.md`·`skills/*/SKILL.md`·`agents/*.md` 의 frontmatter 버전을 새 버전으로 바꿔 릴리즈 커밋에 함께 싣는다 — frontmatter 첫 줄만 바꾸고, commands 의 footer 도 따라온다. `--dry-run` 은 대상 목록만 보인다. 버전 문자열이 길어진 skill(2.6.0 → 5.30.0)이 크기 래칫에 걸려 post-flight 가 롤백하지 않도록, skill 을 올렸을 때는 `.skill-size-baseline` 만 다시 재 같은 커밋에 싣는다.
+
 ## [5.29.0] — 2026-12-10
 
 ### Added

@@ -490,8 +490,47 @@ _stale_fixture() {  # $1=dir — 직전 태그 이후 본문 변경 + 버전 미
 
 TD=$(mktemp -d); _stale_fixture "$TD"
 out=$(RELEASE_PLUGIN_ROOT="$TD" RELEASE_PREFLIGHT_CMD=true bash "$RELEASE" 1.11.0 --dry-run 2>&1); rc=$?
-[ "$rc" -eq 0 ] && echo "$out" | grep -q 'specops_version 미갱신' && echo "$out" | grep -q 'commands/cmd.md' \
-  && ok "T19.a 본문 변경 + 버전 미bump → soft 경고" || fail "T19.a (rc=$rc out='$out')"
+[ "$rc" -eq 0 ] && echo "$out" | grep -q 'specops_version 자동 갱신' && echo "$out" | grep -q 'commands/cmd.md' \
+  && grep -q '^specops_version: 1.9.0$' "$TD/commands/cmd.md" \
+  && ok "T19.a 본문 변경 + 버전 미bump → 자동 갱신 예고 · dry-run 은 파일 불변" || fail "T19.a (rc=$rc out='$out')"
+rm -rf "$TD"
+
+# T19.g: 실제 릴리즈는 frontmatter specops_version 을 새 버전으로 바꾸고 footer 도 따라온다 (20261210)
+#   본문에 같은 꼴의 줄이 있어도 frontmatter 첫 줄만 바꾼다. 릴리즈 커밋에 실리고 트리는 깨끗하다.
+TD=$(mktemp -d); _make_git_fixture "$TD"
+git -C "$TD" tag v1.9.0
+printf '\n본문 예시:\nspecops_version: 0.0.1\n' >> "$TD/commands/cmd.md"
+git -C "$TD" add -A && git -C "$TD" commit -qm "feat: cmd 본문 변경 (버전 미bump)"
+out=$(RELEASE_PLUGIN_ROOT="$TD" RELEASE_PREFLIGHT_CMD=true bash "$RELEASE" 1.11.0 2>&1); rc=$?
+fm=$(awk 'BEGIN{n=0} /^---/{n++; if(n==2)exit} /^specops_version:/{print $2; exit}' "$TD/commands/cmd.md")
+dirty=$(git -C "$TD" status --porcelain --untracked-files=no)
+stat_=$(git -C "$TD" show --stat --format= HEAD)
+{ [ "$rc" -eq 0 ] && [ "$fm" = "1.11.0" ] && grep -q '^specops_version: 0.0.1$' "$TD/commands/cmd.md" \
+  && grep -q '^\*specops-ko v1.11.0 ' "$TD/commands/cmd.md" && [ -z "$dirty" ] \
+  && printf '%s' "$stat_" | grep -q 'commands/cmd.md'; } \
+  && ok "T19.g 실릴리즈 → frontmatter 1.11.0 · 본문 줄 불변 · footer 동기 · 커밋 포함" \
+  || fail "T19.g (rc=$rc fm='$fm' dirty='$dirty' out='$out')"
+rm -rf "$TD"
+
+# T19.h: skill 버전을 올리면 크기 기준(.skill-size-baseline)만 다시 재 커밋에 싣고, 다른 baseline 은 되돌린다
+#   (버전 문자열이 길어져 post-flight 래칫에 걸려 롤백되던 길). validate-structure 는 stub — 배선만 본다.
+TD=$(mktemp -d); _make_git_fixture "$TD"
+mkdir -p "$TD/skills/foo" "$TD/scripts/_internal"
+printf -- '---\nname: foo\nspecops_version: 2.6.0\n---\n본문\n' > "$TD/skills/foo/SKILL.md"
+echo old > "$TD/scripts/_internal/.skill-size-baseline"; echo old > "$TD/scripts/_internal/.hardgate-baseline"
+printf '[ "${1:-}" = --update-baseline ] && { echo new > scripts/_internal/.skill-size-baseline; echo new > scripts/_internal/.hardgate-baseline; }\nexit 0\n' \
+  > "$TD/scripts/_internal/validate-structure.sh"
+git -C "$TD" add -A && git -C "$TD" commit -qm "init skill" && git -C "$TD" tag v1.9.0
+printf '추가 본문\n' >> "$TD/skills/foo/SKILL.md"
+git -C "$TD" add -A && git -C "$TD" commit -qm "feat: foo 본문 변경"
+out=$(RELEASE_PLUGIN_ROOT="$TD" RELEASE_PREFLIGHT_CMD=true bash "$RELEASE" 1.11.0 2>&1); rc=$?
+stat_=$(git -C "$TD" show --stat --format= HEAD)
+dirty=$(git -C "$TD" status --porcelain --untracked-files=no)
+{ [ "$rc" -eq 0 ] && grep -q '^specops_version: 1.11.0$' "$TD/skills/foo/SKILL.md" \
+  && [ "$(cat "$TD/scripts/_internal/.skill-size-baseline")" = new ] && [ "$(cat "$TD/scripts/_internal/.hardgate-baseline")" = old ] \
+  && printf '%s' "$stat_" | grep -q 'skill-size-baseline' && [ -z "$dirty" ]; } \
+  && ok "T19.h skill 버전 갱신 → 크기 기준만 재측정·커밋 · 다른 baseline 불변" \
+  || fail "T19.h (rc=$rc dirty='$dirty' stat='$stat_' out='$out')"
 rm -rf "$TD"
 
 # T19.b: 버전을 올렸으면 무경고 (false-positive 없음)
@@ -501,7 +540,7 @@ printf '\n본문 변경.\n' >> "$TD/commands/cmd.md"
 sed -i.bak 's/^specops_version: 1.9.0/specops_version: 1.10.0/' "$TD/commands/cmd.md" && rm -f "$TD/commands/cmd.md.bak"
 git -C "$TD" add -A && git -C "$TD" commit -qm "feat: 본문 변경 + 버전 bump"
 out=$(RELEASE_PLUGIN_ROOT="$TD" RELEASE_PREFLIGHT_CMD=true bash "$RELEASE" 1.11.0 --dry-run 2>&1); rc=$?
-[ "$rc" -eq 0 ] && ! echo "$out" | grep -q 'specops_version 미갱신' \
+[ "$rc" -eq 0 ] && ! echo "$out" | grep -q 'specops_version 자동 갱신' \
   && ok "T19.b 버전 bump 됨 → 무경고" || fail "T19.b (rc=$rc out='$out')"
 rm -rf "$TD"
 
@@ -511,7 +550,7 @@ git -C "$TD" tag v1.9.0
 sed -i.bak 's/^\*specops-ko v1.8.0.*/*specops-ko v1.9.0 · 2026-01-02 · test*/' "$TD/commands/cmd.md" && rm -f "$TD/commands/cmd.md.bak"
 git -C "$TD" add -A && git -C "$TD" commit -qm "chore: footer 스탬프만"
 out=$(RELEASE_PLUGIN_ROOT="$TD" RELEASE_PREFLIGHT_CMD=true bash "$RELEASE" 1.11.0 --dry-run 2>&1); rc=$?
-[ "$rc" -eq 0 ] && ! echo "$out" | grep -q 'specops_version 미갱신' \
+[ "$rc" -eq 0 ] && ! echo "$out" | grep -q 'specops_version 자동 갱신' \
   && ok "T19.c footer-only diff → 무경고" || fail "T19.c (rc=$rc out='$out')"
 rm -rf "$TD"
 
@@ -554,7 +593,7 @@ rm -rf "$TD"
 # T19.d: 태그 부재(최초 릴리즈) → 판정 불가 fail-open, 차단 없음
 TD=$(mktemp -d); _make_git_fixture "$TD"
 out=$(RELEASE_PLUGIN_ROOT="$TD" RELEASE_PREFLIGHT_CMD=true bash "$RELEASE" 1.11.0 --dry-run 2>&1); rc=$?
-[ "$rc" -eq 0 ] && ! echo "$out" | grep -q 'specops_version 미갱신' \
+[ "$rc" -eq 0 ] && ! echo "$out" | grep -q 'specops_version 자동 갱신' \
   && ok "T19.d 태그 부재 → fail-open 무경고" || fail "T19.d (rc=$rc out='$out')"
 rm -rf "$TD"
 

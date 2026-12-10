@@ -173,8 +173,8 @@ fi
 # footer 스탬프 줄만 바뀐 diff 는 substantive 가 아니다 — FR-7 이 매 릴리즈 건드리므로 제외.
 # 태그 부재(최초 릴리즈)·git 실패는 fail-open.
 _last_tag=$(git -C "$PLUGIN_ROOT" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+_stale=""
 if [ -n "$_last_tag" ]; then
-  _stale=""
   while IFS= read -r _f; do
     [ -n "$_f" ] || continue
     [ -f "$PLUGIN_ROOT/$_f" ] || continue
@@ -199,10 +199,11 @@ if [ -n "$_last_tag" ]; then
   done <<EOF
 $(git -C "$PLUGIN_ROOT" diff --name-only "$_last_tag" -- 'commands/*.md' 'skills/*/SKILL.md' 'agents/*.md' 2>/dev/null)
 EOF
+  # 20261210: 경고만 하던 것을 자동 갱신으로 바꿨다 — 경고는 매번 무시돼 3파일이 4.0.15·4.0.9·2.18.0 에 남았다.
+  #   실제 갱신은 dry-run 분기 뒤(FM-1)에서 한다. 여기서는 목록만 알린다.
   if [ -n "$_stale" ]; then
-    echo "⚠️  specops_version 미갱신 (${_last_tag} 이후 본문 변경, soft):" >&2
+    echo "-> specops_version 자동 갱신 (${_last_tag} 이후 본문 변경 → ${VERSION}):" >&2
     for _f in $_stale; do echo "      - $_f" >&2; done
-    echo "    CLAUDE.md 규약: specops_version = 본문이 마지막으로 substantive 변경된 버전" >&2
   fi
 fi
 
@@ -225,7 +226,7 @@ if $DRY_RUN; then
   echo "--- DRY-RUN 예정 작업 ---"
   echo "1. CHANGELOG: [Unreleased] -> [${VERSION}] — ${DATE} 변환"
   echo "2. README: 버전 배지 갱신"
-  echo "3. commands/*.md: footer 스탬프 불일치 수정"
+  echo "3. commands/*.md: footer 스탬프 불일치 수정 (본문이 바뀐 파일은 specops_version 을 ${VERSION} 으로 먼저 갱신)"
   echo "4. .claude-plugin/plugin.json + marketplace.json: 버전 bump"
   echo "5. git commit: chore: release v${VERSION}"
   echo "6. git tag: v${VERSION}"
@@ -280,6 +281,34 @@ fi
 # FR-6b: README footer 최신 버전 스탬프 갱신 (**최신: vX.Y.Z (날짜)**)
 if grep -qE '최신: v[0-9]+\.[0-9]+\.[0-9]+' "$README"; then
   _sed_i "s|최신: v[0-9][0-9.]* ([0-9-]*)|최신: v${VERSION} (${DATE})|" "$README"
+fi
+
+# FM-1: 직전 태그 이후 본문이 바뀐 파일의 frontmatter specops_version 을 이번 버전으로 (M1 목록)
+#   frontmatter 안의 첫 줄만 바꾼다 — 본문에 같은 낱말이 있어도 건드리지 않는다.
+#   FR-7 보다 먼저 해야 commands 의 footer 가 새 버전으로 따라온다.
+for _f in $_stale; do
+  CHANGED_FILES+=("$PLUGIN_ROOT/$_f")
+  awk -v ver="$VERSION" '
+    BEGIN { n = 0; done = 0 }
+    /^---/ { n++ }
+    !done && n == 1 && /^specops_version:/ { print "specops_version: " ver; done = 1; next }
+    { print }
+  ' "$PLUGIN_ROOT/$_f" > "$PLUGIN_ROOT/$_f.tmp" && mv "$PLUGIN_ROOT/$_f.tmp" "$PLUGIN_ROOT/$_f"
+done
+
+# FM-2: 버전 문자열이 길어지면(2.6.0 → 5.30.0) skill 크기 래칫에 걸려 post-flight 가 롤백한다.
+#   skill 을 고쳤을 때만 .skill-size-baseline 을 다시 재고, 같이 갱신되는 다른 baseline 2개는 되돌린다
+#   (pre-flight 를 통과한 트리에서 바뀐 건 버전 줄뿐이라 크기 기준만 흡수하면 된다).
+_skill_bumped=false
+for _f in $_stale; do case "$_f" in skills/*) _skill_bumped=true ;; esac; done
+_SIZE_BASE="scripts/_internal/.skill-size-baseline"
+if $_skill_bumped && [ -f "$PLUGIN_ROOT/$_SIZE_BASE" ] && [ -f "$PLUGIN_ROOT/scripts/_internal/validate-structure.sh" ]; then
+  CHANGED_FILES+=("$PLUGIN_ROOT/$_SIZE_BASE")
+  ( cd "$PLUGIN_ROOT" && bash scripts/_internal/validate-structure.sh --update-baseline >/dev/null )
+  for _b in scripts/_internal/.hardgate-baseline scripts/_internal/.structure-baseline; do
+    git -C "$PLUGIN_ROOT" ls-files --error-unmatch -- "$_b" >/dev/null 2>&1 \
+      && git -C "$PLUGIN_ROOT" checkout -q -- "$_b"
+  done
 fi
 
 # FR-7: commands/*.md footer 스탬프 불일치 수정

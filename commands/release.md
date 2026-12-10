@@ -26,7 +26,7 @@ reference_upstream: specops-ko 독자 추가
 2. **pre-flight**: `run-all.sh`(validate-structure + governance + DAG) 테스트 PASS 확인
 3. **CHANGELOG**: `[Unreleased]` 섹션을 버전·날짜 헤딩으로 변환 + compare 링크 갱신 (멱등 — 이미 존재 시 skip)
 4. **README**: 버전 배지 `(vOLD)` → `(vNEW)` + footer 최신 스탬프 갱신
-5. **footer**: `commands/*.md` footer/frontmatter 버전 불일치 수정
+5. **footer**: 직전 태그 이후 본문이 바뀐 `commands/*.md`·`skills/*/SKILL.md`·`agents/*.md` 의 frontmatter `specops_version` 을 새 버전으로 올리고, `commands/*.md` footer 를 frontmatter 에 맞춘다
 6. **manifest**: `.claude-plugin/plugin.json` + `marketplace.json` 버전 bump + marketplace description 토큰 갱신
 7. **post-flight**: `validate-structure.sh` 재실행 (FAIL 시 trap 롤백)
 8. **git**: `chore: release vX.Y.Z` 커밋 + annotated tag 생성

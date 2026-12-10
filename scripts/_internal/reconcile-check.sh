@@ -123,15 +123,15 @@ _merged_line() { printf '%sℹ️ 이미 머지됨 — feat/%s 가 %s 에 머지
 recorded=0
 if [ -f "$PROGRESS" ] && grep -qE "^## $FID([[:space:]]|$)" "$PROGRESS"; then
   section=$(awk "/^## $FID([[:space:]]|\$)/{f=1;next} f&&/^## /{exit} f{print}" "$PROGRESS")
-  printf '%s' "$section" | grep -qE '/analyze' && recorded=5
-  printf '%s' "$section" | grep -qE '/specify' && [ "$recorded" -lt 10 ] && recorded=10
-  printf '%s' "$section" | grep -qE '/clarify' && [ "$recorded" -lt 20 ] && recorded=20
-  printf '%s' "$section" | grep -qE '/plan' && [ "$recorded" -lt 30 ] && recorded=30
-  printf '%s' "$section" | grep -qE '/tasks' && [ "$recorded" -lt 40 ] && recorded=40
-  printf '%s' "$section" | grep -qE '/implement' && [ "$recorded" -lt 50 ] && recorded=50
-  printf '%s' "$section" | grep -qE '/verify' && [ "$recorded" -lt 60 ] && recorded=60
-  printf '%s' "$section" | grep -qE '/(request-review|receive-review|review)' && [ "$recorded" -lt 70 ] && recorded=70
-  printf '%s' "$section" | grep -qE '/finishing|/lifecycle' && [ "$recorded" -lt 80 ] && recorded=80
+  grep -qE '/analyze' <<<"$section" && recorded=5
+  grep -qE '/specify' <<<"$section" && [ "$recorded" -lt 10 ] && recorded=10
+  grep -qE '/clarify' <<<"$section" && [ "$recorded" -lt 20 ] && recorded=20
+  grep -qE '/plan' <<<"$section" && [ "$recorded" -lt 30 ] && recorded=30
+  grep -qE '/tasks' <<<"$section" && [ "$recorded" -lt 40 ] && recorded=40
+  grep -qE '/implement' <<<"$section" && [ "$recorded" -lt 50 ] && recorded=50
+  grep -qE '/verify' <<<"$section" && [ "$recorded" -lt 60 ] && recorded=60
+  grep -qE '/(request-review|receive-review|review)' <<<"$section" && [ "$recorded" -lt 70 ] && recorded=70
+  grep -qE '/finishing|/lifecycle' <<<"$section" && [ "$recorded" -lt 80 ] && recorded=80
 fi
 
 # ── 기본 경로 FID (20261114) — 단계가 다르다(명확화·분해가 없고 리뷰가 검증보다 앞선다). 아래 사다리로 재면
@@ -139,7 +139,7 @@ fi
 #   `/full 승격` 이 없으면 기본 경로다 — 가장 최근 단계 줄로 다음 할 일만 말한다(commands/basic.md 번호).
 #   한계: --hook 에서는 기본 경로 FID 의 DESYNC(기록이 실제보다 뒤처짐)를 내지 않는다 — 오보를 막는 대신 진짜 지연도 알리지 않는다.
 basic_next=""
-if [ -n "${section:-}" ] && printf '%s' "$section" | grep -qE '^- [^ ]+ [^ ]+ /basic ' && ! printf '%s' "$section" | grep -qE '^- [^ ]+ [^ ]+ /full '; then
+if [ -n "${section:-}" ] && grep -qE '^- [^ ]+ [^ ]+ /basic ' <<<"$section" && ! grep -qE '^- [^ ]+ [^ ]+ /full ' <<<"$section"; then
   # 가장 최근 단계 줄(기록은 최신이 위)로 정한다 — 줄 머리(`- 날짜 시각 /명령`)에 고정해 메모 속 글자를 읽지 않는다
   #   (`/basic 시작` 의 메모는 사용자 요청 원문이라 "/verify PASS 표시를 고친다" 같은 말이 들어온다 — 코드 리뷰 실측).
   #   검증 뒤 코드를 고쳐 다시 봉인했으면 그 봉인 줄이 위에 있으므로 7번 검증을 가리킨다.

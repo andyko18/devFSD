@@ -10,7 +10,7 @@ import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmt
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
 import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
 import { ROAD_H, ROAD_W, SCENE_BG, roadAlt, roadBand, roadSvg } from './gauge-road'
-import { REAL_H, REAL_W, realityAlt, realityBand, realitySvg } from './gauge-reality'
+import { phaseAt, REAL_H, REAL_W, realityAlt, realityBand, realitySvg } from './gauge-reality'
 import { HELP_SECTIONS } from './gauge-help'
 import { isGoverned } from './progress-pane'
 
@@ -496,7 +496,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
           mode === 'ice'
             ? { source: clusterBand(cluster, px, BAND_PX), alt: clusterAlt(cluster) }
             : mode === 'real'
-              ? { source: realityBand(road, px, BAND_PX), alt: realityAlt(road) }
+              ? { source: realityBand(road, px, BAND_PX, phaseAt(at)), alt: realityAlt(road) }
               : { source: roadBand(road, px, BAND_PX), alt: roadAlt(road) }
 
         return (
@@ -537,7 +537,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         mode === 'ice'
           ? { source: clusterSvg(cluster), alt: clusterAlt(cluster) }
           : mode === 'real'
-            ? { source: realitySvg(road), alt: realityAlt(road) }
+            ? { source: realitySvg(road, phaseAt(at)), alt: realityAlt(road) }
             : { source: roadSvg(road), alt: roadAlt(road) }
 
       return (

@@ -4,7 +4,7 @@ import type { Board, CmdBoard, StageMark } from '../types'
 import { alignCurrent, commandOf, dialModelOf, guideOf, helpLead, limitParts, modeOf, noteTint, sceneTint, shortFid, stopsOf, turnOf, wheelSvg } from './gauge'
 import { clusterAlt, clusterBand, clusterSvg, lampsOf } from './gauge-cluster'
 import { roadAlt, roadBand, roadSvg } from './gauge-road'
-import { realityAlt, realityBand, realitySvg } from './gauge-reality'
+import { phaseAt, realityAlt, realityBand, realitySvg } from './gauge-reality'
 import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
@@ -858,6 +858,45 @@ test('the reality view draws the bridge scene with a blue path, red only when a 
   expect(wide).not.toMatch(/transform-origin/)
   expect(wide.match(/<style>.*<\/style>/)?.[0]).toBe(realitySvg(moving).match(/<style>.*<\/style>/)?.[0]) // 칸 크기와 무관한 같은 스타일
   expect(wide).not.toMatch(/@keyframes (z|b|k|g|d|c)\{/) // 도로 보기와 겹치는 짧은 이름 없음
+})
+
+test('the reality view follows the local time of day — morning, noon, evening, night — and only the backdrop changes', () => {
+  const at = (h: number) => new Date(2026, 11, 11, h, 30).getTime()
+  expect([4, 5, 9, 10, 16, 17, 19, 20, 23, 0].map(h => phaseAt(at(h)))).toEqual(['night', 'morning', 'morning', 'noon', 'noon', 'evening', 'evening', 'night', 'night', 'night'])
+  expect(phaseAt(0)).toBe('noon') // 시각을 아직 모르면 낮
+  expect(phaseAt(Number.NaN)).toBe('noon')
+
+  const moving = roadOf(RUNNING, true)
+  expect(realityBand(moving, 1100, 150)).toBe(realityBand(moving, 1100, 150, 'noon')) // 기본은 낮
+  expect(realitySvg(moving)).toBe(realitySvg(moving, 'noon'))
+  expect(realitySvg(moving, 'noon')).toContain('stop-color="#0A2A5C"') // 낮 하늘은 지금 색 그대로
+
+  const [morning, noon, evening, night] = (['morning', 'noon', 'evening', 'night'] as const).map(p => realityBand(moving, 1100, 150, p))
+  expect(new Set([morning, noon, evening, night]).size).toBe(4)
+  expect(morning).toContain('stop-color="#FFE2B0"') // 아침 노란 지평선
+  expect(evening).toContain('stop-color="#FF9A4D"') // 저녁 노을
+  expect(night).toContain('stop-color="#03081A"') // 밤 하늘
+  expect(night).toContain('class="rstar"') // 별
+  expect(night).toContain('class="rmoon"')
+  expect(noon).not.toContain('class="rstar"')
+  expect(morning).toContain('class="rsun"')
+  expect(night).not.toContain('class="rsun"')
+  expect(evening).toContain('class="rlamp"') // 저녁부터 가로등
+  expect(night).toContain('class="rlamp"')
+  expect(noon).not.toContain('class="rlamp"')
+  expect(morning).not.toContain('class="rlamp"')
+
+  // 상태 표현은 시간대와 무관하다 — 파란 경로·단계 이름·다가오는 차선, 그리고 달리는 중에는 경고 빨강이 없다.
+  for (const p of [morning, evening, night]) {
+    expect(p).toContain('stop-color="#4AA8FF"')
+    expect(p).toContain('>검증</text>')
+    expect(p).toContain('class="rz"')
+    expect(p).not.toContain('#FF5A4E')
+    expect(p.match(/<style>.*<\/style>/)?.[0]).toBe(noon.match(/<style>.*<\/style>/)?.[0]) // 공용 스타일은 하나
+  }
+  const stopped = roadOf([stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')], false)
+  expect(realityBand(stopped, 1100, 150, 'night')).toContain('#FF5A4E') // 밤에도 사람 차례는 빨강
+  expect(realityBand(stopped, 1100, 150, 'night')).toContain('fill="url(#rtl)"') // 글자 바탕 유지
 })
 
 test('waiting for approval stops the car at the approval tollgate', () => {

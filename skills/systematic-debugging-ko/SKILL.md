@@ -17,8 +17,6 @@ user-invocable: false
 
 **핵심 원칙**: **픽스 시도 전에 항상 근본 원인을 찾는다. 증상 픽스는 실패다.**
 
-**규칙의 문구를 어기는 것은 디버깅의 정신을 어기는 것이다.**
-
 ## 철칙
 
 ```
@@ -44,11 +42,6 @@ Phase 1을 완료하지 않았다면 픽스 제안 불가.
 - 이미 여러 픽스 시도함
 - 이전 픽스가 동작 안 함
 - 이슈를 완전히 이해 못 함
-
-**생략 금지**:
-- 이슈가 간단해 보임 (간단한 버그도 근본 원인 있음)
-- 급함 (서두르면 재작업 보장)
-- 매니저가 지금 고치라 함 (체계적이 thrashing보다 빠름)
 
 ## 네 단계
 
@@ -235,7 +228,7 @@ codesign --sign "$IDENTITY" --verbose=4 "$APP"
 
 **모두 의미**: 중단. Phase 1 복귀.
 
-**3+ 픽스 실패**: 아키텍처 의심 (Phase 4.5)
+**3+ 픽스 실패**: 아키텍처 의심 (Phase 4 의 5번)
 
 ## 사용자 파트너의 "잘못하고 있다" 신호
 
@@ -291,13 +284,6 @@ codesign --sign "$IDENTITY" --verbose=4 "$APP"
 | 4 **주권 존중** | 3+ 픽스 실패 시 사용자 파트너 **반드시** 개입 |
 | 5 **한계 고백** | 이해 못 한 부분을 명시. "추정" 라벨 |
 
-## 지원 기법
-
-지원 기법 (필요 시 SKILL.md 본문 내에서 인라인 적용):
-- **root-cause-tracing** — 콜 스택 역추적 (Phase 1~2 활용)
-- **defense-in-depth** — 근본 원인 발견 후 다층 검증 (Phase 3 활용)
-- **condition-based-waiting** — 임의 타임아웃을 조건 폴링으로 교체 (Phase 4 활용)
-
 **관련 스킬**:
 - `devfsd:tdd-ko` — 실패 테스트 작성 (Phase 4, Step 1)
 - `devfsd:verifying-evidence-ko` — 픽스 동작 검증, 성공 주장 전
@@ -319,8 +305,8 @@ codesign --sign "$IDENTITY" --verbose=4 "$APP"
 근본 원인 식별 + 단일 픽스 완료 후:
 
 - **Phase 4.1~4.3 완료 (테스트·픽스·검증)** → 상위 호출자 복귀
-  - `devfsd:implementing-ko`에서 분기된 경우 → implementing-ko 복귀 (해당 태스크 재리뷰)
+  - `devfsd:implementing-ko`에서 분기된 경우 → implementing-ko 복귀 (`fix-round.md` 에 따라 task 재dispatch — end-loaded 는 재리뷰 없이 verify)
   - `devfsd:tdd-ko` Red-Green 사이클 중 호출된 경우 → tdd-ko 복귀
   - `devfsd:verifying-evidence-ko`에서 분기된 경우 → verifying-evidence-ko 재실행
   - `devfsd:security-review-ko`·`integration-test-ko`·`performance-test-ko` 의 FAIL 분기에서 호출된 경우 → **게이트로 곧장 복귀하지 않는다.** 수정은 새 코드이므로 해당 게이트 SKILL 의 `FAIL 분기` 복귀 경로(SoT)를 그대로 따른다: `verifying-evidence-ko` 재호출 → `requesting-code-review-ko`(Step 0 신선도 검사가 리뷰 이후 변경을 STALE 로 잡아 새로 리뷰) → `receiving-code-review-ko` → 실패한 게이트 재진입(performance 는 integration 경유). 종전 "게이트 곧장 재실행" 은 수정 커밋이 verify·리뷰를 건너뛰는 경로였다.
-- **Phase 4.5 트리거 (3+ 픽스 실패)** → 사용자 파트너 에스컬레이션. chain 정지. 새 스펙 결정 필요
+- **3+ 픽스 실패 (Phase 4 의 5번)** → 사용자 파트너 에스컬레이션. chain 정지. 새 스펙 결정 필요

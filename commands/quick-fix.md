@@ -77,7 +77,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
 
 ## 참조
 
-- `scripts/quick-fix.sh` — start · seal · done
+- `scripts/quick-fix.sh` — start · precheck · seal · done · handoff
 - `scripts/_internal/quick-scope.sh` — 범위·리뷰 판정기(봉인과 훅이 같이 쓴다)
 - `scripts/_internal/check-task-receipt.sh` — 훅이 부르는 영수증 검사기(quick 절)
 - `commands/maintain.md` — 범위를 넘었을 때 가는 곳

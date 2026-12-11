@@ -19,7 +19,7 @@ user-invocable: false
 
 **Python 테스트 파일 규약**: 생성되는 `test_*.py` 에 exec-bit 및 shebang 불필요. pytest가 직접 실행. 파일명은 `test_<subject>.py` (underscore, hyphen 아님). 상세: `templates/test-conventions-python.md`.
 
-**v0.4a 신규 — DAG 섹션 의무**: `tasks.md` 끝에 `## 의존 그래프` 섹션이 **YAML fenced block** 으로 작성되지 않은 채로 `devfsd:implementing-ko` 호출 금지. YAML 파싱 실패 (`bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/parse-dag.sh` 의 `dag::find_independent_batch` 가 stderr WARN 발화) 시도 차단. fallback 운영은 implementing-ko 의 sequential 분기 책임 (advisor 협의 13:00 — v0.4a 는 decomposing-ko 자동 생성은 100% YAML 정합 보장).
+**DAG 섹션 의무**: `tasks.md` 끝에 `## 의존 그래프` 섹션이 **YAML fenced block** 으로 작성되지 않은 채로 `devfsd:implementing-ko` 호출 금지. YAML 파싱 실패 (`bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/parse-dag.sh` 의 `dag::find_independent_batch` 가 stderr WARN 발화) 시도 차단. 파싱 실패 fallback 은 implementing-ko 의 sequential 분기가 맡는 안전망이고, 이 skill 은 YAML 정합한 산출만 넘긴다.
 
 **foundation 재사용 게이트**: spec.md §유형이 `foundation` 이 **아니고** `.specops/memory/foundation-manifest.md` 가 존재하면, 각 task 에 다음 중 하나가 **반드시** 기재되어야 한다 — 누락 시 `devfsd:implementing-ko` 호출 금지:
 - `**재사용 foundation**: <foundation-manifest.md 의 모듈명>` — foundation 모듈을 재사용하는 경우
@@ -101,7 +101,7 @@ user-invocable: false
     - `effective=lite` → `reductions_allowed: ["batch-review-skip"]` (그 외는 `[]`)
     - **allowlist 외 축소 금지** — TDD·verify·Phase B/C·receipt는 프로파일과 무관하게 유지. `batch-review-skip`만 batch 오케스트레이터가 requesting/receiving에 적용 가능. **`review_mode: end-loaded`는 Phase B/C 생략이 아님**(시점만 FID 말미로 통합) — allowlist와 무관하게 기본 동작
     - 사용자 상향만 허용: `--floor standard|strict` 또는 `SPECOPS_RISK_PROFILE_FLOOR`
-    - **★ rc=3 = `LITE-STRICT-GUARD` (HARD GATE — 20260806)**: 옛 `§lite` FID(지금은 만들지 않는다)인데 프로파일이 `strict` 면 compute 가 rc=3 을 낸다. 그런 FID 는 clarify·plan 을 **이미 건너뛴** 상태라 그대로 진행하면 고위험 변경이 설계 검토 없이 구현된다. **implementing-ko 로 진행 금지** — `devfsd:clarifying-ko` → `devfsd:planning-ko` 를 수행해 승격한 뒤 본 스킬 재진입(정상 체크리스트 경로). `plan.md` 가 생기면 가드는 자동 해제된다. 사용자 주권 우회는 env + 사유 병기(`SPECOPS_LITE_STRICT_OVERRIDE=1 SPECOPS_LITE_STRICT_REASON='<사유>'`)뿐 — 모델이 파일을 써서 열 수 없다.
+    - **rc=3 = `LITE-STRICT-GUARD` (HARD GATE — 여기서 멈춘다)**: 옛 `§lite` FID(지금은 만들지 않는다)인데 프로파일이 `strict` 면 compute 가 rc=3 을 낸다. 그런 FID 는 clarify·plan 을 이미 건너뛴 상태라 그대로 진행하면 고위험 변경이 설계 검토 없이 구현된다. implementing-ko 로 진행하지 말고 `devfsd:clarifying-ko` → `devfsd:planning-ko` 를 수행해 승격한 뒤 본 스킬 재진입(정상 체크리스트 경로). `plan.md` 가 생기면 가드는 자동 해제된다. 사용자 주권 우회는 env + 사유 병기(`SPECOPS_LITE_STRICT_OVERRIDE=1 SPECOPS_LITE_STRICT_REASON='<사유>'`)뿐 — 모델이 파일을 써서 열 수 없다.
 11. **session-progress append** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /tasks 완료 "tasks.md (N 태스크)"` 호출. `devfsd:implementing-ko` 다음 단계 안내
 12. **전환** — `devfsd:implementing-ko` 호출
 

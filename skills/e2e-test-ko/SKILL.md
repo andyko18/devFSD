@@ -551,7 +551,7 @@ cat >> "$EVIDENCE" <<'SKIP_EOF'
 ## /security-review — e2e-fixture
 
 **결과**: SKIP
-**근거**: §범위 L12-15 — greet-cli fixture, semgrep·gitleaks 미설치 graceful skip (도구 미설치는 검증 불가, 거짓 PASS 금지)
+**근거**: §범위 L18-26 — greet-cli fixture, semgrep·gitleaks 미설치 graceful skip (도구 미설치는 검증 불가, 거짓 PASS 금지)
 SKIP_EOF
 
 bash scripts/session-progress-append.sh "$FID" "/security-review" "SKIP" "greet-cli fixture — semgrep·gitleaks 미설치" "greet-cli E2E" 2>/dev/null || true
@@ -562,7 +562,7 @@ cat >> "$EVIDENCE" <<'SKIP_EOF'
 ## /integration-test — e2e-fixture
 
 **결과**: SKIP
-**근거**: §범위 L12-15 — CLI 단일 프로세스, DB·API·외부 IF 없음
+**근거**: §범위 L18-26 — CLI 단일 프로세스, DB·API·외부 IF 없음
 SKIP_EOF
 
 bash scripts/session-progress-append.sh "$FID" "/integration-test" "SKIP" "greet-cli fixture — 통합 표면 없음" "greet-cli E2E" 2>/dev/null || true
@@ -657,7 +657,7 @@ wt=$(git -C "$WORK" worktree list | grep -F ".worktrees/" || true)
 [ -z "$wt" ] && r16=0 || r16=1
 e2e_check V16 "finishing worktree-absent 스킵 경로" "$r16"
 
-# V17: branch -d merged 성공 vs unmerged 거부 (finishing L94-104 분기)
+# V17: branch -d merged 성공 vs unmerged 거부 (finishing Step 4 의 -d 분기)
 (
   cd "$WORK"
   git checkout -q -b feat/merged && echo m > m.txt && git add m.txt && git commit -q -m merged

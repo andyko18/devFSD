@@ -16,7 +16,7 @@ reference_upstream: specops-ko 독자 추가 (start-all 무인 변형)
 
 `/start-all` 의 **무인 변형**. 한 번 진입하면 `requirements.md` FR 표 전체를 spec→clarify→plan→decompose→implement→verify→review→security→integration→performance 까지 **가역 게이트 자동 통과**, batch PR 직전 가정 다이제스트와 함께 1회만 확인.
 
-**가역 게이트는 자동 통과, 비가역 행동(batch PR 생성, 파괴적/덮어쓰기 task, security Critical/High)에서만 정지.**
+**가역 게이트는 자동 통과한다. 정지하는 곳: 비가역 행동(batch PR 생성, 파괴적/덮어쓰기 task, security Critical/High) · plan·design 리뷰 Critical cap · 구현 재시도 실패 · FR 보류(HELD) — 아래 표가 전부다.**
 
 ## Process
 
@@ -75,7 +75,7 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 | "자연어로 무인 추론 진행" | 진입은 슬래시(`/start-all-auto`)로만 — 메타 skill 신호 감지와 구분 |
 | "FR마다 개별 PR 생성" | batch PR 1회 원칙 위반 — 전 FR 일괄 PR |
 | "security Critical/High 도 §auto니 자동통과" | 비가역 불변식 위반 — 무인이어도 차단 보존 |
-| "빈 인자니 기능 설명 되물음" | `/start-all` 미러 — requirements.md FR 표 전체 순회 (AC-9) |
+| "빈 인자니 기능 설명 되물음" | `/start-all` 미러 — requirements.md FR 표 전체 순회 |
 | "리프 구현자가 중간에 사용자에게 되물어도 된다" | 각 태스크 dispatch-context `## 7. 실행 모드`(`batch`)가 "사용자와 직접 대화 불가·질문은 시작 시 한 번에·의존 없는 나머지는 끝까지·비가역은 먼저 NEEDS_APPROVAL"을 싣는다(`emit-context.sh`) |
 
 ## 참조

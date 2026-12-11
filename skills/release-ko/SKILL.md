@@ -19,7 +19,7 @@ user-invocable: false
    - 같은 커밋 트리의 로컬 통과 기록이나 원격 CI `run-all`·`run-all-macos` 통과가 있으면 건너뛴다(근거 1줄 출력 · 판정 불가는 로컬 실행). 끄기: `SPECOPS_RELEASE_NO_CI=1`(CI 근거만) · `SPECOPS_FORCE_FULL=1`. 실패 시 `FAILED: <스위트>` 를 보인다.
 3. **CHANGELOG** — `## [Unreleased]` → `## [X.Y.Z] — YYYY-MM-DD` 변환 + compare 링크 갱신 (멱등)
 4. **README** — `(vOLD)` → `(vNEW)` 배지 + footer 최신 스탬프 갱신
-5. **footer 스탬프** — `commands/*.md` footer/frontmatter 버전 불일치 수정
+5. **footer 스탬프** — 직전 태그 이후 본문이 바뀐 command·skill·agent 의 `specops_version` 을 올리고 command footer 를 맞춘다
 6. **manifest** — `plugin.json` + `marketplace.json` 버전 bump + description 토큰 갱신
 7. **post-flight** — `validate-structure.sh` 재실행 (FAIL 시 trap 롤백)
 8. **git** — `chore: release vX.Y.Z` 커밋 + annotated tag
@@ -58,7 +58,7 @@ bash scripts/release.sh <X.Y.Z> --dry-run
 | 파일 | 역할 |
 |---|---|
 | `scripts/release.sh` | 핵심 구현 (bash 3.2+) |
-| `scripts/tests/test-release.sh` | TDD 테스트 (T1~T10) |
+| `scripts/tests/test-release.sh` | TDD 테스트 |
 | `commands/release.md` | `/release` 슬래시 커맨드 진입점 |
 
 ## 5원칙 주입 (specops-ko 고유)
@@ -76,7 +76,3 @@ bash scripts/release.sh <X.Y.Z> --dry-run
 - `scripts/release.sh` — 핵심 구현
 - `scripts/tests/test-release.sh` — TDD 테스트
 - `commands/release.md` — `/release` 슬래시 커맨드
-
----
-
-*specops-ko v1.10.0 · 2026-06-08 · release-ko skill*

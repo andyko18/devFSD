@@ -4,7 +4,7 @@ description: lifecycle chain에서 코드 변경 표면 검출 시 SAST(semgrep+
 layer: 2
 reference_upstream: specops-ko 독자 추가 (integration-test-ko 게이트 패턴 번안)
 specops_version: 5.29.0
-used_by: receiving-code-review-ko (단일 모드 chain 진입), /start-all (batch 모드 직접 호출), integration-test-ko (chain 출구)
+used_by: verifying-evidence-ko (단일 모드 chain 진입), receiving-code-review-ko (리뷰 경로 chain 진입), /start-all (batch 모드 직접 호출), integration-test-ko (chain 출구)
 user-invocable: false
 ---
 
@@ -53,8 +53,9 @@ SECURITY: SKIP — <근거: spec.md §섹션명 Lxx-yy, 표현 예: "§범위 L1
 변경 표면에 해당하는 **소스 디렉토리·파일**을 대상으로 한다. 기본은 변경된 파일/디렉토리, 범위가 불명확하면 프로젝트 루트.
 
 ```bash
-# 변경 파일 기준 (권장 — 리뷰 직후)
-git diff --name-only main...HEAD
+# 변경 파일 기준 (권장 — 리뷰 직후). 기준 브랜치는 main 으로 가정하지 않는다
+BASE=$(. "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/base-branch.sh && specops_default_branch) || BASE=main
+git diff --name-only "$BASE"...HEAD
 ```
 
 ### Step 2: SAST 스캔 실행
@@ -120,7 +121,7 @@ PASS·SKIP·FAIL 모든 경우에 `.specops/<FID>/evidence.md`에 결과를 appe
 <security-scan.sh 출력 전문 — PASS/FAIL 시>
 ```
 
-미실행 상태에서 "PASS"를 주장하는 것은 **verifying-evidence-ko 절칙 위반**이다.
+미실행 상태에서 "PASS"를 주장하는 것은 **verifying-evidence-ko 철칙 위반**이다.
 
 ---
 

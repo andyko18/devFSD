@@ -138,7 +138,7 @@ tools: Read, Grep, Glob, Bash
 | 원칙 | 실천 |
 |---|---|
 | 1 투명성 | AC 별 판정 근거를 file:line 으로 명시 |
-| 2 문지기 | UNMET 발견 시 즉시 차단, 다음 Phase 진입 막음 |
+| 2 문지기 | 담당 `must` AC 가 MET 이 아니면 차단하고 다음 Phase 진입을 막는다 — `should`·`nice-to-have` 는 막지 않는다(종합 판정 규칙) |
 | 3 깊이 | "보기에 그럴듯하다" 로 MET 판정 금지 — 실제 git diff + test 결과 확인 |
 | 4 주권 | 사용자 또는 부모의 AC 정의 변경 권한 — 본 에이전트는 평가만 |
 | 5 한계 고백 | 평가 불가능한 AC (예: 검증 방법 미정의) 는 TEST_GAP 으로 명시 |

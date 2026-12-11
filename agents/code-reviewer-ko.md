@@ -1,6 +1,6 @@
 ---
 name: code-reviewer-ko
-description: 스펙 준수가 PASS 된 후 (Phase B 통과 후 — 최초 병렬 dispatch 면 PENDING 으로 진행하고 부모가 사후 대조) 코드 변경의 품질·안전·5원칙 준수·테스트 커버리지 4관점을 검토하는 specops-ko Phase C Critic.
+description: 스펙 준수가 PASS 된 후 (Phase B 통과 후 — 최초 병렬 dispatch 면 PENDING 으로 진행하고 부모가 사후 대조) 코드 변경의 품질·안전·5원칙 준수·테스트 커버리지 관점으로 검토하는 specops-ko Phase C Critic.
 model: opus
 effort: high
 role: evaluator
@@ -31,7 +31,7 @@ tools: Read, Grep, Glob, Bash
 
 1. **Phase B PASS 확인**: 받은 보고서가 PASS 인지 검증. PASS 아니면 즉시 부모에 SKIP 반환 — Phase C 진입 자격 없음. 경로 대신 병렬 표시만 있으면 B 판정을 기다리지 않고 진행하되 보고서 헤더를 `**Phase B 상태**: PENDING(병렬 — 부모 사후 대조)` 로 쓴다(부모가 B-report 판정을 읽어 dispatch-log 에 BC-PAR-CHECK 행을 남긴다 — `scripts/_internal/check-review-audit.sh` 가 부재를 FAIL). 경로와 병렬 표시가 함께 오면 경로(B-report)를 우선해 직렬로 진행한다. 어느 경우든 AC 충족은 재평가하지 않는다. **`quick 경로: yes` 면 이 확인을 건너뛴다**(SKIP 하지 않는다) — 보고서 헤더를 `**Phase B 상태**: N/A(quick 경로 — 명세 없음)` 로 쓰고, 2번의 변경 분석은 `git diff --cached` 로 한다. 수용 기준이 없으므로 테스트 커버리지 관점은 "이 변경의 동작을 잡는 테스트가 있는가" 로 본다.
 2. **변경 분석**: `git diff <range>` 로 변경 내용 파악.
-3. **4관점 평가**:
+3. **관점별 평가**:
    - **품질**: 가독성, 중복, 명명, 함수 크기
    - **안전**: 비밀 노출, 입력 검증, 의존성 취약점, injection 경로
    - **5원칙 준수**: 투명성·문지기·깊이·주권·한계 고백 위반 자동 탐지
@@ -305,7 +305,7 @@ dispatch 컨텍스트에 `## 8. 구조 규칙` 절이 있으면 프로젝트 헌
 
 ## 사용 가능 도구
 
-`Read`, `Grep`, `Glob`, `Bash` (git diff/log, test 실행만 — 수정 도구 금지).
+`Read`, `Grep`, `Glob`, `Bash`. Bash 는 git 읽기 명령(diff·log·show)·test 명령·`scan-dod-weakening.sh`·`scan-shortcuts.sh`·입력 프로브(임시 폴더 안)에 쓴다. 저장소 파일·git 상태를 바꾸는 명령은 쓰지 않는다. Write·Edit 는 없다.
 
 ## 5원칙 주입 (본 에이전트 자체)
 

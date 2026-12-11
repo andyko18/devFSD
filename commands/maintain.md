@@ -37,10 +37,13 @@ reference_upstream: specops-ko 독자 추가
 
 ## 사용 예
 
-```
-/maintain auth.js 토큰 만료 버그
+풀 경로로 가는 예다. `--full` 없이 위험 신호가 없거나 가벼우면 같은 요청은 0-0 에서 기본 경로(`commands/basic.md`)로 간다.
 
-→ args 합성: "<!-- entry: maintain -->\nauth.js 토큰 만료 버그"
+```
+/maintain --full auth.js 토큰 만료 버그
+
+→ basic-path.sh route → ROUTE: full (--full 지정)
+→ args 합성: "<!-- entry: maintain -->\n<!-- full: true -->\nauth.js 토큰 만료 버그"
 → analyzing-ko (current-state.md + impact-analysis.md) ★ HARD GATE
 → 사용자 검토 통과 → specifying-ko Step 1 [유지보수 분기] (두 산출물 참조)
 → spec.md §유형 = 유지보수 + acceptance-criteria.md AC-R-1 강제

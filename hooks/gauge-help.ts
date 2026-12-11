@@ -45,7 +45,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
   },
   {
     title: '화면 명령',
-    lines: ['/devfsd-gauge       계기판 켜기 · 끄기', '/devfsd-gauge real  리얼리티 모드 (ev · ice 로 되돌림)', '/devfsd             관제판 열기'],
+    lines: ['/devfsd-gauge on    계기판 켜기 (off 끄기)', '/devfsd-gauge real  리얼리티 모드 (ev · ice 로 되돌림)', '/devfsd             관제판 열기'],
   },
   {
     title: '자주 묻는 것',

@@ -63,13 +63,13 @@ const flush = async () => {
 
 const board = (over: Partial<Board>): Board => ({ running: [], recent: [], ...over })
 
-const started = (on: Parameters<Parameters<typeof test>[1]>[1], governed: boolean) => {
+const started = (on: Parameters<Parameters<typeof test>[1]>[1], governed: boolean, clock: () => number = () => 1_000) => {
   const opens: string[] = []
   const closes: string[] = []
   const up = new Set<string>()
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('clock.every', () => ({ value: { cancel: () => {} } }))
-  on('clock.now', () => ({ value: 1_000 }))
+  on('clock.now', () => ({ value: clock() }))
   on('fs.read', () => {
     throw new Error('ENOENT')
   })
@@ -1273,5 +1273,75 @@ test('with a basic-path record the gauge points at the stage the console calls c
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /자율주행 중/ }))?.text).toBeDefined()
   expect((await ui.find({ type: 'Text', text: /^구현$/ }))?.text).toBeDefined() // 큰 글자 = 관제판의 지금 단계
+  await ui.unmount()
+})
+
+// ── 턴이 끝난 뒤의 백그라운드 작업 — 엔진의 실제 목록(classic.Stop · background_tasks)으로 판정한다 (20261211) ─────────────────────────────
+const stopWith = ($: Parameters<Parameters<typeof test>[1]>[0], tasks: unknown[]) =>
+  $.classic.Stop({ session_id: 's1', transcript_path: '/t.jsonl', cwd: '/repo', hook_event_name: 'Stop', stop_hook_active: false, background_tasks: tasks } as never)
+
+const freeSetup = (on: Parameters<Parameters<typeof test>[1]>[1], clock: () => number, text: string) => {
+  started(on, true, clock)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }) as never)
+  on('ui.status', () => ({ value: undefined }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('tool.call', () => ({ result: {}, text }))
+  on('classic.Stop', () => ({ value: {} }) as never)
+}
+
+test('a subagent still running after the turn ended reads as manual work, not idle (screenshot 1)', async ($, on) => {
+  freeSetup(on, () => 1_000, 'ok')
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.turn.start({ text: 'SendMessage 로 이어 가라', turnId: 'T1' })
+  await $.turn.complete({ answer: '', durationMs: 10, isAborted: false, turnId: 'T1', reason: 'answer' })
+  await stopWith($, [{ id: 'a9', type: 'subagent', status: 'running', description: '남은 변이 29개', agent_type: 'general-purpose' }])
+  await flush()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /수동 작업 중/ }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /에이전트 실행 중/ }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /남은 변이 29개/ }))?.text).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /만들 것/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a background command the engine no longer runs does not keep the band busy for hours (screenshot 2)', async ($, on) => {
+  let t = 1_000
+  freeSetup(on, () => t, 'Command running in background with ID: bx1. Output is being written to: /tmp/bx1.output.')
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.turn.start({ text: 'go', turnId: 'T1' })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'bg1', command: 'bash run.sh', description: '스위트', run_in_background: true })
+  await $.turn.complete({ answer: '', durationMs: 10, isAborted: false, turnId: 'T1', reason: 'answer' })
+  await stopWith($, [])
+  t = 1_000 + 16 * 3_600_000
+  await flush()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /백그라운드 명령 중/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /수동 작업 중/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('after the turn the clock and the big words follow the same background job', async ($, on) => {
+  let t = 1_000
+  freeSetup(on, () => t, 'Command running in background')
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.turn.start({ text: 'go', turnId: 'T1' })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'bgA', command: 'bash a.sh', description: '오래된 명령', run_in_background: true })
+  t = 1_000 + 3_600_000
+  await $.tool.call({ tool: 'Agent', tool_use_id: 'agB', description: '새 에이전트', prompt: 'p', subagent_type: 'general-purpose', run_in_background: true } as never)
+  await $.turn.complete({ answer: '', durationMs: 10, isAborted: false, turnId: 'T1', reason: 'answer' })
+  t = 1_000 + 3_600_000 + 120_000
+  // 엔진이 둘 다 돌고 있다고 알린다(시계도 이때 읽는다)
+  await stopWith($, [
+    { id: 'b1', type: 'shell', status: 'running', description: '오래된 명령' },
+    { id: 'a1', type: 'subagent', status: 'running', description: '새 에이전트' },
+  ])
+  await flush()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /에이전트 실행 중/ }))?.text).toBeDefined()
+  // 시계는 큰 글자가 가리키는 작업(새 에이전트)의 시작부터 — 가장 오래된 명령의 1h 가 아니다
+  expect((await ui.find({ type: 'Text', text: /2m/ }))?.text).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /1h/ })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /새 에이전트/ }))?.text).toBeDefined()
   await ui.unmount()
 })

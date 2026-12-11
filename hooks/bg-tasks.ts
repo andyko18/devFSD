@@ -1,0 +1,79 @@
+// devFSD 백그라운드 작업 목록을 엔진의 실제 목록과 맞춘다 (20261211).
+//   자료 수집(progress-pane.tsx)은 도구 호출과 종료 알림으로 `running` 을 채운다. 알림을 못 받은 작업(턴 끝에 끊긴 명령 · 앱 재시작 · 놓친 알림)은
+//   영영 남고, Agent 호출 없이 도는 작업(SendMessage 재개 · Workflow · 서브에이전트가 띄운 명령)은 들어오지 않는다.
+//   턴이 끝날 때마다 엔진이 Stop 훅에 넘기는 `background_tasks`(작업 등록부의 진행 중 항목)를 기준으로 삼아 둘을 바로잡는다.
+import type { Job, JobKind } from '../types'
+
+/** Stop 훅 입력의 한 항목 — 엔진의 BackgroundTaskSummary 중 쓰는 칸만. */
+export type BgTask = { id: string; type: string; description?: string; agent_type?: string }
+
+// 실행 결과문에 엔진이 적는 작업 id — 백그라운드 명령 · 시간 초과로 옮겨진 명령 · 백그라운드 에이전트(실측 2.1.337).
+const TASK_ID_RES: readonly RegExp[] = [
+  /running in background with ID: ([\w-]+)/,
+  /moved to the background \(ID: ([\w-]+)\)/,
+  /agentId: ([\w-]+)/,
+]
+
+/** 실행 결과문의 작업 id — 없으면 undefined. */
+export function taskIdOf(text: string | undefined): string | undefined {
+  if (!text) return undefined
+  for (const re of TASK_ID_RES) {
+    const id = text.match(re)?.[1]
+    if (id) return id
+  }
+
+  return undefined
+}
+
+/** 시간 초과로 백그라운드에 옮겨진 명령의 결과문인가 — `run_in_background` 없이도 백그라운드로 돈다. */
+export function isMovedToBackground(text: string | undefined): boolean {
+  return /moved to the background \(ID: /.test(text ?? '')
+}
+
+// 에이전트 쪽 작업 종류(엔진의 친근한 이름). 그 밖(shell · monitor · MCP 작업 …)은 명령으로 센다.
+const AGENT_TYPES: readonly string[] = ['subagent', 'workflow', 'teammate', 'remote_agent', 'in_process_teammate']
+
+export function kindOfTask(t: BgTask): JobKind {
+  return AGENT_TYPES.includes(t.type) ? 'agent' : 'bash'
+}
+
+function syntheticJob(t: BgTask, now: number): Job {
+  const kind = kindOfTask(t)
+
+  return {
+    id: `task:${t.id}`,
+    taskId: t.id,
+    kind,
+    label: t.description?.trim() || t.id,
+    detail: kind === 'agent' ? t.agent_type || t.type : '백그라운드',
+    startedAt: now, // 실제 시작은 모른다 — 처음 안 때부터 센다
+  }
+}
+
+/**
+ * 엔진 목록 기준으로 고친 `running`. 바뀐 것이 없으면 같은 배열을 돌려준다(쓰기를 아낀다).
+ *   - id 를 아는 작업: 엔진 목록에 있으면 남기고 없으면 뺀다.
+ *   - id 를 모르는 작업: 종류별로, id 로 맞지 않은 엔진 항목 수만큼 최근 것부터 남긴다(끊긴 것은 대개 오래된 쪽이다).
+ *   - 그래도 남는 엔진 항목은 지금 시각으로 새로 넣는다.
+ */
+export function reconcileJobs(running: readonly Job[], tasks: readonly BgTask[], now: number): readonly Job[] {
+  const live = new Set(tasks.map(t => t.id))
+  const tagged = running.filter(j => j.taskId !== undefined && live.has(j.taskId))
+  const claimed = new Set(tagged.map(j => j.taskId))
+  const free = tasks.filter(t => !claimed.has(t.id))
+  const untagged: Job[] = []
+  const extra: Job[] = []
+  for (const kind of ['agent', 'bash'] as const) {
+    const slots = free.filter(t => kindOfTask(t) === kind)
+    const kept = running
+      .filter(j => j.taskId === undefined && j.kind === kind)
+      .sort((a, b) => b.startedAt - a.startedAt)
+      .slice(0, slots.length)
+    untagged.push(...kept)
+    extra.push(...slots.slice(kept.length).map(t => syntheticJob(t, now)))
+  }
+  const keep = new Set([...tagged, ...untagged])
+  const next = [...running.filter(j => keep.has(j)), ...extra]
+
+  return next.length === running.length && extra.length === 0 ? running : next
+}

@@ -77,6 +77,7 @@ const writtenValue = <T,>(key: string, fallback: T): T => {
 const test = ((name: string, run: Parameters<typeof engineTest>[1]) =>
   engineTest(name, async ($, on) => {
     written = new Map()
+    on('classic.Stop', () => ({ value: {} }) as never) // 엔진 자리 — 턴 끝 훅(계기판 수집부가 작업 목록을 읽는다)
     // devfsd 상태만, 저장에 성공한 쓰기만 복사한다 — `ifVersion` 에서 진 쓰기는 곧 재시도 쓰기가 오므로 실제 저장값과 어긋나지 않는다.
     on('state.set', { plugin: 'devfsd' }, async (_, e, next) => {
       const done = await next(e)
@@ -1659,4 +1660,88 @@ test('the basic lane is read the same way as fid-lane.sh', () => {
   expect(isBasicLane(progress, '20261129-basic')).toBe(true)
   expect(isBasicLane(progress, '20261129-promoted')).toBe(false)
   expect(isBasicLane(progress, '20261129-full')).toBe(false)
+})
+
+// ── 턴 끝의 실제 작업 목록(classic.Stop · background_tasks)과 맞춘다 (20261211) ─────────────────────────────
+// 종료 알림을 못 받은 작업(턴 끝에 끊긴 명령 · 앱 재시작 · 놓친 알림)이 `실행 중` 에 남아 계기판이 `백그라운드 명령 중 · 15h58m` 으로 굳었고,
+//   Agent 호출 없이 도는 에이전트(SendMessage 재개 · Workflow · 서브에이전트가 띄운 명령)는 목록에 없어 `대기` 로 보였다.
+const stopWith = ($: Pane$, tasks: unknown[] | undefined) =>
+  $.classic.Stop({
+    session_id: 's1',
+    transcript_path: '/t.jsonl',
+    cwd: '/repo',
+    hook_event_name: 'Stop',
+    stop_hook_active: false,
+    ...(tasks === undefined ? {} : { background_tasks: tasks }),
+  } as never)
+
+const shellTask = (id: string, description = `명령 ${id}`) => ({ id, type: 'shell', status: 'running', description, command: 'bash run.sh' })
+const agentTask = (id: string, description: string) => ({ id, type: 'subagent', status: 'running', description, agent_type: 'general-purpose' })
+
+test('a background command the engine no longer runs leaves running at the turn end', async ($, on) => {
+  on('clock.now', () => ({ value: 1_000 }))
+  on('tool.call', () => ({ result: {}, text: 'Command running in background with ID: bx1. Output is being written to: /tmp/bx1.output.' }))
+  await $.tool.call(bgBash('toolu_lost'))
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (1)')
+
+  await stopWith($, [])
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (0)')
+})
+
+test('a command whose id was never read is matched by kind and count, newest kept', async ($, on) => {
+  let t = 1_000
+  on('clock.now', () => ({ value: t }))
+  on('tool.call', () => ({ result: {}, text: 'Command running in background' }))
+  await $.tool.call(bgBash('toolu_old'))
+  t = 2_000
+  await $.tool.call(bgBash('toolu_new'))
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (2)')
+
+  await stopWith($, [shellTask('bq9')])
+  const rows = await rowsOf()
+  expect(running(rows)).toBe('▶ 실행 중 (1)')
+  expect(rows.some(row => row.includes('명령 toolu_new'))).toBe(true)
+  expect(rows.some(row => row.includes('명령 toolu_old'))).toBe(false)
+})
+
+test('a tracked job the engine still runs stays, with its own start', async ($, on) => {
+  let t = 1_000
+  on('clock.now', () => ({ value: t }))
+  on('tool.call', () => ({ result: {}, text: 'Command running in background with ID: bk1. Output is being written to: /tmp/bk1.output.' }))
+  await $.tool.call(bgBash('toolu_keep'))
+  t = 61_000
+  await stopWith($, [shellTask('bk1')])
+  expect(writtenValue<Board>('devfsd.board', { running: [], recent: [] }).running.map(j => [j.id, j.startedAt])).toEqual([['toolu_keep', 1_000]])
+})
+
+test('work the engine runs without an Agent call joins running at the turn end', async ($, on) => {
+  on('clock.now', () => ({ value: 5_000 }))
+  await stopWith($, [agentTask('a9', '남은 변이 29개'), shellTask('bz2', '서브에이전트의 명령')])
+  const b = writtenValue<Board>('devfsd.board', { running: [], recent: [] })
+  expect(b.running.map(j => [j.kind, j.label, j.startedAt])).toEqual([
+    ['agent', '남은 변이 29개', 5_000],
+    ['bash', '서브에이전트의 명령', 5_000],
+  ])
+
+  // 다음 턴 끝에 엔진 목록에서 빠지면 함께 빠진다
+  await stopWith($, [])
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (0)')
+})
+
+test('a Stop without a task list (older CLI) leaves running as it was', async ($, on) => {
+  on('clock.now', () => ({ value: 1_000 }))
+  on('tool.call', () => ({ result: {}, text: 'Command running in background' }))
+  await $.tool.call(bgBash('toolu_old_cli'))
+  await stopWith($, undefined)
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (1)')
+})
+
+test('a command moved to the background by its timeout is tracked like a background one', async ($, on) => {
+  on('clock.now', () => ({ value: 1_000 }))
+  on('tool.call', () => ({ result: {}, text: 'Command did not complete within its 120s timeout and was moved to the background (ID: bm1). Output is being written to: /tmp/bm1.output.' }))
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'toolu_moved', command: 'bash slow.sh', description: '느린 명령' } as never)
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (1)')
+
+  await notify($, 'toolu_moved', 'completed')
+  expect(running(await rowsOf())).toBe('▶ 실행 중 (0)')
 })

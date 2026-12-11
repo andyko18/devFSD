@@ -400,9 +400,11 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       const mode = v.mode ?? 'ev'
       const dial = dialModelOf(b, stops, note, u.limits, at)
       const cmd = commandOf(b)
-      // 일반 작업은 시작한 지 얼마나 됐는지를 곁에 적는다 — 대화 턴이 열려 있으면 그 시작, 아니면 가장 오래 도는 백그라운드 작업의 시작.
+      // 일반 작업은 시작한 지 얼마나 됐는지를 곁에 적는다 — 대화 턴이 열려 있으면 그 턴의 시작, 턴이 끝났으면 큰 글자가 가리키는 백그라운드 작업(가장 최근에 시작한 것)의 시작.
+      //   종전에는 가장 오래된 작업의 시작이라 큰 글자와 다른 작업을 셌고, 끊긴 작업이 남으면 몇 시간짜리 시계가 됐다(README 계기판 절).
       const turnNow = await read($, turn)
-      const since = m.isRunning && turnNow.startedAt > 0 ? turnNow.startedAt : Math.min(...b.running.map(j => j.startedAt))
+      const job = b.running[b.running.length - 1]
+      const since = m.isRunning && turnNow.startedAt > 0 ? turnNow.startedAt : (job?.startedAt ?? Number.NaN)
       const spent = isFree && Number.isFinite(since) && at > since ? fmtDuration(at - since) : ''
       const doing = isFree
         ? spent
@@ -414,11 +416,10 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       // 대기·완료는 큰 글자를 두지 않는다(상태 줄과 같은 낱말이 되풀이된다) — 대신 안내 한 줄을 크게 쓴다.
       const isIdle = note.tone === 'idle'
       const agents = b.running.filter(j => j.kind === 'agent').length
-      const job = b.running[b.running.length - 1]
       const freeBig = job === undefined ? 'AI 작업 중' : job.kind === 'agent' ? '에이전트 실행 중' : '백그라운드 명령 중'
       const big = isIdle ? undefined : isFree ? freeBig : (cur?.label ?? note.text)
       const guide = isFree
-        ? [job ? job.detail || job.label : '끝나면 알려 준다', b.running.length > 1 ? `백그라운드 ${b.running.length}건` : undefined].filter(Boolean).join(' · ')
+        ? [job ? job.label.trim() || job.detail : '끝나면 알려 준다', b.running.length > 1 ? `백그라운드 ${b.running.length}건` : undefined].filter(Boolean).join(' · ')
         : guideOf(note, dial.ticks, agents, u.costUsd)
       // 핸들 — 달리는 중에만: devFSD 는 초록이 돌고(자율주행), 일반 작업은 파랑이 멈춰 있다(수동). 색을 못 가려도 움직임으로 읽힌다.
       const isDriving = note.tone === 'run' || isFree

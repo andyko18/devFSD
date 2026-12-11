@@ -134,6 +134,7 @@ export type Job = {
   endedAt?: number
   isFailed?: boolean
   outputPath?: string // 백그라운드 출력 파일 — 수정 시각이 활동 신호
+  taskId?: string // 엔진 작업 id(실행 결과문의 `ID:`·`agentId:`) — 턴 끝 작업 목록(Stop background_tasks)과 맞출 때 쓴다
 }
 
 export type StageMark = {

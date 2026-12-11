@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Board, CmdBoard, CmdFr, CmdSeg, CmdStep, Job, StageMark } from '../types'
+import { isMovedToBackground, reconcileJobs, taskIdOf } from './bg-tasks'
+import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
 import { isLifecycleCommand, requestOf } from './session-request'
@@ -640,11 +642,21 @@ async function scanOutputs($: EngineInterface, paths: readonly string[], at: num
   if (ms !== null) await update($, board, b => withActivity(b, Math.min(ms, at))) // 미래 시각은 지금으로 자른다
 }
 
-/** 시작한 작업에 출력 경로를 적는다. 경로가 없으면 아무것도 하지 않는다. */
+/** 시작한 작업에 출력 경로와 엔진 작업 id 를 적는다. 둘 다 없으면 아무것도 하지 않는다. */
 async function noteOutput($: EngineInterface, id: string, text: string | undefined): Promise<void> {
   const outputPath = outputPathOf(text)
-  if (!outputPath) return
-  await update($, board, b => ({ ...b, running: b.running.map(j => (j.id === id ? { ...j, outputPath } : j)) }))
+  const taskId = taskIdOf(text)
+  if (!outputPath && !taskId) return
+  const extra = { ...(outputPath ? { outputPath } : {}), ...(taskId ? { taskId } : {}) }
+  await update($, board, b => ({ ...b, running: b.running.map(j => (j.id === id ? { ...j, ...extra } : j)) }))
+}
+
+/** 턴 끝 엔진의 진행 중 작업 목록 — 배열이 아니면(목록을 주지 않는 CLI) undefined. 항목은 id 가 글자인 것만. */
+export function bgTasksOf(input: unknown): BgTask[] | undefined {
+  const list = (input as { background_tasks?: unknown } | null)?.background_tasks
+  if (!Array.isArray(list)) return undefined
+
+  return list.filter((t): t is BgTask => typeof t === 'object' && t !== null && typeof (t as BgTask).id === 'string' && typeof (t as BgTask).type === 'string')
 }
 
 /** 자료 수집의 세션 시작 — 관제판(console.tsx)의 session.start 가 엔진 동작 뒤에 부른다.
@@ -759,6 +771,14 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     if (isLifecycleCommand(e.command)) await safe(() => update($, board, claimed))
     if (e.run_in_background !== true) {
       const done = await next(e)
+      // 시간 초과로 백그라운드에 옮겨진 명령 — 끝나면 같은 tool_use_id 로 종료 알림이 온다. 종전에는 보지 않아 도는 동안 `대기` 였다.
+      if (isMovedToBackground(done.text)) {
+        await safe(async () => {
+          const startedAt = await $.clock.now()
+          await startJob($, { id: e.tool_use_id, kind: 'bash', label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), detail: '백그라운드', startedAt })
+          await noteOutput($, e.tool_use_id, done.text)
+        })
+      }
       void refreshStatus($, cwd, gate)
 
       return done
@@ -780,6 +800,25 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     void refreshStatus($, cwd, gate)
 
     return ran
+  }).catch(($, e, next) => next(e))
+
+  // 턴 끝 — 엔진의 진행 중 작업 목록으로 `running` 을 바로잡는다(bg-tasks.ts). 목록이 없는 CLI 는 그대로 둔다. 관찰만 한다.
+  on('classic.Stop', async ($, e, next) => {
+    const done = await next(e)
+    const tasks = bgTasksOf(e)
+    if (tasks) {
+      await safe(async () => {
+        const t = await $.clock.now()
+        await update($, board, b => {
+          const running = reconcileJobs(b.running, tasks, t)
+
+          return running === b.running ? b : { ...b, running: [...running] }
+        })
+        await update($, now, () => t)
+      })
+    }
+
+    return done
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {

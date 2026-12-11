@@ -365,6 +365,12 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-phase1-mode.sh .specops/$BA
 
 > **[per-FR ≠ batch-level — 뭉개짐 방지 경계]** 아래 스텝 1~6 은 **FR 마다 개별** 실행이다 — verify·code-review 는 FID 당 **각각 1개**의 산출물(`evidence.md` · `review-request.md`)을 남긴다. **한 번에 뭉쳐 돌리지 않는다.** (대조: 아래 "Phase 3 완료" 의 Step A/B/C security·integration·performance 는 batch 전체를 대표 FID 로 **1회** 통합 실행 — 성격이 반대다. 이 문서 후반부의 batch-level 패턴을 verify·review 에 일반화하지 말 것.) verify 는 `run-verification.sh <FID>` 로 그 FR 의 tasks.md 명령만 뽑아 자연히 격리되지만, review.diff 는 공유 batch 브랜치에서 **base 를 명시 기록**하지 않으면 직전 FR 변경까지 끌어들여 내용이 뭉개진다(스텝 1a).
 
+**시간 신호** — Phase 3 에 들어갈 때(재진입 포함) 1회, 그리고 아래 스텝 6 에서 FR 하나를 끝낼 때마다(IMPL_DONE 이든 HELD 든) 실행하고, 출력 `BATCH-CLOCK:` 줄을 응답 글 1줄로 그대로 적는다(rc≠0·무출력이면 아무 말도 하지 않고 진행한다 — 막지 않는다):
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-clock.sh ".specops/$BATCH_ID"
+```
+줄은 경과 · 구현 끝 n/m · 보류 · 남음 · FR 평균 · 남은 예상이다(평균은 두 번째 호출부터). 무인 실행은 몇 시간을 혼자 돈다 — 이 줄이 없으면 모델도 사용자도 얼마나 왔는지 모른다(20261211). 숫자를 보고 서두르거나 단계를 건너뛰지 않는다 — 기록용이다.
+
 queue.md의 PLAN_DONE 항목을 **순서대로** 처리 (IMPL_DONE은 skip). 각 FR(=FID)에 대해:
 
 1a. **per-FR review base 기록** — implementing-ko 호출 **직전** 현재 HEAD 를 그 FID 의 review base 로 고정 (이 파일이 없으면 requesting-code-review-ko 가 `HEAD~1` 로 falling back → batch 에서 FR 격리 실패):
@@ -393,7 +399,7 @@ queue.md의 PLAN_DONE 항목을 **순서대로** 처리 (IMPL_DONE은 skip). 각
    ```
     (FID 를 함께 준다 — Phase 1 에서 FID 칸이 채워지지 않은 batch(이전 버전에서 시작한 batch 포함)도 여기서 채워진다. FID 없이 부르면 FID 칸이 빈 행은 거부된다.)
     (하나라도 없으면 뭉개짐 — IMPL_DONE 금지, 해당 스텝 재실행. batch PR 직전 `batch-state.sh` 가 IMPL_DONE FID 마다 재검 — skip 경로는 메타 조건까지 통과해야 인정)
-6. 다음 PLAN_DONE FR 반복
+6. 시간 신호 1줄(위 **시간 신호** — `batch-clock.sh`) → 다음 PLAN_DONE FR 반복. 스텝 1b 로 보류한 FR 도 넘어가기 전에 같은 줄을 낸다.
 
 > **HARD GATE**: implementing-ko HARD GATE cap 초과 시에만 사용자 개입 요청. 그 외 실패는 `devfsd:systematic-debugging-ko`로 처리 후 재개.
 

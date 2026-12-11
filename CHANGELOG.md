@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.4] — 2026-12-11
+
 ### Fixed
 
 - **계기판이 도는 에이전트를 `대기` 로, 끝난 명령을 몇 시간째 `백그라운드 명령 중` 으로 보이던 것** — 백그라운드 작업 목록을 도구 호출과 종료 알림으로만 채워, 알림 없이 사라진 작업(턴 끝에 끊긴 명령 · 앱 재시작)은 영영 남아 `수동 작업 중 · 15h58m` 이 됐고, Agent 호출 없이 도는 작업(SendMessage 로 이어 간 에이전트 · Workflow · 서브에이전트가 띄운 명령)은 목록에 없어 `대기 · /start "만들 것" 으로 출발` 이 됐다. 턴이 끝날 때마다 Stop 훅의 `background_tasks`(엔진의 진행 중 작업 목록 — 2.1.337 실측)와 맞춘다(`hooks/bg-tasks.ts`). 시간 초과로 백그라운드에 옮겨진 명령도 추적한다.
@@ -4795,7 +4797,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.4...HEAD
+[5.29.4]: https://github.com/andyko18/devFSD/compare/v5.29.3...v5.29.4
 [5.29.3]: https://github.com/andyko18/devFSD/compare/v5.29.2...v5.29.3
 [5.29.2]: https://github.com/andyko18/devFSD/compare/v5.29.1...v5.29.2
 [5.29.1]: https://github.com/andyko18/devFSD/compare/v5.29.0...v5.29.1

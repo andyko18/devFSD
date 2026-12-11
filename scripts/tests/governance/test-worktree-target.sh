@@ -264,7 +264,7 @@ mw0=$(grep -c '"phase":"governance-bypass"' "$W2P/.specops/$FIDW/metrics.jsonl" 
 _in "git commit -m 'feat: b'" "$W2P" "$TR" | (cd "$M2" && CLAUDE_PROJECT_DIR="$M2" SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON=test bash "$PRE" >/dev/null 2>&1)
 mw1=$(grep -c '"phase":"governance-bypass"' "$W2P/.specops/$FIDW/metrics.jsonl" 2>/dev/null); mm1=$(grep -c '"phase":"governance-bypass"' "$M2P/.specops/$FIDM/metrics.jsonl" 2>/dev/null)
 [ "${mw1:-0}" -eq $((${mw0:-0} + 1)) ] && [ "${mm1:-0}" -eq "${mm0:-0}" ] \
-  && ok "RR-3b BYPASS 기록은 worktree FID 에 +1 · 메인 FID 불변" || nope "RR-3b" "wt $mw0→$mw1 main $mm0→$mm1"
+  && ok "RR-3b BYPASS 기록은 worktree FID 에 +1 · 메인 FID 불변" || nope "RR-3b" "wt ${mw0}→$mw1 main ${mm0}→$mm1"
 
 # RR-4 ★ 자기 기록이 없는 worktree 는 종전 판정(메인 FIDM) — 구멍 없음
 _chk4() {  # $1=이름 $2=프로젝트 $3=worktree $4=불포함 FID(선택) — deny · FIDM 포함
@@ -355,7 +355,7 @@ bw=$(_lines "$FW"); bm=$(_lines "$FM")
 _post2 "git commit -m 'feat: audit-post'" "$W2P" "$TR"   # 메시지를 RR-2b 와 달리 — friction dedup(같은 규칙·snippet)
 new=$(tail -n +"$((bw + 1))" "$FW" 2>/dev/null | grep '"rule_id":"R-1"'); sc=$(printf '%s\n' "$new" | tail -1 | jq -r '.scope_class // "-"' 2>/dev/null)
 [ -n "$new" ] && [ "$sc" = "code" ] && [ "$(_lines "$FM")" -eq "$bm" ] \
-  && ok "RR-3 ★ posttool 감사 R-1 기록 → worktree $FIDW (scope_class=code) · 메인 불변" || nope "RR-3" "rec=$(printf '%s' "$new" | grep -c .) sc=$sc main $bm→$(_lines "$FM")"
+  && ok "RR-3 ★ posttool 감사 R-1 기록 → worktree $FIDW (scope_class=code) · 메인 불변" || nope "RR-3" "rec=$(printf '%s' "$new" | grep -c .) sc=$sc main ${bm}→$(_lines "$FM")"
 
 # RR-5p 이동 5형태 posttool → worktree 줄 수 불변 · 메인 증가
 bw=$(_lines "$FW"); bm=$(_lines "$FM"); i=0
@@ -367,7 +367,7 @@ for mv in "cd $M2P && git commit -m 'feat: p1 (Task: T1)'" \
   _post2 "$mv" "$W2P" "$TR"
 done
 [ "$(_lines "$FW")" -eq "$bw" ] && [ "$(_lines "$FM")" -gt "$bm" ] \
-  && ok "RR-5p ★ posttool 이동 5형태 → 메인 FIDM 기록 +$(($(_lines "$FM") - bm)) · worktree 불변" || nope "RR-5p" "wt $bw→$(_lines "$FW") main $bm→$(_lines "$FM")"
+  && ok "RR-5p ★ posttool 이동 5형태 → 메인 FIDM 기록 +$(($(_lines "$FM") - bm)) · worktree 불변" || nope "RR-5p" "wt ${bw}→$(_lines "$FW") main ${bm}→$(_lines "$FM")"
 
 # RR-7 stop
 TR7="$TD/tr7.jsonl"; cp "$FIXT/r4-claim-without-runner.jsonl" "$TR7"
@@ -379,11 +379,11 @@ _r4() { grep -c '"rule_id":"R-4"' "$1" 2>/dev/null || true; }
 bw=$(_r4 "$FW"); bm=$(_lines "$FM")
 _stop2 "$M2" "$W2P" >/dev/null
 [ "$(_r4 "$FW")" -eq $((bw + 1)) ] && [ "$(_lines "$FM")" -eq "$bm" ] \
-  && ok "RR-7a ★ stop cwd=자기 기록 worktree → $FIDW R-4 +1 · 메인 불변" || nope "RR-7a" "wt R-4 $bw→$(_r4 "$FW") main $bm→$(_lines "$FM")"
+  && ok "RR-7a ★ stop cwd=자기 기록 worktree → $FIDW R-4 +1 · 메인 불변" || nope "RR-7a" "wt R-4 ${bw}→$(_r4 "$FW") main ${bm}→$(_lines "$FM")"
 W4A=$(cd "$M2/.claude/worktrees/w4a" && pwd -P); bm=$(_r4 "$FM")
 _stop2 "$M2" "$W4A" >/dev/null
 [ "$(_r4 "$FM")" -eq $((bm + 1)) ] && [ ! -e "$W4A/.specops" ] \
-  && ok "RR-7b stop cwd=자기 기록 없는 worktree → 메인 FIDM R-4 +1 · worktree .specops 없음" || nope "RR-7b" "main R-4 $bm→$(_r4 "$FM")"
+  && ok "RR-7b stop cwd=자기 기록 없는 worktree → 메인 FIDM R-4 +1 · worktree .specops 없음" || nope "RR-7b" "main R-4 ${bm}→$(_r4 "$FM")"
 M4="$TD/main4"; git init -q "$M4" && git -C "$M4" symbolic-ref HEAD refs/heads/main; : > "$M4/f"; (cd "$M4" && git add f && _g commit -qm i)
 git -C "$M4" worktree add -q "$M4/.claude/worktrees/w" -b feat/w4 2>/dev/null
 o=$(_stop2 "$M4" "$M4/.claude/worktrees/w")
@@ -397,7 +397,7 @@ F5="$W5P/.specops/$FIDW/friction-log.jsonl"; b5=$(_lines "$F5")
 _in "git commit -m 'feat: nojur'" "$W5P" "$TR" | (cd "$M5" && CLAUDE_PROJECT_DIR="$M5" bash "$POST" >/dev/null 2>&1)
 _stop2 "$M5" "$W5P" >/dev/null
 [ "$(_lines "$F5")" -eq "$b5" ] && [ -z "$(find "$M5" -maxdepth 1 -name .specops)" ] \
-  && ok "RR-10b ★ 관할 밖 프로젝트 → posttool·stop 이 worktree 에 기록 안 함 · 프로젝트에 .specops 안 생김" || nope "RR-10b" "wt $b5→$(_lines "$F5")"
+  && ok "RR-10b ★ 관할 밖 프로젝트 → posttool·stop 이 worktree 에 기록 안 함 · 프로젝트에 .specops 안 생김" || nope "RR-10b" "wt ${b5}→$(_lines "$F5")"
 
 # RR-B 배치 마커 가드 (20261106-hook-root-batch-freecomment) — 브랜치 feat/X ↔ 마커 .specops/X/ACTIVE (X=batch-…)
 _mkbatch() {  # $1=프로젝트 루트(.specops 가 있는 곳). 마커 디렉터리 이름 = batch-p, 브랜치 = feat/batch-p

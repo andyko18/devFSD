@@ -50,7 +50,7 @@ out=$(bash "$CLOCK" "$TD/none" 2>&1); rc=$?
 # C4 — 배선
 SA="$PLUGIN/commands/start-all.md"
 n=$(grep -c 'batch-clock.sh' "$SA")
-[ "$n" -ge 2 ] && grep -q 'BATCH-CLOCK:' "$SA" && ok "C4a start-all Phase 3 시작·FR 경계에서 호출 ($n곳)" || nope "C4a" "호출 $n곳"
+[ "$n" -ge 2 ] && grep -q 'BATCH-CLOCK:' "$SA" && ok "C4a start-all Phase 3 시작·FR 경계에서 호출 (${n}곳)" || nope "C4a" "호출 ${n}곳"
 grep -q 'BATCH-CLOCK' "$PLUGIN/commands/start-all-auto.md" && ok "C4b start-all-auto 가 시간 신호를 안내" || nope "C4b" "start-all-auto 에 BATCH-CLOCK 없음"
 
 finish

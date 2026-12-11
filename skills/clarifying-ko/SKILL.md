@@ -3,7 +3,7 @@ name: clarifying-ko
 description: specifying-ko 완료 후 호출 — spec.md의 모호성·열린 질문을 사용자와 대화로 해소하고 clarifications.md 생성. BLOCKING 해소 전 planning-ko 진행 금지
 layer: 2
 reference_upstream: specops-ko 독자 추가
-specops_version: 2.9.0
+specops_version: 5.29.2
 used_by: specifying-ko (chain 진입), planning-ko (chain 출구)
 user-invocable: false
 ---

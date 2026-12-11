@@ -1,10 +1,10 @@
 {"skill":"advisor-ko","bytes":10035,"lines":146}
 {"skill":"analyzing-ko","bytes":15220,"lines":287}
 {"skill":"brainstorming-ko","bytes":15055,"lines":361}
-{"skill":"clarifying-ko","bytes":19229,"lines":232}
+{"skill":"clarifying-ko","bytes":19230,"lines":232}
 {"skill":"decomposing-ko","bytes":29077,"lines":375}
 {"skill":"demo-ko","bytes":9950,"lines":128}
-{"skill":"dispatching-parallel-agents-ko","bytes":8919,"lines":186}
+{"skill":"dispatching-parallel-agents-ko","bytes":8920,"lines":186}
 {"skill":"e2e-test-ko","bytes":37398,"lines":826}
 {"skill":"finishing-a-development-branch-ko","bytes":7839,"lines":176}
 {"skill":"gbrain-ko","bytes":5602,"lines":142}
@@ -19,9 +19,9 @@
 {"skill":"requesting-code-review-ko","bytes":8930,"lines":175}
 {"skill":"security-review-ko","bytes":10802,"lines":194}
 {"skill":"specifying-ko","bytes":32642,"lines":301}
-{"skill":"systematic-debugging-ko","bytes":11395,"lines":312}
+{"skill":"systematic-debugging-ko","bytes":11396,"lines":312}
 {"skill":"tdd-ko","bytes":12292,"lines":328}
 {"skill":"using-git-worktrees-ko","bytes":10422,"lines":294}
 {"skill":"using-specops-ko","bytes":4956,"lines":66}
-{"skill":"verifying-evidence-ko","bytes":27467,"lines":240}
-{"chain_bytes":249044,"chain_lines":3366}
+{"skill":"verifying-evidence-ko","bytes":27468,"lines":240}
+{"chain_bytes":249046,"chain_lines":3366}

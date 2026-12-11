@@ -3,7 +3,7 @@ name: brainstorming-ko
 description: 구현 전 아이디어 탐색·수요 검증 — Startup(YC 6 forcing questions) + Builder(창의 탐색) 모드 선택. pre-design 산출물 승인 게이트 (chain 비강제 — 명시 선택 진입).
 layer: 2
 reference_upstream: specops-ko 독자 추가
-specops_version: 1.72.0
+specops_version: 5.29.2
 used_by: /brainstorming, 선택적 pre-init-project 진입
 user-invocable: false
 ---

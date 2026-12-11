@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.2] — 2026-12-11
+
 ### Added
 
 - **eval 러너가 실패에 "환경 의심" 꼬리표를 붙인다**. `run-evals.sh`·`run-skill-evals.sh` 의 FAIL 줄에, 그 실행의 도구 결과에 권한·샌드박스·도구 부재·디스크 오류가 있었으면 `[환경 의심: N건 — <첫 오류>]` 를 달고 끝에 건수를 알린다(요약 줄 형식은 그대로). 계기: 샌드박스가 `mktemp` 를 막아 모델이 엇나간 실행을 에이전트 실패로 세서 원인 찾기에 시간이 들었다.
@@ -4776,7 +4778,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.2...HEAD
+[5.29.2]: https://github.com/andyko18/devFSD/compare/v5.29.1...v5.29.2
 [5.29.1]: https://github.com/andyko18/devFSD/compare/v5.29.0...v5.29.1
 [5.29.0]: https://github.com/andyko18/devFSD/compare/v5.28.4...v5.29.0
 [5.28.4]: https://github.com/andyko18/devFSD/compare/v5.28.3...v5.28.4

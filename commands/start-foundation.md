@@ -6,7 +6,7 @@ description: "[공통부·대화형] devFSD 한국어 자율 Lifecycle — 공�
 triggers:
   - "/start-foundation"
 mode: ask
-specops_version: 2.17.0
+specops_version: 5.29.2
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가
 ---
@@ -85,4 +85,4 @@ specops-ko Lifecycle 에서 **per-feature `/start` 사이클 이전에** 실행 
 
 ---
 
-*specops-ko v2.17.0 · 2026-10-09 · 공통부 FR 범위·완료 기록 · manifest 최소 내용과 갱신 규약 · 앞뒤 조건*
+*specops-ko v5.29.2 · 2026-10-09 · 공통부 FR 범위·완료 기록 · manifest 최소 내용과 갱신 규약 · 앞뒤 조건*

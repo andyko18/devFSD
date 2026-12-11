@@ -6,7 +6,7 @@ description: "[전체·대화형] devFSD 한국어 자율 Lifecycle — requirem
 triggers:
   - "/start-all"
 mode: ask
-specops_version: 3.1.22
+specops_version: 5.29.2
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가
 ---
@@ -558,4 +558,4 @@ rm -f ".specops/$BATCH_ID/ACTIVE"
 
 ---
 
-*specops-ko v3.1.22 · 2026-11-09 · batch PR 직전 데모(batch-final · 멈추지 않음) · FR 보류 신호 수신(`BATCH-FR-HELD`) · 게이트 FAIL 뒤의 복귀 경로*
+*specops-ko v5.29.2 · 2026-11-09 · batch PR 직전 데모(batch-final · 멈추지 않음) · FR 보류 신호 수신(`BATCH-FR-HELD`) · 게이트 FAIL 뒤의 복귀 경로*

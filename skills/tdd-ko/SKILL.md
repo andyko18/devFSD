@@ -4,7 +4,7 @@ description: 기능·버그픽스·리팩터링 구현 시 구현 코드 작성 
 layer: 2
 discipline: true
 reference_upstream: specops-ko 독자 추가
-specops_version: 1.73.0
+specops_version: 5.29.2
 used_by: implementing-ko (서브에이전트가 각 태스크마다 본 스킬 따름)
 user-invocable: false
 ---

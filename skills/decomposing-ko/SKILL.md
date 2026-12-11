@@ -3,7 +3,7 @@ name: decomposing-ko
 description: planning-ko 완료 후 호출 — plan.md를 함께 변하는 파일 단위의 TDD 5스텝 태스크로 분해(작은 변경은 3개 이하). 모든 must AC가 최소 1 태스크에 매핑되도록 보장. bash 테스트 컨벤션 (templates/test-conventions-bash.md) 준수 점검 포함
 layer: 2
 reference_upstream: specops-ko 독자 추가
-specops_version: 2.18.0
+specops_version: 5.29.2
 used_by: planning-ko (chain 진입), implementing-ko (chain 출구), /start-all (BATCH-PHASE1-DONE halt 분기)
 user-invocable: false
 ---

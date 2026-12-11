@@ -4,7 +4,7 @@ description: PR 생성 게이트 직전에 호출 — 만든 것을 실제로 �
 layer: 2
 discipline: true
 reference_upstream: specops-ko 독자 추가
-specops_version: 3.1.22
+specops_version: 5.29.2
 used_by: performance-test-ko (PR 생성 게이트 직전 호출-복귀), /start-all·/start-all-auto (batch PR 직전 batch-final 호출)
 user-invocable: false
 ---

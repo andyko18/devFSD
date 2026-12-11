@@ -6,7 +6,7 @@ description: "[단일·기본] 기본 경로 직접 지정 — spec 1장 승인 
 triggers:
   - "/basic"
 mode: ask
-specops_version: 5.29.0
+specops_version: 5.29.2
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가 (commands/start.md 와 commands/quick-fix.md 사이의 기본 경로)
 ---
@@ -170,4 +170,4 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
 
 ---
 
-*specops-ko v5.29.0 · 2026-11-12 · 기본 경로 (spec 1장 · 주 세션 구현 · 리뷰 1회 · 검증 1회)*
+*specops-ko v5.29.2 · 2026-11-12 · 기본 경로 (spec 1장 · 주 세션 구현 · 리뷰 1회 · 검증 1회)*

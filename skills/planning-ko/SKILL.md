@@ -3,7 +3,7 @@ name: planning-ko
 description: 스펙·요구사항이 확보된 다단계 작업에서 코드 건드리기 전에 사용 — 구현 플랜을 bite-sized task 단위로 작성
 layer: 2
 reference_upstream: specops-ko 독자 추가
-specops_version: 3.1.21
+specops_version: 5.29.2
 used_by: clarifying-ko (chain 진입), decomposing-ko (chain 출구), /start-all (Phase 2 batch plan-review)
 user-invocable: false
 ---

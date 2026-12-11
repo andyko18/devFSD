@@ -4,7 +4,7 @@ description: 버그·테스트 실패·간헐적 오류·환경마다 다른 동
 layer: 2
 discipline: true
 reference_upstream: specops-ko 독자 추가
-specops_version: 4.0.9
+specops_version: 5.29.2
 used_by: implementing-ko·tdd-ko·verifying-evidence-ko·security-review-ko·integration-test-ko·performance-test-ko (BLOCKED·FAIL 분기 진입)
 user-invocable: false
 ---

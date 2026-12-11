@@ -5,7 +5,7 @@ description: devFSD 플러그인 릴리즈 자동화 — bash scripts/release.sh
 triggers:
   - "/release"
 mode: ask
-specops_version: 5.29.1
+specops_version: 5.29.2
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
@@ -57,4 +57,4 @@ reference_upstream: specops-ko 독자 추가
 
 ---
 
-*specops-ko v5.29.1 · 2026-06-08 · /release command*
+*specops-ko v5.29.2 · 2026-06-08 · /release command*

@@ -4,7 +4,7 @@ description: 작업이 완료·수정·통과됐다고 주장하기 직전, 커�
 layer: 2
 discipline: true
 reference_upstream: specops-ko 독자 추가
-specops_version: 2.0.0
+specops_version: 5.29.2
 used_by: implementing-ko (chain 진입), requesting-code-review-ko (chain 출구)
 user-invocable: false
 ---

@@ -5,7 +5,7 @@ description: devFSD 한국어 자율 Lifecycle 진입 — 한국 SI 표준 14종
 triggers:
   - "/init-project"
 mode: ask
-specops_version: 4.0.14
+specops_version: 5.29.2
 specops_layer: Lifecycle-Bootstrap
 reference_upstream: specops-ko 독자 추가
 ---
@@ -303,4 +303,4 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/init-finalize.sh
 
 ---
 
-*specops-ko v4.0.14 · 2026-11-13 · 답변 파일 · Light enrich · M1 설계 완료 · 원장 · Phase7 목록만 · 커밋1*
+*specops-ko v5.29.2 · 2026-11-13 · 답변 파일 · Light enrich · M1 설계 완료 · 원장 · Phase7 목록만 · 커밋1*

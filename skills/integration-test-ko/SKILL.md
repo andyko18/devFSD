@@ -3,7 +3,7 @@ name: integration-test-ko
 description: lifecycle chain에서 통합 표면(API 엔드포인트·DB·다중 모듈 경계) 검출 시 통합 테스트를 작성·실행·증거화. 표면 부재 시 graceful skip
 layer: 2
 reference_upstream: specops-ko 독자 추가
-specops_version: 5.29.0
+specops_version: 5.29.2
 used_by: security-review-ko (단일 모드 chain 진입), /start-all (batch 모드 직접 호출), performance-test-ko (chain 출구)
 user-invocable: false
 ---

@@ -3,7 +3,7 @@ name: security-review-ko
 description: lifecycle chain에서 코드 변경 표면 검출 시 SAST(semgrep+gitleaks) 보안 스캔을 실행·판정·증거화. Critical/High 발견 시 chain 차단, 표면 부재·도구 미설치 시 graceful skip
 layer: 2
 reference_upstream: specops-ko 독자 추가 (integration-test-ko 게이트 패턴 번안)
-specops_version: 5.29.0
+specops_version: 5.29.2
 used_by: verifying-evidence-ko (단일 모드 chain 진입), receiving-code-review-ko (리뷰 경로 chain 진입), /start-all (batch 모드 직접 호출), integration-test-ko (chain 출구)
 user-invocable: false
 ---

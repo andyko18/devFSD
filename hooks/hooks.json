@@ -122,6 +122,18 @@
         ]
       }
     ],
+    "Interrupt": [
+      {
+        "matcher": "session|system",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Notification": [
       {
         "matcher": "idle_prompt",

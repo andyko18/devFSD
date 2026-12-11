@@ -138,6 +138,29 @@ chk "T3.l 셸이 하위 폴더에 있어도 프로젝트 폴더로 판정한다"
   "$(printf '%s' "$(jq -cn --arg cwd "$SUB" --arg tr "$TR" '{hook_event_name:"Stop",cwd:$cwd,transcript_path:$tr,session_id:"s-l",last_assistant_message:"승인할까요?"}')" \
      | SPECOPS_CONFIG="$TD/none.yaml" SPECOPS_NOTIFY_DRYRUN=1 SPECOPS_NOTIFY_NOW="$NOW" SPECOPS_NOTIFY_STATE_DIR="$ST" CLAUDE_PROJECT_DIR="$TD" bash "$NOTIFY")"
 
+# ── 끊김 알림 (20261211) — Interrupt(Claude Code 2.1.335+). Stop 은 끊김에 발화하지 않는다.
+#    사람이 아닌 쪽(다른 세션·시스템)이 끊었을 때만, 길이와 무관하게 울린다.
+chk "T4.a 시스템이 끊음 → 멈춤(시스템) · 짧아도 울린다" "^devFSD	멈춤\(시스템\) · 20260615-notify-hook /implement$" \
+  "$(fire "$(J "$SHORT" s-ia '{hook_event_name:"Interrupt",source:"system",reason:"other"}')")"
+chk "T4.b 시스템의 권한 거부로 끊김 → 멈춤(권한 거부)" "^devFSD	멈춤\(권한 거부\) · " \
+  "$(fire "$(J "$SHORT" s-ib '{hook_event_name:"Interrupt",source:"system",reason:"permission_denied"}')")"
+chk "T4.c 다른 세션이 끊음 → 멈춤(다른 세션)" "^devFSD	멈춤\(다른 세션\) · " \
+  "$(fire "$(J "$SHORT" s-ic '{hook_event_name:"Interrupt",source:"session",reason:"stop",via:"client"}')")"
+chk "T4.d 사람이 끊음(source user) → 울리지 않는다(matcher 가 빠져도)" "" \
+  "$(fire "$(J "$TR" s-id '{hook_event_name:"Interrupt",source:"user",reason:"stop",via:"terminal"}')")"
+chk "T4.e source 가 없으면 울리지 않는다" "" \
+  "$(fire "$(J "$TR" s-ie '{hook_event_name:"Interrupt",reason:"stop"}')")"
+NOGOV=$(mktemp -d)
+chk "T4.f .specops 없는 저장소는 울리지 않는다" "" \
+  "$(fire "$(jq -cn --arg cwd "$NOGOV" '{hook_event_name:"Interrupt",cwd:$cwd,session_id:"s-if",source:"system",reason:"other"}')")"
+rm -rf "$NOGOV"
+chk "T4.g 끊김 알림을 보낸 세션의 idle_prompt 는 겹쳐 울리지 않는다" "" \
+  "$(fire "$(jq -cn --arg cwd "$TD" '{hook_event_name:"Notification",notification_type:"idle_prompt",cwd:$cwd,session_id:"s-ia"}')")"
+if jq -e '.hooks.Interrupt | length == 1 and .[0].matcher == "session|system"
+          and (.[0].hooks[0].command | contains("notify.sh")) and (.[0].hooks[0].timeout == 10)' "$PLUGIN/hooks/hooks.json" >/dev/null 2>&1; then
+  PASS=$((PASS+1)); echo "PASS T4.h 등록: Interrupt matcher session|system → notify.sh (timeout 10 · async 는 이 이벤트에서 무시돼 적지 않는다)"
+else FAIL=$((FAIL+1)); echo "FAIL T4.h Interrupt 등록"; fi
+
 # T2.d 등록: Stop·StopFailure·PreToolUse(AskUserQuestion) 에 notify.sh 가 비동기로 걸려 있다
 if jq -e '[.hooks.Stop[], .hooks.StopFailure[], (.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion"))]
           | map(.hooks[] | select(.command | contains("notify.sh")) | select(.async == true)) | length == 3' "$PLUGIN/hooks/hooks.json" >/dev/null 2>&1; then

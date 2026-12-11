@@ -4,6 +4,8 @@
 #   Stop — 응답이 끝났다: 답변 대기 · 완료(PR) · 작업 멈춤. 1분 넘게 걸린 응답만 (20261210)
 #   StopFailure — 오류로 멈췄다. 길이와 무관하게 울린다
 #   PreToolUse(AskUserQuestion) — 질문 카드를 띄우기 직전. 1분 넘게 걸린 응답만
+#   Interrupt(source session·system, Claude Code 2.1.335+) — 사람이 아닌 쪽(다른 세션·훅·권한 검사·서비스)이 턴을 끊었다.
+#     길이와 무관하게 울린다. 사람이 끊은 것(source user)은 이미 자리에 있으니 울리지 않는다. Stop 은 끊김에 발화하지 않는다(20261211).
 #   계기(20261210): 데스크톱 앱은 idle_prompt 를 거의 보내지 않아 /start·/start-all 이 멈춰도 알림이 없었다.
 # stdin: Claude Code 훅 입력 JSON. 부수효과: 알림 발사. 항상 exit 0.
 # DRYRUN: SPECOPS_NOTIFY_DRYRUN=1 → 발사 대신 "<title>\t<msg>" stdout (테스트용).
@@ -75,12 +77,23 @@ is_long_turn() {
 
 label=""; with_step=1; extra=""
 case "$event" in
-  Stop|StopFailure|PreToolUse)
+  Stop|StopFailure|PreToolUse|Interrupt)
     # 응답 끝 알림은 관할 저장소에서만 — 다른 저장소의 평범한 대화마다 울리지 않게.
     [ -n "$root" ] && [ -d "$root/.specops" ] || exit 0
     case "$event" in
       StopFailure)
         label="멈춤(오류)" ;;
+      Interrupt)
+        # matcher 가 session|system 만 넘기지만, matcher 가 빠져도 사람의 멈춤은 울리지 않게 여기서도 거른다.
+        case "$(field '.source')" in
+          session) label="멈춤(다른 세션)" ;;
+          system)
+            case "$(field '.reason')" in
+              permission_denied) label="멈춤(권한 거부)" ;;
+              *)                 label="멈춤(시스템)" ;;
+            esac ;;
+          *) exit 0 ;;
+        esac ;;
       PreToolUse)
         [ "$(field '.tool_name')" = "AskUserQuestion" ] || exit 0
         is_long_turn || exit 0

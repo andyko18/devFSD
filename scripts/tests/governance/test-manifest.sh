@@ -128,7 +128,7 @@ else
 fi
 
 # T12.n 이벤트 키는 공식 hook 이벤트 이름 집합에 속한다 (오타 키는 harness 가 무시 — 훅이 안 돈다)
-valid_events='SessionStart SessionEnd UserPromptSubmit PreToolUse PostToolUse PostToolUseFailure PermissionRequest Notification SubagentStart SubagentStop Stop StopFailure PreCompact PostCompact TeammateIdle TaskCompleted ConfigChange Setup'
+valid_events='SessionStart SessionEnd UserPromptSubmit PreToolUse PostToolUse PostToolUseFailure PermissionRequest Notification SubagentStart SubagentStop Stop StopFailure PreCompact PostCompact TeammateIdle TaskCompleted ConfigChange Setup Interrupt'   # Interrupt: Claude Code 2.1.335+ (hooks.md)
 bad_events=""; ev_total=0
 for ev in $(jq -r '.hooks | keys[]' "$HOOKS_JSON" 2>/dev/null); do
   ev_total=$((ev_total+1))

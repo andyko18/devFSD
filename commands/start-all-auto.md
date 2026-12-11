@@ -5,7 +5,7 @@ description: "[전체·무인] devFSD 한국어 자율 Lifecycle — requirement
 triggers:
   - "/start-all-auto"
 mode: ask
-specops_version: 5.29.2
+specops_version: 5.29.3
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가 (start-all 무인 변형)
 ---
@@ -95,4 +95,4 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 
 ---
 
-*specops-ko v5.29.2 · 2026-11-09 · batch PR 직전 데모(batch-final auto) · 무인 배치 오케스트레이터 (requirements.md FR 전체 가역 게이트 자동통과, 비가역 정지 · FR 보류는 대신 승인하지 않는다)*
+*specops-ko v5.29.3 · 2026-11-09 · batch PR 직전 데모(batch-final auto) · 무인 배치 오케스트레이터 (requirements.md FR 전체 가역 게이트 자동통과, 비가역 정지 · FR 보류는 대신 승인하지 않는다)*

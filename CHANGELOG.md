@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.3] — 2026-12-11
+
 ### Added
 
 - **다른 세션·시스템이 작업을 끊으면 알린다** — `Interrupt` 훅(Claude Code 2.1.335+)에 알림을 걸었다. `Stop` 은 끊긴 턴에 발화하지 않아, 훅·권한 검사·서비스·다른 세션이 턴을 끊으면 자리를 비운 사용자가 몰랐다. 문구 `멈춤(다른 세션)` · `멈춤(권한 거부)` · `멈춤(시스템)`, 응답 길이와 무관하게 울리고 관할 저장소(`.specops/`)에서만 울린다. 사람이 `Esc` 로 끊은 것은 이미 자리에 있으니 울리지 않는다.
@@ -4787,7 +4789,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.3...HEAD
+[5.29.3]: https://github.com/andyko18/devFSD/compare/v5.29.2...v5.29.3
 [5.29.2]: https://github.com/andyko18/devFSD/compare/v5.29.1...v5.29.2
 [5.29.1]: https://github.com/andyko18/devFSD/compare/v5.29.0...v5.29.1
 [5.29.0]: https://github.com/andyko18/devFSD/compare/v5.28.4...v5.29.0

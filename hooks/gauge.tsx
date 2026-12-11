@@ -19,6 +19,7 @@ const HELP_TITLE = 'devFSD 도움말'
 const CONSOLE_PANE = 'devfsd-console'
 const CONSOLE_TITLE = 'devFSD 관제판'
 const COMMAND = 'devfsd-gauge'
+const USAGE = '켜기 /devfsd-gauge on · 끄기 /devfsd-gauge off · 모드 /devfsd-gauge ev | ice | real'
 const MODE_KEY = 'gaugeMode' // $.store — 세션을 넘겨 기억한다
 const WHEEL_PX = 28
 
@@ -333,7 +334,11 @@ const DOT: Record<StopState, string> = { done: '●', now: '◉', todo: '○', s
 /** 세션 시작 때 한 번(관제판의 session.start 가 부른다 — 그 이벤트는 한 곳에서만 등록한다) — 관할 저장소인지 적어 두고, 숨김은 세션마다 풀어 준다(바로 보이게). */
 export async function gaugeStart($: EngineInterface, cwd: string): Promise<void> {
   try {
-    await $.command.register({ name: COMMAND, description: 'devFSD 계기판 보이기/숨기기' })
+    await $.command.register({
+      name: COMMAND,
+      description: 'devFSD 계기판 — on 켜기 · off 끄기 · ev | ice | real 모드 바꾸기',
+      argumentHint: 'on | off | ev | ice | real',
+    })
     const governed = await isGoverned($, cwd)
     const mode = modeOf(await $.store.get(MODE_KEY).catch(() => undefined))
     await update($, gaugeView, () => ({ isGoverned: governed, isHidden: false, mode }))
@@ -356,10 +361,15 @@ export function registerGauge(on: Parameters<Register>[0]): void {
 
       return { text: `devFSD 계기판을 ${MODE_NAMES[arg]}로 바꿨습니다.` }
     }
-    await update($, gaugeView, v => ({ ...v, isHidden: !v.isHidden }))
+    if (arg === 'on' || arg === 'off') {
+      await update($, gaugeView, v => ({ ...v, isHidden: arg === 'off' }))
+
+      return { text: arg === 'off' ? 'devFSD 계기판을 숨겼습니다.' : 'devFSD 계기판을 켰습니다.' }
+    }
+    // 인자 없음·모르는 인자: 상태를 바꾸지 않고 지금 상태와 쓰는 법만 알린다(토글은 어느 쪽이 될지 몰라 헷갈렸다).
     const { isHidden } = await read($, gaugeView)
 
-    return { text: isHidden ? 'devFSD 계기판을 숨겼습니다.' : 'devFSD 계기판을 켰습니다.' }
+    return { text: `devFSD 계기판은 지금 ${isHidden ? '숨김' : '켜짐'} 상태입니다.\n${USAGE}` }
   }).catch(() => ({ text: 'devFSD 계기판 상태를 바꾸지 못했습니다.' }))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

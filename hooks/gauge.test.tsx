@@ -269,13 +269,49 @@ test('the buttons toggle the help pane and the console, and hide the gauge', asy
 test('the command brings a hidden gauge back and a new session shows it again', async ($, on) => {
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })
-  expect((await $.command.run({ command: 'devfsd-gauge', args: '' })).text).toMatch(/숨겼습니다/)
-  expect((await $.command.run({ command: 'devfsd-gauge', args: '' })).text).toMatch(/켰습니다/)
-  await $.command.run({ command: 'devfsd-gauge', args: '' })
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'off' })).text).toMatch(/숨겼습니다/)
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'off' })).text).toMatch(/숨겼습니다/) // 두 번 꺼도 꺼진 채다
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'on' })).text).toMatch(/켰습니다/)
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'on' })).text).toMatch(/켰습니다/)
+  await $.command.run({ command: 'devfsd-gauge', args: 'off' })
   await $.session.start({ cwd: '/repo', ...START })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Button' })).toBeDefined()
   await ui.unmount()
+})
+
+test('the command menu names on and off in its description and argument hint', async ($, on) => {
+  const specs: { description?: string; argumentHint?: string }[] = []
+  on('command.register', (_, e) => {
+    if (e.name === 'devfsd-gauge') specs.push({ description: e.description, argumentHint: e.argumentHint })
+
+    return { value: { command: e.name } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/repo', ...START })
+  expect(specs).toHaveLength(1)
+  expect(specs[0].description).toMatch(/on 켜기/)
+  expect(specs[0].description).toMatch(/off 끄기/)
+  expect(specs[0].argumentHint).toBe('on | off | ev | ice | real')
+})
+
+test('the bare command and an unknown word change nothing and tell the state and usage', async ($, on) => {
+  started(on, true)
+  await $.session.start({ cwd: '/repo', ...START })
+  for (const args of ['', 'toggle']) {
+    const said = (await $.command.run({ command: 'devfsd-gauge', args })).text
+    expect(said).toMatch(/켜짐 상태/)
+    expect(said).toMatch(/\/devfsd-gauge on/)
+    expect(said).toMatch(/\/devfsd-gauge off/)
+  }
+  const shown = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await shown.find({ type: 'Button' })).toBeDefined() // 여전히 보인다
+  await shown.unmount()
+  await $.command.run({ command: 'devfsd-gauge', args: 'off' })
+  expect((await $.command.run({ command: 'devfsd-gauge', args: '' })).text).toMatch(/숨김 상태/)
+  const hidden = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await hidden.find({ type: 'Button' })).toBeUndefined() // 여전히 숨김
+  await hidden.unmount()
 })
 
 test('a survey takes the band and the gauge yields', async ($, on) => {

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.5] — 2026-12-11
+
 ### Added
 
 - **계기판 리얼리티 모드의 하늘이 하루의 때를 따른다** — 이 컴퓨터의 현지 시각으로 아침(05~10시: 낮은 해·금빛 물결) · 낮(10~17시: 종전 그림) · 저녁(17~20시: 지는 해·노을·가로등과 미등 빛) · 밤(20~05시: 별·초승달·다리 케이블 조명·먼 해안 불빛)을 그린다. 바뀌는 것은 하늘·바다·빛뿐이고 경로 띠·단계·톨게이트·경고 빨강은 그대로다. 그림은 하루에 네 번만 바뀐다(`phaseAt` — 시각을 아직 모르면 낮).
@@ -4801,7 +4803,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.4...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.5...HEAD
+[5.29.5]: https://github.com/andyko18/devFSD/compare/v5.29.4...v5.29.5
 [5.29.4]: https://github.com/andyko18/devFSD/compare/v5.29.3...v5.29.4
 [5.29.3]: https://github.com/andyko18/devFSD/compare/v5.29.2...v5.29.3
 [5.29.2]: https://github.com/andyko18/devFSD/compare/v5.29.1...v5.29.2

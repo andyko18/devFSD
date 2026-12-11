@@ -1,5 +1,6 @@
 ---
 name: start-all
+background: false
 disable-model-invocation: true
 description: "[전체·대화형] devFSD 한국어 자율 Lifecycle — requirements.md FR 표 전체 기능 일괄 구현. 3-Phase 오케스트레이터"
 triggers:

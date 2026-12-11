@@ -18,6 +18,9 @@ if [ -n "$skills" ]; then
   jq -cn --argjson c "$(printf '%s' "$line" | jq -r '.cost // 0')" '{type:"result",subtype:"success",total_cost_usd:$c}'
   exit 0
 fi
+# tool_error 가 있으면 도구 결과 오류 이벤트(user tool_result, is_error)를 먼저 낸다 — 환경 의심 꼬리표 테스트용
+tool_error=$(printf '%s' "$line" | jq -r '.tool_error // empty')
+[ -z "$tool_error" ] || jq -cn --arg e "$tool_error" '{type:"user",message:{content:[{type:"tool_result",is_error:true,content:$e}]}}'
 skill=$(printf '%s' "$line" | jq -r '.skill // empty')
 args=$(printf '%s' "$line" | jq -r '.args // ""')
 text=$(printf '%s' "$line" | jq -r '.text // empty')

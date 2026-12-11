@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **eval 러너가 실패에 "환경 의심" 꼬리표를 붙인다**. `run-evals.sh`·`run-skill-evals.sh` 의 FAIL 줄에, 그 실행의 도구 결과에 권한·샌드박스·도구 부재·디스크 오류가 있었으면 `[환경 의심: N건 — <첫 오류>]` 를 달고 끝에 건수를 알린다(요약 줄 형식은 그대로). 계기: 샌드박스가 `mktemp` 를 막아 모델이 엇나간 실행을 에이전트 실패로 세서 원인 찾기에 시간이 들었다.
+- **`/start-all-auto` 에 자리를 비우기 전 권한 준비 안내** — Claude Code 자체 권한 질문에 무인 실행이 몇 시간 서지 않게: `permissions.denyInsteadOfPrompting`(사용자 설정) · `Bash(mv *)` 허용(2.1.340 부터 accept edits 가 `mv` 마다 묻는다) · 폴더 신뢰(2.1.341 백그라운드 세션). 플러그인이 대신 켜지 않는다.
+
+### Changed
+
+- 승인 대화가 있는 진입 명령(`start`·`maintain`·`basic`·`start-foundation`·`start-all`·`init-project`)에 `background: false` — 데스크톱·클라우드의 "백그라운드로 실행"(Claude Code 2.1.337)으로 빠져 질문·승인이 끊기지 않게. 무인 `start-all-auto` 는 제외.
+
 ### Fixed
 
 - Claude Code 샌드박스에서 `/start` 첫 단계부터 멈추던 것 — macOS `mktemp` 는 템플릿 없이 부르면 `TMPDIR` 을 무시하고 `/var/folders/…` 에 쓰는데, 샌드박스는 그 폴더 쓰기를 막는다(plugin eval 실측: `session-progress-append.sh` rc=1). scripts·hooks 의 템플릿 없는 호출 32곳을 `mktemp "${TMPDIR:-/tmp}/specops.XXXXXX"` 로 바꾸고, 평가자 에이전트 안내 문구도 같은 꼴로 고쳤다. `test-mktemp-tmpdir.sh` 가 런타임 코드의 템플릿 없는 호출 0건과 그런 호출을 거부하는 환경에서의 기록 성공을 잠근다.

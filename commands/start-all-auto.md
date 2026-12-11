@@ -84,6 +84,14 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 - `skills/specifying-ko/SKILL.md` — batch+auto 라벨 동시기재 분기
 - `skills/clarifying-ko/SKILL.md` L20 — §auto best-guess 분기(spec 라벨 grep)
 
+## 자리를 비우기 전 — Claude Code 권한 준비
+
+무인 진행은 플러그인 게이트만 자동 통과한다. **Claude Code 자체의 권한 질문**에 걸리면 그 자리에서 몇 시간 멈춘다. 자리를 비우기 전에 사용자가 직접 설정한다(플러그인이 대신 켜지 않는다 — 사용자 설정이다):
+
+- **질문 대신 거부하고 계속**: 사용자 설정(`~/.claude/settings.json`)의 `permissions.denyInsteadOfPrompting: true`(Claude Code 2.1.319+). 저장소의 `.claude/settings.json` 에 적으면 무시된다. 거부된 도구는 그 단계가 실패로 남고, 플러그인의 정지 게이트(비가역·보안·batch PR)는 그대로다.
+- **파일 이동 허용**: 편집 허용 모드(accept edits)는 2.1.340부터 `mv` 마다 묻는다 — 허용 규칙 `Bash(mv *)` 를 추가한다.
+- **폴더 신뢰**: 백그라운드 세션은 2.1.341부터 폴더 신뢰를 다시 묻는다 — 이 저장소 폴더를 한 번 열어 신뢰를 승인해 둔다(`denyInsteadOfPrompting` 으로도 넘어가지 않는다).
+
 ---
 
 *specops-ko v3.1.17 · 2026-11-09 · batch PR 직전 데모(batch-final auto) · 무인 배치 오케스트레이터 (requirements.md FR 전체 가역 게이트 자동통과, 비가역 정지 · FR 보류는 대신 승인하지 않는다)*

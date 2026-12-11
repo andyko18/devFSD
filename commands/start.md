@@ -1,5 +1,6 @@
 ---
 name: start
+background: false
 disable-model-invocation: true
 description: "[단일·대화형] devFSD 한국어 자율 Lifecycle 단일 기능 진입 슬래시 — 위험 신호가 없거나 가벼우면 기본 경로(가벼운 신호는 그 안에서 계획·전문가 단계를 켠다), 무거우면 풀 경로(devfsd:specifying-ko)를 자동으로 고른다 (`--full` = 무조건 풀)"
 triggers:

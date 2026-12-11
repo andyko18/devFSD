@@ -838,7 +838,7 @@ _pr_run() {
   PR_GOT=none; [ -f "$_fc/.specops/.rel-ran" ] && PR_GOT=related; [ -f "$_fc/.specops/.ran" ] && PR_GOT="full${PR_GOT#none}"
 }
 _pr_case() { # $1=id·설명 $2=기대 rc $3=기대 실행(full|related|none)
-  { [ "$PR_RC" = "$2" ] && [ "$PR_GOT" = "$3" ]; } && ok "$1" || nope "$1" "기대 rc=$2·$3 실제 rc=$PR_RC·$PR_GOT err=$(printf '%s' "$PR_ERR" | head -2 | tr '\n' ' ')"
+  { [ "$PR_RC" = "$2" ] && [ "$PR_GOT" = "$3" ]; } && ok "$1" || nope "$1" "기대 rc=$2·$3 실제 rc=${PR_RC}·$PR_GOT err=$(printf '%s' "$PR_ERR" | head -2 | tr '\n' ' ')"
 }
 if [ -z "$_pr_base" ] || [ -z "$_pr_head" ] || [ "$_pr_base" = "$_pr_head" ]; then
   for _l in "PR.1 작업 브랜치 → 관련 스위트만" "PR.2 관련 스위트 실패 → 차단" "PR.3 기본 브랜치 push → 전체" "PR.4 관련 스위트를 고를 수 없음 → 전체" \

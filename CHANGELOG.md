@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **macOS(en_US.UTF-8)에서 eval 러너가 실패 집계 줄에서 끝나던 것** — bash 3.2 는 UTF-8 로케일에서 `$이름` 바로 뒤 한글의 첫 바이트를 변수 이름에 붙여 `set -u` 로 멈춘다. v5.29.2 의 "환경 의심" 건수 줄이 그 꼴이라 main 의 macOS 검사가 3회 연속 실패했다(ko_KR·리눅스에서는 재현 안 됨). 같은 꼴 10곳(테스트 메시지 포함)을 `${이름}` 으로 감싸고, `test-suite-patterns.sh` T2.a 가 scripts·hooks 전체에서 이 꼴을 막는다.
+
 ## [5.29.3] — 2026-12-11
 
 ### Added

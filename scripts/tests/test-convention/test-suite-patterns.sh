@@ -42,5 +42,19 @@ else
   echo "  → 변수에 담지 말고 파일을 직접 grep 하라 (macOS CI 간헐 절단에 면역)"
 fi
 
+# T2.a 중괄호 없는 변수 바로 뒤의 한글(비 ASCII) 금지 — scripts·hooks 의 .sh 전체(주석줄 제외).
+#   왜(20261211): macOS 의 bash 3.2 는 UTF-8 로케일에서 변수 이름 뒤 멀티바이트 첫 바이트를 이름에 붙인다 —
+#   `$X` 바로 뒤에 `건` 을 붙인 줄이 `set -u` 아래 "unbound variable" 로 스크립트를 끝냈다. ko_KR·C 로케일 로컬에서는
+#   재현되지 않아 PR CI(리눅스)는 통과하고 main 의 run-all-macos(en_US.UTF-8)만 3회 연속 red 였다. `${X}` 로 쓴다.
+#   예시는 서술로만 남긴다(주석이라도 이 파일은 자기 스캔 대상이다 — 위 ★★).
+bh=$(LC_ALL=C git grep -n -P '\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]' -- 'scripts/*.sh' 'hooks/*.sh' 2>/dev/null | grep -v -E '^[^:]+:[0-9]+:[[:space:]]*#' \
+     | LC_ALL=C perl -ne 'my ($p, $c) = /^([^:]+:\d+:)(.*)$/; $c =~ s/\s#\s.*$//; print if $c =~ /\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]/')
+if [ -z "$bh" ]; then
+  PASS=$((PASS+1)); echo "PASS T2.a 중괄호 없는 변수 뒤 비 ASCII 0건 (bash 3.2 · UTF-8 로케일)"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T2.a 중괄호 없는 변수 바로 뒤에 비 ASCII:"; printf '%s\n' "$bh" | head -5 | cut -c1-200
+  echo "  → \${이름} 으로 감싸라 (macOS bash 3.2 는 en_US.UTF-8 에서 멀티바이트를 변수 이름에 붙인다)"
+fi
+
 echo "---"; echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

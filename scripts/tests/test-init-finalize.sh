@@ -89,7 +89,7 @@ before=$(git rev-list --count HEAD)
 out=$(bash "$FIN" 2>&1); rc=$?
 after=$(git rev-list --count HEAD)
 [ "$rc" -eq 0 ] && [ "$before" = "$after" ] \
-  && ok "F4 이미 커밋됨 → no-op rc=0" || nope "F4" "rc=$rc $before→$after out=$out"
+  && ok "F4 이미 커밋됨 → no-op rc=0" || nope "F4" "rc=$rc ${before}→$after out=$out"
 
 # F5 + F10(AC-10) — progress append · FID 형식 · 디렉토리 미생성
 R="$TMP/f5"; _mkstaged "$R"

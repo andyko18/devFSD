@@ -547,6 +547,39 @@ else
 fi
 unset NOSEED_F; rm -rf "$TD"
 
+# ── T17 환경 의심 꼬리표 — 도구 결과의 권한·샌드박스 오류를 FAIL 줄에 붙인다 (20261211) ──
+#   계기: 20261210 plugin eval 에서 샌드박스가 mktemp 를 막아 모델이 엇나갔고, 채점은 그것을 에이전트 실패로 셌다.
+( source "$EVAL/eval-lib.sh"
+  s1='{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"mktemp: mkstemp failed on /var/folders/x/T/tmp.XXXX: Operation not permitted"}]}}'
+  s2='{"type":"user","message":{"content":[{"type":"tool_result","content":[{"type":"text","text":"bash: jq: command not found"}]}]}}'
+  s3='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok — 3 files"}]}}'
+  s4='{"type":"assistant","message":{"content":[{"type":"text","text":"Operation not permitted 라는 말은 모델 글이라 세지 않는다"}]}}'
+  r=$(printf '%s\n%s\n%s\n%s\n' "$s1" "$s2" "$s3" "$s4" | eval::env_errors)
+  n=$(printf '%s\n' "$r" | head -1); first=$(printf '%s\n' "$r" | sed -n 2p)
+  none=$(printf '%s\n%s\n' "$s3" "$s4" | eval::env_errors)
+  note=$(eval::env_note "$s1")
+  if [ "$n" = 2 ] && printf '%s' "$first" | grep -q 'mkstemp failed' && [ -z "$none" ] \
+     && printf '%s' "$note" | grep -q '^ \[환경 의심: 1건 — mktemp'; then
+    echo "PASS T17.a env_errors — 도구 결과(문자열·배열)만 세고 모델 글·정상 결과는 무시"
+  else echo "FAIL T17.a (n=$n first=$first none=$none note=$note)"; exit 1; fi
+) && PASS=$((PASS+1)) || FAIL=$((FAIL+1))
+
+TD=$(mktemp -d); export STUB_STATE="$TD/c" STUB_PLAN="$TD/p.jsonl"
+mk_fx "$TD/fx.jsonl" '{"id":"new-1","prompt":"CLI 만들어줘","expect_skill":"specifying-ko","expect_flag":"new"}'
+mk_fx "$STUB_PLAN" '{"tool_error":"mktemp: Operation not permitted","text":"플러그인 없이 진행할까요?","cost":0}' '{"tool_error":"mktemp: Operation not permitted","text":"플러그인 없이 진행할까요?","cost":0}'
+out=$(CLAUDE_BIN="$STUB" bash "$RUNNER" "$TD/fx.jsonl" 2>&1); rc=$?
+mk_fx "$STUB_PLAN" '{"skill":"devfsd:analyzing-ko","args":"x","cost":0}' '{"skill":"devfsd:analyzing-ko","args":"x","cost":0}'
+rm -f "$STUB_STATE"
+out2=$(CLAUDE_BIN="$STUB" bash "$RUNNER" "$TD/fx.jsonl" 2>&1)
+if [ $rc -eq 1 ] && echo "$out" | grep -q '^FAIL new-1 .*\[환경 의심: 1건 — mktemp: Operation not permitted\]' \
+   && echo "$out" | grep -q '^NOTE: FAIL 1건은 도구 결과에 환경 오류' && echo "$out" | grep -q '^PASS=0 FAIL=1 ' \
+   && ! echo "$out2" | grep -q '환경 의심' && ! echo "$out2" | grep -q '^NOTE: FAIL'; then
+  PASS=$((PASS+1)); echo "PASS T17.b run-evals — 환경 오류 있는 FAIL 에만 꼬리표·NOTE (요약 줄 형식 불변)"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T17.b (rc=$rc out=$out | out2=$out2)"
+fi
+rm -rf "$TD"
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

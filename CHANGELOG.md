@@ -4,8 +4,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **eval 러너가 실패에 "환경 의심" 꼬리표를 붙인다**. `run-evals.sh`·`run-skill-evals.sh` 의 FAIL 줄에, 그 실행의 도구 결과에 권한·샌드박스·도구 부재·디스크 오류가 있었으면 `[환경 의심: N건 — <첫 오류>]` 를 달고 끝에 건수를 알린다(요약 줄 형식은 그대로). 계기: 샌드박스가 `mktemp` 를 막아 모델이 엇나간 실행을 에이전트 실패로 세서 원인 찾기에 시간이 들었다.
+- **`/start-all-auto` 에 자리를 비우기 전 권한 준비 안내** — Claude Code 자체 권한 질문에 무인 실행이 몇 시간 서지 않게: `permissions.denyInsteadOfPrompting`(사용자 설정) · `Bash(mv *)` 허용(2.1.340 부터 accept edits 가 `mv` 마다 묻는다) · 폴더 신뢰(2.1.341 백그라운드 세션). 플러그인이 대신 켜지 않는다.
+
 ### Changed
 
+- 승인 대화가 있는 진입 명령(`start`·`maintain`·`basic`·`start-foundation`·`start-all`·`init-project`)에 `background: false` — 데스크톱·클라우드의 "백그라운드로 실행"(Claude Code 2.1.337)으로 빠져 질문·승인이 끊기지 않게. 무인 `start-all-auto` 는 제외.
 - **skill·command·agent 문서를 현재 동작에 맞추고 강조어를 평소 말투로 낮췄다** (prompt-audit). Anthropic 감사 기준(`/claude-api prompt-audit`)으로 26 skill·26 command·16 agent 를 훑은 지적 173건 중, 저장소와 대조해 확인한 **사실 어긋남·모순**과 **강조어 수위**만 반영했다. 승인 게이트(HARD GATE·비가역·보안 Critical/High·NEEDS_DISCUSSION)와 전문가 위임 문구는 그대로다.
   - 모순 해소: `spec-reviewer` 문지기가 "UNMET 즉시 차단" → 본문 규칙대로 `must` AC 만 차단 · `implementing-ko` "스펙 준수 전 코드 리뷰 금지" 를 per-task 로 한정(end-loaded 최초 B·C 는 동시) · `clarifying-ko` "반드시 사용자에게 물음" 을 풀·`--step` 으로 한정(그 외 `ASSUMED`) · `tdd-ko` 가 구현자 서브에이전트에게 사용자 질문을 시키던 것 → `NEEDS_CONTEXT` · `test-designer` 상한 줄이 자기 Bash 계약(테스트 실행 금지)과 어긋나던 것 · `/start-all-auto` 의 "비가역에서만 정지" → 실제 정지 지점 전부 · 메타 보조 문서의 옛 진입 규칙("무조건 specifying") 삭제
   - 낡은 사실: `planning-ko` "전용 worktree" → 브랜치 · 없는 줄·단계·절 참조 · `Task` → `Agent` 도구 · 리뷰어 관점 개수 · `/quick-fix` 스크립트 목록 · statusline 대체 문구 · `/release` pre-flight 설명 · 성능·보안 단계의 `main` 고정 → 기본 브랜치 판정 · 분기 이전 `/start`·`/maintain` 예시

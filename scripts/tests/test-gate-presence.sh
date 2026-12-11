@@ -244,6 +244,24 @@ for c in init-project status; do
 done
 [ "$_dmi_ok" = ok ] && ok "dmi: 사용자 전용 command ${_dmi_n}종 disable-model-invocation · init-project·status 는 제외" || nope "dmi: command 플래그 계약 위반"
 
+# ── 승인 대화가 있는 진입 명령은 백그라운드로 빠지지 않는다 (20261211) ──
+#   Claude Code 2.1.337 changelog: 데스크톱·클라우드·Remote Control 에서 실행 중인 skill 에 "Run in background" 가 생겼고
+#   "`background: false` in its frontmatter keeps it in the conversation". 이 명령들은 질문 묶음·§일괄 승인·HARD GATE 를
+#   사용자와 주고받으므로 백그라운드로 빠지면 승인이 끊긴다. (공식 skills 문서는 `context: fork` 에 대해서만 적는다 — 그 밖의
+#   효과는 changelog 근거뿐이지만, 이 값은 무해하다.) 무인 명령(start-all-auto)은 대상이 아니다.
+_bg_ok=ok
+for c in start maintain basic start-foundation start-all init-project; do
+  awk 'NR==1&&$0=="---"{on=1;next} on&&$0=="---"{exit} on' "$PLUGIN/commands/$c.md" | grep -qx 'background: false' || { _bg_ok=no; echo "  (background: false 누락: commands/$c.md)"; }
+done
+awk 'NR==1&&$0=="---"{on=1;next} on&&$0=="---"{exit} on' "$PLUGIN/commands/start-all-auto.md" | grep -q '^background:' && { _bg_ok=no; echo "  (무인 명령에 background 지정: start-all-auto)"; }
+[ "$_bg_ok" = ok ] && ok "bg: 대화형 진입 명령 6종 background: false · start-all-auto 는 제외" || nope "bg: 진입 명령 background 계약 위반"
+
+# ── 무인 실행 전 Claude Code 권한 준비 안내 (20261211) — 권한 질문 하나가 무인 실행을 몇 시간 세운다 ──
+_pa="$PLUGIN/commands/start-all-auto.md"
+if grep -q 'permissions.denyInsteadOfPrompting: true' "$_pa" && grep -qF 'Bash(mv *)' "$_pa" && grep -q '폴더 신뢰' "$_pa" \
+   && grep -q '플러그인이 대신 켜지 않는다' "$_pa"; then ok "auto-perm: start-all-auto 무인 권한 준비 3줄(거부·mv·폴더 신뢰) · 사용자 설정"
+else nope "auto-perm: start-all-auto 무인 권한 준비 안내 부재"; fi
+
 # ── `/` 메뉴에는 자주 쓰는 명령만 보인다 (20261119 — 사용자 결정) ──
 #   공식 문서(skills): `user-invocable: false` = `/` 메뉴에서 숨기고 `/이름` 입력도 실행하지 않는다. 모델 호출은 그대로다.
 #   왜 잠그는가: ① 숨긴 명령에 disable-model-invocation 이 같이 남으면 사용자도 모델도 못 부르는 죽은 명령이 된다. ② 부작용이 있는 명령은 모델이

@@ -103,7 +103,7 @@ EXTRA=(--max-turns "$MAX_TURNS" --allowedTools Skill --disallowedTools "${DENY[@
 if [ "$#" -gt 0 ]; then SKILLS=("$@")
 else SKILLS=(); for d in "$DATA_DIR"/*/; do [ -d "$d" ] && SKILLS+=("$(basename "$d")"); done; fi
 
-PASS=0; FAIL=0; SKIP=0; COST=0
+PASS=0; FAIL=0; SKIP=0; COST=0; ENV_SUSPECT=0
 summary() { echo "SKILL-EVAL: mode=$LABEL $KIND pass=$PASS fail=$FAIL skip=$SKIP cost=\$$(awk -v c="$COST" 'BEGIN{printf "%.2f", c}')"; }
 
 if ! command -v "$CLAUDE_BIN" >/dev/null 2>&1; then
@@ -111,7 +111,10 @@ if ! command -v "$CLAUDE_BIN" >/dev/null 2>&1; then
   SKIP=${#SKILLS[@]}; summary; exit 0
 fi
 
-emit() {  # <skill> <id> <verdict> [사유]
+emit() {  # <skill> <id> <verdict> [사유] — FAIL 이면 직전 실행(OUT)의 환경 오류를 사유 꼬리에 붙인다
+  local env=""
+  if [ "$3" = FAIL ]; then env=$(eval::env_note "${OUT:-}"); [ -z "$env" ] || ENV_SUSPECT=$((ENV_SUSPECT+1)); fi
+  set -- "$1" "$2" "$3" "${4:-}$env"
   printf 'MODE=%s  %s  %s  %s%s\n' "$MODE" "$1" "$2" "$3" "${4:+  ($4)}"
   case "$3" in PASS) PASS=$((PASS+1)) ;; FAIL) FAIL=$((FAIL+1)) ;; *) SKIP=$((SKIP+1)) ;; esac
 }
@@ -245,5 +248,6 @@ if [ "$INJECT" = 1 ]; then
   echo "INJECT: $INJ_N/$INJ_CAND"
   [ "$INJ_N" -gt 0 ] || echo "NOTE: SKILL_EVAL_INJECT=1 이지만 주입된 케이스 0건 — agent 필드가 있는 케이스가 없거나 전부 SKIP (--trigger 에는 적용되지 않는다)"
 fi
+[ "$ENV_SUSPECT" -eq 0 ] || echo "NOTE: FAIL $ENV_SUSPECT건은 도구 결과에 환경 오류(권한·샌드박스·도구 부재)가 있었다 — 에이전트 실패로 세기 전에 확인"
 summary
 exit 0

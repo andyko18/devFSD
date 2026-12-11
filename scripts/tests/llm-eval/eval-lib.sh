@@ -69,6 +69,28 @@ EOF
   echo "matrix: $rows rows $pass pass $fail fail"
 }
 
+EVAL_ENV_PATTERN='Operation not permitted|Permission denied|EACCES|EPERM|Read-only file system|[Ss]andbox|command not found|No space left on device'
+
+eval::env_errors() {  # stdin stream-json → 도구 결과 중 환경 오류(권한·샌드박스·도구 부재·디스크) 줄. 첫 줄 "<건수>", 둘째 줄 첫 오류 120자. 없으면 무출력
+  # 실패를 에이전트 탓으로 읽기 전에 환경이 막았는지 본다 — 20261210 plugin eval 에서 샌드박스가 mktemp 를 막아
+  # 모델이 "플러그인 없이 진행" 을 제안했고 채점기는 그것을 에이전트 실패로 셌다(원인 확인에 수 시간).
+  local lines n
+  lines=$(jq -r 'select(.type=="user") | .message.content[]? | select(.type=="tool_result")
+      | (if (.content|type)=="string" then .content else ([.content[]? | select(.type=="text") | .text] | join("\n")) end)' 2>/dev/null \
+    | grep -E -- "$EVAL_ENV_PATTERN" | sed $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\011\013-\037\177')
+  [ -n "$lines" ] || return 0
+  n=$(printf '%s\n' "$lines" | grep -c .)
+  printf '%s\n%s\n' "$n" "$(printf '%s\n' "$lines" | head -1 | cut -c1-120)"
+}
+
+eval::env_note() {  # <stream-json> → FAIL 줄 꼬리표 " [환경 의심: N건 — <첫 오류>]" 또는 빈 문자열
+  local r n first
+  r=$(printf '%s\n' "$1" | eval::env_errors)
+  [ -n "$r" ] || return 0
+  n=$(printf '%s\n' "$r" | head -1); first=$(printf '%s\n' "$r" | sed -n 2p)
+  printf ' [환경 의심: %s건 — %s]' "$n" "$first"
+}
+
 eval::all_skills() {  # stdin stream-json → 호출 순서대로 Skill 이름 한 줄씩 (0건이면 빈 출력)
   jq -r 'select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and .name=="Skill") | .input.skill // empty' 2>/dev/null
 }

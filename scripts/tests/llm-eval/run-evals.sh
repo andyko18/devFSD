@@ -7,6 +7,7 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 FIXTURES="${1:-$HERE/fixtures.jsonl}"
+source "$HERE/eval-lib.sh"   # eval::env_note — 실패에 환경 의심 꼬리표
 CLAUDE_BIN="${CLAUDE_BIN:-claude}"
 # 기본 4 — ★ 올리지 마라. 20260813 에 4→12 로 올렸다가 실측으로 반증하고 되돌렸다.
 #   함정: `--allowedTools Skill` 은 **배타 제한이 아니다**. CLI 의미는 "권한 프롬프트 면제 목록"이고
@@ -45,7 +46,7 @@ if ! command -v "$CLAUDE_BIN" >/dev/null 2>&1; then
   exit 0
 fi
 
-PASS=0; FAIL=0; BORDER=0; COST=0
+PASS=0; FAIL=0; BORDER=0; COST=0; ENV_SUSPECT=0
 FLAKY=0; NRUN_FIXTURES=0; NRUN_RATE_SUM=0   # N-run 집계 (AC-3, AC-4)
 
 # sandbox 격리 — headless lifecycle 부작용 (브랜치 생성·체크아웃·.specops 오염) 을 temp repo 에 가둠
@@ -159,6 +160,7 @@ attempt() {  # $1=prompt → 전역 G_SKILL/G_L1/G_TIMEOUT/G_ERR1 설정 + COST 
   R_MARK=$(mktemp); rm -f "$R_MARK"   # 부재 = timeout 없음
   R_ERR=$(mktemp)
   out=$(run_once "$1")
+  G_OUT="$out"
   G_TIMEOUT=0; [ -f "$R_MARK" ] && G_TIMEOUT=1
   G_ERR1=$(head -1 "$R_ERR" 2>/dev/null || true)
   rm -f "$R_MARK" "$R_ERR"
@@ -201,7 +203,7 @@ _borderline_nrun() {  # $1=id $2=prompt $3=any — 성공률/FLAKY 미집계, �
 }
 
 run_fixture() {  # $1=fixture json 1줄
-  local fx="$1" id prompt want flag any short verdict retry=""
+  local fx="$1" id prompt want flag any short verdict retry="" env
   id=$(printf '%s' "$fx" | jq -r '.id')
   prompt=$(printf '%s' "$fx" | jq -r '.prompt')
   any=$(printf '%s' "$fx" | jq -r '(.expect_any // []) | join(",")')
@@ -243,7 +245,8 @@ run_fixture() {  # $1=fixture json 1줄
   if [ "$verdict" = "PASS" ]; then
     PASS=$((PASS+1)); echo "PASS $id$retry"
   elif [ "$verdict" = "TIMEOUT" ]; then
-    FAIL=$((FAIL+1)); echo "FAIL $id$retry (TIMEOUT ${TIMEOUT_S}s)${G_ERR1:+ — stderr: $G_ERR1}"
+    env=$(eval::env_note "$G_OUT"); [ -z "$env" ] || ENV_SUSPECT=$((ENV_SUSPECT+1))
+    FAIL=$((FAIL+1)); echo "FAIL $id$retry (TIMEOUT ${TIMEOUT_S}s)${G_ERR1:+ — stderr: $G_ERR1}$env"
   else
     local why
     case "$verdict" in
@@ -252,7 +255,8 @@ run_fixture() {  # $1=fixture json 1줄
       FAIL:boot)       why="부트스트랩 안내 문구 미발화" ;;
       *)               why="want=$want got=${G_SKILL:-none}" ;;
     esac
-    FAIL=$((FAIL+1)); echo "FAIL $id$retry ($why)${G_ERR1:+ — stderr: $G_ERR1}"
+    env=$(eval::env_note "$G_OUT"); [ -z "$env" ] || ENV_SUSPECT=$((ENV_SUSPECT+1))
+    FAIL=$((FAIL+1)); echo "FAIL $id$retry ($why)${G_ERR1:+ — stderr: $G_ERR1}$env"
   fi
 }
 
@@ -273,6 +277,7 @@ if [ "$RUNS" -gt 1 ]; then
     "$PASS" "$FLAKY" "$BORDER" "$avg" "$RUNS" "$COST"
   # N-run 은 리포트 전용 — 비차단 (exit 0). 성공지표: FLAKY 관찰용
 else
+  [ "$ENV_SUSPECT" -eq 0 ] || echo "NOTE: FAIL $ENV_SUSPECT건은 도구 결과에 환경 오류(권한·샌드박스·도구 부재)가 있었다 — 에이전트 실패로 세기 전에 확인"
   printf 'PASS=%d FAIL=%d SKIP=0 BORDERLINE=%d COST=$%.2f\n' "$PASS" "$FAIL" "$BORDER" "$COST"
   [ "$FAIL" -eq 0 ]
 fi

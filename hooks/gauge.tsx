@@ -334,7 +334,11 @@ const DOT: Record<StopState, string> = { done: '●', now: '◉', todo: '○', s
 /** 세션 시작 때 한 번(관제판의 session.start 가 부른다 — 그 이벤트는 한 곳에서만 등록한다) — 관할 저장소인지 적어 두고, 숨김은 세션마다 풀어 준다(바로 보이게). */
 export async function gaugeStart($: EngineInterface, cwd: string): Promise<void> {
   try {
-    await $.command.register({ name: COMMAND, description: 'devFSD 계기판 — on 켜기 · off 끄기 · ev | ice | real 모드' })
+    await $.command.register({
+      name: COMMAND,
+      description: 'devFSD 계기판 — on 켜기 · off 끄기 · ev | ice | real 모드 바꾸기',
+      argumentHint: 'on | off | ev | ice | real',
+    })
     const governed = await isGoverned($, cwd)
     const mode = modeOf(await $.store.get(MODE_KEY).catch(() => undefined))
     await update($, gaugeView, () => ({ isGoverned: governed, isHidden: false, mode }))

@@ -106,7 +106,7 @@ if [ "$UPDATE_BASELINE" = "1" ]; then
     printf '{"skill":"%s"}\n' "$hg_name"
   done < <(_hardgate_outside_skills) > "$HARDGATE_BASELINE"
   echo "✅ .hardgate-baseline 갱신 완료."
-  tmp=$(mktemp)
+  tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
   while IFS= read -r line; do
     [ -z "$line" ] && continue
     cat=$(echo "$line" | jq -r '.category')

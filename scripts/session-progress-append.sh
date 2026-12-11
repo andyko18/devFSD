@@ -85,7 +85,7 @@ _upsert_active_fid() {
   if [ -f ".specops/$fid/.fixture" ]; then
     return 0
   fi
-  tmp=$(mktemp) || { echo "warn: active-fid 마커 갱신 skip (mktemp 실패)" >&2; return 0; }
+  tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || { echo "warn: active-fid 마커 갱신 skip (mktemp 실패)" >&2; return 0; }
   # ★ 생산자 앵커는 소비자와 **대칭**이어야 한다 — detect_fid 의 grep 은 무앵커(행 내
   #   아무 위치)라, 생산자만 `^<!--` 로 조이면 **선행 공백이 붙은 마커**(수동 편집 흔적:
   #   이 결함의 기원이 바로 수동 sed 다)를 못 보고 아래에 새 마커를 추가한다. 그러면
@@ -244,7 +244,7 @@ if FID="$FID" awk '$0 == "## " ENVIRON["FID"] || index($0, "## " ENVIRON["FID"] 
     exit 0
   fi
   # awk로 처리: ## <FID> 이후 첫 빈 줄 만나면 LINE 추가, 그 다음 기존 줄들
-  TMP=$(mktemp) || _write_fail
+  TMP=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || _write_fail
   LINE="$LINE" FID="$FID" awk '
     BEGIN { added = 0; in_section = 0 }
     /^## / {
@@ -276,7 +276,7 @@ else
   if [ -n "$FEATURE" ]; then
     HEADER="$HEADER · $FEATURE"
   fi
-  TMP=$(mktemp) || _write_fail
+  TMP=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || _write_fail
   HEADER="$HEADER" LINE="$LINE" awk '
     BEGIN { added = 0 }
     /^---$/ && !added {

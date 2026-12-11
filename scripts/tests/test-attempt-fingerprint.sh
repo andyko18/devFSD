@@ -361,7 +361,8 @@ if ! grep -rEq 'FAIL T15|boom' "$A"; then ok "T5.d attempts.jsonl 에 출력 원
 #   인자 있는 호출도 파일은 **만든다** — bounded_run 워치독은 flag 파일이 없으면 즉시 빠져 상한 경로가 사라진다.
 mk_mkshim() {
   local d="$1"; mkdir -p "$d/shim" "$d/matdir" "$d/other"
-  printf '#!/bin/sh\nif [ $# -eq 0 ]; then f="%s/mat.$$"; l="%s/calls"; else f="%s/mat.$$"; l="%s/argcalls"; fi\n: > "$f"\necho "$f" >> "$l"\necho "$f"\n' \
+  # 재료 파일(run-verification MATERIAL)은 템플릿 `…/specops.XXXXXX` 로 부른다(샌드박스 TMPDIR — 20261210) — 그 밖(bounded_run 등)은 argcalls
+  printf '#!/bin/sh\ncase "$*" in */specops.XXXXXX) f="%s/mat.$$"; l="%s/calls" ;; *) f="%s/mat.$$"; l="%s/argcalls" ;; esac\n: > "$f"\necho "$f" >> "$l"\necho "$f"\n' \
     "$d/matdir" "$d/shim" "$d/other" "$d/shim" > "$d/shim/mktemp"
   chmod +x "$d/shim/mktemp"
 }
@@ -377,7 +378,7 @@ printf '%s\n' '{"ts":"2026-10-02T00:00:00Z","phase":"fid-start","fid":"x"}' > "$
 ncall=$(wc -l < "$d/shim/calls" 2>/dev/null | tr -d ' ')
 nargc=$(wc -l < "$d/shim/argcalls" 2>/dev/null | tr -d ' ')   # ≥1 = bounded_run(meter 경로)에 실제로 들어갔다
 if [ "${ncall:-0}" -ge 1 ] && [ "${nargc:-0}" -ge 1 ] && [ -z "$(ls -A "$d/matdir")" ]; then ok "T5.e2 meter 경로(fid-start 있는 실 FID)에서도 재료 임시 파일 삭제(EXIT trap 이 덮이지 않는다)"
-else nope "T5.e2" "mktemp(무인자) ${ncall:-0}회 · 인자 ${nargc:-0}회 · 잔존=$(ls -A "$d/matdir")"; fi
+else nope "T5.e2" "mktemp(재료) ${ncall:-0}회 · 인자 ${nargc:-0}회 · 잔존=$(ls -A "$d/matdir")"; fi
 # PASS fixture
 FIDP=20261002-afp-pass
 d=$(mkd); A=$(attempts "$d" "$FIDP"); mk_fix "$d" "$FIDP" 'exit 0'

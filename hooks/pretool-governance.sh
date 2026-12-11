@@ -54,7 +54,7 @@ if [ -n "$_agent_type" ] && [ -d ".specops" ] && . "$script_dir/evaluator-git-gu
   _ev_reason="평가자 에이전트(${_agent_type})는 저장소를 바꾸지 않습니다 — \`${_ev_call}\` 차단.
 읽기만 하세요: git diff · git diff --cached · git show :<경로> · git stash list.
 스테이징본만 시험하려면 인덱스를 임시 폴더에 풀어 거기서 실행하세요:
-  D=\$(mktemp -d) && git checkout-index -a --prefix=\"\$D/\" && cd \"\$D\" && <테스트 명령>"
+  D=\$(mktemp -d \"\${TMPDIR:-/tmp}/review.XXXXXX\") && git checkout-index -a --prefix=\"\$D/\" && cd \"\$D\" && <테스트 명령>"
   jq -nc --arg r "$_ev_reason" \
     '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
   exit 0

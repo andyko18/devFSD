@@ -419,7 +419,7 @@ fi
 
 echo "-> GitHub Release 생성..."
 # CHANGELOG 의 [VERSION] 섹션 본문을 release 노트로 추출 (헤더 제외)
-NOTES_FILE=$(mktemp)
+NOTES_FILE=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
 awk -v v="$VERSION" '
   $0 ~ "^## \\[" v "\\]" { f=1; next }
   f && /^## \[/ { exit }

@@ -143,7 +143,7 @@ cmd_summary() {
   case "$days" in ''|*[!0-9]*) _die "--days 는 0 이상의 정수다" ;; esac
   sp=$(_specops) || _die ".specops 가 없다 — 이 프로젝트에는 쓴 기록이 없다" 3
   cut=$(_cutoff "$days")
-  tmp=$(mktemp -d) || _die "임시 폴더를 만들 수 없다"
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX") || _die "임시 폴더를 만들 수 없다"
   # shellcheck disable=SC2064
   trap "rm -rf '$tmp'" EXIT
   : > "$tmp/fids"; : > "$tmp/rows"; : > "$tmp/fr"; : > "$tmp/mt"; : > "$tmp/rv"
@@ -328,7 +328,7 @@ cmd_submit() {
   repo=$(_repo) || _die "올릴 저장소 이름이 [host/]owner/name 꼴이 아니다 (FEEDBACK_REPO)"
   host=$(_repo_host "$repo"); path=$(_repo_path "$repo")
   title=$(sed -n '1s/^title: //p' "$f")
-  body_f=$(mktemp) || _die "임시 파일을 만들 수 없다"
+  body_f=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || _die "임시 파일을 만들 수 없다"
   # shellcheck disable=SC2064
   trap "rm -f '$body_f'" EXIT
   sed '1d' "$f" | sed '1{/^$/d;}' > "$body_f"

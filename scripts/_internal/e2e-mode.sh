@@ -70,7 +70,7 @@ _e2e_base_config() {
   [ -n "$ref" ] || return 1
   base=$(git merge-base HEAD "$ref" 2>/dev/null) || return 1
   [ -n "$base" ] || return 1
-  tmp=$(mktemp) || return 1
+  tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || return 1
   # 기준 시점에 파일이 없었으면 빈 파일 — "그때는 꺼져 있었다"로 읽는다
   git show "$base:$tracked" > "$tmp" 2>/dev/null || : > "$tmp"
   printf '%s' "$tmp"

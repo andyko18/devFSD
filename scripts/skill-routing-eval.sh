@@ -62,7 +62,7 @@ if [ "$DUMP_SET" = 1 ]; then
 fi
 
 [ -d "$SKILLS_DIR" ] || die "skills 디렉터리 없음: $SKILLS_DIR"
-TMP=$(mktemp -d) || die "mktemp 실패"
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX") || die "mktemp 실패"
 trap 'rm -rf "$TMP"' EXIT
 
 # ── description 추출(frontmatter 첫 블록) ──

@@ -48,7 +48,7 @@ fi
 #   그래서 좁은 폭은 정확한 폭의 iframe 을 가운데 둔 감싸개 페이지를 500 폭으로 찍고, macOS 면 sips 로 가운데를 잘라
 #   정확히 그 폭의 이미지를 만든다(sips 가 없으면 500 폭 이미지 그대로 — 좌우 여백이 감싸개다).
 MIN_W=500
-TMPD=$(mktemp -d 2>/dev/null || echo "/tmp/screen-shot-$$"); mkdir -p "$TMPD"
+TMPD=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null || echo "/tmp/screen-shot-$$"); mkdir -p "$TMPD"
 trap 'rm -rf "$TMPD"' EXIT   # 프로필·계측 산출물(전체 높이 PNG 포함)을 남기지 않는다 — 필요한 것은 끝나기 전에 꺼낸다
 rc=0
 for spec in "1280 1000" "390 1400"; do

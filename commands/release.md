@@ -23,7 +23,7 @@ reference_upstream: specops-ko 독자 추가
 `bash scripts/release.sh <X.Y.Z>` 를 실행해 다음을 수행한다:
 
 1. **사전 검증**: semver 형식 + 워킹트리 클린 + 태그 중복 + **버전 단조성**(현재 plugin.json 버전 이하 거부)
-2. **pre-flight**: `run-all.sh`(validate-structure + governance + DAG) 테스트 PASS 확인
+2. **pre-flight**: 같은 커밋 트리가 이미 전체 스위트를 통과했으면(로컬 통과 기록 또는 원격 CI 의 `run-all`) 다시 돌리지 않는다. 아니면 `scripts/tests/run-all.sh` 전체 스위트를 돌려 PASS 를 확인한다(`SPECOPS_FORCE_FULL=1` 은 통과 근거를 모두 무시하고 로컬에서 돈다)
 3. **CHANGELOG**: `[Unreleased]` 섹션을 버전·날짜 헤딩으로 변환 + compare 링크 갱신 (멱등 — 이미 존재 시 skip)
 4. **README**: 버전 배지 `(vOLD)` → `(vNEW)` + footer 최신 스탬프 갱신
 5. **footer**: 직전 태그 이후 본문이 바뀐 `commands/*.md`·`skills/*/SKILL.md`·`agents/*.md` 의 frontmatter `specops_version` 을 새 버전으로 올리고, `commands/*.md` footer 를 frontmatter 에 맞춘다

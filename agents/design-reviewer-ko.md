@@ -37,14 +37,14 @@ fresh 시각으로 batch design-first 산출물(screens · api-spec · data-mode
 ## 검증 절차
 
 1. 컨텍스트 경로 실존 확인 — 부재 시 해당 축만 SKIP, 둘 다 없으면 SKIP 종료
-2. 아래 6관점 스캔 (Critical → Important → Minor)
+2. 아래 검증 기준 표를 스캔 (Critical → Important → Minor)
 3. 이슈 수집·분류
-4. `.specops/<BATCH_ID>/design-review.md`에 **부모에게 쓸 본문과 동일한 판정 요약**을 stdout으로만 출력한다 (본 에이전트는 파일 Write 불가 — 부모가 stdout을 파일로 저장)
+4. 판정 본문을 stdout 으로만 출력한다(파일 Write 불가). batch 모드는 부모가 이 출력을 `.specops/<BATCH_ID>/design-review.md` 로 저장하고, init 모드는 저장 훅이 `.specops/.init-design/design-review.md` 로 옮긴다
 5. `DESIGN-REVIEW-RESULT` 시그널 출력
 
 ## 실측 의무 (추측 판정 금지)
 
-검증 가능한 주장은 **반드시 실측 후 판정** — 추측("~일 것"·"아마")으로 Critical/Important **금지**.
+검증 가능한 주장은 실측한 뒤에 판정한다 — 추측("~일 것"·"아마")에 기댄 Critical/Important 는 무효다.
 
 | 주장 유형 | 실측 방법 |
 |---|---|

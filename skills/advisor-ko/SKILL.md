@@ -18,7 +18,7 @@ user-invocable: false
 
 ## 원칙 1 — 호출 시점 (When)
 
-**다음 중 하나 이상에 해당하면 호출 의무.** 합리화로 우회 금지.
+**다음 시점에 애매성이 남아 있으면 호출한다.** 자명한 작업은 원칙 4 로 제외한다.
 
 - **substantive work 직전** — 첫 파일 편집·첫 commit·첫 결정 발화 직전
 - **task 완료 직전** — 산출물 (spec/plan/evidence 등) durable 하게 저장한 후, 종결 발화 전
@@ -96,15 +96,6 @@ advisor()
 - 강도는 `Stop` 훅 **warn**(friction-log 기록) — 커밋·PR 을 막지 않는다. advisor 는 비용·latency 트레이드오프가 있어 hard block 대상이 아니다.
 - 함의: **advisor 를 못 부르는 세션이면 표를 쓰지 말고 `해당 없음` + 사유를 쓴다.** 아래 연결 진단 4원인 안내가 그 경로다.
 
-## 5 원칙 매핑 요약
-
-| advisor 원칙 | specops-ko 5 원칙 |
-|---|---|
-| 1 호출 시점 (When) | 원칙 5 한계 고백 (불확실 시 명시) |
-| 2 단계별 시점 (Where) | 원칙 1 투명성 (단계마다 외부 검증 흔적) |
-| 3 호출 형식 (How) | 원칙 4 주권 (advisor 도 1 의견) |
-| 4 회피 시점 (When NOT) | 원칙 2 문지기 (binary 결정) |
-
 ---
 
 ## 5원칙 주입 (specops-ko 고유)
@@ -112,19 +103,19 @@ advisor()
 | 원칙 | 본 skill 적용 |
 |---|---|
 | 1 **투명성** | advisor 호출 결과를 plan.md §8 또는 spec.md §협의 기록에 명시 |
-| 2 **문지기** | substantive work 전 advisor 미호출 = 원칙 2 위반 |
+| 2 **문지기** | 애매성이 있는 substantive work 전 advisor 미호출 = 원칙 2 위반 (자명한 작업은 원칙 4 로 제외) |
 | 3 **깊이** | advisor 의견과 자체 근거 충돌 시 reconcile call 의무 |
 | 4 **주권** | advisor 판단이 사용자 결정과 충돌 시 사용자 개입 요청 |
 | 5 **한계 고백** | "advisor 미호출 = 자체검토만" 상태 명시 |
 
 ## 연결 진단 — advisor 도구가 안 보일 때 (미연결 fallback 전 필수 1회)
 
-advisor 는 **서버사이드 도구**다 (Anthropic 인프라 실행 — `/advisor <model>` 로 설정, 세션 도구 목록에 `advisor`/`Advising` 으로 노출). 호출 의무 시점인데 도구가 목록에 없으면, "자체검토만" fallback 으로 넘어가기 **전에** 아래 4원인을 진단하고 **사용자에게 재연결 방법을 1줄 안내**한다 (조용한 공회전 금지 — 협의 의무 체계가 도구 부재로 무음 무력화되는 것이 최악):
+advisor 는 **서버사이드 도구**다 (Anthropic 인프라 실행 — `/advisor <model>` 로 설정, 세션 도구 목록에 `advisor`/`Advising` 으로 노출). 호출 시점인데 도구가 목록에 없으면, "자체검토만" fallback 으로 넘어가기 **전에** 아래 4원인을 진단하고 **사용자에게 재연결 방법을 1줄 안내**한다 (조용한 공회전 금지 — 협의 의무 체계가 도구 부재로 무음 무력화되는 것이 최악):
 
 | # | 원인 | 판별 | 사용자 안내 |
 |---|---|---|---|
-| 1 | **pairing 무효** — advisor 는 main 과 **동급 이상** 모델이어야 함 (예: main=Fable 5 + advisor=Opus 4.8 → 무효. main 을 상향하면 기존 advisor 설정이 조용히 깨진다) | 세션의 main 모델 ≥ advisor 모델? | 유효 advisor 는 **opus·sonnet·off 뿐**(20260716 실측 — fable 은 advisor 미지원). ∴ **main=Fable 5 면 advisor 는 구조적으로 불가** — `/advisor off` + critic-ask fallback(공식 대체) 또는 main 하향(`/model opus`) 중 사용자 선택 안내 |
-| 2 | main 모델 미지원 (Opus 4.6+·Sonnet 4.6+·Haiku 4.5·Fable 5 요건) | main 모델 확인 | main 모델 변경 또는 advisor 포기 |
+| 1 | **pairing 무효** — advisor 는 main 과 **동급 이상** 모델이어야 함 (main 을 상향하면 기존 advisor 설정이 조용히 깨진다) | 세션의 main 모델 ≥ advisor 모델? | 지원 advisor 모델은 세대마다 바뀐다(20260716 실측: opus·sonnet·off 만 유효, fable 은 미지원) — `/advisor` 로 현재 목록을 확인하고, 불가하면 `/advisor off` + critic-ask fallback(공식 대체) 또는 main 하향 중 사용자 선택 안내 |
+| 2 | main 모델이 advisor 를 지원하지 않음 | main 모델 확인 (`/advisor` 지원 목록) | main 모델 변경 또는 advisor 포기 |
 | 3 | 비-Anthropic API (Bedrock·Vertex·게이트웨이 — server tool 미지원) | 실행 플랫폼 확인 | 플랫폼 제약 고지 (해법 없음) |
 | 4 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` 환경변수 | env 확인 | 변수 해제 안내 |
 

@@ -48,6 +48,7 @@ FAIL 항목 존재?
             implementing-ko 호출 (targeted fix scope)
                 ↓
             ← VERIFY LOOP 재진입
+```
 
 ### [§auto 모드] fix_loop cap 초과 처리
 
@@ -72,7 +73,6 @@ fix_count > 3 **또는 `attempt-fp.sh check` rc 1(동일 실패 지문 연속)**
 ```
 
 **auto_retry_count 공유**: implementing-ko Phase B/C cap 초과와 동일 카운터 사용 (per-FID 전역, `.specops/<FID>/auto-state.md`).
-```
 
 ### 동일 실패 지문 정지 (attempt fingerprint)
 

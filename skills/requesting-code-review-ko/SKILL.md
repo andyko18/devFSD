@@ -42,8 +42,8 @@ lite+단일태스크 `batch-review-skip` 경로와 **별개**다. end-loaded ski
 
 ## 리뷰 요청 시점
 
-**필수**:
-- 서브에이전트 주도 개발의 **각 태스크 후**
+**필수** (기본 end-loaded 에서는 Step 0 이 먼저 판정한다 — FID 전체 B·C 가 이미 끝났으면 다시 하지 않는다):
+- `review_mode: per-task` 일 때 **각 태스크 후**
 - 주요 기능 완료 후
 - main 머지 전
 
@@ -96,7 +96,7 @@ HEAD_SHA=$(git rev-parse HEAD)
 - **Critical 이슈**: **즉시** 수정
 - **Important 이슈**: 이번 FID 가 만든 결함이면 다음 단계 **전에** 수정, 이전부터 있던 것이면 넘긴다(`implementing-ko/dev-autonomy.md` §2)
 - **Minor 이슈**: 기록 후 나중에
-- **리뷰어가 틀렸으면**: 근거와 함께 pushback (본 스킬 `## 리뷰어가 틀렸을 때` 참조)
+- **리뷰어가 틀렸으면**: 근거와 함께 pushback (`receiving-code-review-ko` 의 `## Pushback 시점` 참조)
 
 ## 예시
 
@@ -105,7 +105,7 @@ HEAD_SHA=$(git rev-parse HEAD)
 
 당신: 진행 전 코드 리뷰를 요청합니다.
 
-BASE_SHA=$(git log --oneline | grep "Task 1" | head -1 | cut -d' ' -f1)  # 단일 모드 예시 — batch 는 §1 [batch 모드] 분기(review-base.sha) 사용
+BASE_SHA=$(git rev-parse HEAD~1)  # 단일 모드 예시 — batch 는 §1 [batch 모드] 분기(review-base.sha) 사용
 HEAD_SHA=$(git rev-parse HEAD)
 
 [code-reviewer 서브에이전트 dispatch]
@@ -126,24 +126,9 @@ HEAD_SHA=$(git rev-parse HEAD)
 [Task 3 진행]
 ```
 
-## 워크플로 통합
-
-**서브에이전트 주도 개발**:
-- **각 태스크 후** 리뷰
-- 복합되기 전 이슈 포착
-- 다음 태스크 전 수정
-
-**인라인 실행**:
-- **각 배치(3 태스크) 후** 리뷰
-- 피드백 받고 적용, 계속
-
-**애드혹 개발**:
-- 머지 전 리뷰
-- 막혔을 때 리뷰
-
 ## 레드 플래그
 
-**절대 금지**:
+**하지 않는다**:
 - "간단하니까" 리뷰 생략
 - Critical 이슈 무시
 - 이번 FID 가 만든 Important 이슈를 미해결로 진행

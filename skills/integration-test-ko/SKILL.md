@@ -207,7 +207,7 @@ PASS·SKIP·FAIL 모든 경우에 `.specops/<FID>/evidence.md`에 결과를 appe
 <테스트 명령 전문 출력 — PASS/FAIL 시>
 ```
 
-미실행 상태에서 "PASS"를 주장하는 것은 **verifying-evidence-ko 절칙 위반**이다.
+미실행 상태에서 "PASS"를 주장하는 것은 **verifying-evidence-ko 철칙 위반**이다.
 
 ---
 

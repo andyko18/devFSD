@@ -55,7 +55,7 @@ reference_upstream: specops-ko 독자 추가
 3. **FR 목록 파싱** — 손으로 `grep` 하지 않는다. 아래 판정기가 FR 행을 읽는다(ID 를 굵게 쓴 `| **FR-10** |`·접미 ID `| FR-11b |` 도 FR 이다 — 공백까지 맞춘 `grep` 은 그런 행을 조용히 놓친다).
    FR 행이 하나도 없으면 판정기가 `rc=1` 로 알린다: "FR 표가 비어 있습니다. `requirements.md`에 FR 표를 작성 후 재실행하세요." 출력 후 **중단**
 
-   **★ placeholder FR 가드 (필수 — 20260806)**: 행이 있다는 것만으로는 부족하다. 골격 `| FR-1 | <한 줄> | M1 | must |` 도 FR 행이라, 사용자가 FR 을 하나도 안 썼는데 batch 가 진입한다(Phase 1 이 넘기는 "FR 원문" 이 `<한 줄>`). 실 FR 판정은 스크립트로:
+   **placeholder FR 가드**: 행이 있다는 것만으로는 부족하다. 골격 `| FR-1 | <한 줄> | M1 | must |` 도 FR 행이라, 사용자가 FR 을 하나도 안 썼는데 batch 가 진입한다(Phase 1 이 넘기는 "FR 원문" 이 `<한 줄>`). 실 FR 판정은 스크립트로:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-fr-table.sh
    ```
@@ -64,7 +64,7 @@ reference_upstream: specops-ko 독자 추가
    - `rc=1` → 실 FR 0건. 중단하고 requirements.md 작성 안내.
    - `rc=2` → 파일 부재. 위 `/init-project` 안내와 동일 처리.
 
-   **★ 시드 FR ≠ placeholder (필수 — 20260812)**: init 가 FR-1~3 을 M1~M3 **마일스톤 시드**로 넣고 세부 FR-4+ 를 붙인 뒤에도, 시드 행이 실 FR 로 남아 queue `PENDING` 에 들어가면 **이중 구현**된다(attendance·Argus 실측 — Argus 는 수동 `FR-1·2·3 = SKIP`). `rc=0` 이면 **반드시** 분류기를 돌린다:
+   **시드 FR ≠ placeholder**: init 가 FR-1~3 을 M1~M3 **마일스톤 시드**로 넣고 세부 FR-4+ 를 붙인 뒤에도, 시드 행이 실 FR 로 남아 queue `PENDING` 에 들어가면 **이중 구현**된다(attendance·Argus 실측 — Argus 는 수동 `FR-1·2·3 = SKIP`). `rc=0` 이면 분류기를 돌린다:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-fr-table.sh --classify
    ```
@@ -77,9 +77,9 @@ reference_upstream: specops-ko 독자 추가
    - 시드·공통부 SKIP ≥1 이면 queue 상단에 사유 2–3줄 기재(Argus queue 헤더 패턴)
    - **기존 `queue.md` 재사용 시 재분류 금지** (재개 규약 — PENDING/PLAN_DONE 보존)
 
-   **★ 공통부 FR ≠ 기능 FR (필수 — 20260812)**: 시드 가드·foundation-manifest 선행과 **별개**. `[공통]` 표기 FR 은 **항상** queue SKIP — `/start-all` 이 공통을 `§유형=신규`+`§batch` 로 구현하면 manifest·Step 5.6 경로와 어긋난다. hybrid(`§유형=foundation`+`§batch`)도 금지(`check-spec-label-compat.sh`).
+   **공통부 FR ≠ 기능 FR**: 시드 가드·foundation-manifest 선행과 **별개**. `[공통]` 표기 FR 은 **항상** queue SKIP — `/start-all` 이 공통을 `§유형=신규`+`§batch` 로 구현하면 manifest·Step 5.6 경로와 어긋난다. hybrid(`§유형=foundation`+`§batch`)도 금지(`check-spec-label-compat.sh`).
 
-   **★ foundation-manifest 선행 게이트 (필수 — 20260812)**: 시드 FR 가드와 **별개**. UI/BE/풀스택/모바일이면 `.specops/memory/foundation-manifest.md` 가 채워져 있어야 한다 — 부재 시 `check-foundation-reuse` 가 SKIP 되어 공통 재구현이 침묵 통과한다. FR 표 통과 ≠ foundation 완료.
+   **foundation-manifest 선행 게이트**: 시드 FR 가드와 **별개**. UI/BE/풀스택/모바일이면 `.specops/memory/foundation-manifest.md` 가 채워져 있어야 한다 — 부재 시 `check-foundation-reuse` 가 SKIP 되어 공통 재구현이 침묵 통과한다. FR 표 통과 ≠ foundation 완료.
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-foundation-present.sh
    ```
@@ -88,7 +88,7 @@ reference_upstream: specops-ko 독자 추가
    - `rc=0` + `WARN`/`SKIP` (CLI 등 비필수) → 진행. WARN이면 queue 헤더에 1줄 기록.
    - §auto·대화형 **동일 HARD** (가정 다이제스트로 우회 금지). ACTIVE 재진입 시에도 **매 Phase 0** 재검사.
 
-   **★ foundation 브랜치 머지 게이트 (필수 — 20260812)**: present(문서)와 **별개**. `§유형=foundation` FID 의 `feat/<FID>` 가 `main` 에 미머지(git 조상 아님 ∧ gh도 MERGED 아님)이면 UI/BE/풀스택/모바일은 **중단** — manifest 만 있고 공통 코드가 base 에 없는 이중 트랙을 막는다.
+   **foundation 브랜치 머지 게이트**: present(문서)와 **별개**. `§유형=foundation` FID 의 `feat/<FID>` 가 `main` 에 미머지(git 조상 아님 ∧ gh도 MERGED 아님)이면 UI/BE/풀스택/모바일은 **중단** — manifest 만 있고 공통 코드가 base 에 없는 이중 트랙을 막는다.
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-foundation-merged.sh
    ```
@@ -103,7 +103,7 @@ reference_upstream: specops-ko 독자 추가
      || git checkout -b "feat/$BATCH_ID"
    ```
 5. **queue.md 초기화 + ACTIVE 마커** — `.specops/$BATCH_ID/queue.md` 생성 (재진입 시 기존 파일 재사용).
-   queue.md 를 만들거나 재사용할 때 **반드시 함께** 진행 표시를 남긴다:
+   queue.md 를 만들거나 재사용할 때 함께 진행 표시를 남긴다:
    ```bash
    : > ".specops/$BATCH_ID/ACTIVE"
    ```
@@ -111,7 +111,7 @@ reference_upstream: specops-ko 독자 추가
    `.specops/*` 는 gitignore 라 끝난 batch 디렉토리가 디스크에 계속 남는데, 마커 없이 아무 batch 나 집으면
    그것과 무관한 후속 작업의 PR 이 과거 상태로 차단된다(false-block). 마커를 안 남기면 게이트도 발화하지 않는다.
 
-   **★ queue 기계 초기화 (필수 — 20260812)**: 모델이 표를 손으로 쓰지 않는다. `--classify` 결과를 스크립트가 반영한다.
+   **queue 기계 초기화**: 모델이 표를 손으로 쓰지 않는다. `--classify` 결과를 스크립트가 반영한다.
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/init-batch-queue.sh \
      ".specops/$BATCH_ID"
@@ -412,7 +412,6 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/batch-state.sh ".specops/$BATCH_ID"
 > 드리프트·미완·중복은 부분 batch 에서 정당하므로 훅은 차단하지 않는다(위 [y/n] 게이트 소관).
 > 훅 차단은 **인라인 `SPECOPS_GOVERNANCE_BYPASS` 로 열리지 않는다** — batch PR 은 비가역이라
 > security Critical/High 와 동급으로 다룬다. 사용자 주권 탈출구는 세션 env(`export SPECOPS_GOVERNANCE_BYPASS=1`)다.
-> 계기: dogfood 20260721 test1 — 이 스캔이 산문에만 있어 호출되지 않았고, 7 FR 이 BATCH_ID 하나로 뭉개진 채 PR 이 나갔다.
 
 > **batch-level 호출 규약**: Step A/B/C 의 skill 은 §batch 감지를 `grep .specops/<FID>/spec.md` 로 **FID-scoped** 수행한다. 오케스트레이터는 batch 의 **대표 FID**(queue.md 의 임의 IMPL_DONE FID — 전 FR spec 이 `**§batch**` 라벨 보유)의 spec.md 를 참조해 호출해야 batch 모드가 발동한다(§batch 부재 스코프로 호출 시 SINGLE 모드 falling back → 단일-batch-PR 불변식 위협). 따라서 아래 `-DONE` signal 의 suffix 는 그 대표 `<FID>` 다(스캔 범위는 batch 전체지만 라벨 판정 기준은 대표 FID).
 
@@ -436,7 +435,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/batch-state.sh ".specops/$BATCH_ID"
    - 각 FR의 `.specops/<FID>/spec.md` `§범위` 스캔 → **두 표면을 함께** 검출(integration-test-ko Q5 풀스택 — 신호 OR, 둘 다 커버):
      - **통합 표면**(API·DB·서비스 간 호출) → downstream 스택 통합 테스트(supertest/httpx/pg 등)
      - **UI 표면**(화면 렌더·사용자 흐름·클릭/폼/라우팅) → **E2E 위임**: 브라우저 E2E 를 downstream 프로젝트 스택(**Playwright/Cypress 등**)으로 작성·실행(플러그인은 브라우저 인프라 미보유 — execution 은 downstream). `e2e-runner` 에이전트 있으면 선택 활용(없어도 downstream 스택 직접 지시로 graceful — 하드 의존 금지).
-   - **두 표면 모두 부재**(순수 데이터 batch·CLI) 시에만 graceful skip. **UI batch 인데 E2E 를 건너뛰면 안 된다** — 화면 있는 batch 는 E2E 가 통합 검증의 본체다(dogfood 20260716: batch 가 API 통합만 보고 UI E2E 를 흐름 밖으로 흘려 사후 수동 보충됨).
+   - **두 표면 모두 부재**(순수 데이터 batch·CLI) 시에만 graceful skip. **UI batch 인데 E2E 를 건너뛰면 안 된다** — 화면 있는 batch 는 E2E 가 통합 검증의 본체다.
    - `BATCH-INTEGRATION-DONE: <FID>` 출력 후 오케스트레이터로 제어 반환 (`**§batch**` halt — performance 자동 chain 차단)
    - FAIL 시 → 위 **게이트 FAIL 뒤의 복귀**
    - **PASS/SKIP 후 전 FID 전파 (필수 — Step A 와 동일 이유)**:
@@ -465,7 +464,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/record-batch-gate.sh ".specops/$B
 ```
 - rc 0 (`BATCH-GATE-STATUS: OK`) → 아래로 진행.
 - rc 1 (`INCOMPLETE`) → **닫지 않는다.** `MISSING` 은 그 Step 을 실행하고 전파한다. `SKIP(BARE)` 는 같은 전파 명령을 줄 번호를 인용한 근거로 다시 부르면 보완된다.
-- PR 을 만들지 않고 닫는 경우(원격 없는 저장소 · 로컬 병합)에도 **반드시** 돌린다 — batch PR 게이트와 RELEASE_READY 는 `gh pr create` 에서만 발화하므로, 그 경로에서는 이 확인이 유일한 관문이다(실기록 20261008: batch 6건 중 PR 로 닫힌 것은 0건이었고 2건은 전파 없이 닫히거나 멈췄다).
+- PR 을 만들지 않고 닫는 경우(원격 없는 저장소 · 로컬 병합)에도 돌린다 — batch PR 게이트와 RELEASE_READY 는 `gh pr create` 에서만 발화하므로, 그 경로에서는 이 확인이 유일한 관문이다.
 
 **데모 (필수 — PR 직전, 11회차 F-1)** — per-FR 단계의 데모는 PR 이 없어 건너뛴다(`BATCH-DEMO-SKIP`). batch PR 은 사용자가 결과를 처음 보는 지점이라 여기서 한 번 보여 준다: `Skill: devfsd:demo-ko` 를 인자 `batch-final $BATCH_ID` 로 호출한다. 멈추지 않는다 — 확인 필요 종류면 아래 「batch PR 을 물을지」 판정이 초안 PR 로 돌리고, 보여 준 것을 끝 보고(묻는 경우엔 질문) 맨 앞에 다시 붙인다(20261109 · 20261117). 기록은 `.specops/$BATCH_ID/demo.md`.
 

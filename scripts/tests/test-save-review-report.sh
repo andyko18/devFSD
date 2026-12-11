@@ -368,9 +368,10 @@ EOF
 chmod +x "$FB_MK/mktemp"
 _reset; printf 'OLD\n' > "$R/T1-C-report.md"; pre=$(_files); : > "$LOG"
 RUN_PATH="$FB_MK:$PATH" _run_env "$BODY" false "$TD"
-if _silent && [ "$(cat "$LOG")" = "mktemp -d" ] && [ "$(cat "$R/T1-C-report.md")" = "OLD" ] \
+case "$(cat "$LOG")" in "mktemp -d "*XXXXXX) _mk_ok=1 ;; *) _mk_ok=0 ;; esac   # 템플릿 인자 포함(샌드박스 TMPDIR — 20261210)
+if _silent && [ "$_mk_ok" = 1 ] && [ "$(cat "$R/T1-C-report.md")" = "OLD" ] \
    && [ "$(_files)" = "$pre" ] && [ -z "$(_leftover)" ]; then
-  ok "T3.l AC-3 mktemp 실패 → rc=0 · 공백 · 호출 로그 'mktemp -d' · 기존 파일 보존"
+  ok "T3.l AC-3 mktemp 실패 → rc=0 · 공백 · 호출 로그 'mktemp -d <템플릿>' · 기존 파일 보존"
 else nope "T3.l AC-3" "rc=$RC out=$OUT err=$ERR log=[$(cat "$LOG")] $(ls -A "$R" | tr '\n' ' ')"; fi
 
 # T3.m mkdir 실패 — reviews 자리에 일반 파일을 두어 실제로 실패시키고, 래퍼가 호출 도달을 로그로 남긴다.

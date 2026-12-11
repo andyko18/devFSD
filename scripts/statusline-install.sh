@@ -78,7 +78,7 @@ if [ -f "$SETTINGS" ]; then
     cp "$SETTINGS" "$SETTINGS.bak"
     echo "기존 statusLine 백업: $SETTINGS.bak"
   fi
-  TMP=$(mktemp)
+  TMP=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
   if ! jq --argjson sl "$NEW_SL" '.statusLine = $sl' "$SETTINGS" > "$TMP"; then
     echo "error: settings.json 파싱 실패 — 갱신 중단 ($SETTINGS)" >&2
     rm -f "$TMP"

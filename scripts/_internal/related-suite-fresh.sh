@@ -33,7 +33,7 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || _stale "git repo 아님"
 RR="$ROOT/scripts/tests/run-related.sh"
 [ -f "$RR" ] || _stale "run-related.sh 부재"
 MARKER="$ROOT/${SPECOPS_ROOT:-.specops}/.related-suite-pass"
-ERR=$(mktemp) || _stale "임시 파일 생성 실패"
+ERR=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || _stale "임시 파일 생성 실패"
 trap 'rm -f "$ERR"' EXIT
 
 if [ "$MODE" = judge ]; then

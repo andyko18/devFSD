@@ -48,7 +48,7 @@ TOP=$(git rev-parse --show-toplevel 2>/dev/null) || err "git 저장소가 아니
 MB=$(git merge-base "$BASE" HEAD 2>/dev/null) || err "merge-base 를 구할 수 없다 — base=$BASE"
 [ -n "$MB" ] || err "merge-base 를 구할 수 없다 — base=$BASE"
 
-TMP=$(mktemp) || err "임시 파일을 만들 수 없다"
+TMP=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX") || err "임시 파일을 만들 수 없다"
 trap 'rm -f "$TMP"' EXIT
 # 접두사를 고정한다 — 사용자 설정(diff.noprefix · diff.mnemonicPrefix)이 경로 모양을 바꾸면 파서가 틀린 경로를 낸다
 git -c core.quotepath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-color --no-ext-diff -M --unified=0 \

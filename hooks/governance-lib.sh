@@ -331,7 +331,7 @@ _verify_exec_evidence() {
   [ "$rc" -eq 2 ] || return "$rc"
   [ -n "${1:-}" ] && [ -f "$1" ] && command -v jq >/dev/null 2>&1 || return 2
   jq -n 'reduce inputs as $x (0; . + 1)' "$1" >/dev/null 2>&1 && return 2
-  tmp=$(mktemp 2>/dev/null) || return 2
+  tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null) || return 2
   jq -c -R 'fromjson? // empty' "$1" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 2; }
   _verify_exec_evidence_raw "$tmp" "${2:-}"; rc=$?
   rm -f "$tmp"

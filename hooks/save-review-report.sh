@@ -77,7 +77,7 @@ fi
 _last=${msg##*$'\n'}
 if [[ $_last =~ ^'<<<END>>>'[\"}]+[[:space:]]*$ ]]; then msg="${msg%"$_last"}<<<END>>>"; fi
 
-work=$(mktemp -d 2>/dev/null) || exit 0
+work=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null) || exit 0
 trap 'rm -rf "$work"' EXIT
 
 # 계약 위반 — 사유를 stderr 1줄로 남기고 fail-open 종료한다.

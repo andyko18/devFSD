@@ -139,7 +139,7 @@ EOF
 # 워치독: 상한을 넘기면 자식과 그 자손을 프로세스 그룹째 끝낸다(run-bounded.sh 와 같은 방식).
 run_child() {  # $1=상한(초) · 나머지=명령. stdout→$OUT
   local limit="$1"; shift
-  local flag; flag=$(mktemp)
+  local flag; flag=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
   set -m
   "$@" < /dev/null > "$OUT" 2> "$ERR" &
   local pid=$!

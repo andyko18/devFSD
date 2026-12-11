@@ -53,7 +53,7 @@ mb=$(git merge-base "$base" "$head_sha" 2>/dev/null) || _full "기본 브랜치�
 files=$(git diff --name-only "$mb" "$head_sha" 2>/dev/null) || _full "변경 파일 목록 실패"
 [ -n "$files" ] || _full "기본 브랜치와 차이 없음"
 
-_err=$(mktemp 2>/dev/null) || _full "임시 파일 생성 실패"
+_err=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null) || _full "임시 파일 생성 실패"
 trap 'rm -f "$_err"' EXIT
 list=$(printf '%s\n' "$files" | bash "$RR" --list 2>"$_err") || _full "관련 스위트를 고를 수 없음($(head -1 "$_err" 2>/dev/null))"
 [ -n "$list" ] || _full "관련 스위트 목록이 비었음"

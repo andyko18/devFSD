@@ -119,8 +119,8 @@ _escape_cell() {
 unp_list=$(printf '%s\n' "$classify_raw" | sed -n 's/^UNPARSED|//p' | tr '|' '/' | awk '{ printf "%s%s", (NR > 1 ? " · " : ""), $0 }')
 unp_n=$(printf '%s\n' "$classify_raw" | grep -c '^UNPARSED|' || true)
 
-rows_tmp=$(mktemp)
-skip_notes=$(mktemp)
+rows_tmp=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
+skip_notes=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
 trap 'rm -f "$rows_tmp" "$skip_notes"' EXIT
 
 while IFS= read -r line; do

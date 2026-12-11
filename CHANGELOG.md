@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.6] — 2026-12-11
+
 ### Changed
 
 - **계기판 켜기·끄기를 `/devfsd-gauge on` · `/devfsd-gauge off` 로 나눴다** — 종전 `/devfsd-gauge` 는 칠 때마다 켜짐·숨김을 뒤집어서, 지금 상태를 모르고 치면 켜려다 끄는 일이 생겼다(계기판이 안 보이는 원인을 찾던 세션에서 실제로 있었다). `on`·`off` 는 몇 번 쳐도 같은 상태가 된다. 인자 없이 치거나 모르는 낱말을 붙이면 상태를 바꾸지 않고 지금 상태(켜짐·숨김)와 쓰는 법만 알린다. 모드 전환(`ev` · `ice` · `real`)은 그대로다. 숨긴 계기판을 다시 켜던 `/devfsd-gauge` 는 이제 `/devfsd-gauge on` 이다. 명령 메뉴의 설명에 `on 켜기 · off 끄기` 가 보이고, 이름 뒤에 인자 힌트 `on | off | ev | ice | real` 이 흐리게 뜬다.
@@ -4807,7 +4809,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.5...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.6...HEAD
+[5.29.6]: https://github.com/andyko18/devFSD/compare/v5.29.5...v5.29.6
 [5.29.5]: https://github.com/andyko18/devFSD/compare/v5.29.4...v5.29.5
 [5.29.4]: https://github.com/andyko18/devFSD/compare/v5.29.3...v5.29.4
 [5.29.3]: https://github.com/andyko18/devFSD/compare/v5.29.2...v5.29.3

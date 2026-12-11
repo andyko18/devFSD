@@ -156,8 +156,13 @@ out=$(cd "$(_mk)" && bash "$SS" run "$F" --resume "x" 2>&1); rc=$?
 sb=$(_mk); : > "$STUB_ARGS"
 printf 'session_split:\n  permission_mode: acceptEdits\n  model: sonnet\n  max_budget_usd: 9\n' > "$sb/.specops/config.yaml"
 out=$(_run "$sb" env STUB_MODE=done); rc=$?
-[ "$rc" = 0 ] && grep -q -- '--permission-mode acceptEdits --model sonnet --max-budget-usd 9' "$STUB_ARGS" \
-  && ok "R13 config 의 권한 모드·모델·예산이 자식 인자로 전달" || nope "R13" "rc=$rc args=$(cat "$STUB_ARGS")"
+[ "$rc" = 0 ] && grep -q -- '--permission-mode acceptEdits --allowedTools Bash(mv \*) --model sonnet --max-budget-usd 9' "$STUB_ARGS" \
+  && ok "R13 config 의 권한 모드·모델·예산이 자식 인자로 전달 · acceptEdits 는 mv 허용(2.1.340)" || nope "R13" "rc=$rc args=$(cat "$STUB_ARGS")"
+sb=$(_mk); : > "$STUB_ARGS"
+printf 'session_split:\n  permission_mode: auto\n' > "$sb/.specops/config.yaml"
+out=$(_run "$sb" env STUB_MODE=done); rc=$?
+[ "$rc" = 0 ] && grep -q -- '--permission-mode auto' "$STUB_ARGS" && ! grep -q -- '--allowedTools' "$STUB_ARGS" \
+  && ok "R13b auto 모드에는 허용 규칙을 덧붙이지 않는다" || nope "R13b" "rc=$rc args=$(cat "$STUB_ARGS")"
 
 # 시간 상한 — 자식이 멈추면 끝내고 TIMEOUT (상한은 분 단위라 워치독을 직접 줄인 사본으로 잰다)
 FAST="$TMP/split-fast.sh"

@@ -7,6 +7,11 @@
 ### Added
 
 - **다른 세션·시스템이 작업을 끊으면 알린다** — `Interrupt` 훅(Claude Code 2.1.335+)에 알림을 걸었다. `Stop` 은 끊긴 턴에 발화하지 않아, 훅·권한 검사·서비스·다른 세션이 턴을 끊으면 자리를 비운 사용자가 몰랐다. 문구 `멈춤(다른 세션)` · `멈춤(권한 거부)` · `멈춤(시스템)`, 응답 길이와 무관하게 울리고 관할 저장소(`.specops/`)에서만 울린다. 사람이 `Esc` 로 끊은 것은 이미 자리에 있으니 울리지 않는다.
+- **`/start-all`·`/start-all-auto` 가 구현 단계에서 시간 신호를 남긴다** — Phase 3 에 들어갈 때와 FR 하나를 끝낼 때마다(완료든 보류든) `BATCH-CLOCK: 경과 2h05m · 구현 끝 3/7 · 보류 1 · 남음 3 · FR 평균 21분 · 남은 예상 ~63분` 한 줄을 응답에 적는다(`scripts/_internal/batch-clock.sh`). 무인 실행은 몇 시간을 혼자 도는데 얼마나 왔는지 모델도 사용자도 볼 수 없었다. 평균은 두 번째 줄부터, 진척 없는 구간은 평균에 넣지 않고, 추측하지 않는다. 막지 않는다.
+
+### Fixed
+
+- **세션 분리 자식이 accept edits 모드에서 `mv` 로 멈추던 것** — Claude Code 2.1.340 부터 accept edits 가 `mv` 마다 묻고 headless 실행은 허용 규칙이 있어야 돈다. `session_split.permission_mode: acceptEdits` 일 때만 자식에 `--allowedTools 'Bash(mv *)'` 를 넘겨 종전 동작을 되살린다(auto·inherit 는 그대로).
 
 ## [5.29.2] — 2026-12-11
 

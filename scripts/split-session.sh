@@ -187,6 +187,9 @@ cmd_run() {
 
   local args=(-p "$prompt" --output-format stream-json --verbose)
   [ -n "$mode" ] && args+=(--permission-mode "$mode")
+  # Claude Code 2.1.340: accept edits 가 `mv` 마다 묻고, headless(-p)는 허용 규칙이 있어야 돈다 — 그 전에는 이 모드가
+  #   `mv` 를 자동 승인했다. 자식이 파일을 옮기다 멈추지 않게 종전 동작만 되살린다(그 밖의 셸 허용은 사용자 설정 그대로).
+  [ "$mode" = acceptEdits ] && args+=(--allowedTools 'Bash(mv *)')
   [ -n "$model" ] && args+=(--model "$model")
   [ -n "$budget" ] && args+=(--max-budget-usd "$budget")
   [ -n "$sid" ] && args+=(--resume "$sid")

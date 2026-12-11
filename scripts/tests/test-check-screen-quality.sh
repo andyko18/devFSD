@@ -112,7 +112,7 @@ b1=$(shasum "$TD/bad.html" | awk '{print $1}'); n1=$(ls -1 "$TD" | wc -l | tr -d
 bash "$SCRIPT" "$TD/bad.md" "$TD/bad.html" >/dev/null 2>&1
 b2=$(shasum "$TD/bad.html" | awk '{print $1}'); n2=$(ls -1 "$TD" | wc -l | tr -d ' ')
 [ "$b1" = "$b2" ] && [ "$n1" = "$n2" ] && ok "T1.i read-only — sha·파일수 불변" \
-  || nope "T1.i" "sha $b1→$b2 files $n1→$n2"
+  || nope "T1.i" "sha ${b1}→$b2 files ${n1}→$n2"
 
 # ── 품질 관점 목록 (단일 소스 — 관점 추가 시 여기만 늘린다) ──
 QP='상태 설계

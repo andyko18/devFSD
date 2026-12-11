@@ -248,6 +248,6 @@ if [ "$INJECT" = 1 ]; then
   echo "INJECT: $INJ_N/$INJ_CAND"
   [ "$INJ_N" -gt 0 ] || echo "NOTE: SKILL_EVAL_INJECT=1 이지만 주입된 케이스 0건 — agent 필드가 있는 케이스가 없거나 전부 SKIP (--trigger 에는 적용되지 않는다)"
 fi
-[ "$ENV_SUSPECT" -eq 0 ] || echo "NOTE: FAIL $ENV_SUSPECT건은 도구 결과에 환경 오류(권한·샌드박스·도구 부재)가 있었다 — 에이전트 실패로 세기 전에 확인"
+[ "$ENV_SUSPECT" -eq 0 ] || echo "NOTE: FAIL ${ENV_SUSPECT}건은 도구 결과에 환경 오류(권한·샌드박스·도구 부재)가 있었다 — 에이전트 실패로 세기 전에 확인"
 summary
 exit 0

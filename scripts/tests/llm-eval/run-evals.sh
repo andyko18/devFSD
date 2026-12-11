@@ -277,7 +277,7 @@ if [ "$RUNS" -gt 1 ]; then
     "$PASS" "$FLAKY" "$BORDER" "$avg" "$RUNS" "$COST"
   # N-run 은 리포트 전용 — 비차단 (exit 0). 성공지표: FLAKY 관찰용
 else
-  [ "$ENV_SUSPECT" -eq 0 ] || echo "NOTE: FAIL $ENV_SUSPECT건은 도구 결과에 환경 오류(권한·샌드박스·도구 부재)가 있었다 — 에이전트 실패로 세기 전에 확인"
+  [ "$ENV_SUSPECT" -eq 0 ] || echo "NOTE: FAIL ${ENV_SUSPECT}건은 도구 결과에 환경 오류(권한·샌드박스·도구 부재)가 있었다 — 에이전트 실패로 세기 전에 확인"
   printf 'PASS=%d FAIL=%d SKIP=0 BORDERLINE=%d COST=$%.2f\n' "$PASS" "$FAIL" "$BORDER" "$COST"
   [ "$FAIL" -eq 0 ]
 fi

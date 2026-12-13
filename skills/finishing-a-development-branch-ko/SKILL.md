@@ -89,12 +89,21 @@ git worktree list | awk '{print $(1)}' | while read wt_path; do
     echo "HARD GATE: $wt_path 에 미커밋 변경 있음 — 수동 처리 후 재실행"
     exit 1
   fi
+  # ignore 된 파일(.env·로컬 설정·산출물)은 status --short 에 안 보이고 remove 가 말없이 지운다
+  IGNORED=$(git -C "$wt_path" status --short --ignored 2>/dev/null | grep '^!!' | head -10)
+  if [ -n "$IGNORED" ]; then
+    echo "확인 필요: $wt_path 에 ignore 된 파일이 있음 — 지우면 복구 불가:"; echo "$IGNORED"
+    echo "→ 사용자에게 「지워도 됩니까」를 묻고, 명시적 yes 일 때만 아래 remove 를 실행한다"
+    continue
+  fi
   echo "Removing worktree: $wt_path"
   git worktree remove "$wt_path"
 done
 ```
 
 worktree가 없으면 "worktree 없음 — 스킵" 출력 후 다음 단계.
+
+**ignore 된 파일이 있는 worktree 는 묻는다 — 답이 없으면 남긴다.** 무인 모드·응답 없음·애매한 답은 모두 **보관**이다(비가역 손실 쪽이 기본값이 되지 않게). `--force` 로 지우지 않는다.
 
 ### Step 4: 로컬 feature branch 삭제
 

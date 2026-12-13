@@ -50,7 +50,32 @@ else
   FAIL=$((FAIL+1)); echo "FAIL T1.e"
 fi
 
+# T1.f 생성 셸 조각 결함 3종 (20261213) — zsh path 변수 · 고른 디렉터리만 ignore 확인 · poetry 감지
+_t1f=""
+grep -qE '^[[:space:]]*path=' "$WT" && _t1f="$_t1f path=변수"
+grep -qF 'git check-ignore -q "$LOCATION"' "$WT" || _t1f="$_t1f 고른디렉터리확인없음"
+grep -qE 'check-ignore -q \.worktrees.*\|\|' "$WT" && _t1f="$_t1f ||묶음"
+grep -qE '^if \[ -f pyproject\.toml \]; then poetry install' "$WT" && _t1f="$_t1f poetry무조건"
+grep -qF 'poetry.lock' "$WT" || _t1f="$_t1f poetry감지없음"
+if [ -z "$_t1f" ]; then
+  PASS=$((PASS+1)); echo "PASS T1.f 생성 셸 조각 결함 3종 없음"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T1.f ($_t1f)"
+fi
+
 # ── T2 finishing (AC-4·5) + 교차 (AC-R-2·3) ──
+
+# T2.f 정리 — ignore 된 파일이 있으면 지우지 않고 묻는다 · 무응답은 보관 (20261213)
+_t2f=$(section 'Worktree 정리' "$FIN" 2>/dev/null)
+[ -n "$_t2f" ] || _t2f=$(awk '/^### Step 3: Worktree 정리/{f=1} /^### Step 4/{f=0} f' "$FIN")
+if printf '%s' "$_t2f" | grep -qF 'status --short --ignored' \
+   && printf '%s' "$_t2f" | grep -q 'continue' \
+   && printf '%s' "$_t2f" | grep -q '답이 없으면 남긴다' \
+   && ! printf '%s' "$_t2f" | grep -q 'worktree remove --force'; then
+  PASS=$((PASS+1)); echo "PASS T2.f 정리 — ignore 파일 확인·무응답 보관"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T2.f"
+fi
 
 # T2.a provenance 정리 검사 (AC-4) — 기존 .worktrees/ 필터와 통합 (이중 루프 금지)
 if grep -q 'provenance' "$FIN" && grep -q '사용자 소유' "$FIN"; then

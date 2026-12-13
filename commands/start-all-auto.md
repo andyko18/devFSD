@@ -68,6 +68,7 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 | Phase 3 파괴적/덮어쓰기 task | mini HARD GATE 정지 (§auto 우회 불가) | 🛑 |
 | security-review-ko Critical/High | **차단 보존** — §auto여도 자동통과 금지 (systematic-debugging 후 재실행) | 🛑 |
 | batch PR 게이트 | 가정 다이제스트(전 FR ASSUMED 집계) 제시 + [y/n] 1회 | 🛑 |
+| 기본 브랜치 push·강제 push·`gh pr merge` | **훅이 막는다**(`hooks/unattended-push-guard.sh` — 진행 중 batch 가 §auto 일 때). push 는 `feat/<BATCH_ID>` 만 · 병합은 사람이 한다 | 🛑 |
 
 ## 안티패턴
 

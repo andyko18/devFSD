@@ -59,6 +59,21 @@ if [ -n "$_agent_type" ] && [ -d ".specops" ] && . "$script_dir/evaluator-git-gu
     '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
   exit 0
 fi
+# 무인 일괄 실행 중 기본 브랜치 push·강제 push·PR 병합 차단 (20261213) — 사람이 보지 않는 턴이 main 을 바꾸지 못하게.
+#   무인 판정(_unattended_batch)이 아니면 아무것도 바꾸지 않는다. 판정 불가(source 실패·git 없음)는 통과(fail-open).
+if [ -d ".specops" ] && grep -Eq '(^|[^[:alnum:]_-])(push|merge)([^[:alnum:]_-]|$)' <<< "$tool_cmd_scan" \
+   && . "$script_dir/unattended-push-guard.sh" 2>/dev/null && _ua_batch=$(_unattended_batch); then
+  _ua_def=$(. "$plugin_root/scripts/_internal/base-branch.sh" 2>/dev/null && specops_default_branch 2>/dev/null) || _ua_def=""
+  _ua_cur=$(git symbolic-ref --short -q HEAD 2>/dev/null) || _ua_cur=""
+  if _ua_call=$(_unattended_push_call "$tool_cmd_scan" "$_ua_def" "$_ua_cur"); then
+    _ua_reason="무인 실행 중(batch ${_ua_batch} · §auto)에는 \`${_ua_call}\` 을 하지 않습니다 — 기본 브랜치 push·강제 push·PR 병합은 사람이 합니다.
+무인 실행은 작업 브랜치 feat/${_ua_batch} 만 push 하고 PR 을 연 뒤 멈춥니다(commands/start-all-auto.md).
+무인 실행이 이미 끝났는데 이 안내가 나오면 남은 표시를 지우세요: rm .specops/${_ua_batch}/ACTIVE"
+    jq -nc --arg r "$_ua_reason" \
+      '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
+    exit 0
+  fi
+fi
 # prefilter 정규식은 rules.jsonl R-1/R-2 trigger_pattern 동적 로드 (T-H1 single-source — 구버전은 literal
 #   복제 + 정합 테스트였으나, VAR=val 인용값 클래스 도입(20260716-batch-dogfood widening: `FOO='a b' git commit`
 #   이 prefix 체인을 끊어 트리거를 통째로 비껴감 — 인식 확대 = deny-superset = 차단 우세라 evasion 방어

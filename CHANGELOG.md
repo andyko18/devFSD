@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **무인 일괄 실행 중에는 기본 브랜치 push·강제 push·PR 병합을 훅이 막는다** (`hooks/unattended-push-guard.sh`) — `/start-all-auto` 는 사람이 보지 않는 동안 커밋·push 를 이어 가는데, `feat/<BATCH_ID>` 만 push 하라는 것은 지시문뿐이었고 훅 규칙은 없었다. 진행 중 batch 가 §auto 일 때만(ACTIVE 마커 + 명세의 `§auto: true` + 24시간 안에 바뀐 `queue.md`) 기본 브랜치 대상 push · 기본 브랜치에서의 refspec 없는 push · 강제·삭제 push · `gh pr merge` 를 deny 하고 할 일과 남은 표시를 지우는 법을 안내한다. 사람이 보는 세션·대화형 batch·오래된 표시에서는 아무것도 바뀌지 않는다.
+
 ## [5.29.6] — 2026-12-11
 
 ### Changed

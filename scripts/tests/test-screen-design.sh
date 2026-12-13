@@ -59,7 +59,7 @@ const L = process.env.FAKE_LAYOUT ? JSON.parse(process.env.FAKE_LAYOUT) : { clip
 const log = (o) => { if (process.env.FAKE_PW_LOG) fs.appendFileSync(process.env.FAKE_PW_LOG, JSON.stringify(o) + '\n'); };
 exports.chromium = { launch: async () => ({ newContext: async (opts) => { log({ width: opts.viewport.width }); return { newPage: async () => ({ on() {},
   goto: async (u) => { log({ url: u }); },
-  evaluate: async (fn) => { if (typeof fn === 'function' && fn.name === 'measureLayout') { if (process.env.FAKE_LAYOUT_THROW) throw new Error('layout boom'); return L; } return false; },
+  evaluate: async (fn) => { if (typeof fn === 'function' && fn.name === 'measureLayout') { if (process.env.FAKE_LAYOUT_THROW) throw new Error('layout boom'); return L; } if (typeof fn === 'function' && fn.name === 'measureOperate') return process.env.FAKE_OPERATE ? JSON.parse(process.env.FAKE_OPERATE) : { tap: [], focus: [], heading: [] }; return false; },
   screenshot: async ({ path: p }) => fs.writeFileSync(p, 'x'), addScriptTag: async () => {} }), close: async () => {} }; }, close: async () => {} }) };
 EOT
 shot() { SCREEN_SHOT_CHROME="$FC" bash "$SS" "$H" "$1" 2>&1; }
@@ -78,7 +78,7 @@ if ! command -v node >/dev/null 2>&1; then echo "SKIP T6g~T6m (node 없음)"; el
   [ "$(sed -n 1p "$TMP/p2.probe.txt")" = '배치 경고 0건 (390·1280 폭 · 화면을 연 상태 기준 · 세로 잘림과 불투명한 층에 덮인 글자는 재지 않는다)' ] && ! grep -q 'L-CLIP-X' "$TMP/p2.probe.txt" \
     && ok "T6j 다시 찍으면 덮어쓴다 — 적중이 사라지면 0건 한 줄" || no "T6j" "[$(cat "$TMP/p2.probe.txt" 2>&1)]"
   out=$(DEVFSD_UI_HARNESS_DIR="$FKP" FAKE_LAYOUT_THROW=1 shot "$TMP/p5"); rc=$?
-  [ "$rc" -eq 0 ] && [ "$(grep -c '계측 중 오류: layout boom' "$TMP/p5.probe.txt")" = 2 ] && ! grep -q '0건' "$TMP/p5.probe.txt" \
+  [ "$rc" -eq 0 ] && [ "$(grep -c '계측 중 오류: layout boom' "$TMP/p5.probe.txt")" = 2 ] && ! grep -q '배치 경고 0건' "$TMP/p5.probe.txt" \
     && ok "T6k 계측 예외 — probe.txt 에 '계측 못 함' 줄이 남고 0건으로 바뀌지 않는다" || no "T6k" "rc=$rc [$(cat "$TMP/p5.probe.txt" 2>&1)]"
   echo stale > "$TMP/p3.probe.txt"; echo stale > "$TMP/p4.probe.txt"   # 낡은 파일이 남지 않는지 본다
   out=$(SCREEN_SHOT_PROBE=0 DEVFSD_UI_HARNESS_DIR="$FKP" shot "$TMP/p3"); rc=$?
@@ -98,8 +98,11 @@ if ! command -v node >/dev/null 2>&1; then echo "SKIP T6g~T6m (node 없음)"; el
   grep -qxF '접근성 계측 못 함 (화면을 열지 못했다 — 위반 없음이 아니다)' "$TMP/p8.probe.txt" && ! grep -q '접근성 심각 0건' "$TMP/p8.probe.txt" \
     && ok "T6s ★ 화면을 열지 못한 계측 — 접근성을 0건으로 쓰지 않는다" || no "T6s" "[$(cat "$TMP/p8.probe.txt" 2>&1)]"
   DEVFSD_UI_HARNESS_DIR="$FKA" shot "$TMP/p6" >/dev/null
-  [ "$(sed -n 2p "$TMP/p6.probe.txt")" = '접근성 심각 0건 (1280 폭 · 대비 포함 WCAG 2.1 AA)' ] && [ "$(wc -l < "$TMP/p6.probe.txt" | tr -d ' ')" = 2 ] \
-    && ok "T6o 위반이 없으면 0건 한 줄(잰 폭을 적는다)" || no "T6o" "[$(cat "$TMP/p6.probe.txt" 2>&1)]"
+  [ "$(sed -n 2p "$TMP/p6.probe.txt")" = '접근성 심각 0건 (1280 폭 · 대비 포함 WCAG 2.1 AA)' ] && [ "$(sed -n 3p "$TMP/p6.probe.txt")" = '조작 경고 0건 (터치 대상 24px·포커스 표시·제목 순서)' ] && [ "$(wc -l < "$TMP/p6.probe.txt" | tr -d ' ')" = 3 ] \
+    && ok "T6o 위반이 없으면 0건 한 줄(잰 폭을 적는다) · 조작도 0건 한 줄" || no "T6o" "[$(cat "$TMP/p6.probe.txt" 2>&1)]"
+  DEVFSD_UI_HARNESS_DIR="$FKA" FAKE_OPERATE='{"tap":["<button.x> — 6×12px (최소 24×24)"],"focus":[],"heading":[]}' shot "$TMP/p6op" >/dev/null
+  [ "$(grep -c '조작 경고 A-TAP-SIZE(터치 대상 작음): <button.x>' "$TMP/p6op.probe.txt")" = 2 ] && ! grep -q '조작 경고 0건' "$TMP/p6op.probe.txt" && [ "$(sed -n 2p "$TMP/p6op.probe.txt")" = '접근성 심각 0건 (1280 폭 · 대비 포함 WCAG 2.1 AA)' ] \
+    && ok "T6o2 조작 경고가 있으면 0건 줄 대신 경고 줄이 접근성 뒤에 붙는다" || no "T6o2" "[$(cat "$TMP/p6op.probe.txt" 2>&1)]"
   echo stale > "$TMP/p7@390.full.png"; out=$(DEVFSD_UI_HARNESS_DIR="$FKP" shot "$TMP/p7")
   [ "$(cat "$TMP/p7@390.full.png")" = x ] && [ "$(cat "$TMP/p7@1280.full.png")" = x ] && [ "$(printf '%s\n' "$out" | grep -c '^SCREEN-SHOT-FULL: ')" = 2 ] && [ "$(printf '%s\n' "$out" | grep -c '^SCREEN-SHOT: ')" = 2 ] \
     && ok "T6q ★ 화면 전체 촬영 — 계측이 찍은 전체 높이 PNG 를 <접두>@<폭>.full.png 로 남긴다(고정 높이 촬영은 긴 화면 아래쪽을 못 본다)" || no "T6q" "[$out]"

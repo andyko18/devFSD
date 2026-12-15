@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **주간 mutation 게이트의 `governance-lib` 측정이 5주 연속 실패** — 6시간 초과·러너 통신 두절·취소로 점수가 한 번도 나오지 않았고 로그도 남지 않았다. 대상을 6조각으로 나누고, 변이 1건마다 시간·메모리 상한을 두며, 판정 전에 사이트를 로그에 찍는다(`MUTATION_SHARD`·`MUTATION_TEST_TIMEOUT`·`MUTATION_MEM_LIMIT_KB`).
+
 ## [5.29.6] — 2026-12-11
 
 ### Changed

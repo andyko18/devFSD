@@ -191,6 +191,8 @@ export type Board = {
   isManual?: boolean
   /** devFSD: 이 세션에서 움직이지 않은 지난 작업 — fid 만 남기고 단계·검증·경로는 싣지 않는다. */
   isPast?: boolean
+  /** 마지막 단계 기록 뒤에 커밋됐고 검증·끝맺음이 없다 — 흐름을 벗어난 작업이다. */
+  isStalled?: boolean
 }
 
 /** devFSD 계기판(입력창 위 띠) — 관할 저장소에서만 뜨고, 숨김은 세션마다 풀린다. */

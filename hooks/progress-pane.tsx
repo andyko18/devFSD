@@ -150,6 +150,35 @@ export function recordSignature(progress: string): string {
 // 마지막 기록이 이보다 오래됐으면 지난 작업 후보 — 어제·지난 금요일에 하던 일은 다시 열어도 그대로 보인다.
 const PAST_AFTER_MS = 3 * 24 * 60 * 60 * 1000
 
+// 커밋 직후에는 기록이 아직 따라오는 중일 수 있다 — 이만큼 지난 커밋만 본다.
+const STALL_GRACE_MS = 5 * 60 * 1000
+
+/**
+ * 흐름을 벗어나 커밋한 작업인가 — 마지막 단계 기록 뒤에 커밋이 있고, 검증 통과도 끝맺음도 없다. 그런 작업은 다음 단계가 돌지 않는데
+ * 두 화면이 `리뷰 진행` 으로 말했다(20261215 실사용: 훅을 우회해 커밋한 뒤 일반 작업). `/freework` 는 자유작업 기록이라 단계 시각으로 치지 않는다.
+ * 검증 통과 뒤의 커밋은 정상 흐름(PR 게이트 대기)이다.
+ */
+export function isStalledRecord(progress: string, fid: string, commitAt: number, now: number): boolean {
+  const recs = recordsOf(progress, fid)
+  if (recs.length === 0 || isLifecycleDone(progress, fid)) return false
+  if (recs.some(r => r.cmd === '/verify' && markOf(r.word) === '✓')) return false
+  const lines = progress.split('\n')
+  const start = lines.findIndex(l => l.match(/^## (\S+)/)?.[1] === fid)
+  let last = NaN
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('## ')) break
+    if (/^- \S+ \S+ \/freework /.test(line)) continue
+    const stamp = line.match(STAMP_RE)?.[1]
+    if (stamp) {
+      last = Date.parse(stamp.replace(' ', 'T'))
+      break
+    }
+  }
+
+  // 기록 시각은 분 단위다 — 같은 분의 커밋은 뒤라고 보지 않는다.
+  return Number.isFinite(last) && commitAt >= last + 60_000 && now - commitAt >= STALL_GRACE_MS
+}
+
 /** 세션을 열 때의 기준 — 마지막 기록이 오래된 작업이면 그 서명, 아니면(최근·시각 판독 실패) 빈 문자열. */
 export function pastBaseline(progress: string, now: number): string {
   const stamp = latestStamp(progress)
@@ -509,11 +538,19 @@ type RefreshGate = { refreshing: boolean; again: boolean }
 export function isResumingFlow(b: Board): boolean {
   const isBusy = b.working === true || b.running.length > 0
 
-  return !isBusy && b.fid !== undefined && b.isPast !== true && b.isUntouched !== true && (b.stages?.length ?? 0) > 0 && b.verify !== '완료'
+  return !isBusy && b.fid !== undefined && b.isPast !== true && b.isUntouched !== true && b.isStalled !== true && (b.stages?.length ?? 0) > 0 && b.verify !== '완료'
 }
 
 /** 이 세션이 devFSD 일을 시작했다 — 첫 기록이 남기 전이라도 지난 작업·수동 작업으로 두지 않는다. */
-const claimed = (b: Board): Board => ({ ...b, opened: '', baseline: '', isUntouched: false, isPast: false, isManual: false })
+const claimed = (b: Board): Board => ({ ...b, opened: '', baseline: '', isUntouched: false, isPast: false, isStalled: false, isManual: false })
+
+/** 마지막 커밋 시각(ms) — `.specops` 만 바꾼 커밋은 빼고 센다. 읽지 못하면 undefined. */
+async function lastCommitAt($: EngineInterface, cwd: string): Promise<number | undefined> {
+  const r = await $.process.run(['git', '-C', cwd, 'log', '-1', '--format=%ct', '--', '.', ':(exclude).specops'], { timeoutMs: 3_000 })
+  const at = Number(r.stdout.trim()) * 1000
+
+  return r.exitCode === 0 && at > 0 ? at : undefined
+}
 
 /** 단계 막대·배지를 다시 계산한다. 겹치면 끝난 뒤 1회만 다시. 실패는 `?`. */
 async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate): Promise<void> {
@@ -533,7 +570,7 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
         // 작업(FID)이 없어도 명령이 돌고 있을 수 있다 — /init-project 는 끝날 때까지 작업을 만들지 않는다.
         const dir = record?.dir ?? (await governedDir($, cwd))
         const cmd = dir ? await cmdFor($, dir).catch(() => undefined) : undefined
-        await update($, board, b => ({ ...b, fid: undefined, stages: undefined, verify: undefined, lane: undefined, cmd, isPast: false }))
+        await update($, board, b => ({ ...b, fid: undefined, stages: undefined, verify: undefined, lane: undefined, cmd, isPast: false, isStalled: false }))
         continue
       }
       let seen = await read($, board)
@@ -549,14 +586,14 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
         // 지난 작업 — 단계·검증을 싣지 않는다(계기판·관제판이 같은 자료를 읽는다). 초기화는 작업과 무관하게 도니 남긴다.
         const flow = record ? await cmdFor($, record.dir).catch(() => undefined) : undefined
         const cmd = flow?.kind === 'init' ? flow : undefined
-        await update($, board, b => ({ ...b, fid, stages: undefined, verify: undefined, lane: undefined, stage: undefined, cmd, isPast: true, isUntouched }))
+        await update($, board, b => ({ ...b, fid, stages: undefined, verify: undefined, lane: undefined, stage: undefined, cmd, isPast: true, isStalled: false, isUntouched }))
         continue
       }
       const batch = record ? await batchFor($, record.dir, fid).catch(() => undefined) : undefined
       // 직접 고치고 검증만 기록한 작업(단계 기록·작업 문서 없음) — 단계 막대를 그리면 `검증✓ ▶ 보안●` 처럼 돌지 않는 단계가 진행 중으로 보인다.
       if (!batch && isDirectRecord(progress, fid) && !(await hasLifecycleDocs($, [record?.dir, cwd, projectRoot(cwd)], fid))) {
         const verify = await verifyFor($, cwd, fid, record?.dir).catch(() => '검증 ?')
-        await update($, board, b => ({ ...b, fid, stages: undefined, verify, lane: DIRECT_LANE, cmd: undefined, isPast: false, isUntouched }))
+        await update($, board, b => ({ ...b, fid, stages: undefined, verify, lane: DIRECT_LANE, cmd: undefined, isPast: false, isStalled: false, isUntouched }))
         continue
       }
       const stages = stagesOf(progress, fid, batch)
@@ -566,7 +603,9 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
       const label = laneLabel(progress, fid, batch)
       const lane = label === FULL_LANE ? undefined : label
       const cmd = record ? await cmdFor($, record.dir, fid).catch(() => undefined) : undefined
-      await update($, board, b => ({ ...b, fid, stages: marked, verify, lane, cmd, isPast: false, isUntouched }))
+      const commitAt = await lastCommitAt($, cwd).catch(() => undefined)
+      const isStalled = commitAt !== undefined && isStalledRecord(progress, fid, commitAt, await $.clock.now())
+      await update($, board, b => ({ ...b, fid, stages: marked, verify, lane, cmd, isPast: false, isStalled, isUntouched }))
     } while (gate.again)
   } catch {
     await safe(() => update($, board, b => ({ ...b, verify: '검증 ?' })))

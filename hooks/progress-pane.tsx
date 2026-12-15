@@ -552,6 +552,18 @@ async function lastCommitAt($: EngineInterface, cwd: string): Promise<number | u
   return r.exitCode === 0 && at > 0 ? at : undefined
 }
 
+/**
+ * 새 일반 요청 직전의 중단 판정. 커밋 뒤의 유예를 두지 않는다 — 새 요청이 왔다는 것은 커밋을 낸 턴이 끝났다는 뜻이다.
+ * 갱신은 도구 호출 때만 돌아, 커밋 직후의 요청이 `이어 가는 말`로 읽혀 수동 작업이 자율주행으로 보였다.
+ */
+async function isStalledNow($: EngineInterface, cwd: string): Promise<boolean> {
+  const record = await readRecord($, cwd)
+  const fid = record ? activeFid(record.progress) : undefined
+  const commitAt = fid ? await lastCommitAt($, cwd) : undefined
+
+  return record !== undefined && fid !== undefined && commitAt !== undefined && isStalledRecord(record.progress, fid, commitAt, commitAt + STALL_GRACE_MS)
+}
+
 /** 단계 막대·배지를 다시 계산한다. 겹치면 끝난 뒤 1회만 다시. 실패는 `?`. */
 async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate): Promise<void> {
   if (gate.refreshing) {
@@ -901,7 +913,10 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         //   (승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill·기본 경로 스크립트가 돌면 풀린다.
         const kind = requestOf(e.door, textOf(e.message.content))
         if (kind === 'devfsd') await safe(() => update($, board, claimed))
-        else if (kind === 'other') await safe(() => update($, board, b => (b.working === true || b.running.length > 0 ? b : { ...b, isManual: !isResumingFlow(b) })))
+        else if (kind === 'other') {
+          const isStalled = await isStalledNow($, cwd).catch(() => false)
+          await safe(() => update($, board, b => (b.working === true || b.running.length > 0 ? b : { ...b, isManual: !isResumingFlow({ ...b, isStalled: isStalled || b.isStalled }) })))
+        }
       }
     }
 

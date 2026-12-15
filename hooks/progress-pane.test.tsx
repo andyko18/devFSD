@@ -1797,3 +1797,23 @@ test('devFSD: during manual work the console says so and shows the devFSD task a
   expect(await ui.find({ type: 'Text', text: /▶ 구현|검증 STALE/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('devFSD: a plain request right after an off-flow commit is manual work, without waiting for the grace period', async ($, on) => {
+  const w = verifyWorld(on)
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('session.append', (_$, e, next) => next(e))
+  on('ui.status', () => ({ value: undefined }))
+  w.now = Date.parse('2026-11-04T10:12')
+  await begin($, w)
+  w.progress = PROG.replace("- 2026-11-04 10:05", "- 2026-11-04 10:09 /review 진행 (x)\n- 2026-11-04 10:05")
+  w.commitAt = `${Date.parse('2026-11-04T10:11') / 1000}\n`
+  await $.tool.call(editCall('toolu_c1')) // 이 세션이 움직인 작업 — 커밋 1분 뒤라 아직 중단으로 안 본다
+  await drain()
+  await $.session.append({ door: 'prompt', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: 'rename this variable' }] } } as never)
+  await drain()
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await drain()
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /수동 작업 중/ })).toBeDefined()
+  await ui.unmount()
+})

@@ -43,6 +43,15 @@ _deny_case "U1.g 원격 브랜치 삭제(:dst)" 'git push origin :feat/old'
 _deny_case "U1.h gh pr merge" 'gh pr merge 12 --squash'
 _deny_case "U1.i gh -R 저장소 pr merge" 'gh -R o/r pr merge 12'
 _deny_case "U1.j 래퍼·체인 뒤 push" 'cd . && rtk git push origin main'
+_deny_case "U1.n 묶은 짧은 플래그 강제(-fu)" 'git push -fu origin feat/x'
+_deny_case "U1.o 묶은 짧은 플래그 강제(-uf)" 'git push -uf origin feat/x'
+_deny_case "U1.p 묶은 짧은 플래그 삭제(-ud)" 'git push -ud origin feat/old'
+_deny_case "U1.q 모든 브랜치 push(--branches)" 'git push --branches origin'
+_deny_case "U1.r REST 로 PR 병합(-X PUT 앞)" 'gh api -X PUT repos/o/r/pulls/5/merge'
+_deny_case "U1.s REST 로 PR 병합(-X 뒤)" 'gh api repos/o/r/pulls/5/merge --method PUT'
+_deny_case "U1.t GraphQL 변경(병합 등)" 'gh api graphql -f query="mutation { mergePullRequest(input: {}) { clientMutationId } }"'
+_deny_case "U1.u REST 로 브랜치 ref 변경" 'gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc'
+_deny_case "U1.v 릴리즈 발행" 'gh release create v1.0.0 --notes x'
 _hook 'git push origin main'
 grep -qF "rm .specops/$BID/ACTIVE" <<<"$OUT" && grep -qF "feat/$BID" <<<"$OUT" && ok "U1.k deny 사유에 해야 할 것·표시 지우는 법" || nope "U1.k" "$OUT"
 git -C "$TD" checkout -q main
@@ -57,6 +66,11 @@ _allow_case "U2.c HEAD push(작업 브랜치)" 'git push origin HEAD'
 _allow_case "U2.d PR 생성·조회" 'gh pr view 12 --json state'
 _allow_case "U2.e 문자열 안의 push" 'echo "git push origin main 은 사람이 한다"'
 _allow_case "U2.f 다른 낱말(pushd)" 'pushd /tmp && popd'
+_allow_case "U2.g 조회용 gh api(GET)" 'gh api repos/o/r/pulls/5'
+_allow_case "U2.h 병합 여부 조회(GET …/merge)" 'gh api repos/o/r/pulls/5/merge'
+_allow_case "U2.i 릴리즈 조회" 'gh release view v1.0.0'
+_allow_case "U2.j 작업 브랜치 -u push(묶음 없음)" "git push -u origin feat/$BID"
+_allow_case "U2.k 묶은 짧은 플래그 -uv(강제·삭제 없음)" "git push -uv origin feat/$BID"
 
 # ── 3. 무인이 아니면 바꾸지 않는다 ──
 _auto_off

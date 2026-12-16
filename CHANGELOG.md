@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **무인 실행 차단 장치의 구멍** — 무인 일괄 실행 중 `git push -fu`·`-uf`(묶은 짧은 플래그)·`-ud`, `git push --branches`, `gh api` 로 하는 PR 병합(REST·graphql)·ref 변경·릴리즈·파일 쓰기, `gh release create|delete|edit|upload` 가 막히지 않고 통과했다. 짧은 플래그를 하나씩 보고, `gh api` 쓰기와 `gh release` 발행을 막는다(조회는 통과). graphql 은 질의가 인용 안이라 필드를 준 것을 모두 막는다.
+- `implementing-ko` 의 "구현자(같은 서브에이전트)가 수정" 문구가 실제 절차(`fix-round.md` — 새로 dispatch)와 달랐다.
+
 ### Added
 
 - **새 의존성은 공개 7일이 지난 버전만 쓴다** — 계획(풀 경로)·구현·기본 경로에 한 줄씩 넣고 규칙 본문은 `skills/planning-ko/dependency-age.md` 에 둔다. 7일 미만 버전이 꼭 필요하면 사유를 위험 절과 PR 본문에 적는다(개발 구간에서 멈춰 묻지 않는다). 훅으로 막지 않는 지시문 규칙이다.

@@ -10,6 +10,7 @@ import {
   isBasicLane,
   isLifecycleDone,
   isNewer,
+  isStalledRecord,
   laneLabel,
   latestStamp,
   notificationOf,
@@ -643,7 +644,7 @@ test('verifyWord covers all six words with and without newline, and rejects bad 
 // --- T2: 단계·verify 갱신 · 트리거 --------------------------------------------
 
 /** void 로 도는 계산이 끝까지 흐르게 마이크로태스크를 비운다 — 시계·타이머에 기대지 않는다. */
-const drain = async () => { for (let i = 0; i < 300; i++) await Promise.resolve() }
+const drain = async () => { for (let i = 0; i < 600; i++) await Promise.resolve() }
 
 const VERIFY_SH = '/scripts/_internal/verification-state.sh'
 const STALE_OUT = { exitCode: 0, stdout: 'STALE\n', stderr: '' }
@@ -669,6 +670,8 @@ const verifyWorld = (on: PaneOn) => {
     toolDone: false,
     runs: [] as Run[],
     seen: [] as boolean[],
+    now: 1_000,
+    commitAt: '', // `git log` 의 답(초) — 비어 있으면 커밋 없음
     spec: undefined as string | undefined, // 그 FID 의 spec.md 본문 — 없으면 ENOENT(일괄 판정이 돌지 않는다)
     batch: { exitCode: 0, stdout: '', stderr: '' },
     mode: { exitCode: 0, stdout: '', stderr: '' }, // board-mode.sh 의 답 — 비어 있으면 명령별 구성이 없다(종전 표시)
@@ -676,7 +679,7 @@ const verifyWorld = (on: PaneOn) => {
   }
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('clock.every', () => ({ value: undefined }))
-  on('clock.now', () => ({ value: 1_000 }))
+  on('clock.now', () => ({ value: w.now }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.read', (_, e) => {
@@ -697,6 +700,7 @@ const verifyWorld = (on: PaneOn) => {
 
       return { value: w.mode }
     }
+    if (run.argv[0] === 'git' && run.argv.includes('log')) return { value: { exitCode: 0, stdout: w.commitAt, stderr: '' } }
     w.runs.push({ argv: [...run.argv], init: run.init })
     if (run.argv[0] === 'git') return { value: w.git }
     if (String(run.argv[1]).endsWith('/scripts/_internal/batch-progress.sh')) return { value: w.batch }
@@ -1744,4 +1748,72 @@ test('a command moved to the background by its timeout is tracked like a backgro
 
   await notify($, 'toolu_moved', 'completed')
   expect(running(await rowsOf())).toBe('▶ 실행 중 (0)')
+})
+
+// ---------------------------------------------------------------- 커밋 뒤 중단된 작업
+
+const AT = Date.parse('2026-12-15T10:53')
+const STALL_PROG = (lines: string[]) => `# p\n\n## 20261215-x · y\n\n${lines.join('\n')}\n`
+const OPEN = ['- 2026-12-15 10:53 /review 진행 (x)', '- 2026-12-15 10:53 /implement 완료 (x)', '- 2026-12-15 09:22 /basic 시작 (x)']
+
+test('devFSD: a commit after the last stage record, with no verification, marks the task stalled', () => {
+  const later = AT + 39 * 60_000
+  const stalled = (lines: string[], commit = later, now = later + 10 * 60_000) => isStalledRecord(STALL_PROG(lines), '20261215-x', commit, now)
+  expect(stalled(OPEN)).toBe(true)
+  expect(stalled(OPEN, later, later + 60_000)).toBe(false) // 커밋 직후 — 기록이 아직 따라오는 중일 수 있다
+  expect(stalled(OPEN, AT - 60_000)).toBe(false) // 기록보다 앞선 커밋
+  expect(stalled(['- 2026-12-15 10:53 /verify PASS (x)', ...OPEN])).toBe(false) // 검증 뒤 커밋 — 정상 흐름(PR 대기)
+  expect(stalled(['- 2026-12-15 10:53 /lifecycle DONE (PR #1)', ...OPEN])).toBe(false)
+  expect(stalled(['- 2026-12-15 12:00 /freework 완료 (x)', ...OPEN])).toBe(true) // 자유작업 기록은 단계가 아니다
+  expect(stalled(['- 2026-12-15 12:00 /implement 진행 (재개)', ...OPEN])).toBe(false) // 다시 이어 갔다
+})
+
+test('devFSD: the console says the task stalled after a commit and drops the current-stage highlight', async ($, on) => {
+  const w = verifyWorld(on)
+  w.now = Date.parse('2026-11-04T12:09')
+  w.commitAt = `${Date.parse('2026-11-04T11:09') / 1000}\n`
+  await begin($, w)
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /devFSD · / }))?.text).toContain('devFSD · 최근 20261104-b · 중단')
+  expect(await ui.find({ type: 'Text', text: /▶ / })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('devFSD: during manual work the console says so and shows the devFSD task as recent', async ($, on) => {
+  const w = verifyWorld(on)
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('session.append', (_$, e, next) => next(e))
+  on('ui.status', () => ({ value: undefined }))
+  await begin($, w)
+  const before = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  expect(await before.find({ type: 'Text', text: /수동 작업 중/ })).toBeUndefined()
+  await before.unmount()
+  await $.session.append({ door: 'prompt', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: 'rename this variable' }] } } as never)
+  await $.turn.start({ text: 'go', turnId: 'W2' })
+  await drain()
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /수동 작업 중/ })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /devFSD · / }))?.text).toContain('devFSD · 최근 20261104-b')
+  expect(await ui.find({ type: 'Text', text: /▶ 구현|검증 STALE/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('devFSD: a plain request right after an off-flow commit is manual work, without waiting for the grace period', async ($, on) => {
+  const w = verifyWorld(on)
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('session.append', (_$, e, next) => next(e))
+  on('ui.status', () => ({ value: undefined }))
+  w.now = Date.parse('2026-11-04T10:12')
+  await begin($, w)
+  w.progress = PROG.replace("- 2026-11-04 10:05", "- 2026-11-04 10:09 /review 진행 (x)\n- 2026-11-04 10:05")
+  w.commitAt = `${Date.parse('2026-11-04T10:11') / 1000}\n`
+  await $.tool.call(editCall('toolu_c1')) // 이 세션이 움직인 작업 — 커밋 1분 뒤라 아직 중단으로 안 본다
+  await drain()
+  await $.session.append({ door: 'prompt', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: 'rename this variable' }] } } as never)
+  await drain()
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await drain()
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /수동 작업 중/ })).toBeDefined()
+  await ui.unmount()
 })

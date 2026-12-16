@@ -32,7 +32,7 @@ out=$(cd "$TMP/empty" && DEVFSD_UI_HARNESS_DIR="$TMP/empty" node "$P" --out "$TM
 
 # U3 — 실제 브라우저 (Playwright 가 있는 환경만 — 없으면 SKIP 을 적고 위장하지 않는다)
 cat > "$TMP/good.html" <<'EOF'
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>정상</title></head>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>정상</title><style>input,button{min-height:44px}</style></head>
 <body><main><h1>재고</h1><label for="q">검색</label><input id="q"><button type="button">발주</button></main></body></html>
 EOF
 cat > "$TMP/bad.html" <<'EOF'
@@ -172,6 +172,10 @@ exports.chromium = { launch: async () => ({
         if (typeof fn === 'function' && fn.name === 'measureLayout') {
           if (f.layoutThrow || f.layoutThrowAt === opts.viewport.width) throw new Error('layout boom');
           return 'layout' in f ? f.layout : { clip: [], overlap: [] };
+        }
+        if (typeof fn === 'function' && fn.name === 'measureOperate') {
+          if (f.operateThrow) throw new Error('operate boom');
+          return 'operate' in f ? f.operate : { tap: [], focus: [], heading: [] };
         }
         return Array.isArray(arg) ? (f.violations || []) : Boolean(f.overflow);
       },
@@ -388,6 +392,26 @@ out=$(fk --out "$TMP/l1b" --widths 390 http://h:1/a 2>&1); rc=$?
   && ok "U9b2 ★ 좁은 폭 규칙 3종 — rc 0 · 요약에 0 아닌 것만 덧붙음 · 규칙 ID·이름 줄 · 기록에 같은 건수" || no "U9b2" "rc=$rc [$out]"
 fix '{"a":{"layout":{"clip":[],"overlap":[],"wrap":"x"}}}'; out=$(fk --out "$TMP/l1c" --widths 390 http://h:1/a 2>&1)
 has "$out" 'a@390 배치 계측 못 함: 계측 결과를 읽지 못함' && ok "U9b3 새 칸의 모양이 틀리면 0건이 아니라 '계측 못 함'" || no "U9b3" "[$out]"
+
+# U9o — 조작 계측(터치 대상·포커스 표시·제목 순서): 경고만 · 판정 불변 · 배치 경고와 이름이 갈린다 · 폭 무관 적중은 화면당 한 번 (20261213)
+out=$(node "$P" --rules 2>&1)
+[ "$(printf '%s\n' "$out" | sed -n 's/^| \(A-[A-Z-]*\) |.*/\1/p' | tr '\n' ' ')" = 'A-TAP-SIZE A-FOCUS-RING A-HEADING ' ] && [ "$(printf '%s\n' "$out" | grep -c '^| L-')" = 5 ] \
+  && printf '%s\n' "$out" | grep -E '^\| A-TAP-SIZE \|' | grep -qF '24px' \
+  && ok "U9o1 --rules — 조작 규칙 3개(순서 고정)가 배치 규칙 5개 뒤에 붙는다 · 터치 정의에 24px" || no "U9o1" "[$out]"
+fix '{"a":{"operate":{"tap":["<button.x> \"×\" — 6×12px (최소 24×24)"],"focus":["<a.x> — 그대로다"],"heading":["<h3> — h1 다음에 h3(h2 건너뜀)"]}}}'
+out=$(fk --out "$TMP/o1" --widths 390,1280 http://h:1/a 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'UI-PROBE: PASS (1화면·2폭 · 넘침 0 · 콘솔 오류 0 · 접근성 심각 0 · 조작 경고 4(터치 2 · 포커스 1 · 제목 1))' ] \
+  && [ "$(cnt "$out" '배치 경고')" = 0 ] && [ "$(cnt "$out" 'a@390 조작 경고 A-TAP-SIZE(터치 대상 작음): <button.x>')" = 1 ] \
+  && [ "$(cnt "$out" '조작 경고 A-FOCUS-RING(포커스 표시 없음): <a.x>')" = 1 ] && [ "$(cnt "$out" 'a@390 조작 경고 A-HEADING(제목 단계 건너뜀): <h3>')" = 1 ] \
+  && [ "$(node -e 'const r=require(process.argv[1]).results;console.log(r.map(x=>x.operate.state+":"+x.operate.tap.length).join(","))' "$TMP/o1/ui-probe.json")" = 'ok:1,ok:1' ] \
+  && ok "U9o2 ★ 조작 경고 — rc 0 · PASS · 터치는 폭마다 · 포커스·제목은 화면당 한 번(첫 폭) · 배치 경고와 섞이지 않음 · 기록에 남음" || no "U9o2" "rc=$rc [$out]"
+fix '{"a":{"operate":{"tap":[],"focus":"x","heading":[]}},"b":{"operateThrow":true}}'
+out=$(fk --out "$TMP/o2" --widths 390 http://h:1/a http://h:1/b 2>&1); rc=$?
+[ "$rc" -eq 0 ] && has "$out" 'a@390 조작 계측 못 함: 계측 결과를 읽지 못함' && has "$out" 'b@390 조작 계측 못 함: 계측 중 오류: operate boom' && has "$out" ' · 조작 계측 못 함 2)' \
+  && ok "U9o3 모양이 틀리거나 계측이 던지면 0건이 아니라 '조작 계측 못 함' — 판정 불변" || no "U9o3" "rc=$rc [$out]"
+fix '{"a":{"fail":true}}'; out=$(fk --out "$TMP/o3" --widths 390 http://h:1/a 2>&1)
+[ "$(node -e 'const r=require(process.argv[1]).results[0];console.log(r.operate.state)' "$TMP/o3/ui-probe.json")" = unmeasured ] && has "$out" 'a@390 조작 계측 못 함: 열기 실패' \
+  && ok "U9o4 열기 실패 화면 — 조작 계측도 '못 함'(0건 아님)" || no "U9o4" "[$out]"
 fix '{"a":{"overflow":true,"layout":{"clip":["c1"],"overlap":[]}}}'; out=$(fk --out "$TMP/l2" --widths 390 http://h:1/a 2>&1); rc=$?
 fix '{"a":{"overflow":true}}'; out0=$(fk --out "$TMP/l3" --widths 390 http://h:1/a 2>&1); rc0=$?
 [ "$rc" -eq 1 ] && [ "$rc0" -eq 1 ] && has "$out" 'a@390 가로 넘침' && has "$out0" 'UI-PROBE: FAIL (1화면·1폭 · 넘침 1 · 콘솔 오류 0 · 접근성 심각 0)' && ! has "$out0" '배치' \
@@ -493,6 +517,20 @@ EOF
   { [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -qE '  - good@1280 화면 속도: LCP [0-9]+ms · CLS 0\.000' \
     && [ "$rc2" -eq 1 ] && printf '%s' "$out2" | grep -qE 'shift@1280 화면 속도 초과: CLS 0\.[0-9]{3} > 0\.1'; } \
     && ok "Vg 실브라우저 — 정적 화면 LCP 잡힘·CLS 0 · 늦게 끼어든 블록은 CLS 초과 FAIL" || no "Vg" "rc=$rc [$out] rc2=$rc2 [$out2]"
+fi
+
+# U10o — 실브라우저 조작 계측: 결함 조각은 규칙마다 적중, 정상 조각(문장 안 링크·기본 체크박스·순서 맞는 제목·기본 포커스 링)은 0건 (20261213)
+if [ "${HAVE_BROWSER:-0}" != 1 ]; then sk "U10o (이 환경에 Playwright·브라우저 없음)"; else
+  OP="$TMP/op"; mkdir -p "$OP"
+  HEAD='<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>t</title>'
+  printf '%s<style>.x{font-size:11px;padding:0;border:0;background:none}:focus{outline:none}</style></head><body><main><h1>주문</h1><h3>건너뛴 제목</h3><button class="x">×</button> <a href="#" class="x">더보기</a></main></body></html>' "$HEAD" > "$OP/opbad.html"
+  printf '%s<style>button,a.b{display:inline-block;min-width:44px;min-height:44px}</style></head><body><main><h1>주문</h1><h2>목록</h2><h3>상세</h3><button>저장</button> <a class="b" href="#">더보기</a><p>문장 안의 <a href="#">글자 링크</a>는 예외다.</p><input type="checkbox" id="c"><label for="c">동의</label></main></body></html>' "$HEAD" > "$OP/opgood.html"
+  out=$(node "$P" --out "$OP/o1" --widths 390,1280 "file://$OP/opbad.html" 2>&1)
+  outg=$(node "$P" --out "$OP/o2" --widths 390,1280 "file://$OP/opgood.html" 2>&1)
+  [ "$(cnt "$out" 'opbad@390 조작 경고 A-TAP-SIZE(터치 대상 작음): ')" = 2 ] && [ "$(cnt "$out" 'opbad@1280 조작 경고 A-TAP-SIZE')" = 0 ] \
+    && [ "$(cnt "$out" '조작 경고 A-FOCUS-RING(포커스 표시 없음): ')" = 2 ] && [ "$(cnt "$out" '조작 경고 A-HEADING(제목 단계 건너뜀): <h3>')" = 1 ] \
+    && ! has "$outg" '조작 경고' && ! has "$outg" '조작 계측 못 함' \
+    && ok "U10o 실브라우저 조작 계측 — 결함 조각 터치 2(390만)·포커스 2·제목 1(화면당 한 번) · 정상 조각 0건" || no "U10o" "[$out] [$outg]"
 fi
 
 # U10 — 실브라우저 배치 계측 (AC-3·AC-4·AC-5): 없는 환경이면 SKIP 을 센다. 조각은 최소 재현이다(.specops 의 픽스처는 저장소에 없다)

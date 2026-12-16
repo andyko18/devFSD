@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.29.7] — 2026-12-16
+
 ### Fixed
 
 - **주간 mutation 게이트의 `governance-lib` 측정이 5주 연속 실패** — 6시간 초과·러너 통신 두절·취소로 점수가 한 번도 나오지 않았고 로그도 남지 않았다. 대상을 6조각으로 나누고, 변이 1건마다 시간·메모리 상한을 두며, 판정 전에 사이트를 로그에 찍는다(`MUTATION_SHARD`·`MUTATION_TEST_TIMEOUT`·`MUTATION_MEM_LIMIT_KB`).
@@ -4815,7 +4817,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.6...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.7...HEAD
+[5.29.7]: https://github.com/andyko18/devFSD/compare/v5.29.6...v5.29.7
 [5.29.6]: https://github.com/andyko18/devFSD/compare/v5.29.5...v5.29.6
 [5.29.5]: https://github.com/andyko18/devFSD/compare/v5.29.4...v5.29.5
 [5.29.4]: https://github.com/andyko18/devFSD/compare/v5.29.3...v5.29.4

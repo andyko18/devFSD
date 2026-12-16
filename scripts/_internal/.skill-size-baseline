@@ -21,7 +21,7 @@
 {"skill":"specifying-ko","bytes":32642,"lines":301}
 {"skill":"systematic-debugging-ko","bytes":11396,"lines":312}
 {"skill":"tdd-ko","bytes":12292,"lines":328}
-{"skill":"using-git-worktrees-ko","bytes":10973,"lines":298}
+{"skill":"using-git-worktrees-ko","bytes":10974,"lines":298}
 {"skill":"using-specops-ko","bytes":4956,"lines":66}
 {"skill":"verifying-evidence-ko","bytes":27468,"lines":240}
 {"chain_bytes":249046,"chain_lines":3366}

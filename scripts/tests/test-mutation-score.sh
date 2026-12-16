@@ -394,5 +394,46 @@ else echo "FAIL T44 site='$_site' k0='$k0' k1='$k1' k2='$k2'"; FAIL=$((FAIL+1));
 _np=$(grep -cE "printf '%s'[^|]*[|][[:space:]]*grep( -[A-Za-z-]+)* -[A-Za-z]*q" "${BASH_SOURCE[0]}")
 if [ "$_np" = 0 ]; then echo "PASS T45 단언에 grep -q 파이프 없음 (pipefail 경합 방지)"; PASS=$((PASS+1)); else echo "FAIL T45 grep -q 파이프 ${_np}곳 — grep -q 패턴 <<<\"\$출력\" 로"; FAIL=$((FAIL+1)); fi
 
+# T46~T50 (20261215-mutation-gate) 끝나지 않는 변이가 주간 게이트를 몇 주씩 죽였다 — 변이 1건의 상한·진행 로그·분할
+tmph=$(mktemp -d)
+printf '#!/usr/bin/env bash\n[ "$1" -eq 0 ] && echo ok\ntrue\n' > "$tmph/tgt.sh"
+printf '#!/usr/bin/env bash\nbash "%s/tgt.sh" 0 | grep -q ok || sleep 60\n' "$tmph" > "$tmph/hang.sh"
+_t0=$SECONDS
+oh=$(MUTATION_TEST_TIMEOUT=2 mut::run_target "$tmph/tgt.sh" "bash $tmph/hang.sh" 2>&1)
+_el=$((SECONDS - _t0))
+if [ "$_el" -lt 30 ] && grep -q "TIMEOUT .*tgt.sh:2:-eq" <<<"$oh" && grep -q "survived=0" <<<"$oh"; then
+  echo "PASS T46 끝나지 않는 변이는 상한에서 끊고 killed 로 센다"; PASS=$((PASS+1))
+else echo "FAIL T46 el=${_el} out=$oh"; FAIL=$((FAIL+1)); fi
+if grep -q "MUTANT 1 .*tgt.sh:2:-eq" <<<"$oh"; then
+  echo "PASS T47 변이를 돌리기 전에 어느 사이트인지 찍는다"; PASS=$((PASS+1))
+else echo "FAIL T47 $oh"; FAIL=$((FAIL+1)); fi
+
+printf '#!/usr/bin/env bash\n[ "$1" -eq 0 ] && echo a\n[ "$1" -ne 0 ] && echo b\n[ "$1" -gt 0 ] && echo c\ntrue\n' > "$tmph/many.sh"
+_ids() { grep -o 'MUTANT [0-9]* [^ ]*' <<<"$1" | awk '{print $3}' | sort; }
+all=$(mut::run_target "$tmph/many.sh" "true" 2>&1)
+s1=$(MUTATION_SHARD=1/2 mut::run_target "$tmph/many.sh" "true" 2>&1)
+s2=$(MUTATION_SHARD=2/2 mut::run_target "$tmph/many.sh" "true" 2>&1)
+_u=$( { _ids "$s1"; _ids "$s2"; } | sort)
+if [ "$(_ids "$all" | grep -c .)" = 6 ] && [ "$_u" = "$(_ids "$all")" ] && [ "$(_ids "$s1" | grep -c .)" = 3 ]; then
+  echo "PASS T48 분할 두 조각의 합 = 전체 (겹침·누락 0)"; PASS=$((PASS+1))
+else echo "FAIL T48 all=$(_ids "$all") s1=$(_ids "$s1") s2=$(_ids "$s2")"; FAIL=$((FAIL+1)); fi
+
+bad=0
+for spec in 0/2 3/2 a/2 2; do
+  MUTATION_SHARD="$spec" bash "$PLUGIN/scripts/tests/mutation-score.sh" --target scripts/dag/parse-dag.sh >/dev/null 2>&1
+  [ $? = 2 ] || bad=$((bad+1))
+done
+ck "T49 잘못된 MUTATION_SHARD 는 rc 2 (0건 측정 초록 방지)" "$bad" "0"
+rm -rf "$tmph"
+
+# T50 CI matrix 의 분할 조각이 빠짐없다 — 대상마다 1/n..n/n
+_wf="$PLUGIN/.github/workflows/llm-smoke.yml"
+_sh=$(sed -n 's/^ *shard: *\([0-9]*\/[0-9]*\).*/\1/p' "$_wf")
+_n=$(head -1 <<<"$_sh" | cut -d/ -f2)
+if [ -n "$_n" ] && [ "$_sh" = "$(for i in $(seq 1 "$_n"); do echo "$i/$_n"; done)" ] \
+   && grep -q 'MUTATION_SHARD: \${{ matrix.shard }}' "$_wf" && grep -q 'MUTATION_TEST_TIMEOUT:' "$_wf"; then
+  echo "PASS T50 governance-lib matrix 조각 1/${_n}..${_n}/${_n}"; PASS=$((PASS+1))
+else echo "FAIL T50 shards='$(tr '\n' ' ' <<<"$_sh")'"; FAIL=$((FAIL+1)); fi
+
 echo "==== Results: PASS=$PASS FAIL=$FAIL ===="
 [ "$FAIL" -eq 0 ]

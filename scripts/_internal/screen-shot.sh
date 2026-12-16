@@ -10,6 +10,7 @@
 # 배치 계측: 두 장을 찍은 뒤 ui-probe.cjs 로 가로 잘림·글자 겹침을 재서 <접두>.probe.txt 에 남긴다(찍을 때마다 덮어쓴다).
 #   내용은 셋 중 하나 — 경고 줄들 · "배치 경고 0건 …" · "UI-PROBE: SKIP (…)". 계측은 rc 를 바꾸지 않는다. 끄려면 SCREEN_SHOT_PROBE=0.
 #   배치 줄 뒤에 접근성 결과가 이어진다 — `접근성 <critical|serious> <규칙>(<N>곳)` 줄과 요소 상세(선택자 · 대비 색 쌍) · "접근성 심각 0건 …" · "접근성 계측 못 함 …" 중 하나.
+#   그 뒤에 조작 결과 — `조작 경고 A-TAP-SIZE|A-FOCUS-RING|A-HEADING(…)` 줄들 · "조작 계측 못 함 …" · "조작 경고 0건 …" 중 하나.
 #   SCREEN-PROBE: <경로>   (계측 파일을 썼을 때 한 줄)
 #   SCREEN-SHOT-FULL: <접두>@<폭>.full.png   (계측이 돌았을 때 폭마다 — 화면 전체 높이. 계측 도구가 없으면 없다)
 #
@@ -84,7 +85,10 @@ if [ "$rc" -eq 0 ] && [ "${SCREEN_SHOT_PROBE:-1}" != 0 ]; then
         *) if [ -n "$a11y" ]; then printf '%s\n' "$a11y" >> "$PROBE_TXT"
            elif printf '%s\n' "$raw" | grep -q '^  - .*열기 실패'; then echo "접근성 계측 못 함 (화면을 열지 못했다 — 위반 없음이 아니다)" >> "$PROBE_TXT"   # 접근성은 가장 넓은 폭에서만 잰다 — 못 연 화면을 0건으로 쓰지 않는다
            else echo "접근성 심각 0건 (1280 폭 · 대비 포함 WCAG 2.1 AA)" >> "$PROBE_TXT"; fi ;;
-      esac ;;
+      esac
+      # 조작 — 터치 대상 크기(390)·포커스 표시·제목 순서. 경고 줄이 없으면 0건 한 줄
+      op=$(printf '%s\n' "$raw" | grep -E '^  - .*조작 (경고|계측 못 함)' || true)
+      if [ -n "$op" ]; then printf '%s\n' "$op" >> "$PROBE_TXT"; else echo "조작 경고 0건 (터치 대상 24px·포커스 표시·제목 순서)" >> "$PROBE_TXT"; fi ;;
     *) echo "UI-PROBE: SKIP (NO_TOOL — 계측 출력을 읽지 못했다: $(sed -n 1p "$TMPD/probe.err" 2>/dev/null | cut -c1-120))" > "$PROBE_TXT" ;;
   esac
   echo "SCREEN-PROBE: $PROBE_TXT"

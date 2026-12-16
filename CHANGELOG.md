@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.31.0] — 2026-12-16
+
 ### Changed
 
 - **계기판 전기차 모드가 리얼리티 장면이 되고 리얼리티 버튼을 없앴다** — 모드는 `전기차`·`내연기관` 둘이다. 저장된 옛 `real` 값과 `/devfsd-gauge` 는 `on`·`off` 만 받고(모드 인자 `ev`·`ice`·`real` 제거 — 모드는 버튼으로만 바꾼다), 답에 쓰는 법을 붙였다.
@@ -4837,7 +4839,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.30.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.31.0...HEAD
+[5.31.0]: https://github.com/andyko18/devFSD/compare/v5.30.0...v5.31.0
 [5.30.0]: https://github.com/andyko18/devFSD/compare/v5.29.7...v5.30.0
 [5.29.7]: https://github.com/andyko18/devFSD/compare/v5.29.6...v5.29.7
 [5.29.6]: https://github.com/andyko18/devFSD/compare/v5.29.5...v5.29.6

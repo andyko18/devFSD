@@ -6,8 +6,15 @@
 #         (reason 칸은 비어 있다. 터미널에서 복사하면 TAB 이 공백으로 바뀔 수 있으니 `>> mutation-equivalent.conf` 로 붙인다)
 #       bash scripts/tests/mutation-score.sh --target <target-path> [config]   # 해당 대상 1건만 측정 (CI matrix 용 —
 #         conf 에 없는 대상이면 rc 2: 오타 난 matrix 항목이 "0건 측정 = 초록" 으로 통과하는 것을 막는다)
+# 환경변수 (20261215-mutation-gate — 끝나지 않는 변이가 주간 CI 를 몇 주씩 죽였다. 러너가 죽으면 로그도 안 남는다):
+#   MUTATION_TEST_TIMEOUT  변이 1건의 판정 상한(초). 넘으면 끊고 killed 로 센다(`TIMEOUT <사이트>` 1줄). 미설정·0 = 무제한
+#   MUTATION_MEM_LIMIT_KB  판정 프로세스의 가상 메모리 상한(KB · `ulimit -v`). 지원하지 않는 OS(macOS)에서는 무시된다
+#   MUTATION_SHARD=k/n     실행 사이트를 n 조각으로 나눠 k 번째만 판정. score 게이트도 조각 단위다
+# 진행은 stderr 에 `MUTANT <순번> <파일>:<줄>:<패턴>` 으로 판정 **전에** 찍는다 — 멈춘 자리가 로그에 남는다.
 # 소스 가능 — 함수만 정의, main 은 가드. run-all 미포함(test-*.sh 비매칭 명명).
 set -uo pipefail
+# shellcheck disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../_internal" && pwd)/run-bounded.sh"
 
 mut::catalog() {
   printf '%s\t%s\n' '-eq' 's/-eq/-ne/'
@@ -18,8 +25,22 @@ mut::catalog() {
   printf '%s\t%s\n' '&&' 's/&&/||/'
 }
 
-mut::judge() {  # <test_command> → killed|survived
-  if bash -c "$1" >/dev/null 2>&1; then echo survived; else echo killed; fi
+mut::judge() {  # <test_command> → killed|survived|timeout
+  local rc=0 secs="${MUTATION_TEST_TIMEOUT:-0}"
+  (
+    if [ -n "${MUTATION_MEM_LIMIT_KB:-}" ]; then ulimit -v "$MUTATION_MEM_LIMIT_KB" 2>/dev/null || true; fi
+    bounded_run "$secs" bash -c "$1" </dev/null
+  ) >/dev/null 2>&1 || rc=$?
+  if [ "$rc" = 0 ]; then echo survived
+  elif [ "$rc" = 124 ] && [ "$secs" != 0 ]; then echo timeout
+  else echo killed
+  fi
+}
+
+# MUTATION_SHARD 형식 검사 — 미설정은 통과. 틀린 값이 "0건 측정" 으로 지나가지 않게 main 이 rc 2 로 막는다.
+mut::shard_ok() {  # <spec>
+  [ -z "$1" ] && return 0
+  [[ "$1" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]
 }
 
 mut::score() {  # <killed> <survived> → 백분율 정수
@@ -237,13 +258,14 @@ mut::run_target() {  # <target> <test_command>
   #   (mut::judge → survived = testcmd 성공). testcmd 파손(스위트 rename 등)이면 무변형에서도
   #   FAIL(killed) → 전 mutant 가 killed 로 오집계돼 score 100% 거짓 통과한다. 이 게이트가 잡으려는
   #   stale conf 의 역방향이 게이트를 무음 무력화하는 것 — self-check 로 차단.
-  if [ "$(mut::judge "$testcmd")" = "killed" ]; then
+  if [ "$(mut::judge "$testcmd")" != "survived" ]; then
     echo "ERROR: $target — baseline testcmd 가 무변형 상태에서 FAIL (conf/스위트 파손?)" >&2
     MUT_BELOW_MIN=1
     return 0
   fi
   local killed=0 survived=0 invalid=0 equivalent=0 survived_list=""
-  local pat sedexpr lines ln eqsites
+  local pat sedexpr lines ln eqsites site idx=0
+  local shard="${MUTATION_SHARD:-}"
   # 등가 사이트는 변이 전에 **원본 사본에서 한 번** 푼다 — 루프 안에서는 대상 파일에 직전 변이가 남아 있다.
   eqsites=$(mut::equiv_sites "$target" "$bak")
   while IFS=$'\t' read -r pat sedexpr; do
@@ -255,14 +277,19 @@ mut::run_target() {  # <target> <test_command>
       if mut::_in_sites "$eqsites" "$ln" "$pat"; then
         equivalent=$(( equivalent + 1 )); continue
       fi
+      idx=$(( idx + 1 ))
+      if [ -n "$shard" ] && [ $(( (idx - 1) % ${shard#*/} )) != $(( ${shard%/*} - 1 )) ]; then continue; fi
+      site="${target}:${ln}:${pat}"
       cp "$bak" "$target"
       sed "${ln}${sedexpr}" "$bak" > "$target" 2>/dev/null
       # 빈 결과(sed 실패) 또는 문법 오류 → invalid (거짓 survived 차단 — Phase C Important)
       if [ ! -s "$target" ] || ! bash -n "$target" 2>/dev/null; then
         invalid=$(( invalid + 1 )); continue
       fi
+      echo "MUTANT ${idx} ${site}" >&2
       case "$(mut::judge "$testcmd")" in
         killed)   killed=$(( killed + 1 )) ;;
+        timeout)  killed=$(( killed + 1 )); echo "TIMEOUT ${site} (${MUTATION_TEST_TIMEOUT}s)" >&2 ;;
         survived) survived=$(( survived + 1 ))
                   survived_list="${survived_list}${target}:${ln}:${pat}"$'\n' ;;
       esac
@@ -314,6 +341,10 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
   fi
   [ -f "$conf" ] || { echo "SKIP: config 부재 ($conf)"; exit 0; }
   cd "$root" || exit 2
+  if ! mut::shard_ok "${MUTATION_SHARD:-}"; then
+    echo "ERROR: MUTATION_SHARD 는 k/n (1 ≤ k ≤ n) 이어야 한다 — 받은 값: ${MUTATION_SHARD:-}" >&2
+    exit 2
+  fi
   # --target 값 누락(빈 값 포함) → rc 2 (인자 파싱 직후의 exit 2 는 test-mutation-score 의 source 분석에서 shellcheck SC2218 오탐을 부른다)
   if [ "${target_flag:-0}" = 1 ] && [ -z "$only_target" ]; then
     echo "ERROR: --target 에 대상 경로가 필요하다" >&2

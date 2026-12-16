@@ -210,8 +210,8 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
 
     return { tone: 'run', text: isStaleRun ? '자율주행 중 · 재검증 필요' : '자율주행 중' }
   }
-  if (isBusy && (!b.fid || b.isPast || b.isUntouched || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
-  if (!b.fid || b.isPast || b.isUntouched) return { tone: 'idle', text: b.verify === '완료' ? '완료' : '대기' }
+  if (isBusy && (!b.fid || b.isPast || b.isStalled || b.isUntouched || b.verify === '완료' || stops.length === 0)) return { tone: 'free', text: '수동 작업 중' }
+  if (!b.fid || b.isPast || b.isStalled || b.isUntouched) return { tone: 'idle', text: b.verify === '완료' ? '완료' : '대기' }
   const isStale = b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)
   if (isBusy) return { tone: 'run', text: isStale ? '자율주행 중 · 재검증 필요' : '자율주행 중' }
   const isLive = stops.length > 0 && b.activityAt !== undefined

@@ -8,6 +8,14 @@
 
 - **무인 일괄 실행 중에는 기본 브랜치 push·강제 push·PR 병합을 훅이 막는다** (`hooks/unattended-push-guard.sh`) — `/start-all-auto` 는 사람이 보지 않는 동안 커밋·push 를 이어 가는데, `feat/<BATCH_ID>` 만 push 하라는 것은 지시문뿐이었고 훅 규칙은 없었다. 진행 중 batch 가 §auto 일 때만(ACTIVE 마커 + 명세의 `§auto: true` + 24시간 안에 바뀐 `queue.md`) 기본 브랜치 대상 push · 기본 브랜치에서의 refspec 없는 push · 강제·삭제 push · `gh pr merge` 를 deny 하고 할 일과 남은 표시를 지우는 법을 안내한다. 사람이 보는 세션·대화형 batch·오래된 표시에서는 아무것도 바뀌지 않는다.
 
+## [5.29.7] — 2026-12-16
+
+### Fixed
+
+- **주간 mutation 게이트의 `governance-lib` 측정이 5주 연속 실패** — 6시간 초과·러너 통신 두절·취소로 점수가 한 번도 나오지 않았고 로그도 남지 않았다. 대상을 6조각으로 나누고, 변이 1건마다 시간·메모리 상한을 두며, 판정 전에 사이트를 로그에 찍는다(`MUTATION_SHARD`·`MUTATION_TEST_TIMEOUT`·`MUTATION_MEM_LIMIT_KB`).
+- **일괄 묶음의 경과 시간이 1분 적게 나오던 것** — `batch-clock.sh` 가 묶음 id 의 시각(분 단위)을 읽을 때 macOS 의 `date -j -f` 가 빠진 초를 지금의 초로 채웠다. 초를 `00` 으로 고정했다. 테스트의 기준 시각도 같은 방식이라 두 호출 사이에 초가 바뀌면 `test-batch-clock.sh` 가 흔들렸다.
+- **devFSD 와 일반 작업을 번갈아 쓰면 계기판·관제판이 실제와 어긋났다** — 흐름을 벗어나 커밋한 작업(훅 우회 등)이 `리뷰 진행` 으로 남았다. 마지막 단계 기록 뒤의 커밋이 5분 넘게 지났고 검증 통과·끝맺음이 없으면 **중단된 작업**으로 낮춘다. 관제판도 일반 요청을 처리하는 중이면 `수동 작업 중` 으로 쓰고 devFSD 작업은 `최근` 으로 흐리게 둔다(종전: `WORKS` 와 단계 막대). 커밋 직후(중단 표시 전)에 던진 일반 요청도 이어 가기로 읽지 않고 `수동 작업 중` 으로 둔다.
+
 ## [5.29.6] — 2026-12-11
 
 ### Changed
@@ -4813,7 +4821,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.6...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.29.7...HEAD
+[5.29.7]: https://github.com/andyko18/devFSD/compare/v5.29.6...v5.29.7
 [5.29.6]: https://github.com/andyko18/devFSD/compare/v5.29.5...v5.29.6
 [5.29.5]: https://github.com/andyko18/devFSD/compare/v5.29.4...v5.29.5
 [5.29.4]: https://github.com/andyko18/devFSD/compare/v5.29.3...v5.29.4

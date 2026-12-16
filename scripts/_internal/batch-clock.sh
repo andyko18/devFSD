@@ -45,7 +45,8 @@ elapsed=""
 id="${dir%/}"; id="${id##*/}"
 if printf '%s' "$id" | grep -qE '^batch-[0-9]{8}-[0-9]{4}'; then
   stamp=$(printf '%s' "$id" | sed -E 's/^batch-([0-9]{8})-([0-9]{4}).*/\1\2/')
-  start=$(date -j -f '%Y%m%d%H%M' "$stamp" +%s 2>/dev/null || date -d "${stamp:0:8} ${stamp:8:2}:${stamp:10:2}" +%s 2>/dev/null || true)
+  # 초를 00 으로 못 박는다 — macOS 의 `date -j -f` 는 형식에 초가 없으면 지금의 초로 채워 경과가 1분 적게 나왔다(20261215 · board-mode.sh 와 같은 결함)
+  start=$(date -j -f '%Y%m%d%H%M%S' "${stamp}00" +%s 2>/dev/null || date -d "${stamp:0:8} ${stamp:8:2}:${stamp:10:2}:00" +%s 2>/dev/null || true)
   case "$start" in
     ''|*[!0-9]*) ;;
     *) if [ "$now" -ge "$start" ]; then s=$((now - start)); elapsed=$(printf '%dh%02dm' $((s / 3600)) $((s % 3600 / 60))); fi ;;

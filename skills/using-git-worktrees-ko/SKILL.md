@@ -74,9 +74,12 @@ fi
 **worktree 생성 전에 디렉터리가 ignore되었는지 검증 의무**:
 
 ```bash
-# ignore 확인 (local·global·system gitignore 모두 존중)
-git check-ignore -q .worktrees 2>/dev/null || git check-ignore -q worktrees 2>/dev/null
+# LOCATION = 위 「디렉터리 선택」에서 고른 이름 (.worktrees 또는 worktrees)
+# ignore 확인 (local·global·system gitignore 모두 존중) — 고른 디렉터리 하나만 본다
+git check-ignore -q "$LOCATION" 2>/dev/null
 ```
+
+> 두 이름을 `||` 로 묶어 보지 않는다 — `worktrees` 만 ignore 되고 고른 `.worktrees` 는 안 된 경우에도 통과해, worktree 내용이 커밋된다.
 
 **ignore 안 된 경우** ("깨진 것은 즉시 수정" 원칙):
 1. .gitignore에 적절한 라인 추가
@@ -116,19 +119,19 @@ project=$(basename "$(git rev-parse --show-toplevel)")
 ### 2. Worktree 생성
 
 ```bash
-# 전체 경로 결정
+# 전체 경로 결정 — 변수 이름은 WT_PATH (zsh 의 `path` 는 PATH 와 묶인 배열이라 덮으면 명령을 못 찾는다)
 case $LOCATION in
   .worktrees|worktrees)
-    path="$LOCATION/$BRANCH_NAME"
+    WT_PATH="$LOCATION/$BRANCH_NAME"
     ;;
   ~/.config/specops-ko/worktrees/*)
-    path="$HOME/.config/specops-ko/worktrees/$project/$BRANCH_NAME"
+    WT_PATH="$HOME/.config/specops-ko/worktrees/$project/$BRANCH_NAME"
     ;;
 esac
 
 # 새 브랜치로 worktree 생성
-git worktree add "$path" -b "$BRANCH_NAME"
-cd "$path"
+git worktree add "$WT_PATH" -b "$BRANCH_NAME"
+cd "$WT_PATH"
 ```
 
 ### 3. 프로젝트 셋업 실행
@@ -144,7 +147,8 @@ if [ -f Cargo.toml ]; then cargo build; fi
 
 # Python
 if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-if [ -f pyproject.toml ]; then poetry install; fi
+# poetry 는 poetry 프로젝트일 때만 (pyproject.toml 만으로는 uv·hatch·setuptools 일 수 있다)
+if [ -f poetry.lock ] || grep -q '^\[tool\.poetry' pyproject.toml 2>/dev/null; then poetry install; fi
 
 # Go
 if [ -f go.mod ]; then go mod download; fi

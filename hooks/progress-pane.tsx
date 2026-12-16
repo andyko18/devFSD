@@ -912,10 +912,17 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         // 새 요청 — devFSD 명령이면 자율주행이다. 그 밖의 말은 도는 중(턴·백그라운드 작업)에 끼어든 것이면 그대로 두고, 멈춰 있던 devFSD 작업
         //   (승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill·기본 경로 스크립트가 돌면 풀린다.
         const kind = requestOf(e.door, textOf(e.message.content))
-        if (kind === 'devfsd') await safe(() => update($, board, claimed))
+        if (kind === 'devfsd') await safe(() => update($, board, b => ({ ...claimed(b), isPrompted: true })))
         else if (kind === 'other') {
           const isStalled = await isStalledNow($, cwd).catch(() => false)
-          await safe(() => update($, board, b => (b.working === true || b.running.length > 0 ? b : { ...b, isManual: !isResumingFlow({ ...b, isStalled: isStalled || b.isStalled }) })))
+          // 턴의 첫 줄은 새 요청이다 — 엔진은 턴을 연 뒤에 이 줄을 붙이므로 그때 `working` 은 이미 true 다(종전: 그래서 판정이 건너뛰어
+          //   앞서 쥔 devFSD 작업이 수동 요청에도 자율주행으로 보였다). 같은 턴에 끼어든 두 번째 말과 백그라운드 작업이 도는 중의 말은 종전대로 둔다.
+          await safe(() => update($, board, b => {
+            const isFirst = b.isPrompted !== true
+            if (b.running.length > 0 || (!isFirst && b.working === true)) return b
+
+            return { ...b, isPrompted: true, isManual: !isResumingFlow({ ...b, working: false, isStalled: isStalled || b.isStalled }) }
+          }))
         }
       }
     }

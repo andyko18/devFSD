@@ -1817,3 +1817,21 @@ test('devFSD: a plain request right after an off-flow commit is manual work, wit
   expect(await ui.find({ type: 'Text', text: /수동 작업 중/ })).toBeDefined()
   await ui.unmount()
 })
+
+test('devFSD: the first line of a turn is a manual request even when the turn already started (real engine order)', async ($, on) => {
+  const w = verifyWorld(on)
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('session.append', (_$, e, next) => next(e))
+  on('ui.status', () => ({ value: undefined }))
+  w.now = Date.parse('2026-11-04T10:12')
+  await begin($, w)
+  await $.tool.call(editCall('toolu_c1')) // 이 세션이 움직인 작업 — 갈래 표시 기록이 있어 devFSD 가 쥐고 있던 일
+  await drain()
+  await $.turn.start({ text: 'commit the working tree', turnId: 'W1' }) // 엔진은 턴을 연 뒤 첫 줄을 붙인다
+  await drain()
+  await $.session.append({ door: 'prompt', origin: { kind: 'human' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: 'commit the working tree' }] } } as never)
+  await drain()
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /수동 작업 중/ })).toBeDefined()
+  await ui.unmount()
+})

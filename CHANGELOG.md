@@ -8,6 +8,11 @@
 
 - **화면 점검이 터치 대상 크기·포커스 표시·제목 순서를 잰다** (`ui-probe` 조작 규칙 `A-TAP-SIZE`·`A-FOCUS-RING`·`A-HEADING`) — axe 태그(WCAG 2.1 AA)는 터치 대상 크기(WCAG 2.2)를 보지 않고, `outline: none` 으로 포커스 표시를 지운 화면은 어떤 규칙에도 걸리지 않았다(UI 실측 약점: 좁은 폭). 390 폭에서 24×24px 미만인 누르는 요소(문장 안 글자 링크·브라우저 기본 체크박스는 예외), 포커스를 줘도 꾸밈이 하나도 바뀌지 않는 요소(앞 40개), 두 단계 이상 깊어지는 제목을 **경고**로 낸다 — 판정(PASS·FAIL)은 바뀌지 않는다. 배치 경고(`L-*`)와 이름·줄을 나눠(`조작 경고`) 기존 대조가 흔들리지 않고, 폭과 무관한 포커스·제목 적중은 화면당 한 번만 센다. 촬영(`screen-shot.sh`)의 `probe.txt` 에 조작 줄이 붙고, 화면 전문가·설계 리뷰어는 이를 Minor(주된 동작이면 Important)로 인용한다. 규칙 정의: `node scripts/_internal/ui-probe.cjs --rules`. 저장소 예시 `screens/login.html` 은 작은 터치 대상 2곳(비밀번호 「보기」 30×17 · 「비밀번호를 잊으셨나요?」 316×22)이 걸린다.
 
+### Fixed
+
+- **worktree 생성 절차의 셸 조각 결함 3건** (`using-git-worktrees-ko`) — ① 경로 변수 이름이 `path` 라 zsh 에서 `PATH` 와 묶인 배열을 덮어, 그 뒤 `git`·`npm` 을 못 찾았다(`WT_PATH` 로 바꿈). ② ignore 확인이 `.worktrees` 와 `worktrees` 를 `||` 로 묶어, 고른 쪽이 ignore 되지 않아도 다른 쪽만 되어 있으면 통과해 worktree 내용이 커밋될 수 있었다(고른 디렉터리 하나만 확인). ③ `pyproject.toml` 만 있으면 `poetry install` 을 돌려 uv·hatch·setuptools 프로젝트에서 실패했다(`poetry.lock` 이나 `[tool.poetry]` 가 있을 때만).
+- **worktree 정리가 ignore 된 파일을 말없이 지우던 것** (`finishing-a-development-branch-ko`) — `git worktree remove` 는 미추적·수정 파일이 있으면 거부하지만 ignore 된 파일(`.env`·로컬 설정)은 그냥 지운다. 정리 전에 ignore 된 파일을 보여 주고 묻고, 답이 없거나 무인이면 남긴다.
+
 ## [5.29.7] — 2026-12-16
 
 ### Fixed

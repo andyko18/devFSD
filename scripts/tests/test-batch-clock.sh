@@ -25,7 +25,15 @@ cat > "$B/queue.md" <<'EOF'
 | FR-4 | | SKIP |
 | FR-5 | 20261211-e | PLAN_DONE |
 EOF
-START=$(date -j -f '%Y%m%d%H%M' 202612110900 +%s 2>/dev/null || date -d '20261211 09:00' +%s)
+# 초를 00 으로 못 박는다 — macOS 의 `date -j -f` 는 형식에 초가 없으면 지금의 초로 채워 START 가 호출마다 달랐다(20261215)
+START=$(date -j -f '%Y%m%d%H%M%S' 20261211090000 +%s 2>/dev/null || date -d '20261211 09:00:00' +%s)
+
+# C0 — 스크립트도 id 시각을 :00 으로 읽는다. 현재 초가 00 이면 결함이 있어도 통과하므로 분 경계(58·59·00)를 피해
+#   부른다 — 초를 지금 값으로 채우면 START+3600 에서 0h59m 이 나온다.
+while [ "$(date +%S)" = 00 ] || [ "$(date +%S)" -gt 57 ]; do sleep 1; done
+out=$(BATCH_CLOCK_NOW=$((START + 3600)) bash "$CLOCK" "$B")
+case "$out" in "BATCH-CLOCK: 경과 1h00m ·"*) ok "C0 id 시각의 초는 00 — 지금의 초가 섞이지 않는다" ;; *) nope "C0" "$out" ;; esac
+rm -f "$B/clock.tsv"
 
 # C1 — 1시간 뒤 첫 호출: 평균 없음
 out=$(BATCH_CLOCK_NOW=$((START + 3600)) bash "$CLOCK" "$B")

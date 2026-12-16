@@ -178,6 +178,10 @@ test('a past record raises no alarm: no stages, or untouched by this session', (
   expect(turnOf(board({ fid: '20261120-x', stages: FULL }), false, stops)).toEqual({ tone: 'idle', text: '대기' })
   expect(turnOf(board({ fid: '20261120-x', stages: FULL, verify: '검증 FAIL' }), false, stops).tone).toBe('idle')
   expect(turnOf(board({ fid: '20261120-x', verify: '완료' }), false, []).text).toMatch(/^완료/)
+  // 커밋 뒤 중단된 작업 — 할 일이 남은 것처럼 말하지 않고, 일하는 중이면 수동이다. devFSD 를 다시 부른 턴은 자율주행이다.
+  expect(turnOf(board({ fid: '20261120-x', stages: FULL, verify: '검증 NOT_RUN', activityAt: 900, isStalled: true }), false, stops)).toEqual({ tone: 'idle', text: '대기' })
+  expect(turnOf(board({ fid: '20261120-x', stages: FULL, isStalled: true }), true, stops).tone).toBe('free')
+  expect(turnOf(board({ fid: '20261120-x', stages: FULL, isStalled: true, isManual: false }), true, stops).tone).toBe('run')
   expect(shortFid('20261116-plan-reflect')).toBe('plan-reflect')
   expect(shortFid('no-date')).toBe('no-date')
 })
@@ -1193,6 +1197,7 @@ test('only a stopped, touched, unfinished devFSD job counts as resumed by the ne
   expect(isResumingFlow({ ...stopped, verify: '완료' })).toBe(false) // 끝난 작업
   expect(isResumingFlow({ ...stopped, isPast: true })).toBe(false)
   expect(isResumingFlow({ ...stopped, isUntouched: true })).toBe(false)
+  expect(isResumingFlow({ ...stopped, isStalled: true })).toBe(false) // 커밋 뒤 중단 — 새 말은 수동 작업이다
   expect(isResumingFlow(board({ fid: '20261120-x' }))).toBe(false) // 단계 기록 없음(직접 수정 기록)
   expect(isResumingFlow(board({}))).toBe(false)
 })
@@ -1344,7 +1349,7 @@ test('with a basic-path record the gauge points at the stage the console calls c
   await $.session.append({ door: 'command', origin: { kind: 'unclassified' }, uuid: 'u1', message: { type: 'user', content: [{ type: 'text', text: `<command-name>/${START_CMD}</command-name>` }] } } as never)
   await $.turn.start({ text: 'go', turnId: 'T1' })
   await $.tool.call({ tool: 'Bash', tool_use_id: 'b1', command: 'git status' })
-  for (let i = 0; i < 10; i++) await flush()
+  for (let i = 0; i < 30; i++) await flush()
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /자율주행 중/ }))?.text).toBeDefined()
   expect((await ui.find({ type: 'Text', text: /^구현$/ }))?.text).toBeDefined() // 큰 글자 = 관제판의 지금 단계

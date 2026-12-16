@@ -102,7 +102,7 @@ const SVG_LABEL = '#888780'
 
 // devFSD: 진행 기록(FID·단계·verify)은 progress-pane 이 채우는 board 를 읽기만 한다.
 import { notificationOf, progressStart, textOf } from './progress-pane'
-import { gaugeStart } from './gauge'
+import { gaugeStart, stopsOf, turnOf } from './gauge'
 import { ciLine, ciPending } from './ci-watch'
 import type { Board, CmdSeg, StageMark } from '../types'
 
@@ -797,6 +797,10 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     // 배지의 BG N 도 헤더·카드와 같은 개수(실행 중 작업 + CI 대기)를 센다.
     const badge = activityBadge({ jobs: bgTotal, isRunning: m.isRunning, activityAt: b.activityAt, now, compact: W < 60, since: oldestStart(b.running) })
     const isWaiting = !m.isRunning && bgTotal > 0
+    // 계기판과 같은 판정 — 수동 작업 중이거나 지난·중단된 작업이면 devFSD 기록을 지금 일처럼 그리지 않고 `최근` 으로 낮춘다.
+    const isManualNow = (b.isManual === true || b.isStalled === true) && turnOf(b, m.isRunning, stopsOf(b.stages)).tone === 'free'
+    const isAside = isManualNow || b.isPast === true || b.isStalled === true
+    const asideName = `${isAside ? '최근 ' : ''}${b.fid ?? ''}${b.isStalled ? ' · 중단' : ''}`
     // 끝난 지 1분 안의 백그라운드 명령(bash)만 — 에이전트 종료는 agents 패널의 몫이다.
     const endedJobs = b.recent.filter(j => j.kind === 'bash' && j.endedAt !== undefined && now - j.endedAt < 60_000).slice(0, 3)
     const badgeColor = badge?.stalled ? C.warn : C.dim
@@ -1286,7 +1290,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     const heightOf: Record<Panel, number> = {
       main: 2 + mainRows(W).length,
       // 테두리 2 + (FID 가 있으면 제목 1 + 단계가 있으면 진행 줄·단계 막대 2) + BG 줄 + 작업 줄 + 끝난 작업 줄
-      fid: 2 + (cmdNow ? cmdBodyRows(cmdNow, b.stages ?? [], W - 4) : b.fid ? 1 + (b.stages && b.stages.length > 0 ? 2 : 0) : 0) + (bgTotal > 0 || ciLine(b.ci) ? 1 : 0) + Math.min(3, b.running.length) + (b.running.length > 3 ? 1 : 0) + endedJobs.length,
+      fid: 2 + (cmdNow ? cmdBodyRows(cmdNow, b.stages ?? [], W - 4) : b.fid ? 1 + (b.stages && b.stages.length > 0 ? (isAside ? 1 : 2) : 0) : 0) + (bgTotal > 0 || ciLine(b.ci) ? 1 : 0) + Math.min(3, b.running.length) + (b.running.length > 3 ? 1 : 0) + endedJobs.length,
       architect: 2 + 3 + (cfg.moments ? 1 : 0) + (a.lastAdvice ? 1 : 0),
       gate: 2 + 4 + (v.gateOpen ? Math.min(5, g.recent.filter(c => c.bucket === v.gateOpen).length) : 0),
       // 테두리 없음: 머리 1 + (줄 모드: 이전 표시 1 + 줄 · 카드 모드: 카드 7줄 + 위아래 rail)
@@ -1481,16 +1485,16 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
           {b.fid ? (
             <Box justifyContent="space-between">
               <Text color={C.gate} bold wrap="truncate">
-                {`devFSD · ${b.isPast ? '최근 ' : ''}${b.fid}${b.lane ? ` · ${b.lane}` : ''}`}
+                {`devFSD · ${asideName}${b.lane ? ` · ${b.lane}` : ''}`}
               </Text>
-              {b.verify ? (
+              {b.verify && !isAside ? (
                 <Box flexShrink={0}>
                   <Text color={verifyColor} bold={!isGreen}>{b.verify}</Text>
                 </Box>
               ) : null}
             </Box>
           ) : null}
-          {hasStages
+          {hasStages && !isAside
             ? line(
                 [
                   gaugeW > 0 ? { spans: [{ text: prog.on, color: C.gate }, { text: prog.off, color: C.faint }] } : null,
@@ -1505,7 +1509,9 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
                 const failed = s.mark === '✗'
                 return (
                   <Box flexShrink={0}>
-                    {s.isCurrent ? (
+                    {isAside ? (
+                      <Text color={C.dim}>{`${s.label}${s.mark}`}</Text>
+                    ) : s.isCurrent ? (
                       <Text backgroundColor={failed ? C.warn : C.cleared} color={C.text} bold>{`▶ ${s.label}${failed ? '✗' : '●'}`}</Text>
                     ) : (
                       <Text color={markColor(s)} bold={s.mark === '!'}>{`${s.label}${s.mark}`}</Text>
@@ -1618,7 +1624,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
       const strip = g.recent.slice(-Math.max(4, marksIn(W - cfg.gateLabel.length - 2 - counts.length, isTerminal)))
       const mg = ctxFill.pct !== null ? gauge(ctxFill.pct, 6, isTerminal) : null
       // devFSD: 요약에도 지금 작업 한 줄 — 종전 요약은 모델·비용뿐이라 좁은 터미널(입력창 위)에서는 진행이 전혀 보이지 않았다.
-      const miniVerify = b.fid && b.verify ? { spans: [{ text: b.verify, color: b.verify === '완료' || b.verify === '검증 PASS' ? C.gate : b.verify === '검증 FAIL' ? C.warn : C.amber }] } : null
+      const miniVerify = b.fid && b.verify && !isAside ? { spans: [{ text: b.verify, color: b.verify === '완료' || b.verify === '검증 PASS' ? C.gate : b.verify === '검증 FAIL' ? C.warn : C.amber }] } : null
       const miniSp = stageProgress(b.stages ?? [])
       const devLine = cmdNow
         ? (() => {
@@ -1638,7 +1644,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
           ? line(
               [
                 { spans: [{ text: 'devFSD', color: C.gate, bold: true }] },
-                { spans: [{ text: [b.isPast ? `최근 ${b.fid}` : b.fid, b.lane, miniSp.total > 0 ? progressLabel(miniSp) : null].filter(Boolean).join(' · ') }], fill: true },
+                { spans: [{ text: [asideName, b.lane, miniSp.total > 0 && !isAside ? progressLabel(miniSp) : null].filter(Boolean).join(' · ') }], fill: true },
                 miniVerify,
               ],
               W,
@@ -1707,11 +1713,11 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     }
 
     // ---- 헤더: 한 줄 요약 `DEVFSD · 상태 · 단계 · 검증 · BG N` (좁으면 뒤 조각부터 빠진다)
-    const status = m.isRunning ? 'WORKS' : isWaiting ? '◌ 대기' : 'IDLE'
+    const status = isManualNow ? '수동 작업 중' : m.isRunning ? 'WORKS' : isWaiting ? '◌ 대기' : 'IDLE'
     const sp = stageProgress(b.stages ?? [])
     // 단계가 없는 작업(직접 수정)은 단계 낱말을 쓰지 않는다 — 빈 목록은 "모두 끝남"이 아니다.
-    const stageWord = b.fid && sp.total > 0 ? sp.current ?? (sp.isDone ? '완료' : null) : null
-    const verifyWord = b.fid && b.verify ? b.verify.replace(/^검증 /, '') : null
+    const stageWord = b.fid && !isAside && sp.total > 0 ? sp.current ?? (sp.isDone ? '완료' : null) : null
+    const verifyWord = b.fid && !isAside && b.verify ? b.verify.replace(/^검증 /, '') : null
     const verifyColor = verifyWord === 'PASS' || verifyWord === '완료' ? C.gate : verifyWord === 'FAIL' ? C.warn : C.amber
     const mode = cfg.motion ? (m.isRunning ? 'working' : isWaiting ? 'waiting' : 'idle') : 'idle'
 

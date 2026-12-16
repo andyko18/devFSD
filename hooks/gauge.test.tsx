@@ -284,6 +284,14 @@ test('the command brings a hidden gauge back and a new session shows it again', 
   await ui.unmount()
 })
 
+/** 계기판의 모드 버튼을 눌러 모드를 바꾼다 — 명령은 더 이상 모드를 받지 않는다. */
+const pickMode = async ($: Parameters<Parameters<typeof test>[1]>[0], mode: 'ev' | 'ice') => {
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: `mode-${mode}` })
+  await flush()
+  await ui.unmount()
+}
+
 test('the command menu names on and off in its description and argument hint', async ($, on) => {
   const specs: { description?: string; argumentHint?: string }[] = []
   on('command.register', (_, e) => {
@@ -296,7 +304,7 @@ test('the command menu names on and off in its description and argument hint', a
   expect(specs).toHaveLength(1)
   expect(specs[0].description).toMatch(/on 켜기/)
   expect(specs[0].description).toMatch(/off 끄기/)
-  expect(specs[0].argumentHint).toBe('on | off | ev | ice | real')
+  expect(specs[0].argumentHint).toBe('on | off')
 })
 
 test('the bare command and an unknown word change nothing and tell the state and usage', async ($, on) => {
@@ -741,14 +749,14 @@ test('a narrow band keeps the buttons above a small centred picture, and drops t
     changed: ['rateLimits'],
   } as never)
   for (const mode of ['ice', 'ev'] as const) {
-    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    await pickMode($, mode)
     for (const cols of [59, 40]) {
       const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols }, surface: 'desktop' })
       const svg = await ui.find({ type: 'Svg' })
       const [w, h] = [Number(svg?.props?.width), Number(svg?.props?.height)]
       expect(h).toBeLessThanOrEqual(96)
       expect(w).toBeLessThanOrEqual(cols * 7)
-      expect(String(svg?.props?.alt)).toMatch(mode === 'ice' ? /^계기반/ : /^도로 보기/)
+      expect(String(svg?.props?.alt)).toMatch(mode === 'ice' ? /^계기반/ : /^리얼리티 보기/)
       expect((await ui.find({ text: /● 대기/ }))?.text).toBeDefined()
       expect((await ui.find({ text: /7d 95%/ }))?.text).toBeDefined() // 두 모드 모두 한도는 글자
       for (const key of ['help', 'console', 'hide', 'mode-ev', 'mode-ice']) expect(await ui.find({ type: 'Button', key })).toBeDefined()
@@ -767,7 +775,7 @@ test('a window narrower than eighty columns still shows the centred scene, whate
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })
   for (const mode of ['ev', 'ice'] as const) {
-    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    await pickMode($, mode)
     for (const cols of [60, 79]) {
       const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: cols, maxRows: 10 }, surface: 'desktop' })
       const svg = await ui.find({ type: 'Svg' })
@@ -789,7 +797,7 @@ test('the car and the tachometer sit in the middle of a wide band, and the words
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })
   for (const mode of ['ev', 'ice'] as const) {
-    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    await pickMode($, mode)
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 100 }, surface: 'desktop' })
     expect(JSON.stringify(await ui.drawn())).toContain('"width":41')
     await ui.unmount()
@@ -970,7 +978,7 @@ test('the electric mode is the default — the band draws the moving road with t
   } as never)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const svg = await ui.find({ type: 'Svg' })
-  expect(String(svg?.props?.alt)).toMatch(/^도로 보기/)
+  expect(String(svg?.props?.alt)).toMatch(/^리얼리티 보기/)
   expect(svg?.props?.isInteractive).toBe(true)
   expect((await ui.find({ text: /5h 25%/ }))?.text).toMatch(/7d 38%/)
   expect(await ui.find({ type: 'Button', key: 'mode-ev' })).toBeDefined()
@@ -993,23 +1001,23 @@ test('the mode buttons switch between the road and the dial, and the choice is r
   await flush()
   await ui.unmount()
   const ice = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(String((await ice.find({ type: 'Svg' }))?.props?.alt)).not.toMatch(/^도로 보기/)
+  expect(String((await ice.find({ type: 'Svg' }))?.props?.alt)).not.toMatch(/^리얼리티 보기/)
   await ice.unmount()
   expect(store.get('gaugeMode')).toBe('ice')
 
   await $.session.start({ cwd: '/repo', ...START })
   const next = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(String((await next.find({ type: 'Svg' }))?.props?.alt)).not.toMatch(/^도로 보기/)
+  expect(String((await next.find({ type: 'Svg' }))?.props?.alt)).not.toMatch(/^리얼리티 보기/)
   await next.press({ key: 'mode-ev' })
   await flush()
   await next.unmount()
   const ev = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(String((await ev.find({ type: 'Svg' }))?.props?.alt)).toMatch(/^도로 보기/)
+  expect(String((await ev.find({ type: 'Svg' }))?.props?.alt)).toMatch(/^리얼리티 보기/)
   await ev.unmount()
   expect(store.get('gaugeMode')).toBe('ev')
 })
 
-test('the reality mode is a third switch and a command argument, and it is remembered', async ($, on) => {
+test('the electric mode is the reality scene — there is no reality button, and an old real value means electric', async ($, on) => {
   started(on, true)
   const store = new Map<string, unknown>()
   on('store.get', (_, e) => ({ value: store.get(e.key) as never }))
@@ -1020,19 +1028,21 @@ test('the reality mode is a third switch and a command argument, and it is remem
   })
   await $.session.start({ cwd: '/repo', ...START })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(await ui.find({ type: 'Button', key: 'mode-real' })).toBeDefined()
-  await ui.press({ key: 'mode-real' })
-  await flush()
+  expect(await ui.find({ type: 'Button', key: 'mode-real' })).toBeUndefined()
+  expect(await ui.find({ type: 'Button', key: 'mode-ev' })).toBeDefined()
+  expect(String((await ui.find({ type: 'Svg' }))?.props?.alt)).toMatch(/^리얼리티 보기/)
   await ui.unmount()
-  const real = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect(String((await real.find({ type: 'Svg' }))?.props?.alt)).toMatch(/^리얼리티 보기/)
-  await real.unmount()
-  expect(store.get('gaugeMode')).toBe('real')
-  expect(modeOf('real')).toBe('real')
+  expect(modeOf('real')).toBe('ev')
   expect(modeOf('bogus')).toBe('ev')
 })
 
-test('on the reality band the text sits on a dark scrim in brighter colours, and the other modes keep theirs', async ($, on) => {
+test('on and off replies show how to use the command', async ($, on) => {
+  started(on, true)
+  await $.session.start({ cwd: '/repo', ...START })
+  for (const arg of ['on', 'off']) expect((await $.command.run({ command: 'devfsd-gauge', args: arg })).text).toMatch(/\/devfsd-gauge on/)
+})
+
+test('on the electric (reality) band the text sits on a dark scrim in brighter colours, and the dial keeps its own', async ($, on) => {
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })
   const model = { ticks: [], isAlert: false, isMoving: false }
@@ -1048,20 +1058,18 @@ test('on the reality band the text sits on a dark scrim in brighter colours, and
 
     return found
   }
-  expect(await helpColor(wide)).toBe('#8B96A5') // 전기차(기본)
-  const ui = await $.ui.mount(wide)
-  await ui.press({ key: 'mode-real' })
-  await flush()
-  await ui.unmount()
-  expect(await helpColor(wide)).toBe('#E2E8F0')
+  expect(await helpColor(wide)).toBe('#E2E8F0') // 전기차(기본) = 리얼리티 장면
   expect(await helpColor({ ...wide, props: { ...wide.props, bodyColumns: 40 } })).toBe('#8B96A5') // 좁은 칸은 글자가 그림 밖
+  await pickMode($, 'ice')
+  expect(await helpColor(wide)).toBe('#8B96A5')
 })
 
-test('the command switches modes by name, and the terminal keeps its text gauge in either mode', async ($, on) => {
+test('the command takes only on and off, and the terminal keeps its text gauge in either mode', async ($, on) => {
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })
-  expect((await $.command.run({ command: 'devfsd-gauge', args: 'ice' })).text).toMatch(/내연기관 모드/)
-  expect((await $.command.run({ command: 'devfsd-gauge', args: 'ev' })).text).toMatch(/전기차 모드/)
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'ice' })).text).toMatch(/켜짐 상태/) // 모드 인자는 없다 — 상태와 쓰는 법만
+  await pickMode($, 'ice')
+  await pickMode($, 'ev')
   const term = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await term.find({ type: 'Svg' })).toBeUndefined()
   expect(await term.find({ type: 'Button', key: 'mode-ev' })).toBeUndefined()
@@ -1099,12 +1107,12 @@ test('a wide band lays the scene across it and puts the words and buttons in its
   started(on, true)
   await $.session.start({ cwd: '/repo', ...START })
   for (const mode of ['ev', 'ice'] as const) {
-    await $.command.run({ command: 'devfsd-gauge', args: mode })
+    await pickMode($, mode)
     const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 120 }, surface: 'desktop' })
     const svg = await ui.find({ type: 'Svg' })
     expect(svg?.props?.width).toBe(Math.round(120 * 8.7))
     expect(svg?.props?.height).toBe(150)
-    expect(String(svg?.props?.alt)).toMatch(mode === 'ev' ? /^도로 보기/ : /^계기반/)
+    expect(String(svg?.props?.alt)).toMatch(mode === 'ev' ? /^리얼리티 보기/ : /^계기반/)
     expect((await ui.find({ text: /● 대기/ }))?.text).toBeDefined()
     expect((await ui.find({ text: /\/start "만들 것"/ }))?.text).toBeDefined()
     for (const key of ['help', 'console', 'hide', 'mode-ev', 'mode-ice']) expect(await ui.find({ type: 'Button', key })).toBeDefined()
@@ -1170,7 +1178,7 @@ test('a limit at 80 percent or more is highlighted in the electric scene', async
   const find = async (text: RegExp) => (await ui.findAll({ type: 'Text' })).filter(one => text.test(one.text ?? '')).at(-1)?.props
   expect((await find(/^7d 95%$/))?.color).toBe('#E0A030')
   expect((await find(/^7d 95%$/))?.bold).toBe(true)
-  expect((await find(/^5h 7%$/))?.color).toBe('#8B96A5')
+  expect((await find(/^5h 7%$/))?.color).toBe('#E2E8F0')
   await ui.unmount()
 })
 

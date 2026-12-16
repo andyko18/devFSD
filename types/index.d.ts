@@ -193,6 +193,11 @@ export type Board = {
   isPast?: boolean
   /** 마지막 단계 기록 뒤에 커밋됐고 검증·끝맺음이 없다 — 흐름을 벗어난 작업이다. */
   isStalled?: boolean
+  /**
+   * devFSD: 이 턴의 첫 사람 요청을 이미 판정했다 — 턴이 끝나면 꺼진다. 엔진은 턴을 연 뒤에 첫 줄을 붙이므로(`working` 이 이미 true)
+   * 이 표시가 없으면 새 요청과 도는 중에 끼어든 말을 가를 수 없다.
+   */
+  isPrompted?: boolean
 }
 
 /** devFSD 계기판(입력창 위 띠) — 관할 저장소에서만 뜨고, 숨김은 세션마다 풀린다. */

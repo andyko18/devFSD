@@ -726,6 +726,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
       await update($, receipt, () => r)
       await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: false }))
       await touch($, false)
+      await update($, board, b => (b.isPrompted === true ? { ...b, isPrompted: false } : b))
       await refreshStatus($, cfg)
       return done
     }

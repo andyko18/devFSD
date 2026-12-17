@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.33.0] — 2026-12-17
+
 ### Added
 
 - **devFSD 밖에서 고친 파일을 기록하고, 다음 진입 때 따라잡을 방향을 보인다** (자유작업 동기화 1·2단계). 계기판이 "수동 작업 중"일 때(같은 판정) Claude 가 Edit·Write 로 고친 파일을 사람의 요청 문장·진행 중 FID 와 함께 `.specops/freework-ledger.jsonl` 에 남긴다 — 층(요구사항 · 설계서 · 소스 · 테스트 · 문서)과 소스가 짝지을 설계서(API · DB · 화면)도 적는다. `/start`·`/maintain`(갈래 고르기 `basic-path.sh route` 끝)·`/basic` 진입에서 `FREEWORK:` 블록으로 요청별 방향을 보인다: 소스만 바뀜 → 설계서를 코드에 맞출 후보 · 설계서·요구사항만 바뀜 → 코드가 따라가야 할 후보(devFSD 작업으로) · 둘 다 → 서로 맞는지 확인. 이번 단계는 보여 주기만 하고 아무것도 고치지 않는다(`scripts/freework-ledger.sh record|show|clear`). 근거: 자유작업이 설계서·요구사항·소스 어느 쪽이든 바꾸는데 다음 devFSD 작업이 그 사실을 모른 채 낡은 설계서를 근거로 삼았다 — pda 의 자유작업 커밋 7건(파일 182개)을 재생해 방향 분류를 확인했다.
@@ -4864,7 +4866,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.32.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.33.0...HEAD
+[5.33.0]: https://github.com/andyko18/devFSD/compare/v5.32.1...v5.33.0
 [5.32.1]: https://github.com/andyko18/devFSD/compare/v5.32.0...v5.32.1
 [5.32.0]: https://github.com/andyko18/devFSD/compare/v5.31.0...v5.32.0
 [5.31.0]: https://github.com/andyko18/devFSD/compare/v5.30.0...v5.31.0

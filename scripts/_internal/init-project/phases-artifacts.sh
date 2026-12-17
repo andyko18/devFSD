@@ -242,6 +242,7 @@ _count_active() {
 #   (Anthropic AI-native SDLC playbook 의 intent.md 규약 — 버전 관리되는 공유 위치).
 #   git 은 **무시된 디렉토리 안의 파일을 다시 포함할 수 없다** — 그래서 디렉토리(`…-*/`)가 아니라 내용(`…-*/*`)을 무시한다.
 #   로컬 상태 파일(20261009): 훅이 쓰는 pending-capture 는 프롬프트 캡처라 `git add -A` 한 번에 커밋되면 안 된다.
+#   자유작업 기록 freework-ledger.jsonl(20261217)도 요청 문장을 담는 로컬 상태다 — pending-capture 는 옛 저장소 정리용으로 남긴다.
 #   freelog.md 는 넣지 않았다 — 자유작업 **기록물**이라 커밋 여부는 프로젝트가 정한다.
 _specops_gitignore_template() {
   cat <<'EOF'
@@ -254,6 +255,7 @@ _specops_gitignore_template() {
 design-overview.html
 # 로컬 상태 — 훅·스크립트가 쓰는 파일(프롬프트 캡처·우회 기록·백업·init 중간 파일). 커밋하지 않는다.
 pending-capture.jsonl
+freework-ledger.jsonl
 redact-failures.log
 friction-log.jsonl
 *.bak

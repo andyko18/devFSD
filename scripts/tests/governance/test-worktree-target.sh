@@ -469,35 +469,10 @@ r=$(_prem "$M13" "$C1" "$W13P" "$TR")
 if git -C "$M6" worktree add -q "$M6/.claude/worktrees/nest" -b feat/batch-p/x >/dev/null 2>&1; then nope "RR-B7b" "중첩 브랜치가 만들어졌다"
 else ok "RR-B7b 중첩 브랜치 feat/batch-p/x → git 이 거부 (게이트 경계 아님)"; fi
 
-# FC 자유 코멘트·진행 기록 귀속 고정 (AC-4 · 코드 무변경) — 실제 훅을 별도 프로세스로 돌린다
-FCH="$PLUGIN/hooks/freecomment-capture.sh"; ENS="$PLUGIN/hooks/ensure-session-progress.sh"
-_fc_tr() {  # $1=편집 파일 경로(훅이 보는 문자열 그대로) → transcript 경로
-  local t="$TD/fc-$RANDOM.jsonl"
-  printf '%s\n' \
-    '{"type":"user","message":{"role":"user","content":"버그 고쳐줘"}}' \
-    "$(jq -nc --arg f "$1" '{type:"assistant",message:{content:[{type:"tool_use",id:"e1",name:"Edit",input:{file_path:$f}}]}}')" > "$t"
-  printf '%s' "$t"
-}
-_fc_in() { jq -nc --arg c "$1" --arg t "$2" '{cwd:$c,transcript_path:$t,stop_hook_active:false}'; }
-_fc_run() { local out; out=$(_fc_in "$2" "$3" | (cd "$1" && CLAUDE_PROJECT_DIR="$1" bash "$FCH" 2>/dev/null)); printf '%s' "$out" | grep -q '"continue":true'; }  # rc 0 = 훅이 돌았다
-# 순서 의존: FC-1 → FC-2 는 한 메인 MF 를 공유한다(FC-2 가 메인에 pending 을 만든다) — 순서를 바꾸지 말 것.
+# FC 진행 기록 귀속 고정 (AC-4 · 코드 무변경) — 실제 훅을 별도 프로세스로 돌린다
+#   (FC-1·FC-2 자유 코멘트 캡처는 20261217 Stop 훅을 걷어내며 뺐다 — 자유작업 기록은 test-freework-ledger.sh)
+ENS="$PLUGIN/hooks/ensure-session-progress.sh"
 MF="$TD/mainF"; _mkmain "$MF"
-# FC-1 자유 코멘트는 cwd(worktree) 자기 기록에 귀속
-WFP=$(_mkwt "$MF" wtf); _ownrec "$WFP"
-tr=$(_fc_tr "$WFP/src/foo.sh")
-if _fc_run "$MF" "$WFP" "$tr"; then
-  tail -1 "$WFP/.specops/pending-capture.jsonl" 2>/dev/null | jq -e '.fid == "'"$FIDW"'" and .files == ["src/foo.sh"]' >/dev/null 2>&1 \
-    && [ ! -e "$MF/.specops/pending-capture.jsonl" ] \
-    && ok "FC-1 자유 코멘트 → worktree 자기 기록에 귀속 · 메인 무기록" || nope "FC-1" "wt=$(tail -1 "$WFP/.specops/pending-capture.jsonl" 2>&1) main=$(ls "$MF/.specops" 2>&1)"
-else nope "FC-1" "훅 미실행(rc≠0)"; fi
-# FC-2 worktree 에 .specops 가 없으면 훅은 프로젝트 폴더의 변경만 본다 — 현재 동작의 고정 (메인을 더티로: 훅이 거기서 git diff HEAD)
-WGP=$(_mkwt "$MF" wtg); printf 'q\n' > "$MF/src/foo.sh"
-tr=$(_fc_tr "$MF/src/foo.sh")
-if _fc_run "$MF" "$WGP" "$tr"; then
-  tail -1 "$MF/.specops/pending-capture.jsonl" 2>/dev/null | jq -e '.files == ["src/foo.sh"] and .fid == "'"$FIDM"'"' >/dev/null 2>&1 \
-    && [ ! -e "$WGP/.specops" ] \
-    && ok "FC-2 worktree .specops 없음 → 프로젝트 폴더에 귀속 · worktree 무흔적" || nope "FC-2" "main=$(tail -1 "$MF/.specops/pending-capture.jsonl" 2>&1) wtspecops=$(ls -d "$WGP/.specops" 2>&1)"
-else nope "FC-2" "훅 미실행(rc≠0)"; fi
 # FC-3 ensure 는 worktree 자기 .specops 에 만든다
 WHP=$(_mkwt "$MF" wth); mkdir -p "$WHP/.specops"
 before=$(cksum < "$MF/.specops/session-progress.md")

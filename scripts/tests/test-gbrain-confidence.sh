@@ -6,7 +6,7 @@
 #   그 10건은 **2026-06-29~30 이틀에 몰려** 있다. 7/1~7/24 는 0건.
 #   원인은 "모델이 게을러서" 가 아니라 **문서화된 호출 예시 4곳이 전부
 #   `--confidence` 를 빼고 있어서**다 — 모델은 예시를 그대로 복사한다.
-#     performance-test-ko:316 (자동 경로) · using-specops-ko/freework-pending.md (freelog 자동 — 20260911 메타 skill 에서 이관) ·
+#     performance-test-ko:316 (자동 경로) ·
 #     gbrain-ko · commands/gbrain.md
 #
 #   2차 피해: `gbrain-recall.sh` 는 confidence 를 동점 가중치로 쓴다
@@ -46,7 +46,6 @@ _ex() {  # $1=파일 $2=라벨
   fi
 }
 _ex skills/performance-test-ko/SKILL.md 'performance-test-ko(자동)'
-_ex skills/using-specops-ko/freework-pending.md 'using-specops-ko/freework-pending(freelog 자동)'
 _ex skills/gbrain-ko/SKILL.md           'gbrain-ko'
 _ex commands/gbrain.md                  '/gbrain'
 

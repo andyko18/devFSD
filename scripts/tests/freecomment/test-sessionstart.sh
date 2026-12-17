@@ -8,12 +8,12 @@ TMP=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/.specops"
 
-# T4.a pending 존재 → additionalContext 에 처리 안내 주입 (AC-4)
+# T4.a 옛 pending 파일이 남아 있어도 안내를 주입하지 않는다 (20261217 — pending 흐름을 걷어내고 편집 기록·진입 따라잡기로 옮김)
 printf '%s\n' '{"ts":"2026-06-25T10:00:00Z","files":["foo.sh"],"prompt":"버그 고쳐","type":"fix"}' \
   > "$TMP/.specops/pending-capture.jsonl"
 out=$(cd "$TMP" && echo '{}' | bash "$HOOK" 2>/dev/null)
-if echo "$out" | grep -q '미기록 자유작업'; then
-  PASS=$((PASS+1)); echo "PASS T4.a pending 주입"
+if ! echo "$out" | grep -q '미기록 자유작업\|freecomment-pending\|freework-pending' && echo "$out" | grep -q 'additionalContext'; then
+  PASS=$((PASS+1)); echo "PASS T4.a 옛 pending 파일은 SessionStart 에 아무것도 주입하지 않는다"
 else
   FAIL=$((FAIL+1)); echo "FAIL T4.a (out=$out)"
 fi

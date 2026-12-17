@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+### Added
+- **자유작업 따라잡기 (자유작업 동기화 3단계)** — `/start`·`/maintain`·`/basic` 진입에 `FREEWORK:` 블록이 나오면 갈래대로 가기 전에 새 절차 `skills/using-specops-ko/freework-sync.md` 를 따른다: 요청마다 문서 반영안·코드↔문서 충돌·코드 작업 후보를 표로 판정 → 질문 1묶음으로 승인 → **승인된 문서만** 고친다(코드는 고치지 않고 devFSD 절차로 넘긴다) → `freework-ledger.sh resolve <#번호> <docs|code|ok|skip> "<한 줄>"` 로 끝내고 `.specops/freelog.md` 에 1줄. 무인 모드에선 건너뛴다.
+- `freework-ledger.sh show` 가 요청마다 고정 번호(`#N` — 그 요청의 첫 기록 줄)와 절차 파일 경로를 보인다. `resolve` 는 끝낸 기록을 지우지 않고 `resolved` 로 표시하고, 남은 것이 없으면 기록을 비운다.
+- 자유작업 기록을 끌 수 있다 — `.specops/config.yaml` 의 `hooks.freework-ledger.enabled: false` 또는 프로파일 `standard`·`minimal`.
+
+### Changed
+- `/doctor` 의 적체 지표가 옛 `pending-capture.jsonl` 대신 끝내지 않은 자유작업 기록(>7일)을 센다.
+- `/init-project` 의 `.specops/.gitignore` 에 `freework-ledger.jsonl` 추가.
+
+### Removed
+- 옛 자유작업 흐름 — Stop 훅 `freecomment-capture.sh` · SessionStart `<freecomment-pending>` 블록 · `freework-pending.md`. 위 따라잡기가 대체한다(남은 `pending-capture.jsonl` 은 읽지 않는다).
+
 ## [5.33.0] — 2026-12-17
 
 ### Added

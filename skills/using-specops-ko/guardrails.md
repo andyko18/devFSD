@@ -64,7 +64,7 @@ devfsd:clarifying-ko (skill 본문이 다음 chain 명시)
 ## skill 호출 방법
 
 Claude Code: `Skill` 도구 사용. skill 호출 시 내용이 로드되어 제시됨 — 그대로 따른다. skill 파일을 `Read` 도구로 직접 읽지 말 것.
-단, `using-specops-ko/` 의 참조 파일(예: `freework-pending.md`)은 skill 이 아니라 지시된 시점에 `Read` 하는 절차 문서다.
+단, `using-specops-ko/` 의 참조 파일(예: `freework-sync.md`)은 skill 이 아니라 지시된 시점에 `Read` 하는 절차 문서다.
 
 호출 형식: skill 이름은 `devfsd:specifying-ko` 같은 namespace 포함.
 

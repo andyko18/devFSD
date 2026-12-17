@@ -53,11 +53,11 @@ lifecycle 에 진입하면 저장소에 다음이 생긴다 — 진입 전에 �
     pretool-governance:      { enabled: false }   # 커밋·PR 차단
     posttool-governance:     { enabled: false }   # 사후 감사 기록
     stop-governance:         { enabled: false }   # 성공 주장·계획 수정 점검
-    freecomment-capture:     { enabled: false }   # 자유작업 캡처(사용자 입력 저장)
+    freework-ledger:         { enabled: false }   # 자유작업 기록(고친 파일 + 요청 문장 저장)
     ensure-session-progress: { enabled: false }   # 진행 기록 파일의 자동 생성(Stop 훅) — lifecycle 이 직접 쓰는 기록은 그대로다
   ```
   차단 훅을 끈 채 커밋·PR 이 나가면 `.specops/friction-log.jsonl` 에 `GOVERNANCE-DISABLED` 가 남는다. 이 파일을 읽으려면 `python3` + `pyyaml` 이 있어야 한다(없으면 설정이 무시되고 훅은 켜진 채다 — `/doctor` 의 `deps` 가 알린다).
-- **세션 하나에서 줄인다**: `claude` 를 띄우기 **전에** 셸에서 `export SPECOPS_GOVERNANCE_PROFILE=<값>` (세션 안에서 export 하면 훅에 닿지 않는다) — `strict`(기본, 전부) · `standard`(차단·감사·Stop 점검·세션 시작 주입) · `minimal`(차단과 세션 시작 주입만). 괄호 안에 없는 훅은 그 프로파일에서 전부 꺼진다 — `standard` 면 자유작업 캡처·알림·진행 기록 자동 생성·리뷰 보고서 자동 저장이 꺼진다(진행 기록은 lifecycle 이 직접 쓰므로 계속 남는다).
+- **세션 하나에서 줄인다**: `claude` 를 띄우기 **전에** 셸에서 `export SPECOPS_GOVERNANCE_PROFILE=<값>` (세션 안에서 export 하면 훅에 닿지 않는다) — `strict`(기본, 전부) · `standard`(차단·감사·Stop 점검·세션 시작 주입) · `minimal`(차단과 세션 시작 주입만). 괄호 안에 없는 훅은 그 프로파일에서 전부 꺼진다 — `standard` 면 자유작업 기록·알림·진행 기록 자동 생성·리뷰 보고서 자동 저장이 꺼진다(진행 기록은 lifecycle 이 직접 쓰므로 계속 남는다).
 - **커밋 한 건만 넘긴다**: 명령 앞에 붙인다 — `SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<사유>' git commit …` (사유가 기록된다).
 - **아예 쓰지 않는다**: `claude plugin disable devfsd`.
 
@@ -73,7 +73,7 @@ lifecycle 에 진입하면 저장소에 다음이 생긴다 — 진입 전에 �
 
 - 플러그인 자체의 **텔레메트리·외부 전송은 없다.** 훅은 네트워크를 쓰지 않는다. 기록(`.specops/` 의 friction-log·metrics·session-progress)은 전부 로컬 파일이다.
 - 외부 송신이 가능한 유일한 경로는 **외부 모델 의견 병행**(`scripts/critic-ask.sh`, 코드 리뷰 요청 시 diff 를 의견용으로 위탁)이다. provider 는 `claude` → `codex` → `gemini` → `ollama(로컬)` 순으로 **먼저 쓸 수 있는 하나**를 고르고, 한 번에 최대 200KB 만 보낸다. 비밀(자격증명·`.env`·키)이 diff 에 있을 것 같으면 위탁하지 않는 규약이다. 쓰고 싶지 않으면 해당 CLI 를 PATH 에서 빼거나 `CRITIC_BIN` 으로 로컬 도구를 지정한다.
-- **자유작업 캡처**(Stop 훅): lifecycle 밖에서 파일을 고친 턴이면 그때의 사용자 입력을 **정규식으로 마스킹하고 2,000자로 자른 뒤** `.specops/pending-capture.jsonl` 에 로컬 저장한다. 정규식 마스킹은 비밀 노출을 완전히 막지 못하며(마스킹 실패 시 입력을 버린다), `.specops/` 가 있는 repo 에서만 캡처한다(v2.17.0 이하는 모든 repo). 끄려면 그 repo 의 `.specops/config.yaml` 에 `hooks.freecomment-capture.enabled: false` 를 적거나 프로파일을 `standard`·`minimal` 로 둔다(위 "끄는 법" — v2.17.0 이하는 끌 수 없었다). 알림 훅(Notification)은 데스크톱 알림을 띄우며 `SPECOPS_GOVERNANCE_PROFILE=standard`(또는 `minimal`)이면 꺼진다.
+- **자유작업 기록**(관제판 모듈): devFSD 명령 밖에서 Claude 가 파일을 고치면 그 파일 경로와 그때의 요청 문장을 **정규식으로 마스킹하고 300자로 자른 뒤** `.specops/freework-ledger.jsonl` 에 로컬 저장한다(v5.33.0~ · 그 전의 Stop 훅 캡처 `pending-capture.jsonl` 는 걷어냈다). 정규식 마스킹은 비밀 노출을 완전히 막지 못하며(마스킹 실패 시 문장을 버린다), `.specops/` 가 있는 repo 에서만 기록한다. 끄려면 그 repo 의 `.specops/config.yaml` 에 `hooks.freework-ledger.enabled: false` 를 적거나 프로파일을 `standard`·`minimal` 로 둔다(위 "끄는 법"). 알림 훅(Notification)은 데스크톱 알림을 띄우며 `SPECOPS_GOVERNANCE_PROFILE=standard`(또는 `minimal`)이면 꺼진다.
 
 ### 업그레이드 · 삭제
 

@@ -86,6 +86,9 @@ sec '코드가 따라가야 할 후보' | grep -q '"주문 화면 정렬을 날�
 sec '서로 맞는지 확인' | grep -q '설계서 1 · 소스 1 → 맞출 설계서: screens/' && sec '서로 맞는지 확인' | grep -q 'screens/cart.md, app/ui/CartScreen.kt' \
   && ok "F5.d 둘 다 바뀐 요청 → 서로 맞는지 확인(설계서 먼저 보인다)" || nope "F5.d" "$out"
 grep -q '주문 API 응답에 상태 추가' <<<"$out" && ok "F5.e 요청 문장을 보여 준다" || nope "F5.e" "$out"
+p=$(sed -n 's/^  절차: //p' <<<"$out")
+[ "$p" = "$PLUGIN/skills/using-specops-ko/freework-sync.md" ] && [ -f "$p" ] && grep -qF "$SH\" resolve <#번호>" <<<"$out" \
+  && ok "F5.g2 따라잡기 절차 파일·끝내기 명령을 절대경로로 보인다(파일 실재)" || nope "F5.g2" "$out"
 H="$TD/many"; mkdir -p "$H/.specops"
 for i in 1 2 3 4 5; do jq -cn --arg f "src/a$i.ts" '{file:$f, request:"큰 요청", fid:""}' | (cd "$H" && bash "$SH" record); done
 jq -cn '{file:"src/a1.ts", request:"큰 요청", fid:""}' | (cd "$H" && bash "$SH" record)
@@ -99,11 +102,64 @@ out=$(cd "$E" && bash "$SH" show); rc=$?
 out=$(cd "$N" && bash "$SH" show); rc=$?
 [ "$rc" -eq 0 ] && [ -z "$out" ] && ok "F5.h 관할 밖에서도 조용히 rc 0" || nope "F5.h" "rc=$rc out=$out"
 
+# ── 5b. 요청 번호와 따라잡기 끝내기(resolve) — 3단계: 맞춘 요청만 기록에서 지우고 freelog 에 한 줄 남긴다 ──
+K="$TD/resolve"; mkdir -p "$K/.specops"
+kl() { jq -cn --arg f "$1" --arg r "$2" '{file:$f, request:$r, fid:""}' | (cd "$K" && bash "$SH" record); }
+kl "server/api/A.java" "A 고침"; kl "screens/b.md" "B 화면"; kl "server/api/A2.java" "A 고침"
+out=$(cd "$K" && bash "$SH" show)
+grep -q '^    - #1 "A 고침" — 소스 2' <<<"$out" && grep -q '^    - #2 "B 화면" — 설계서 1' <<<"$out" \
+  && ok "F5b.a 요청마다 번호(#기록 줄 번호 — 뒤에 기록이 붙어도 그대로)" || nope "F5b.a" "$out"
+r=$(cd "$K" && bash "$SH" resolve 1 docs "api-spec.md 의 A 응답 표를 코드에 맞춤"); rc=$?
+left=$(jq -r 'select(.resolved != true) | .request' "$K/.specops/freework-ledger.jsonl" | sort -u | tr '\n' '|')
+[ "$rc" -eq 0 ] && [ "$r" = "RESOLVED: #1 docs 2" ] && [ "$left" = "B 화면|" ] \
+  && ok "F5b.b resolve 는 그 요청의 기록만 끝낸다(다른 요청은 남김)" || nope "F5b.b" "rc=$rc r=$r left=$left"
+grep -q '^## [0-9]\{8\}$' "$K/.specops/freelog.md" && grep -q '\[freework:docs\] "A 고침" (파일 2개) — api-spec.md 의 A 응답 표를 코드에 맞춤$' "$K/.specops/freelog.md" \
+  && ok "F5b.c freelog.md 에 날짜 머리와 한 줄을 남긴다" || nope "F5b.c" "$(cat "$K/.specops/freelog.md" 2>/dev/null)"
+out=$(cd "$K" && bash "$SH" show)
+grep -q '^    - #2 "B 화면"' <<<"$out" && ! grep -q 'A 고침' <<<"$out" && grep -q '고친 파일 1개 (요청 1건)' <<<"$out" \
+  && ok "F5b.d 끝낸 요청은 보고에서 빠지고 남은 요청의 번호는 그대로다" || nope "F5b.d" "$out"
+snap=$(cat "$K/.specops/freework-ledger.jsonl")
+(cd "$K" && bash "$SH" resolve 9 docs "x" >/dev/null 2>&1); rc=$?
+(cd "$K" && bash "$SH" resolve 1 docs "x" >/dev/null 2>&1); rc0=$?
+[ "$rc" -eq 1 ] && [ "$rc0" -eq 1 ] && [ "$(cat "$K/.specops/freework-ledger.jsonl")" = "$snap" ] \
+  && ok "F5b.e 없는 번호·이미 끝낸 번호는 rc 1 · 기록 그대로" || nope "F5b.e" "rc=$rc rc0=$rc0"
+(cd "$K" && bash "$SH" resolve 2 wrongkind "x" >/dev/null 2>&1); rc1=$?
+(cd "$K" && bash "$SH" resolve x docs "x" >/dev/null 2>&1); rc2=$?
+(cd "$K" && bash "$SH" resolve 2 docs >/dev/null 2>&1); rc3=$?
+[ "$rc1" -eq 2 ] && [ "$rc2" -eq 2 ] && [ "$rc3" -eq 2 ] && [ "$(cat "$K/.specops/freework-ledger.jsonl")" = "$snap" ] \
+  && ok "F5b.f 모르는 결과 종류·숫자 아닌 번호·메모 없음은 rc 2" || nope "F5b.f" "$rc1 $rc2 $rc3"
+r=$(cd "$K" && bash "$SH" resolve 2 code "devFSD 작업으로 넘김 — 다음 /maintain"); rc=$?
+[ "$rc" -eq 0 ] && [ ! -s "$K/.specops/freework-ledger.jsonl" ] && [ "$(grep -c '^## ' "$K/.specops/freelog.md")" -eq 1 ] \
+  && grep -q '\[freework:code\] "B 화면"' "$K/.specops/freelog.md" \
+  && ok "F5b.g 전부 끝나면 기록을 비우고, 같은 날 두 번째 줄은 날짜 머리를 다시 쓰지 않는다" || nope "F5b.g" "$(cat "$K/.specops/freelog.md")"
+kl "a/b.kt" "새 요청"; r=$(cd "$K" && bash "$SH" resolve 1 skip "사용자: 맞출 필요 없음"); rc=$?
+[ "$rc" -eq 0 ] && [ "$r" = "RESOLVED: #1 skip 1" ] && ok "F5b.h 결과 종류 skip(사용자가 버림)도 받는다" || nope "F5b.h" "rc=$rc r=$r"
+kl "a/c.kt" "다시"; (cd "$K" && bash "$SH" resolve 1 ok "맞음" >/dev/null); kl "a/c.kt" "다시"
+kl "a/d.kt" "또"; (cd "$K" && bash "$SH" resolve 2 ok "맞음" >/dev/null); kl "a/d.kt" "또"
+[ "$(cd "$K" && bash "$SH" show | grep -c '"또"')" -eq 1 ] \
+  && ok "F5b.i 끝낸 기록과 같은 파일·요청이 다시 오면 새로 쌓는다(중복 거르기는 끝나지 않은 줄만)" || nope "F5b.i" "$(cat "$K/.specops/freework-ledger.jsonl")"
+
 # ── 6. 비우기 ──
 (cd "$G" && bash "$SH" clear)
 [ -f "$G/.specops/freework-ledger.jsonl" ] && [ ! -s "$G/.specops/freework-ledger.jsonl" ] && [ -z "$(cd "$G" && bash "$SH" show)" ] \
   && ok "F6.a clear 뒤에는 보고가 비어 있다" || nope "F6.a"
 out=$(bash "$SH" bogus 2>&1); rc=$?
 [ "$rc" -eq 2 ] && ok "F6.b 모르는 하위 명령은 rc 2" || nope "F6.b" "rc=$rc"
+
+# F7 끄는 법 — 요청 문장을 디스크에 남기므로 옛 캡처 훅처럼 끌 수 있어야 한다 (config · 프로파일)
+(cd "$R" && bash "$SH" clear >/dev/null 2>&1)
+printf 'hooks:\n  freework-ledger: { enabled: false }\n' > "$R/.specops/config.yaml"
+rec "app/off.kt" "꺼진 기록"
+if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
+  ! grep -q 'off.kt' "$R/.specops/freework-ledger.jsonl" 2>/dev/null \
+    && ok "F7.a config 로 끄면 기록하지 않는다" || nope "F7.a" "$(cat "$R/.specops/freework-ledger.jsonl" 2>/dev/null)"
+else ok "F7.a (pyyaml 없음 — config 판독 불가라 생략)"; fi
+rm -f "$R/.specops/config.yaml"
+jq -cn '{file:"app/prof.kt", request:"프로파일", fid:""}' | (cd "$R" && SPECOPS_GOVERNANCE_PROFILE=standard bash "$SH" record)
+! grep -q 'prof.kt' "$R/.specops/freework-ledger.jsonl" 2>/dev/null \
+  && ok "F7.b 프로파일 standard 면 기록하지 않는다" || nope "F7.b"
+rec "app/on.kt" "다시 켜짐"
+grep -q 'on.kt' "$R/.specops/freework-ledger.jsonl" 2>/dev/null \
+  && ok "F7.c 설정이 없으면 다시 기록한다(공허 가드)" || nope "F7.c"
 
 finish

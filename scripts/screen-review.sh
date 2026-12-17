@@ -29,7 +29,7 @@ _alive() {
 }
 _url() {  # $1 = 화면 이름(없으면 목록)
   local port; port=$(cat "$PORTF")
-  if [ -n "${1:-}" ]; then echo "REVIEW-URL: http://127.0.0.1:$port/screens/$1.html"
+  if [ -n "${1:-}" ]; then echo "REVIEW-URL: http://127.0.0.1:$port/review/$1"
   else echo "REVIEW-URL: http://127.0.0.1:$port/"; fi
 }
 _need_screen() {

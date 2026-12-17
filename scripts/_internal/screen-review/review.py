@@ -13,10 +13,12 @@
 """
 import datetime
 import fcntl
+import html
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -120,9 +122,11 @@ def clean_anchor(value):
     for key, limit in (("selector", 1000), ("text", 200), ("tag", 40)):
         v = value.get(key, "")
         out[key] = v[:limit] if isinstance(v, str) else ""
-    for key in ("x", "y"):
+    for key in ("x", "y", "w", "h"):
         v = value.get(key, 0)
-        out[key] = round(float(v), 4) if isinstance(v, (int, float)) else 0
+        num = round(float(v), 4) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+        if key in ("x", "y") or num > 0:   # w·h 는 드래그한 영역 댓글에만 있다
+            out[key] = num
     if not out["selector"]:
         raise ValueError("anchor.selector 가 없다")
     return out
@@ -195,8 +199,27 @@ CTYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8"
           ".gif": "image/gif", ".webp": "image/webp", ".json": "application/json"}
 
 
+def user_name(root):
+    """댓글 아바타·이름에 쓸 이름 — 그 저장소의 git user.name, 없으면 '나'. 화면 밖으로 나가지 않는다."""
+    try:
+        out = subprocess.run(["git", "-C", root, "config", "user.name"], capture_output=True,
+                             text=True, timeout=3).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    return out[:40] or "나"
+
+
+def shell_page(name):
+    """위쪽 막대(댓글·뷰포트) + 화면 iframe. 이름은 NAME_RE 를 통과한 것만 오지만 그래도 escape 한다."""
+    with open(os.path.join(HERE, "shell.html"), encoding="utf-8") as f:
+        page = f.read()
+    safe = html.escape(name, quote=True)
+    return page.replace("__TITLE__", safe).replace("__NAME__", safe)
+
+
 def make_handler(root, touch):
     screens = os.path.realpath(os.path.join(root, "screens"))
+    me = user_name(root)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "devfsd-screen-review"
@@ -233,6 +256,7 @@ def make_handler(root, touch):
                     return self.fail(404, "화면 없음")
                 data = read_state(root, name)
                 data["version"] = os.stat(screen_html(root, name)).st_mtime_ns
+                data["user"] = me
                 data["history"] = sorted(os.listdir(hist_dir(root, name)), reverse=True) \
                     if os.path.isdir(hist_dir(root, name)) else []
                 return self.send(200, data)
@@ -243,11 +267,16 @@ def make_handler(root, touch):
                     with open(f, "rb") as fh:
                         return self.send(200, fh.read(), CTYPES[".html"])
                 return self.fail(404, "버전 없음")
+            m = re.match(r"^/review/([^/]+)$", path)
+            if m:
+                if not valid_name(m.group(1)) or not os.path.isfile(screen_html(root, m.group(1))):
+                    return self.fail(404, "화면 없음")
+                return self.send(200, shell_page(m.group(1)), CTYPES[".html"])
             if path.startswith("/screens/"):
                 return self.serve_screen(path[len("/screens/"):])
             if path in ("/", "/screens"):
                 names = sorted(f[:-5] for f in os.listdir(screens) if f.endswith(".html"))
-                links = "".join('<li><a href="/screens/%s.html">%s</a></li>' % (n, n)
+                links = "".join('<li><a href="/review/%s">%s</a></li>' % (html.escape(n), html.escape(n))
                                 for n in names if valid_name(n))
                 return self.send(200, "<!DOCTYPE html><meta charset=utf-8><title>화면 목록</title>"
                                  "<ul>%s</ul>" % links, CTYPES[".html"])
@@ -351,6 +380,8 @@ def fmt_thread(t):
         state += "·보냄"
     a = t.get("anchor", {})
     head = "#%d [%s] %s" % (t["n"], state, a.get("selector", ""))
+    if a.get("w") and a.get("h"):   # 드래그한 영역 — 요소 안의 왼쪽 위·크기 비율
+        head += "  (영역 x=%s y=%s w=%s h=%s)" % (a.get("x"), a.get("y"), a["w"], a["h"])
     if a.get("text"):
         head += "  «%s»" % a["text"][:60]
     lines = [head]

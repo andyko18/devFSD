@@ -32,7 +32,7 @@ post() {  # $1 action  $2 json  [$3 헤더 생략 여부]
 
 # ── 시작 ──
 out=$(run start order-list); rc=$?
-[ $rc -eq 0 ] && echo "$out" | grep -qE '^REVIEW-URL: http://127\.0\.0\.1:[0-9]+/screens/order-list\.html$' \
+[ $rc -eq 0 ] && echo "$out" | grep -qE '^REVIEW-URL: http://127\.0\.0\.1:[0-9]+/review/order-list$' \
   && ok "SR1 start 가 127.0.0.1 주소를 낸다" || ng "SR1 start: rc=$rc $out"
 BASE=$(echo "$out" | sed -E 's#^REVIEW-URL: (http://127\.0\.0\.1:[0-9]+)/.*#\1#')
 out2=$(run start order-list)
@@ -44,6 +44,13 @@ page=$(curl -s "$BASE/screens/order-list.html")
 echo "$page" | grep -q '/__review/overlay.js" data-screen="order-list"' && ok "SR2 응답에 댓글 도구가 붙는다" || ng "SR2 $page"
 [ "$(cat "$D/screens/order-list.html")" = "$ORIG" ] && ok "SR2.b 원본 파일은 그대로" || ng "SR2.b"
 curl -s "$BASE/__review/overlay.js" | grep -q 'attachShadow' && ok "SR2.c overlay.js 제공" || ng "SR2.c"
+shell=$(curl -s "$BASE/review/order-list")
+echo "$shell" | grep -q '<iframe title="order-list" src="/screens/order-list.html">' \
+  && echo "$shell" | grep -q "'1280 × 800'" && echo "$shell" | grep -q '모바일' \
+  && ok "SR2.d 위쪽 막대 화면이 화면을 iframe 으로 싣고 뷰포트 메뉴를 갖는다" || ng "SR2.d $shell"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/review/nope")
+[ "$code" = 404 ] && ok "SR2.e 없는 화면의 막대 화면은 404" || ng "SR2.e $code"
+curl -s "$BASE/__review/state?screen=order-list" | grep -q '"user": "' && ok "SR2.f state 가 아바타 이름을 준다" || ng "SR2.f"
 
 # ── ③ 거부 ──
 [ "$(post thread '{"screen":"order-list","anchor":{"selector":"#t"},"text":"x"}' nohdr)" = 403 ] \
@@ -68,6 +75,11 @@ J="$D/screens/.review/order-list.json"
   && ok "SR4.b 파일에 두 스레드·보냄 상태가 남는다" || ng "SR4.b $(cat "$J" 2>/dev/null)"
 state=$(curl -s "$BASE/__review/state?screen=order-list")
 echo "$state" | grep -q '"version"' && echo "$state" | grep -q '버튼 크게' && ok "SR4.c state 응답" || ng "SR4.c $state"
+r=$(post thread '{"screen":"order-list","anchor":{"selector":"main","x":0.1,"y":0.2,"w":0.5,"h":0.25,"tag":"main"},"text":"이 영역 여백","send":false}')
+python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["threads"][-1]; a=t["anchor"]; assert (a["w"],a["h"])==(0.5,0.25); assert "w" not in json.load(open(sys.argv[1]))["threads"][0]["anchor"]' "$J" \
+  && run list order-list | grep -q '#3 \[열림\] main  (영역 x=0.1 y=0.2 w=0.5 h=0.25)' \
+  && ok "SR4.e 드래그 영역 댓글은 크기가 남고 list 에 영역으로 보인다" || ng "SR4.e $r $(run list order-list)"
+post delete '{"screen":"order-list","n":3}' >/dev/null
 lst=$(run list order-list --pending)
 echo "$lst" | grep -q '#2 \[열림·보냄\]' && ! echo "$lst" | grep -q '#1 ' && ok "SR4.d list --pending 은 보낸 것만" || ng "SR4.d $lst"
 

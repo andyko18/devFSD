@@ -34,9 +34,9 @@ reference_upstream: specops-ko 독자 추가
 이미 있는 화면을 **브라우저에서 요소를 집어 댓글로** 고친다(20261218). 인자에 `--review` 가 있으면 아래 Process 대신 이 절만 따른다. 원본 html 은 건드리지 않고 로컬 서버 응답에만 댓글 도구가 붙는다 — 외부 전송 없음(127.0.0.1 · python3 표준 라이브러리). 댓글은 `screens/.review/{name}.json` 에 남는다.
 
 1. **띄우기** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/screen-review.sh start {name}` → `REVIEW-URL:` 주소를 사용자에게 준다(브라우저 창이 있으면 그 주소를 연다). rc 2 면 그 사유 1줄을 알리고 종전 방식(말로 고치기)으로 간다.
-2. **안내 1줄** — "화면에서 댓글(C 키)을 켜고 바꿀 곳을 클릭해 적은 뒤 **Claude 에게 보내기**를 누르세요."
+2. **안내 1줄** — "위쪽 말풍선(⌥C)으로 댓글 모드를 켜고 바꿀 곳을 클릭하거나 드래그해 적은 뒤, **Claude에 대기열로 보내기**를 켠 채 **댓글 추가**를 누르세요. 오른쪽 위 뷰포트 메뉴로 모바일·태블릿 폭에서도 볼 수 있어요."
 3. **기다리기** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/screen-review.sh wait {name}` 을 **백그라운드로** 실행한다(끝나면 이 세션이 깨어난다 · 기본 1시간 · rc 3 은 시간 초과). 사용자가 채팅에 "반영해"라고 하면 기다리지 않고 4로 간다.
-4. **반영** — `screen-review.sh list {name} --pending` 으로 보낸 댓글을 읽는다(선택자·요소 글자·대화가 나온다). 고치기 전에 `screen-review.sh snapshot {name}` 을 1회 실행한다(화면의 "이전 버전"). 댓글마다:
+4. **반영** — `screen-review.sh list {name} --pending` 으로 보낸 댓글을 읽는다(선택자·요소 글자·대화가 나온다. 드래그한 댓글은 `(영역 x= y= w= h=)` — 그 요소 안의 왼쪽 위·크기 비율). 고치기 전에 `screen-review.sh snapshot {name}` 을 1회 실행한다(화면의 "이전 버전"). 댓글마다:
    - 요청대로 `screens/{name}.html` 을 고치고, 화면 스펙이 바뀌면 `screens/{name}.md` 의 해당 절도 같이 고친다(둘이 어긋나지 않게).
    - `screen-review.sh reply {name} <번호> "<무엇을 어떻게 고쳤는지 1~2문장>"` 으로 답한다. 요청이 모호하면 고치지 말고 질문을 답글로 단다.
    - 고친 화면은 Step 3 의 `screen-shot.sh` 로 찍어 확인한다. 브라우저는 파일이 바뀌면 스스로 새로고침한다.

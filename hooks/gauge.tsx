@@ -332,17 +332,41 @@ const DOT: Record<StopState, string> = { done: '●', now: '◉', todo: '○', s
 
 /** 세션 시작 때 한 번(관제판의 session.start 가 부른다 — 그 이벤트는 한 곳에서만 등록한다) — 관할 저장소인지 적어 두고, 숨김은 세션마다 풀어 준다(바로 보이게). */
 export async function gaugeStart($: EngineInterface, cwd: string): Promise<void> {
+  gaugeDir = cwd
+  // 관할 판정을 명령 등록보다 먼저 한다 — 등록이 던지면 판정이 통째로 빠져 계기판이 안 떴다.
   try {
-    await $.command.register({
-      name: COMMAND,
-      description: 'devFSD 계기판 — on 켜기 · off 끄기',
-      argumentHint: 'on | off',
-    })
     const governed = await isGoverned($, cwd)
     const mode = modeOf(await $.store.get(MODE_KEY).catch(() => undefined))
     await update($, gaugeView, () => ({ isGoverned: governed, isHidden: false, mode }))
   } catch {
-    // 관찰만 — 계기판이 안 뜨는 것으로 충분하다.
+    // 관찰만 — 판정 못 하면 다음 도구 호출·턴 끝의 다시 보기(gaugeRecheck)가 잡는다.
+  }
+  await $.command
+    .register({
+      name: COMMAND,
+      description: 'devFSD 계기판 — on 켜기 · off 끄기',
+      argumentHint: 'on | off',
+    })
+    .catch(() => undefined)
+}
+
+/** 계기판이 판정할 프로젝트 폴더 — 세션 시작 때 정한다(모듈 변수는 재로드 때 새로 시작하고, session.start 가 다시 채운다). */
+let gaugeDir = ''
+
+/**
+ * 세션 도중 관할이 된 저장소를 따라잡는다 — 설치 직후 `.specops` 없는 폴더에서 연 세션이 /init-project·/start 로
+ * `.specops` 를 만들어도, 판정을 세션 시작 때 한 번만 해서 새 세션까지 계기판이 안 떴다(20261217 제보).
+ * 아직 관할이 아닐 때만 폴더를 본다(관할이면 상태 하나 읽고 끝 — 비용 없음). 숨김 선택은 그대로 둔다.
+ */
+export async function gaugeRecheck($: EngineInterface): Promise<void> {
+  try {
+    if ((await read($, gaugeView)).isGoverned) return
+    const dir = gaugeDir || (await $.session.root().catch(() => ''))
+    if (!dir || !(await isGoverned($, dir))) return
+    gaugeDir = dir
+    await update($, gaugeView, v => ({ ...v, isGoverned: true }))
+  } catch {
+    // 관찰만 — 다음 호출에서 다시 본다.
   }
 }
 

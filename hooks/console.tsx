@@ -102,7 +102,7 @@ const SVG_LABEL = '#888780'
 
 // devFSD: 진행 기록(FID·단계·verify)은 progress-pane 이 채우는 board 를 읽기만 한다.
 import { notificationOf, progressStart, textOf } from './progress-pane'
-import { gaugeStart, stopsOf, turnOf } from './gauge'
+import { gaugeRecheck, gaugeStart, stopsOf, turnOf } from './gauge'
 import { ciLine, ciPending } from './ci-watch'
 import type { Board, CmdSeg, StageMark } from '../types'
 
@@ -584,6 +584,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     callLoop.set(e.tool_use_id, e.agentId ?? null)
     await touch($)
     const ran = await next(e).finally(() => callLoop.delete(e.tool_use_id))
+    await gaugeRecheck($) // devFSD: 이 호출이 `.specops` 를 만들었으면(/init-project·/start) 이 세션에서 바로 계기판을 띄운다
     const didRun = ran.deny === undefined
     // Settle this call's pending ask, if it had one; skip the write (and the redraw) otherwise.
     const g0 = await getGate($)
@@ -713,6 +714,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
+    await gaugeRecheck($) // devFSD: 도구 훅이 못 본 쓰기로 관할이 된 경우의 안전망
     const id = e.agentId
     const now = await $.clock.now()
     if (!id) {

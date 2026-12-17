@@ -63,7 +63,8 @@ const flush = async () => {
 
 const board = (over: Partial<Board>): Board => ({ running: [], recent: [], ...over })
 
-const started = (on: Parameters<Parameters<typeof test>[1]>[1], governed: boolean, clock: () => number = () => 1_000) => {
+const started = (on: Parameters<Parameters<typeof test>[1]>[1], governed: boolean | (() => boolean), clock: () => number = () => 1_000) => {
+  const isGov = typeof governed === 'function' ? governed : () => governed
   const opens: string[] = []
   const closes: string[] = []
   const up = new Set<string>()
@@ -73,7 +74,7 @@ const started = (on: Parameters<Parameters<typeof test>[1]>[1], governed: boolea
   on('fs.read', () => {
     throw new Error('ENOENT')
   })
-  on('fs.exists', (_, e) => ({ value: governed && e.path === '/repo/.specops' }))
+  on('fs.exists', (_, e) => ({ value: isGov() && e.path === '/repo/.specops' }))
   on('ui.open', (_, e) => {
     opens.push(e.id)
     up.add(e.id)
@@ -248,6 +249,53 @@ test('another repo shows no gauge', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
   expect(await ui.find({ text: /engine/ })).toBeDefined()
+  await ui.unmount()
+})
+
+// 설치 직후 제보(20261217): `.specops` 가 없는 폴더에서 세션을 연 뒤 같은 세션에서 /init-project·/start 가 만들면
+// 판정을 세션 시작 때 한 번만 해 새 세션까지 계기판이 안 떴다. 관할이 아닐 때는 도구 호출·턴 끝마다 다시 본다.
+test('a repo that becomes governed mid-session shows the gauge without a new session', async ($, on) => {
+  let hasSpecops = false
+  started(on, () => hasSpecops)
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  on('turn.complete', (_, e) => ({ text: e.answer }) as never)
+  await $.session.start({ cwd: '/repo', ...START })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  // 관할이 아닌 동안은 아무 도구 호출에도 뜨지 않는다.
+  await $.tool.call({ tool: 'Bash', command: 'ls', tool_use_id: 'g0' } as never)
+  await flush()
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
+  // 같은 세션에서 `.specops` 가 생기면 그 명령이 끝나자마자 뜬다.
+  hasSpecops = true
+  await $.tool.call({ tool: 'Bash', command: 'mkdir -p .specops', tool_use_id: 'g1' } as never)
+  await flush()
+  expect(await ui.find({ type: 'Button' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a repo governed by a write the tool hook never saw shows the gauge at the turn end', async ($, on) => {
+  let hasSpecops = false
+  started(on, () => hasSpecops)
+  on('turn.complete', (_, e) => ({ text: e.answer }) as never)
+  await $.session.start({ cwd: '/repo', ...START })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  hasSpecops = true // 서브에이전트·셸 밖 쓰기 등 — 도구 훅 없이 생겼다
+  await $.turn.complete({ answer: 'ok', durationMs: 10, isAborted: false, turnId: 'G1', reason: 'answer' } as never)
+  await flush()
+  expect(await ui.find({ type: 'Button' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the hidden choice survives the governed recheck', async ($, on) => {
+  started(on, true)
+  on('tool.call', () => ({ result: {}, text: 'ok' }))
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.command.run({ command: 'devfsd-gauge', args: 'off' } as never)
+  await $.tool.call({ tool: 'Bash', command: 'ls', tool_use_id: 'h1' } as never)
+  await flush()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
 

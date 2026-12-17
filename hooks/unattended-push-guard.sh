@@ -27,8 +27,12 @@ _unattended_batch() {
 
 # 막을 호출이 있으면 그 꼴 한 줄과 rc 0, 없으면 rc 1.
 #   $1 = 인용·heredoc 을 벗긴 명령 · $2 = 기본 브랜치(모르면 빈 값 → main·master 로 본다) · $3 = 현재 브랜치
-#   막는 것: `gh pr merge` · `git push` 의 강제(-f·--force*·+refspec)·삭제(--delete·-d·:dst)·--mirror·--all ·
-#            대상이 기본 브랜치인 refspec · refspec 없는 push 인데 현재 브랜치가 기본 브랜치.
+#   막는 것: `gh pr merge` · `git push` 의 강제(-f·--force*·+refspec · 묶은 짧은 플래그 -fu)·삭제(--delete·-d·:dst · -ud)·
+#            --mirror·--all·--branches · 대상이 기본 브랜치인 refspec · refspec 없는 push 인데 현재 브랜치가 기본 브랜치 ·
+#            `gh api` 의 쓰기(-X 가 GET 아님, 또는 -f·-F·--field·--raw-field·--input)가 PR 병합(…/pulls/N/merge·…/merges)·
+#            ref(…/git/refs)·릴리즈(…/releases)·파일(…/contents/)·graphql 로 가는 것 · `gh release create|delete|edit|upload`.
+#   graphql 은 질의 본문이 인용 안이라 벗긴 뒤에는 변경(mutation)과 조회를 가르지 못한다 — 필드를 준 graphql 은 모두 막는다
+#   (무인 실행의 절차에는 graphql 호출이 없다 · 사람이 보는 세션은 판정 밖).
 _unattended_push_call() {
   printf '%s\n' "${1:-}" | tr ';&|(){}`' '\n\n\n\n\n\n\n\n' | awk -v def="${2:-}" -v cur="${3:-}" '
     function isdef(b) { sub(/^refs\/heads\//, "", b); return (def != "" ? b == def : (b == "main" || b == "master")) }
@@ -46,6 +50,27 @@ _unattended_push_call() {
         j = i + 1; while (j <= n && t[j] ~ /^-/) { if (t[j] ~ /^(-R|--repo)$/) j++; j++ }
         if (t[j] == "pr") { j++; while (j <= n && t[j] ~ /^-/) { if (t[j] ~ /^(-R|--repo)$/) j++; j++ }
           if (t[j] == "merge") { print "gh pr merge"; found = 1; exit } }
+        if (t[j] == "release") { j++; while (j <= n && t[j] ~ /^-/) { if (t[j] ~ /^(-R|--repo)$/) j++; j++ }
+          if (t[j] ~ /^(create|delete|edit|upload|delete-asset)$/) { print "gh release " t[j]; found = 1; exit } }
+        if (t[j] == "api") {
+          method = ""; wr = 0; path = ""
+          for (k = j + 1; k <= n; k++) {
+            if (t[k] == "") continue
+            if (t[k] ~ /^(-X|--method)$/) { method = toupper(t[k + 1]); k++; continue }
+            if (t[k] ~ /^--method=/) { method = toupper(substr(t[k], 10)); continue }
+            if (t[k] ~ /^-X[A-Za-z]+$/) { method = toupper(substr(t[k], 3)); continue }
+            if (t[k] ~ /^(-f|-F|--field|--raw-field|--input)$/) { wr = 1; k++; continue }
+            if (t[k] ~ /^-[fF]./ || t[k] ~ /^--(field|raw-field|input)=/) { wr = 1; continue }
+            if (t[k] ~ /^(-H|--header|-p|--preview|-q|--jq|-t|--template|--hostname|--cache|-R|--repo)$/) { k++; continue }
+            if (t[k] ~ /^-/) continue
+            if (path == "") path = t[k]
+          }
+          if (method == "") method = wr ? "POST" : "GET"
+          if (method != "GET" && method != "HEAD") {
+            if (path == "graphql" || path ~ /\/graphql$/) { print "gh api graphql (변경 가능)"; found = 1; exit }
+            if (path ~ /\/pulls\/[^\/]+\/merge$|\/merges$|\/git\/refs|\/releases|\/contents\//) { print "gh api " method " " path; found = 1; exit }
+          }
+        }
         next
       }
       if (t[i] != "git" && t[i] !~ /\/git$/) next
@@ -55,7 +80,12 @@ _unattended_push_call() {
       pos = 0; why = ""
       for (k = j + 1; k <= n; k++) {
         if (t[k] == "") continue
-        if (t[k] ~ /^(-f|--force|--force-with-lease.*|--force-if-includes|--mirror|--all|--delete|-d|--prune)$/) { why = t[k]; break }
+        if (t[k] ~ /^(-f|--force|--force-with-lease.*|--force-if-includes|--mirror|--all|--branches|--delete|-d|--prune)$/) { why = t[k]; break }
+        if (t[k] ~ /^-[A-Za-z][A-Za-z]+$/) {          # 묶은 짧은 플래그(-fu · -ud) — 하나씩 본다
+          if (index(t[k], "f")) { why = t[k] " (강제)"; break }
+          if (index(t[k], "d")) { why = t[k] " (삭제)"; break }
+          continue
+        }
         if (t[k] ~ /^(-o|--push-option|--repo|--receive-pack|--exec)$/) { k++; continue }
         if (t[k] ~ /^-/) continue
         pos++

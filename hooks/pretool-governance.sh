@@ -59,9 +59,9 @@ if [ -n "$_agent_type" ] && [ -d ".specops" ] && . "$script_dir/evaluator-git-gu
     '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
   exit 0
 fi
-# 무인 일괄 실행 중 기본 브랜치 push·강제 push·PR 병합 차단 (20261213) — 사람이 보지 않는 턴이 main 을 바꾸지 못하게.
+# 무인 일괄 실행 중 기본 브랜치 push·강제 push·PR 병합·릴리즈 발행 차단 (20261213 · gh api·release 20261217) — 사람이 보지 않는 턴이 main 을 바꾸지 못하게.
 #   무인 판정(_unattended_batch)이 아니면 아무것도 바꾸지 않는다. 판정 불가(source 실패·git 없음)는 통과(fail-open).
-if [ -d ".specops" ] && grep -Eq '(^|[^[:alnum:]_-])(push|merge)([^[:alnum:]_-]|$)' <<< "$tool_cmd_scan" \
+if [ -d ".specops" ] && grep -Eq '(^|[^[:alnum:]_-])(push|merge|api|release)([^[:alnum:]_-]|$)' <<< "$tool_cmd_scan" \
    && . "$script_dir/unattended-push-guard.sh" 2>/dev/null && _ua_batch=$(_unattended_batch); then
   _ua_def=$(. "$plugin_root/scripts/_internal/base-branch.sh" 2>/dev/null && specops_default_branch 2>/dev/null) || _ua_def=""
   _ua_cur=$(git symbolic-ref --short -q HEAD 2>/dev/null) || _ua_cur=""

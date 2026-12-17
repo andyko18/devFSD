@@ -867,10 +867,15 @@ test('the path ribbon is a rainbow with blue edges and grey traffic beside it; a
   expect(free).toContain('class="dash"')
 })
 
-test('the reality view draws the bridge scene with a blue path, red only when a person must act, and no path for manual work', () => {
+test('the reality view draws a city street from just above and behind the car with a blue path, red only when a person must act, and no path for manual work', () => {
   const moving = roadOf(RUNNING, true)
   const svg = realitySvg(moving)
   expect(svg).toContain('url(#rs)') // 하늘
+  expect(svg).toContain('fill="#9FC3E6"') // 양옆 건물 창(낮은 하늘 반사)
+  expect(svg).toContain('fill="#3BE07A"') // 신호등은 초록 — 빨강은 사람 차례 전용
+  expect(realityBand(moving, 1100, 150, 'night')).toContain('fill="#FFD58A"') // 밤에는 켜진 창
+  expect(realityBand(moving, 1100, 150, 'night')).toContain('fill="#FFF6DA"') // 마주 오는 차 전조등(흰색)
+  expect(svg).toContain('<path d="M-18 -21 L-15 -33 L15 -33 L18 -21 Z"') // 뒤에서 조금 위로 본 차 — 뒷유리
   expect(svg).toContain('stop-color="#4AA8FF"') // 파란 경로
   expect(svg).toContain('>검증</text>')
   expect(svg).toContain('>머지</text>') // 길 끝 머지 톨게이트
@@ -897,7 +902,7 @@ test('the reality view draws the bridge scene with a blue path, red only when a 
 
   const band = realityBand(moving, 1100, 150)
   expect(band).toContain('width="1100" height="150"')
-  expect(band).toContain(`viewBox="0 0 ${Math.round((1100 * 190) / 150)} 190"`) // 하늘·바다가 칸 끝까지
+  expect(band).toContain(`viewBox="0 0 ${Math.round((1100 * 190) / 150)} 190"`) // 하늘·거리가 칸 끝까지
 
   // 다가오는 것은 소실점으로 옮긴 묶음 안에 있다 — 그림마다 다른 기준점을 공용 <style> 에 넣지 않는다(한 문서의 여러 그림이 서로 덮었다).
   const wide = realityBand(moving, 1100, 150)

@@ -245,6 +245,13 @@ out=$(_route start "목록 화면에 정렬 버튼 추가"); rc=$?
   && printf '%s\n' "$out" | grep -qxF 'NOTICE: 기본 경로로 진행 — 위험 신호 없음. 풀 경로는 `--full`.' \
   && printf '%s\n' "$out" | grep -qxF "PROCEDURE: $PLUGIN/commands/basic.md" && printf '%s\n' "$out" | grep -qxF 'REQUEST: 목록 화면에 정렬 버튼 추가' \
   && ok "G1 ★ 신호 없는 신규 → 기본 경로 · 1줄 고지 · 절차 파일 절대경로" || no "G1" "rc=$rc $out"
+printf '%s\n' "$out" | grep -q '^FREEWORK:' && no "G1f 기록이 없는데 FREEWORK 줄" "$out" || ok "G1f 자유작업 기록이 없으면 route 는 FREEWORK 줄을 내지 않는다"
+printf '%s\n' '{"ts":"t","file":"server/api/A.java","layer":"source","surface":"api","request":"A 응답 수정","fid":""}' > "$g/.specops/freework-ledger.jsonl"
+out=$(_route start "목록 화면에 정렬 버튼 추가")
+printf '%s\n' "$out" | grep -q '^FREEWORK: ' && printf '%s\n' "$out" | grep -q '"A 응답 수정" — 소스 1 → 맞출 설계서: api-spec.md$' \
+  && [ "$(printf '%s\n' "$out" | head -1)" = "ROUTE: basic — 위험 신호 없음" ] \
+  && ok "G1g 자유작업 기록이 있으면 route 끝에 따라잡기 방향을 덧붙인다(갈래는 그대로)" || no "G1g" "$out"
+rm -f "$g/.specops/freework-ledger.jsonl"
 out=$(_route maintain "목록 정렬이 최신순이 아닌 버그"); printf '%s\n' "$out" | grep -qx 'ROUTE: basic — 위험 신호 없음' && printf '%s\n' "$out" | grep -qx 'KIND: maintain' \
   && printf '%s\n' "$out" | grep -qxF "ENTRY: $PLUGIN/commands/maintain.md" && ok "G2 ★ 신호 없는 유지보수 → 기본 경로(KIND: maintain)" || no "G2" "$out"
 out=$(_route start "로그인 권한 검사를 바꾼다"); printf '%s\n' "$out" | head -1 | grep -q '^ROUTE: full — 위험 신호(.*인증·권한' \

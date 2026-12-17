@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# freework-ledger.sh — devFSD 밖에서 한 수정(자유작업)의 기록과 따라잡기 판정 보고 (20261217)
+# Usage: freework-ledger.sh record   < {"file":"<경로>","request":"<요청 문장>","fid":"<진행 중 FID>"}
+#        freework-ledger.sh show     — 기록을 요청 단위로 묶어 따라잡기 방향을 보인다(아무것도 고치지 않는다)
+#        freework-ledger.sh clear    — 기록을 비운다(따라잡기를 끝낸 뒤)
+# 현재 폴더가 저장소 루트다(관제판 모듈이 `.specops/` 가 있는 폴더를 cwd 로 준다). 기록: .specops/freework-ledger.jsonl
+#   {ts, file(저장소 상대), layer(requirements|design|source|test|doc), surface(api|db|ui|code — source·test 만), request, fid[, redact_failed]}
+# rc: 0 (record 는 어떤 경우에도 0 — 편집을 막지 않는다) · 2 인자 오류
+#
+# 왜: 자유작업은 설계서·요구사항·소스 어느 것이든 바꿀 수 있는데 다음 devFSD 작업은 그 사실을 모른 채 낡은 설계서를 근거로
+#   삼았다. "devFSD 밖" 판정은 계기판의 "수동 작업 중"과 같은 것이다(관제판 모듈 hooks/progress-pane.tsx 가 그때만 record 를 부른다).
+#   여기서는 고친 쪽을 기준으로 나머지가 따라갈 방향만 가른다 — 소스만 바뀌면 설계서가, 설계서·요구사항만 바뀌면 코드가
+#   (devFSD 절차로) 따라가고, 둘 다 바뀌면 서로 맞는지 사람이 본다.
+set -u
+umask 077
+DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+LEDGER=".specops/freework-ledger.jsonl"
+REQUEST_MAX=300
+
+governed() { [ -d .specops ] && [ ! -L .specops ] && [ ! -L "$LEDGER" ]; }
+
+# 층 — 저장소 상대 경로 하나. 빈 출력 = 적지 않는다(devFSD 자기 기록).
+layer_of() {
+  local p="$1" base="${1##*/}"
+  case "$p" in
+    .specops/memory/requirements.md) echo requirements; return ;;
+    .specops/memory/*.md) echo design; return ;;
+    .specops/*/spec.md|.specops/*/acceptance-criteria.md|.specops/*/plan.md|.specops/*/clarifications.md|.specops/*/tasks.md)
+      case "$p" in .specops/*/*/*) return ;; esac
+      echo design; return ;;
+    .specops/*) return ;;
+    screens/*|*/screens/*|DESIGN.md|*/DESIGN.md) echo design; return ;;
+    requirements.md|PRD.md|*/PRD.md) echo requirements; return ;;
+  esac
+  if printf '%s\n' "$p" | grep -Eq '(^|/)(tests?|__tests__|spec)/|(^|/)test[-_][^/]*$|[-_.](test|spec)s?\.[A-Za-z]+$|Tests?\.(kt|java|swift)$|_test\.go$'; then
+    echo test; return
+  fi
+  case "$base" in *.md|*.txt|*.rst|*.adoc) echo doc; return ;; esac
+  echo source
+}
+
+# 면 — 소스가 어느 설계서와 짝인지 가늠한다(경로만 본다 · 대소문자 무시).
+surface_of() {
+  local p
+  p=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  # API 를 먼저 본다 — 앱의 `data/api/…Repository` 는 DB 가 아니라 API 호출부다(pda 재생 20261217). 도메인 model 폴더는 DB 로 보지 않는다.
+  if printf '%s\n' "$p" | grep -Eq 'controller|route|handler|endpoint|/api/|/dto/|/rest/'; then echo api
+  elif printf '%s\n' "$p" | grep -Eq 'migrat|schema|mapper|\.sql$|entity|repositor|prisma|ddl'; then echo db
+  elif printf '%s\n' "$p" | grep -Eq '/ui/|screen|page|/views?/|component|activity|fragment|\.(tsx|jsx|vue|svelte|html|css|scss)$'; then echo ui
+  else echo code
+  fi
+}
+
+cmd_record() {
+  local input file request fid root rel layer surface req rf=false ts last
+  input=$(cat 2>/dev/null) || exit 0
+  governed || exit 0
+  file=$(printf '%s' "$input" | jq -r '.file // empty' 2>/dev/null) || exit 0
+  request=$(printf '%s' "$input" | jq -r '.request // ""' 2>/dev/null) || exit 0
+  fid=$(printf '%s' "$input" | jq -r '.fid // ""' 2>/dev/null) || exit 0
+  [ -n "$file" ] || exit 0
+  root=$(pwd -P)
+  case "$file" in
+    "$root"/*) rel="${file#"$root"/}" ;;
+    "$PWD"/*) rel="${file#"$PWD"/}" ;;
+    /*) exit 0 ;;                       # 저장소 밖
+    *) rel="${file#./}" ;;
+  esac
+  layer=$(layer_of "$rel")
+  [ -n "$layer" ] || exit 0
+  surface=""
+  case "$layer" in source|test) surface=$(surface_of "$rel") ;; esac
+  if [ -n "$request" ]; then
+    if ! req=$(printf '%s' "$request" | bash "$DIR/_internal/redact.sh" --max "$REQUEST_MAX" 2>/dev/null); then
+      req=""; rf=true
+    fi
+  else
+    req=""
+  fi
+  last=$(tail -n 1 "$LEDGER" 2>/dev/null || true)
+  if [ -n "$last" ] && printf '%s' "$last" | jq -e --arg f "$rel" --arg r "$req" '.file == $f and .request == $r' >/dev/null 2>&1; then
+    exit 0
+  fi
+  ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  jq -cn --arg ts "$ts" --arg f "$rel" --arg l "$layer" --arg s "$surface" --arg r "$req" --arg fid "$fid" --argjson rf "$rf" \
+    '{ts:$ts, file:$f, layer:$l} + (if $s == "" then {} else {surface:$s} end) + {request:$r, fid:$fid} + (if $rf then {redact_failed:true} else {} end)' \
+    >> "$LEDGER" 2>/dev/null
+  exit 0
+}
+
+cmd_show() {
+  governed || exit 0
+  [ -s "$LEDGER" ] || exit 0
+  jq -rs --arg clear "bash \"$DIR/freework-ledger.sh\" clear" '
+    # 요청 하나 = 2줄: 층별 개수와 짝 설계서 · 앞 파일 3개(소스 먼저). 큰 요청도 읽을 수 있게 줄인다(pda 재생: 요청 7건에 파일 182개).
+    def docof: if .surface == "api" then "api-spec.md" elif .surface == "db" then "data-model.md" elif .surface == "ui" then "screens/" else empty end;
+    def kinds: [ (map(select(.layer == "requirements")) | length | select(. > 0) | "요구사항 \(.)"),
+                 (map(select(.layer == "design")) | length | select(. > 0) | "설계서 \(.)"),
+                 (map(select(.layer == "source")) | length | select(. > 0) | "소스 \(.)"),
+                 (map(select(.layer == "test")) | length | select(. > 0) | "테스트 \(.)"),
+                 (map(select(.layer == "doc")) | length | select(. > 0) | "문서 \(.)") ] | join(" · ");
+    def rank: {requirements: 0, design: 1, source: 2, test: 3, doc: 4}[.layer] // 5;
+    [ .[] | objects | select(.file? != null) ] as $all
+    | ($all | group_by(.request)) as $groups
+    | [ $groups[] | (unique_by(.file)) as $u | {
+          request: (.[0].request | if . == "" then "(요청 문장 없음)" else . end),
+          kinds: ($u | kinds),
+          docs_for_code: ([ $u[] | select(.layer == "source") | docof ] | unique),
+          sample: ($u | sort_by(rank, .file) | map(.file)),
+          code: (map(select(.layer == "source")) | length > 0),
+          docs: (map(select(.layer == "design" or .layer == "requirements")) | length > 0) } ] as $g
+    | def files: (.sample[:3] | join(", ")) + (if (.sample | length) > 3 then " 외 \((.sample | length) - 3)개" else "" end);
+      def target: if (.docs_for_code | length) > 0 then " → 맞출 설계서: \(.docs_for_code | join("·"))" else "" end;
+      def lines(sel): [ $g[] | select(sel) | "    - \"\(.request)\" — \(.kinds)\(target)", "        \(files)" ];
+      "FREEWORK: devFSD 밖에서 고친 파일 \($all | map(.file) | unique | length)개 (요청 \($g | length)건) — 설계서·요구사항·소스를 아직 맞추지 않았다",
+      ( lines(.code and (.docs | not)) | if length > 0 then "  ▸ 설계서를 코드에 맞출 후보 (소스만 바뀜):", .[] else empty end ),
+      ( lines(.docs and (.code | not)) | if length > 0 then "  ▸ 코드가 따라가야 할 후보 (설계서·요구사항만 바뀜 — devFSD 작업으로):", .[] else empty end ),
+      ( lines(.code and .docs) | if length > 0 then "  ▸ 서로 맞는지 확인 (둘 다 바뀜):", .[] else empty end ),
+      ( lines((.code | not) and (.docs | not)) | if length > 0 then "  ▸ 그 밖 (테스트·문서만 — 따라잡을 것 없음):", .[] else empty end ),
+      "  맞춘 뒤 비우기: \($clear)"
+  ' "$LEDGER" || true
+  exit 0
+}
+
+cmd_clear() {
+  governed || exit 0
+  : > "$LEDGER"
+  exit 0
+}
+
+case "${1:-}" in
+  record) cmd_record ;;
+  show) cmd_show ;;
+  clear) cmd_clear ;;
+  *) echo "usage: freework-ledger.sh record|show|clear" >&2; exit 2 ;;
+esac

@@ -323,6 +323,8 @@ case "$ACTION" in
     echo "ENTRY: $BP_ROOT/commands/$KIND.md"
     echo "OPTIONS:${opts:- (없음)}"
     echo "REQUEST: $req"
+    # devFSD 밖에서 고친 파일(자유작업 기록)이 있으면 따라잡기 방향을 덧붙인다 — 보여 주기만 한다(20261217).
+    bash "$BP_ROOT/scripts/freework-ledger.sh" show 2>/dev/null || true
     ;;
 
   lane)

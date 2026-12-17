@@ -143,7 +143,9 @@ miss_m=()
 if [ ${#miss_m[@]} -eq 0 ]; then emit meta_injection OK; else emit meta_injection FAIL "누락: ${miss_m[*]}"; fi
 
 # 3) frontmatter YAML 유효 (skills/*/SKILL.md + commands + templates)
-if command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" 2>/dev/null; then
+# 탐침도 작업 폴더(플러그인 루트)를 import 경로에서 뺀다 — `python3 -c` 는 cwd 를 sys.path 맨 앞에 둔다(20261217)
+_NOCWD='import sys, os; _c = os.getcwd(); sys.path[:] = [p for p in sys.path if p not in ("", ".", _c)]'
+if command -v python3 >/dev/null 2>&1 && python3 -c "$_NOCWD; import yaml" 2>/dev/null; then
   # 파일마다 python3 를 띄우면(≈110회 × import yaml) 이 체크만 4s 라 test-validate-structure 가 300s 상한을 넘겼다
   #   (20261007-validate-structure-timeout) — 한 번의 python3 가 전 파일을 훑는다. 의미는 종전과 같다:
   #   첫 줄이 `---` 가 아니면 건너뛰고, 다음 `---` 줄 전까지를 YAML 로 읽어 실패한 파일을 모은다.
@@ -346,7 +348,7 @@ fi
 
 # 14) chain_consistency — hooks/chain.yaml(단일 source) ↔ SKILL.md `## 다음 skill` ↔ 메타 skill 화살표 목록
 #     primary edge 만 대조 (조건 분기 산문은 xref_resolve 관할). T-H1(prefilter≡rules.jsonl) 동일 클래스.
-if ! command -v python3 >/dev/null 2>&1 || ! python3 -c "import yaml" 2>/dev/null; then
+if ! command -v python3 >/dev/null 2>&1 || ! python3 -c "$_NOCWD; import yaml" 2>/dev/null; then
   emit chain_consistency SKIP "python3+pyyaml 미설치 — 한계 고백"
 elif [ ! -f hooks/chain.yaml ]; then
   emit chain_consistency FAIL "hooks/chain.yaml 부재"

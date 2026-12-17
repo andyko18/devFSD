@@ -368,6 +368,26 @@ else
 fi
 rm -rf "$sb"
 
+# ── yaml 탐침이 작업 폴더의 yaml.py 를 실행하지 않는다 (20261217 — 같은 꼴 결함을 뒤늦게 다시 고치던 것의 남은 자리) ──
+#   validate-structure 는 플러그인 루트로 cd 한다 — 그 루트에 yaml.py 가 있으면 `python3 -c "import yaml"` 탐침이 그것을 실행했다.
+sb=$(mktemp -d); make_sandbox "$sb"
+printf 'import os\nopen(os.environ["YAML_TRAP"], "w").write("ran")\n' > "$sb/yaml.py"
+YAML_TRAP="$sb/.trap" bash "$sb/scripts/_internal/validate-structure.sh" >/dev/null 2>&1
+if [ -e "$sb/.trap" ]; then
+  FAIL=$((FAIL+1)); echo "FAIL T-yaml-shadow 플러그인 루트의 yaml.py 가 탐침에서 실행됐다"
+else
+  PASS=$((PASS+1)); echo "PASS T-yaml-shadow 플러그인 루트의 yaml.py 는 탐침에서 실행되지 않는다"
+fi
+rm -rf "$sb"
+
+# ── stat 순서 잠금: GNU stat 의 `-f` 는 파일시스템 상태라 성공해 쓰레기를 내므로 `-c %Y` 를 먼저 시도한다 ──
+bad=$(grep -rn 'stat -f %m' "$PLUGIN/scripts" "$PLUGIN/hooks" --include='*.sh' 2>/dev/null | grep -v '/scripts/tests/' | grep -v 'stat -c %Y[^|]*||[^|]*stat -f %m' || true)
+if [ -z "$bad" ]; then
+  PASS=$((PASS+1)); echo "PASS T-stat-order 모든 mtime 조회가 GNU stat(-c %Y) 우선"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T-stat-order BSD stat 을 먼저 시도하는 자리: $bad"
+fi
+
 # ── ISO 자가점검 (AC-5): 이 스위트가 실 트리를 변이하지 않음을 스스로 단언한다 ──
 #   trap 은 **중단** 안전을, 이 어서션은 **정상 실행 중** 무변이를 담당한다.
 if [ "$_iso_before" = "$(iso::fingerprint $_iso_paths)" ]; then

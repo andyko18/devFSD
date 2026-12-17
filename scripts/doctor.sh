@@ -243,7 +243,7 @@ _JQ_SPLIT='[ split("\n")[] | select(length > 0) ] as $L
 _file_age_days() {  # $1=파일
   local mt now
   [ -f "$1" ] || return 0
-  mt=$(stat -f %m "$1" 2>/dev/null) || mt=$(stat -c %Y "$1" 2>/dev/null) || return 0
+  mt=$(stat -c %Y "$1" 2>/dev/null) || mt=$(stat -f %m "$1" 2>/dev/null) || return 0   # GNU 먼저 — GNU 의 `-f` 는 파일시스템 상태다
   case "$mt" in ''|*[!0-9]*) return 0 ;; esac
   now=$(date -u +%s)
   echo $(( (now - mt) / 86400 ))

@@ -874,7 +874,8 @@ test('the reality view draws a city street from just above and behind the car wi
   expect(svg).toContain('fill="#9FC3E6"') // 양옆 건물 창(낮은 하늘 반사)
   expect(svg).toContain('fill="#3BE07A"') // 신호등은 초록 — 빨강은 사람 차례 전용
   expect(realityBand(moving, 1100, 150, 'night')).toContain('fill="#FFD58A"') // 밤에는 켜진 창
-  expect(realityBand(moving, 1100, 150, 'night')).toContain('fill="#FFF6DA"') // 마주 오는 차 전조등(흰색)
+  expect(svg).not.toContain('#E8C14A') // 한 방향 길 — 중앙선(노란 겹선)이 없다
+  expect(svg.match(/>devFSD<\/text>/g)).toHaveLength(1) // 내 차 번호판에만 devFSD
   expect(svg).toContain('<path d="M-18 -21 L-15 -33 L15 -33 L18 -21 Z"') // 뒤에서 조금 위로 본 차 — 뒷유리
   expect(svg).toContain('stop-color="#4AA8FF"') // 파란 경로
   expect(svg).toContain('>검증</text>')

@@ -24,13 +24,12 @@ const INK = '#EEF2F6'
 const OUTLINE = '#0A1626' // 글자 윤곽 — 하늘·띠 위에서도 읽히게
 
 // 거리의 옆 위치(그림 아래 줄에서 가운데로부터의 거리) — 내 차선은 가운데, 왼쪽은 맞은편 두 차선.
-const CURB_L = -345 // 왼쪽 연석
-const CURB_R = 235
-const BASE_L = -440 // 왼쪽 건물 벽 밑
-const BASE_R = 330
+const CURB_L = -330 // 왼쪽 연석 — 3차선(차선 폭 220) · 내 차는 가운데 차선이라 길이 좌우 대칭이다
+const CURB_R = 330
+const BASE_L = -425 // 왼쪽 건물 벽 밑
+const BASE_R = 425
 const LANE_R = 110 // 내 차선 오른쪽 점선
-const LANE_L = -235 // 맞은편 두 차선 사이 점선
-const YELLOW = -118 // 가운데 노란 겹선
+const LANE_M = -110 // 내 차선 왼쪽 점선 — 한 방향 길이라 중앙선이 없다(모든 차가 같은 방향으로 간다)
 const CROSS = [0.2, 0.26] as const // 가로지르는 길(건물이 끊긴다)
 const WALK = [0.275, 0.31] as const // 횡단보도
 
@@ -62,37 +61,35 @@ const STYLE =
  * 뒤에서 조금 위로 본 차 — (x, y) 가 차 아래 가운데. 지붕과 뒷유리가 보이고 미등은 가로 띠다.
  * `brake` 면 미등이 밝은 빨강으로 깜빡인다. `lit`(저녁·밤)이면 미등 둘레가 은은히 번진다.
  */
-function car(x: number, y: number, s: number, body: string, brake = false, dim = false, lit = false): string {
+function car(x: number, y: number, s: number, body: string, brake = false, dim = false, lit = false, plate = ""): string {
   const lamp = brake ? '#FF3B30' : '#A8322B'
   const blink = brake ? ' class="rblink"' : ''
-  const glow = lit ? `<ellipse cx="0" cy="-12" rx="30" ry="7" fill="${lamp}" opacity=".28"/>` : ''
+  // 빛 번짐(rbl)은 저녁·밤에만 — 낮에는 미등이 번지지 않는다. 길 위 미등 반사(젖은 노면)도 밤 빛과 함께.
+  const glow = lit
+    ? `<ellipse cx="0" cy="-13" rx="32" ry="8" fill="${lamp}" opacity=".45" filter="url(#rbl)"/>` +
+      `<ellipse cx="-20" cy="10" rx="4" ry="14" fill="${lamp}" opacity=".3" filter="url(#rbl)"/><ellipse cx="20" cy="10" rx="4" ry="14" fill="${lamp}" opacity=".3" filter="url(#rbl)"/>`
+    : ''
+  const lower = 'M-27 -2 Q-28 -16 -22 -20 L22 -20 Q28 -16 27 -2 Z'
+  const cabin = 'M-21 -20 L-17 -36 Q-16 -40 -11 -40 L11 -40 Q16 -40 17 -36 L21 -20 Z'
 
   return (
     `<g transform="translate(${n1(x)},${n1(y)}) scale(${s})"${dim ? ' opacity=".55"' : ''}>` +
-    '<ellipse cx="0" cy="2" rx="31" ry="6" fill="#000" opacity=".4"/>' +
+    '<ellipse cx="0" cy="2" rx="34" ry="7" fill="#000" opacity=".55" filter="url(#rbl)"/>' + // 바닥 그림자(부드럽게)
+    '<ellipse cx="0" cy="1" rx="27" ry="3" fill="#000" opacity=".6"/>' + // 바퀴 닿는 곳의 짙은 그림자
     '<rect x="-25" y="-6" width="9" height="7" rx="2" fill="#0C1016"/><rect x="16" y="-6" width="9" height="7" rx="2" fill="#0C1016"/>' +
-    `<path d="M-27 -2 Q-28 -16 -22 -20 L22 -20 Q28 -16 27 -2 Z" fill="${body}"/>` +
-    `<path d="M-21 -20 L-17 -36 Q-16 -40 -11 -40 L11 -40 Q16 -40 17 -36 L21 -20 Z" fill="${body}"/>` +
-    '<path d="M-18 -21 L-15 -33 L15 -33 L18 -21 Z" fill="#141B26" opacity=".92"/>' +
-    '<path d="M-12 -38 L12 -38 L13 -34 L-13 -34 Z" fill="#FFFFFF" opacity=".18"/>' +
+    `<path d="${lower}" fill="${body}"/><path d="${lower}" fill="url(#rcl)"/>` + // 차체 + 위 밝고 아래 어두운 명암
+    `<path d="${cabin}" fill="${body}"/><path d="${cabin}" fill="url(#rcl)"/>` +
+    '<path d="M-18 -21 L-15 -33 L15 -33 L18 -21 Z" fill="url(#rgl)"/>' + // 뒷유리 — 위쪽에 하늘 반사
+    '<path d="M-13 -31 L-6 -31 L-12 -22 L-17 -22 Z" fill="#FFFFFF" opacity=".08"/>' + // 유리 사선 반사
+    '<path d="M-12 -38.5 L12 -38.5 L13 -34.5 L-13 -34.5 Z" fill="#FFFFFF" opacity=".28"/>' + // 지붕 광택
+    '<path d="M-25 -17 Q0 -19.5 25 -17" stroke="#FFFFFF" stroke-opacity=".22" stroke-width=".8" fill="none"/>' + // 트렁크 모서리 빛
+    '<rect x="-29" y="-21" width="5" height="3" rx="1.2" fill="#0C1016"/><rect x="24" y="-21" width="5" height="3" rx="1.2" fill="#0C1016"/>' + // 사이드미러
     glow +
-    `<rect x="-24" y="-15" width="48" height="2.4" rx="1.2" fill="${lamp}" opacity=".7"${blink}/>` +
+    `<rect x="-24" y="-15" width="48" height="2.4" rx="1.2" fill="${lamp}" opacity=".75"${blink}/>` +
     `<rect x="-25" y="-16" width="10" height="4.5" rx="1.5" fill="${lamp}"${blink}/><rect x="15" y="-16" width="10" height="4.5" rx="1.5" fill="${lamp}"${blink}/>` +
-    '</g>'
-  )
-}
-
-/** 마주 오는 차 — 앞모습. 전조등은 흰색(빨강 아님). */
-function carFront(x: number, y: number, s: number, body: string, lit: boolean): string {
-  return (
-    `<g transform="translate(${n1(x)},${n1(y)}) scale(${s})">` +
-    '<ellipse cx="0" cy="2" rx="31" ry="6" fill="#000" opacity=".4"/>' +
-    '<rect x="-25" y="-6" width="9" height="7" rx="2" fill="#0C1016"/><rect x="16" y="-6" width="9" height="7" rx="2" fill="#0C1016"/>' +
-    `<path d="M-27 -2 Q-28 -16 -22 -20 L22 -20 Q28 -16 27 -2 Z" fill="${body}"/>` +
-    `<path d="M-20 -20 L-16 -34 Q-15 -37 -10 -37 L10 -37 Q15 -37 16 -34 L20 -20 Z" fill="${body}"/>` +
-    '<path d="M-17 -21 L-14 -32 L14 -32 L17 -21 Z" fill="#2A3442" opacity=".9"/>' +
-    `<rect x="-24" y="-15" width="11" height="4" rx="1.5" fill="#FFF6DA"/><rect x="13" y="-15" width="11" height="4" rx="1.5" fill="#FFF6DA"/>` +
-    (lit ? '<circle cx="-18.5" cy="-13" r="7" fill="#FFF6DA" opacity=".25"/><circle cx="18.5" cy="-13" r="7" fill="#FFF6DA" opacity=".25"/>' : '') +
+    (plate
+      ? `<rect x="-11" y="-10" width="22" height="6" rx="1" fill="#F2F4F7" stroke="#9AA3AE" stroke-width=".4"/><text x="0" y="-5.4" text-anchor="middle" font-size="4.6" font-weight="800" letter-spacing=".2" fill="#1A2230">${esc(plate)}</text>`
+      : '<rect x="-7" y="-9" width="14" height="4" rx=".8" fill="#E6E9EE" opacity=".75"/>') + // 번호판 — 내 차(FSD 차)만 글자가 있다
     '</g>'
   )
 }
@@ -112,6 +109,7 @@ export function phaseAt(ms: number): DayPhase {
 
 type Sky = {
   sky: readonly [string, string, string]
+  mid: string // 하늘 가운데 색의 위치 — 낮은 위쪽부터 밝다(건물 사이로 보이는 하늘이 좁아 밤처럼 보이지 않게)
   road: readonly [string, string]
   walk: string // 인도
   cloud: string
@@ -120,6 +118,8 @@ type Sky = {
   win: string // 창 — 낮은 하늘 반사, 저녁·밤은 켜진 불빛
   winOff: string // 꺼진 창
   winOn: number // 켜진 창 비율(0~1) — 낮·아침은 1(모두 반사)
+  haze: string // 먼 곳 공기 색 · 진하기 — 낮은 희뿌연 하늘빛, 밤은 도시 불빛에 물든 주황
+  hazeOpacity: string
   sun?: { dx: number; y: number; r: number; core: string; halo: string }
   isLit: boolean // 가로등 · 미등 · 간판 빛
   isNight: boolean // 별 · 달
@@ -129,34 +129,41 @@ type Sky = {
 const SKIES: Record<DayPhase, Sky> = {
   morning: {
     sky: ['#2E3E78', '#E79A7A', '#FFE2B0'],
-    road: ['#6E727C', '#2C3139'],
-    walk: '#8A8790',
+    mid: '.3',
+    road: ['#8E919A', '#474B53'],
+    walk: '#A8A3A8',
     cloud: '#FFD7C4',
     cloudOpacity: '.85',
     bld: ['#8C7F86', '#6F6A7A', '#A08C80'],
     win: '#FFD9A8',
     winOff: '#4A4655',
     winOn: 1,
+    haze: '#FFD9B0',
+    hazeOpacity: '.6',
     sun: { dx: -150, y: 44, r: 12, core: '#FFD27A', halo: '#FFE9B8' },
     isLit: false,
     isNight: false,
   },
   noon: {
     sky: ['#0A2A5C', '#5B9BD5', '#CFE3F3'],
-    road: ['#626A75', '#262B33'],
-    walk: '#9AA0A8',
+    mid: '.18',
+    road: ['#8F96A0', '#4E555F'],
+    walk: '#BFC4CA',
     cloud: '#FFFFFF',
     cloudOpacity: '.7',
     bld: ['#B7AFA3', '#8F9AA6', '#C9BBA6'],
     win: '#9FC3E6',
     winOff: '#5D6B7A',
     winOn: 1,
+    haze: '#DCE8F2',
+    hazeOpacity: '.6',
     sun: { dx: 160, y: 16, r: 8, core: '#FFF6D8', halo: '#FFFFFF' },
     isLit: false,
     isNight: false,
   },
   evening: {
     sky: ['#1E1B4B', '#B0466E', '#FF9A4D'],
+    mid: '.45',
     road: ['#4C4D5A', '#1E1F27'],
     walk: '#4E4A58',
     cloud: '#E08A8A',
@@ -165,20 +172,25 @@ const SKIES: Record<DayPhase, Sky> = {
     win: '#FFC27A',
     winOff: '#2A2433',
     winOn: 0.5,
+    haze: '#FF9E6A',
+    hazeOpacity: '.5',
     sun: { dx: 120, y: 50, r: 15, core: '#FF7A2E', halo: '#FFB070' },
     isLit: true,
     isNight: false,
   },
   night: {
     sky: ['#03081A', '#0B1A3A', '#1B2D55'],
-    road: ['#2A2F38', '#0F1217'],
-    walk: '#1E2430',
+    mid: '.55',
+    road: ['#3A404B', '#171B22'],
+    walk: '#2A3140',
     cloud: '#2A3A5A',
     cloudOpacity: '.5',
-    bld: ['#161D2C', '#1C2436', '#232A38'],
+    bld: ['#1F2838', '#273145', '#2E3747'],
     win: '#FFD58A',
     winOff: '#0E1420',
-    winOn: 0.45,
+    winOn: 0.6,
+    haze: '#C88A5A',
+    hazeOpacity: '.35',
     isLit: true,
     isNight: true,
   },
@@ -221,9 +233,16 @@ function skyline(s: Sky, vx: number): string {
 
 /** 건물 한 채의 길쪽 벽 — 깊이 t1~t2, 높이 H. 창은 격자이고 켜짐은 자리로 정해진다(같은 칸이면 같은 그림). */
 function building(s: Sky, vx: number, base: number, t1: number, t2: number, H: number, k: number): { wall: string; on: string; off: string; neon: string } {
+  const face = quad(vx, [base, t1, 0], [base, t2, 0], [base, t2, H], [base, t1, H])
+  const foot = quad(vx, [base, t1, 0], [base, t2, 0], [base, t2, H * 0.07], [base, t1, H * 0.07])
+  // 층 띠 — 몇 층마다 가는 선(벽이 평면 색으로만 보이지 않게).
+  const floors = [0.25, 0.5, 0.75].map(f => `M${at(vx, base, t1, H * f)} L${at(vx, base, t2, H * f)}`).join(' ')
   const wall =
-    `<path d="${quad(vx, [base, t1, 0], [base, t2, 0], [base, t2, H], [base, t1, H])}" fill="${s.bld[k % 3]}"/>` +
-    `<path d="M${at(vx, base, t1, H)} L${at(vx, base, t2, H)}" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="1"/>`
+    `<path d="${face}" fill="${s.bld[k % 3]}"/>` +
+    `<path d="${face}" fill="url(#rbw)"/>` + // 위 밝고 아래 어두운 명암 — 하늘빛은 위에서 온다
+    `<path d="${floors}" stroke="#000000" stroke-opacity=".18" stroke-width=".7"/>` +
+    `<path d="${foot}" fill="#000000" opacity=".35"/>` + // 길과 닿는 밑동의 그늘
+    `<path d="M${at(vx, base, t1, H)} L${at(vx, base, t2, H)}" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="1"/>`
   const cols = Math.max(2, Math.round((t2 - t1) * 26))
   const rows = Math.max(3, Math.round(H / 40))
   let on = ''
@@ -244,9 +263,14 @@ function building(s: Sky, vx: number, base: number, t1: number, t2: number, H: n
   // 1층 가게 불빛과 세로 간판 — 저녁·밤, 가까운 건물만.
   let neon = ''
   if (s.isLit && t1 > 0.3) {
-    const shop = quad(vx, [base, t1 + (t2 - t1) * 0.1, H * 0.04], [base, t2 - (t2 - t1) * 0.1, H * 0.04], [base, t2 - (t2 - t1) * 0.1, H * 0.16], [base, t1 + (t2 - t1) * 0.1, H * 0.16])
+    // 1층 쇼윈도 — 통유리 하나가 아니라 기둥으로 나뉜 세 칸(평면 띠는 그림처럼 보였다).
+    const pane = (a: number, b: number) => quad(vx, [base, t1 + (t2 - t1) * a, H * 0.035], [base, t1 + (t2 - t1) * b, H * 0.035], [base, t1 + (t2 - t1) * b, H * 0.11], [base, t1 + (t2 - t1) * a, H * 0.11])
+    const shop = pane(0.1, 0.36) + pane(0.4, 0.66) + pane(0.7, 0.9)
     const sign = quad(vx, [base, t1 + (t2 - t1) * 0.55, H * 0.22], [base, t1 + (t2 - t1) * 0.62, H * 0.22], [base, t1 + (t2 - t1) * 0.62, H * 0.5], [base, t1 + (t2 - t1) * 0.55, H * 0.5])
-    neon = `<path d="${shop}" fill="${s.win}" opacity=".55"/><path class="rglow" d="${sign}" fill="${NEON[k % NEON.length]}"/>`
+    const c = NEON[k % NEON.length]
+    neon =
+      `<path d="${shop}" fill="${s.win}" opacity=".35" filter="url(#rbl2)"/><path d="${shop}" fill="${s.win}" opacity=".6"/>` +
+      `<path d="${sign}" fill="${c}" opacity=".7" filter="url(#rbl2)"/><path class="rglow" d="${sign}" fill="${c}"/>`
   }
   return { wall, on, off, neon }
 }
@@ -272,7 +296,10 @@ function streets(s: Sky, vx: number): string {
     // 가로지르는 길 너머 — 한 블록 뒤의 건물(어둡게).
     walls += `<path d="${quad(vx, [base * 1.6, CROSS[0], 0], [base * 1.6, CROSS[1], 0], [base * 1.6, CROSS[1], 300], [base * 1.6, CROSS[0], 300])}" fill="${s.bld[1]}" opacity=".7"/>`
   }
-  return walls + `<path d="${off}" fill="${s.winOff}"/>` + `<path d="${on}" fill="${s.win}" opacity="${s.isLit ? '.9' : '.55'}"/>` + neon
+  // 켜진 창은 빛이 번진다(저녁·밤) · 낮 창은 하늘 반사(위가 밝다).
+  const lit = s.isLit ? `<path d="${on}" fill="${s.win}" opacity=".55" filter="url(#rbl)"/>` : ''
+  const sheen = s.isLit ? '' : `<path d="${on}" fill="url(#rwd)"/>`
+  return walls + `<path d="${off}" fill="${s.winOff}"/>` + lit + `<path d="${on}" fill="${s.win}" opacity="${s.isLit ? '.92' : '.55'}"/>` + sheen + neon
 }
 
 /** 신호등 — 가로지르는 길 앞 양쪽 인도. 초록 불(멈춤 신호가 아니다 — 빨강은 사람 차례 전용). */
@@ -283,7 +310,7 @@ function signals(vx: number): string {
       const x = vx + L * t
       const y = yAt(t)
       const top = y - 95 * t
-      const arm = vx + (L < 0 ? -250 : 150) * t // 팔은 차도 가장자리까지만 — 길을 가로지르면 틀처럼 보인다
+      const arm = vx + (L < 0 ? -230 : 230) * t // 팔은 차도 가장자리까지만 — 길을 가로지르면 틀처럼 보인다
       return (
         `<line x1="${n1(x)}" y1="${n1(y)}" x2="${n1(x)}" y2="${n1(top)}" stroke="#3A4250" stroke-width="1.3"/>` +
         `<line x1="${n1(x)}" y1="${n1(top)}" x2="${n1(arm)}" y2="${n1(top)}" stroke="#3A4250" stroke-width="1.1"/>` +
@@ -296,7 +323,7 @@ function signals(vx: number): string {
 /** 가로등과 도로 위 빛 — 저녁·밤. 인도 위 기둥. */
 function lamps(s: Sky, vx: number): string {
   if (!s.isLit) return ''
-  const wash = `<path d="M${vx - 4} ${VY + 10} L${vx + 4} ${VY + 10} L${vx + 140} ${LH} L${vx - 140} ${LH} Z" fill="#FFE6A8" opacity="${s.isNight ? '.1' : '.05'}"/>`
+  const wash = `<path d="M${vx - 4} ${VY + 10} L${vx + 4} ${VY + 10} L${vx + 140} ${LH} L${vx - 140} ${LH} Z" fill="#FFE6A8" opacity="${s.isNight ? '.16' : '.07'}"/>`
   const posts = [0.38, 0.6, 0.85]
     .map(t =>
       [CURB_L - 25, CURB_R + 25]
@@ -304,9 +331,12 @@ function lamps(s: Sky, vx: number): string {
           const x = n1(vx + L * t)
           const y = yAt(t)
           const top = n1(y - 80 * t)
+          // 젖은 노면에 비친 가로등 — 기둥 밑에서 아래로 길게(밤에 더 진하다).
+          const rx = n1(vx + (L < 0 ? L + 60 : L - 60) * t)
           return (
+            `<ellipse cx="${rx}" cy="${n1(y + 12 * t)}" rx="${n1(3 + 4 * t)}" ry="${n1(10 + 26 * t)}" fill="${LAMP}" opacity="${s.isNight ? '.22' : '.12'}" filter="url(#rbl2)"/>` +
             `<line x1="${x}" y1="${n1(y)}" x2="${x}" y2="${top}" stroke="#4A5566" stroke-width="${n1(1 + t)}"/>` +
-            `<circle cx="${x}" cy="${top}" r="${n1(5 + 8 * t)}" fill="${LAMP}" opacity=".18"/><circle cx="${x}" cy="${top}" r="${n1(1.4 + 2 * t)}" fill="${LAMP}"/>`
+            `<circle cx="${x}" cy="${top}" r="${n1(7 + 12 * t)}" fill="${LAMP}" opacity=".35" filter="url(#rbl2)"/><circle cx="${x}" cy="${top}" r="${n1(1.4 + 2 * t)}" fill="#FFF8E6"/>`
           )
         })
         .join(''),
@@ -318,22 +348,31 @@ function lamps(s: Sky, vx: number): string {
 /** 서 있을 때 보이는 차선 점선(달릴 때는 `driving` 의 다가오는 점선이 대신한다). */
 function staticLanes(vx: number): string {
   const segs: Array<[number, number]> = [[0.05, 0.08], [0.12, 0.17], [0.32, 0.42], [0.52, 0.66], [0.78, 0.98]]
-  return `<g fill="${INK}" opacity=".7">${[LANE_R, LANE_L].map(L => segs.map(([a, b]) => `<path d="${quad(vx, [L - 2.5, a, 0], [L + 2.5, a, 0], [L + 2.5, b, 0], [L - 2.5, b, 0])}"/>`).join('')).join('')}</g>`
+  return `<g fill="${INK}" opacity=".7">${[LANE_R, LANE_M].map(L => segs.map(([a, b]) => `<path d="${quad(vx, [L - 2.5, a, 0], [L + 2.5, a, 0], [L + 2.5, b, 0], [L - 2.5, b, 0])}"/>`).join('')).join('')}</g>`
 }
 
-/** 하늘 · 길 끝 건물 · 양옆 건물과 창 · 인도 · 도로면 · 노란 겹선 · 횡단보도 · 신호등 — 상태와 무관한 배경. 색과 빛은 하루의 때를 따른다. */
+/** 하늘 · 길 끝 건물 · 양옆 건물과 창 · 인도 · 도로면 · 횡단보도 · 신호등 — 상태와 무관한 배경. 색과 빛은 하루의 때를 따른다. */
 function backdrop(lw: number, vx: number, phase: DayPhase): string {
   const s = SKIES[phase]
   const T = 1.35 // 그림 아래보다 조금 더 — 길이 칸 끝까지 이어진다
   const crossing = (L1: number, L2: number) => quad(vx, [L1, CROSS[0], 0], [L2, CROSS[0], 0], [L2, CROSS[1], 0], [L1, CROSS[1], 0])
-  const stripes = Array.from({ length: 16 }, (_, i) => CURB_L + 8 + i * 36)
+  const stripes = Array.from({ length: 19 }, (_, i) => CURB_L + 8 + i * 36)
     .filter(L => L + 20 < CURB_R)
     .map(L => `<path d="${quad(vx, [L, WALK[0], 0], [L + 20, WALK[0], 0], [L + 20, WALK[1], 0], [L, WALK[1], 0])}"/>`)
     .join('')
   return (
     '<defs>' +
-    `<linearGradient id="rs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset=".55" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient>` +
+    `<linearGradient id="rs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset="${s.mid}" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient>` +
     `<linearGradient id="rr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.road[0]}"/><stop offset="1" stop-color="${s.road[1]}"/></linearGradient>` +
+    // 실사 느낌 — 빛 번짐 두 단계 · 건물 벽 명암 · 차체 명암 · 유리 반사 · 낮 창 반사 · 먼 곳 공기(안개) · 아스팔트 결
+    '<filter id="rbl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>' +
+    '<filter id="rbl2" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>' +
+    '<linearGradient id="rbw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".1"/><stop offset=".6" stop-color="#000000" stop-opacity=".08"/><stop offset="1" stop-color="#000000" stop-opacity=".42"/></linearGradient>' +
+    '<linearGradient id="rcl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".45" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".45"/></linearGradient>' +
+    `<linearGradient id="rgl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[2]}" stop-opacity=".55"/><stop offset=".5" stop-color="#141B26"/><stop offset="1" stop-color="#0A0E15"/></linearGradient>` +
+    '<linearGradient id="rwd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>' +
+    `<radialGradient id="rhz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${s.haze}" stop-opacity="${s.hazeOpacity}"/><stop offset="1" stop-color="${s.haze}" stop-opacity="0"/></radialGradient>` +
+    '<filter id="rgr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="7"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 -.18"/><feComposite in2="SourceGraphic" operator="in"/></filter>' +
     '</defs>' +
     `<rect width="${lw}" height="${VY + 4}" fill="url(#rs)"/>` +
     nightSky(s, lw, vx) +
@@ -343,11 +382,15 @@ function backdrop(lw: number, vx: number, phase: DayPhase): string {
     `<rect y="${VY}" width="${lw}" height="${LH - VY}" fill="${s.walk}"/>` +
     `<path d="${crossing(BASE_L * 1.6, BASE_R * 1.6)}" fill="url(#rr)"/>` +
     `<path d="M${vx} ${VY} L${at(vx, CURB_L, T)} L${at(vx, CURB_R, T)} Z" fill="url(#rr)"/>` +
+    `<path d="M${vx} ${VY} L${at(vx, CURB_L, T)} L${at(vx, CURB_R, T)} Z" fill="#000" filter="url(#rgr)"/>` + // 아스팔트 결
+    // 바퀴 자국 — 차선마다 두 줄의 조금 어두운 띠
+    `<g fill="#000" opacity=".12">${[-55, 55, -275, -165, 165, 275].map(L => `<path d="${quad(vx, [L - 9, 0.02, 0], [L + 9, 0.02, 0], [L + 9, T, 0], [L - 9, T, 0])}"/>`).join('')}</g>` +
     `<path d="M${vx} ${VY} L${at(vx, CURB_L, T)} M${vx} ${VY} L${at(vx, CURB_R, T)}" stroke="#C9CED6" stroke-opacity=".35" stroke-width="1.2"/>` +
-    `<path d="M${vx} ${VY} L${at(vx, YELLOW - 4, T)} M${vx} ${VY} L${at(vx, YELLOW + 4, T)}" stroke="#E8C14A" stroke-width="1.1" opacity=".85"/>` +
     `<g fill="${INK}" opacity=".55">${stripes}</g>` +
     streets(s, vx) +
     signals(vx) +
+    // 먼 곳일수록 공기에 묻힌다 — 소실점 둘레를 지평선 빛으로 덮는다(밤은 도시 불빛이 하늘을 물들인다).
+    `<ellipse cx="${vx}" cy="${VY - 6}" rx="${Math.round(lw * 0.32)}" ry="70" fill="url(#rhz)"/>` +
     lamps(s, vx)
   )
 }
@@ -357,19 +400,19 @@ function driving(vx: number): string {
   // 좌표는 소실점 기준 — 묶음을 소실점으로 옮겨 두면 scale 이 늘 소실점에서 커진다.
   const dash = (dx: number, y: number, w: number, h: number, fill: string, delay: number) =>
     `<rect class="rz" style="animation-delay:-${delay}s" x="${dx - w / 2}" y="${y - VY}" width="${w}" height="${h}" rx="1.5" fill="${fill}"/>`
-  const lanes = [LANE_L, LANE_R].map((dx, i) => [0, 0.37, 0.74].map(d => dash(dx, LH - 26, 5, 22, INK, d + i * 0.18)).join('')).join('')
+  const lanes = [LANE_M, LANE_R].map((dx, i) => [0, 0.37, 0.74].map(d => dash(dx, LH - 26, 5, 22, INK, d + i * 0.18)).join('')).join('')
 
   return `<g transform="translate(${vx},${VY})">${lanes}</g>`
 }
 
-/** 주변 차 — 분위기용(상태와 무관). 앞차 · 오른쪽 차선 · 마주 오는 차. */
+/** 주변 차 — 분위기용(상태와 무관). 모두 같은 방향 — 앞차 · 왼쪽 두 차선 · 오른쪽 차선. */
 const traffic = (vx: number, lit: boolean) =>
-  carFront(vx + LANE_L * 0.24, yAt(0.24), 0.24, '#D9DEE5', lit) +
+  car(vx - 220 * 0.24, yAt(0.24), 0.24, '#D9DEE5', false, false, lit) +
   car(vx + 2, yAt(0.3), 0.3, '#B8C0CA', false, false, lit) +
-  carFront(vx - 175 * 0.55, yAt(0.55), 0.55, '#3A4452', lit) +
-  car(vx + 172 * 0.48, yAt(0.48), 0.5, '#E9EDF2', false, false, lit) +
-  carFront(vx - 290 * 0.86, yAt(0.86), 0.86, '#C9CFD8', lit) +
-  car(vx + 175 * 0.9, yAt(0.9), 0.92, '#2B323B', false, false, lit)
+  car(vx - 220 * 0.55, yAt(0.55), 0.55, '#3A4452', false, false, lit) +
+  car(vx + 220 * 0.48, yAt(0.48), 0.5, '#E9EDF2', false, false, lit) +
+  car(vx - 220 * 0.9, yAt(0.9), 0.9, '#C9CFD8', false, false, lit) +
+  car(vx + 220 * 0.82, yAt(0.82), 0.84, '#2B323B', false, false, lit)
 
 /** 톨게이트 — 위 간판 · 양쪽 기둥과 등 · 내려진 차단봉. */
 function tollgate(vx: number, top: number, s: number, label: string, blink: boolean): string {
@@ -404,6 +447,7 @@ function ribbon(vx: number, endY: number, isRed: boolean, isMoving: boolean): st
 
 const EGO_Y = LH - 5
 const EGO_S = 1.05
+const PLATE = 'devFSD' // 내 차 번호판
 
 function body(m: RoadModel, lw: number, phase: DayPhase): string {
   const vx = lw / 2
@@ -411,10 +455,10 @@ function body(m: RoadModel, lw: number, phase: DayPhase): string {
   const lit = SKIES[phase].isLit
   const isIdle = m.ticks.length === 0 && m.isFree !== true
   const lanes = (isMoving: boolean) => (isMoving ? driving(vx) : staticLanes(vx))
-  if (isIdle) return back + lanes(false) + traffic(vx, lit) + car(vx, EGO_Y, EGO_S, '#C7D0DA', false, true, lit)
+  if (isIdle) return back + lanes(false) + traffic(vx, lit) + car(vx, EGO_Y, EGO_S, '#C7D0DA', false, true, lit, PLATE)
 
   const ego = (brake: boolean) =>
-    m.isMoving ? `<g class="rbob">${car(vx, EGO_Y, EGO_S, '#EEF1F5', false, false, lit)}</g>` : car(vx, EGO_Y, EGO_S, '#EEF1F5', brake, false, lit)
+    m.isMoving ? `<g class="rbob">${car(vx, EGO_Y, EGO_S, '#EEF1F5', false, false, lit, PLATE)}</g>` : car(vx, EGO_Y, EGO_S, '#EEF1F5', brake, false, lit, PLATE)
   if (m.isFree === true) return back + lanes(m.isMoving) + traffic(vx, lit) + ego(false)
 
   const now = dialNow(m.ticks)

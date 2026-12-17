@@ -7,6 +7,7 @@ import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
 import { isLifecycleCommand, requestOf } from './session-request'
+import { editedPath, noteRequest, recordFreework } from './freework-ledger'
 
 const TICK_MS = 5000
 const END_TICK_MS = 1000 // 끝난 명령이 카드에서 빠지는 순간을 맞추는 보조 틱
@@ -892,6 +893,14 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     on('tool.call', { tool }, async ($, e, next) => {
       const ran = await next(e)
       if (!e.agentId) void refreshStatus($, cwd, gate)
+      // 수동 작업 중(계기판과 같은 판정)에 고친 파일은 자유작업 기록에 남긴다 — 다음 devFSD 진입이 따라잡기를 판정한다.
+      const file = editedPath(e as unknown as Record<string, unknown>)
+      if (file && ran.deny === undefined && ran.isError !== true) {
+        void safe(async () => {
+          const b = await read($, board)
+          if (b.isManual === true) await recordFreework($, [cwd, projectRoot(cwd)], file, b.fid)
+        })
+      }
 
       return ran
     }).catch(($, e, next) => next(e))
@@ -914,6 +923,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         const kind = requestOf(e.door, textOf(e.message.content))
         if (kind === 'devfsd') await safe(() => update($, board, b => ({ ...claimed(b), isPrompted: true })))
         else if (kind === 'other') {
+          noteRequest(textOf(e.message.content))
           const isStalled = await isStalledNow($, cwd).catch(() => false)
           // 턴의 첫 줄은 새 요청이다 — 엔진은 턴을 연 뒤에 이 줄을 붙이므로 그때 `working` 은 이미 true 다(종전: 그래서 판정이 건너뛰어
           //   앞서 쥔 devFSD 작업이 수동 요청에도 자율주행으로 보였다). 같은 턴에 끼어든 두 번째 말과 백그라운드 작업이 도는 중의 말은 종전대로 둔다.

@@ -162,4 +162,42 @@ rec "app/on.kt" "다시 켜짐"
 grep -q 'on.kt' "$R/.specops/freework-ledger.jsonl" 2>/dev/null \
   && ok "F7.c 설정이 없으면 다시 기록한다(공허 가드)" || nope "F7.c"
 
+# ── 8. 넘길 일(carry) — 4단계: "이번 작업에 넣기"(resolve code)는 FID 가 생기기 전이라 넘길 일로 남기고, 이번 작업이 받는다 ──
+C="$TD/carry"; mkdir -p "$C/.specops/20261217-fx"
+cl() { jq -cn --arg f "$1" --arg r "$2" '{file:$f, request:$r, fid:""}' | (cd "$C" && bash "$SH" record); }
+cl ".specops/memory/requirements.md" "목록 20명"; cl "screens/list.md" "목록 20명"; cl "src/api/x.js" "삭제 API"
+(cd "$C" && bash "$SH" resolve 3 docs "api-spec 에 DELETE 추가" >/dev/null)
+[ ! -e "$C/.specops/freework-carry.jsonl" ] && ok "F8.a docs 끝내기는 넘길 일을 만들지 않는다" || nope "F8.a" "$(cat "$C/.specops/freework-carry.jsonl")"
+(cd "$C" && bash "$SH" resolve 1 code 'PAGE_SIZE 50→20 \n 그대로' >/dev/null); rc=$?
+cj="$C/.specops/freework-carry.jsonl"
+[ "$rc" -eq 0 ] && [ "$(jq -r '.id' "$cj")" = 1 ] && [ "$(jq -r '.request' "$cj")" = "목록 20명" ] \
+  && [ "$(jq -r '.files | join(",")' "$cj")" = ".specops/memory/requirements.md,screens/list.md" ] && [ "$(jq -r '.note' "$cj")" = 'PAGE_SIZE 50→20 \n 그대로' ] \
+  && ok "F8.b code 끝내기는 요청·번호·파일 전부·메모를 넘길 일로 남긴다" || nope "F8.b" "$(cat "$cj" 2>/dev/null)"
+out=$(cd "$C" && bash "$SH" carry 20261217-fx); rc=$?
+[ "$rc" -eq 0 ] && grep -qF 'CARRY: #1 "목록 20명" (.specops/memory/requirements.md, screens/list.md) — PAGE_SIZE 50→20 \n 그대로' <<<"$out" \
+  && grep -q '^CARRY-RULE: ' <<<"$out" && [ ! -s "$cj" ] && [ "$(jq -r '.id' "$C/.specops/20261217-fx/freework-carry.jsonl")" = 1 ] \
+  && ok "F8.c carry <FID> 는 CARRY 줄을 보이고 FID 폴더로 옮긴 뒤 비운다" || nope "F8.c" "rc=$rc $out"
+out=$(cd "$C" && bash "$SH" carry 20261217-fx); rc=$?
+[ "$rc" -eq 0 ] && [ -z "$out" ] && ok "F8.d 넘길 일이 없으면 아무것도 내지 않는다(두 번 받지 않는다)" || nope "F8.d" "$out"
+cl "a.md" "x"; cl "docs/r.md" "풀"
+n=$(cd "$C" && bash "$SH" show | sed -n 's/^    - #\([0-9]*\) "풀".*/\1/p')
+(cd "$C" && bash "$SH" resolve "$n" code "풀 경로로" >/dev/null)
+out=$(cd "$C" && bash "$SH" carry); rc=$?
+[ "$rc" -eq 0 ] && grep -q '^CARRY: #[0-9]* "풀"' <<<"$out" && [ ! -s "$cj" ] && [ "$(wc -l < "$C/.specops/20261217-fx/freework-carry.jsonl")" -eq 1 ] \
+  && ok "F8.e FID 없이 부르면 보이고 비우기만 한다(풀 경로 — 인자에 덧붙인다)" || nope "F8.e" "rc=$rc $out"
+(cd "$C" && bash "$SH" carry 'bad/../fid' >/dev/null 2>&1); rc1=$?
+(cd "$C" && bash "$SH" carry 20261217-none >/dev/null 2>&1); rc2=$?
+[ "$rc1" -eq 2 ] && [ "$rc2" -eq 0 ] && ok "F8.f FID 형식이 아니면 rc 2 (넘길 일이 없으면 폴더 검사 전에 끝)" || nope "F8.f" "$rc1 $rc2"
+cl "c.md" "z"; n=$(cd "$C" && bash "$SH" show | sed -n 's/^    - #\([0-9]*\) "z".*/\1/p')
+ln -s "$TD/elsewhere" "$cj" 2>/dev/null || { rm -f "$cj"; ln -s "$TD/elsewhere" "$cj"; }
+(cd "$C" && bash "$SH" resolve "$n" code "symlink" >/dev/null 2>&1); rc=$?
+[ "$rc" -eq 1 ] && [ ! -e "$TD/elsewhere" ] && (cd "$C" && bash "$SH" show | grep -q '"z"') \
+  && ok "F8.g 넘길 일 파일이 symlink 면 거부하고 기록을 끝내지 않는다" || nope "F8.g" "rc=$rc"
+rm -f "$cj"
+mkdir -p "$TD/main-specops/20261217-wt"
+printf '%s\n' '{"ts":"t","id":9,"request":"wt","files":["a.md"],"note":"n"}' > "$cj"
+out=$(cd "$C" && SPECOPS_ROOT="$TD/main-specops" bash "$SH" carry 20261217-wt); rc=$?
+[ "$rc" -eq 0 ] && grep -q '^CARRY: #9 "wt"' <<<"$out" && [ -s "$TD/main-specops/20261217-wt/freework-carry.jsonl" ] && [ ! -s "$cj" ] \
+  && ok "F8.h FID 폴더는 SPECOPS_ROOT 를 따른다(worktree → 메인 저장소 — basic-path 와 같은 해석)" || nope "F8.h" "rc=$rc $out"
+
 finish

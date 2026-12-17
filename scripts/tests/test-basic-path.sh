@@ -1089,5 +1089,30 @@ printf '# spec\n\n## 1. 목표\n\n줄 수 세기에 옵션을 더한다.\n\n## 2
 out=$(_bp "$m" lane "줄 수 세기에 옵션을 더한다" "$FID"); rc=$?
 { [ "$rc" = 3 ] || printf '%s' "$out" | grep -q 'SIGNALS:.*auth'; } && ok "MU6.c 대조: 범위 절의 같은 낱말은 신호로 읽는다" || no "MU6.c" "rc=$rc $out"
 
+# CA 자유작업에서 넘어온 일(4단계) — start 가 넘길 일을 FID 로 옮기고 spec 범위에 받는 AC 자리표시와 함께 싣는다
+FID=20261217-bp-carry
+ca=$(_repo carry)
+printf '%s\n' '{"ts":"t","id":2,"request":"목록 20명","files":[".specops/memory/requirements.md"],"note":"PAGE_SIZE 50→20 \\ 그대로"}' > "$ca/.specops/freework-carry.jsonl"
+out=$(_bp "$ca" start "$FID" "목록 정렬을 이름순으로" maintain); rc=$?
+sp="$ca/.specops/$FID/spec.md"
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^CARRY: #2 "목록 20명"' \
+  && grep -qF -- '- #2 "목록 20명" (.specops/memory/requirements.md) — PAGE_SIZE 50→20 \ 그대로 → 받는 AC: {{AC 번호}}' "$sp" \
+  && [ "$(grep -n '^### 자유작업에서 넘어온 일' "$sp" | cut -d: -f1)" -lt "$(grep -n '^### 범위 밖' "$sp" | cut -d: -f1)" ] \
+  && [ -f "$ca/.specops/$FID/freework-carry.jsonl" ] && [ ! -s "$ca/.specops/freework-carry.jsonl" ] \
+  && ok "CA1 ★ start 는 넘어온 일을 범위 밖 절 앞에 싣고(역슬래시 그대로) FID 로 옮긴다" || no "CA1" "rc=$rc $out"
+cc=$(_repo carry2)
+printf '%s\n' '{"ts":"t","id":5,"request":"r","files":["a.md"],"note":"n"}' > "$cc/.specops/freework-carry.jsonl"
+_bp "$cc" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null
+line=$(grep '^- #5 ' "$cc/.specops/$FID/spec.md")
+_fill_spec "$cc" "$(printf 'scripts/count.sh 에 옵션을 더한다\n\n### 자유작업에서 넘어온 일\n\n%s' "$line")"
+out=$(_bp "$cc" approve "$FID"); rc=$?
+sed -i.bak 's/{{AC 번호}}/AC-1/' "$cc/.specops/$FID/spec.md"
+out2=$(_bp "$cc" approve "$FID"); rc2=$?
+[ -n "$line" ] && [ "$rc" != 0 ] && printf '%s' "$out" | grep -q '자리표시' && [ "$rc2" = 0 ] \
+  && ok "CA2 ★ 받는 AC 를 적지 않으면 승인 검사가 막고, 적으면 통과한다" || no "CA2" "line=$line rc=$rc rc2=$rc2 $out $out2"
+cb=$(_repo nocarry)
+_bp "$cb" start "$FID" "목록 정렬을 이름순으로" >/dev/null
+! grep -q '자유작업에서 넘어온 일' "$cb/.specops/$FID/spec.md" && ok "CA3 넘길 일이 없으면 spec 에 절을 넣지 않는다" || no "CA3"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

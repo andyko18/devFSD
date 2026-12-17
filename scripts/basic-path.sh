@@ -402,6 +402,21 @@ case "$ACTION" in
         printf '## 3. 깨질 수 있는 기존 동작\n\n{{이 변경으로 달라질 수 있는 기존 동작과, 그것을 지키는 방법(되돌리는 방법 포함)}}\n'
       } > "$SPECOPS/$FID/analysis.md" || _die "분석 문서 골격을 쓸 수 없다"
     fi
+    # 자유작업 따라잡기에서 "이번 작업에 넣기" 를 고른 코드 맞추기 — FID 로 옮기고 spec 범위에 싣는다(4단계 · 20261217).
+    #   받는 AC 칸을 자리표시로 두어 approve 의 자리표시 검사가 빠뜨림을 막는다.
+    carry=$(bash "$BP_ROOT/scripts/freework-ledger.sh" carry "$FID" 2>/dev/null || true)
+    if [ -n "$carry" ]; then
+      printf '%s\n' "$carry"
+      if ! grep -q '^### 자유작업에서 넘어온 일' "$SPECOPS/$FID/spec.md"; then
+        items=$(printf '%s\n' "$carry" | sed -n 's/^CARRY: \(.*\)$/- \1 → 받는 AC: {{AC 번호}}/p')
+        CARRY_ITEMS="$items" awk '
+          BEGIN { items = ENVIRON["CARRY_ITEMS"] }   # -v 는 역슬래시를 풀어 요청 문장을 바꾼다
+          !done && /^### 범위 밖/ { print "### 자유작업에서 넘어온 일\n\n<!-- devFSD 밖에서 바뀐 설계서·요구사항을 코드가 따라간다(자유작업 따라잡기의 \"이번 작업에 넣기\"). 범위에 넣고 받는 수용 기준을 적는다. -->\n" items "\n"; done = 1 }
+          { print }
+          END { if (!done) print "\n### 자유작업에서 넘어온 일\n\n" items }
+        ' "$SPECOPS/$FID/spec.md" > "$SPECOPS/$FID/spec.md.tmp" && mv "$SPECOPS/$FID/spec.md.tmp" "$SPECOPS/$FID/spec.md" || _die "넘어온 일을 spec 에 쓸 수 없다"
+      fi
+    fi
     bash "$APPEND" "$FID" /basic 시작 "$ARG" "$ARG" >/dev/null || _die "진행 기록을 남길 수 없다"
     if [ -f "$SPECOPS/$FID/analysis.md" ]; then
       echo "ANALYSIS: doc $SPECOPS/$FID/analysis.md — spec 보다 먼저 채운다(승인은 spec 과 함께 받는다)"

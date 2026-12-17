@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Added
+- **자유작업 코드 맞추기를 이번 작업에 싣기 (자유작업 동기화 4단계)** — 따라잡기 절차에서 "이번 작업에 넣기" 를 고른 코드 작업 후보(`resolve <#N> code`)는 FID 가 생기기 전이라 넘길 일(`.specops/freework-carry.jsonl`)로 남는다. 기본 경로 `basic-path.sh start` 가 이를 FID 로 옮기고 `CARRY:` 줄로 보이며 spec 범위에 `### 자유작업에서 넘어온 일` 절(줄마다 `받는 AC: {{AC 번호}}`)을 넣는다 — 받는 수용 기준을 적지 않으면 승인 검사(자리표시)가 막는다. 풀 경로는 `freework-ledger.sh carry` 의 `CARRY:` 줄을 진입 인자에 덧붙인다. 모델의 기억에 기대던 연결을 스크립트가 잇는다.
+
+### Changed
+- 따라잡기 판정표 — 요구사항만 바뀐 요청은 코드뿐 아니라 그 요구사항을 옮겨 적은 설계서(`api-spec`·`data-model`·`screens/`)의 낡은 값도 찾아 문서 고칠 초안으로 낸다(3단계 실사용 확인에서 빠짐 발견). "나중에" 를 고른 요청은 `/maintain 자유작업 #N …` 으로 따로 시작하는 법을 적었다.
+- `/init-project` 의 `.specops/.gitignore` 에 `freework-carry.jsonl` 추가.
+
 ## [5.34.0] — 2026-12-17
 
 ### Added

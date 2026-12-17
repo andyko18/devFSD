@@ -1,7 +1,7 @@
 ---
 name: design-screen
 disable-model-invocation: true
-description: "[lifecycle 밖] 화면 1개 설계 — screens/ 에 .md+.html 쌍 생성/수정. lifecycle 안은 Step 5.5(단일)·Phase 2.5-A(batch) 가 자동 처리"
+description: "[lifecycle 밖] 화면 1개 설계 — screens/ 에 .md+.html 쌍 생성/수정 · --review 는 브라우저에서 요소에 댓글을 달아 고친다. lifecycle 안은 Step 5.5(단일)·Phase 2.5-A(batch) 가 자동 처리"
 triggers:
   - "/design-screen"
 mode: ask
@@ -10,7 +10,7 @@ specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
 
-# /design-screen [name]
+# /design-screen [name] [--review]
 
 ## 목적
 
@@ -28,6 +28,20 @@ reference_upstream: specops-ko 독자 추가
 
 > `/init-project` Phase 11 이 화면 `.md`+`.html` **본설계**를 채운다(UI KIND) — M1 범위는 설계 리뷰까지 끝내고 화면 목록 목적 칸에 `init 설계 완료` 표지를 단다. 이후 Step 5.5·Phase 2.5-A 는 채워진 화면을 `--check` 로 **재사용**하고, 그 화면에 남은 `<미확정 — 근거 필요>` 만 FR 확정분으로 메운다(Phase 2.5 는 표지가 붙은 화면을 다시 설계·리뷰하지 않는다).
 > 즉 `/start` 로 UI 기능 개발 중이면 Step 5.5 가 자동 처리하므로 `/design-screen` 을 따로 부를 필요 없다. 독립 화면 작업 시에만 단수/복수 슬래시 사용.
+
+## 댓글로 고치기 — `/design-screen {name} --review`
+
+이미 있는 화면을 **브라우저에서 요소를 집어 댓글로** 고친다(20261218). 인자에 `--review` 가 있으면 아래 Process 대신 이 절만 따른다. 원본 html 은 건드리지 않고 로컬 서버 응답에만 댓글 도구가 붙는다 — 외부 전송 없음(127.0.0.1 · python3 표준 라이브러리). 댓글은 `screens/.review/{name}.json` 에 남는다.
+
+1. **띄우기** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/screen-review.sh start {name}` → `REVIEW-URL:` 주소를 사용자에게 준다(브라우저 창이 있으면 그 주소를 연다). rc 2 면 그 사유 1줄을 알리고 종전 방식(말로 고치기)으로 간다.
+2. **안내 1줄** — "화면에서 댓글(C 키)을 켜고 바꿀 곳을 클릭해 적은 뒤 **Claude 에게 보내기**를 누르세요."
+3. **기다리기** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/screen-review.sh wait {name}` 을 **백그라운드로** 실행한다(끝나면 이 세션이 깨어난다 · 기본 1시간 · rc 3 은 시간 초과). 사용자가 채팅에 "반영해"라고 하면 기다리지 않고 4로 간다.
+4. **반영** — `screen-review.sh list {name} --pending` 으로 보낸 댓글을 읽는다(선택자·요소 글자·대화가 나온다). 고치기 전에 `screen-review.sh snapshot {name}` 을 1회 실행한다(화면의 "이전 버전"). 댓글마다:
+   - 요청대로 `screens/{name}.html` 을 고치고, 화면 스펙이 바뀌면 `screens/{name}.md` 의 해당 절도 같이 고친다(둘이 어긋나지 않게).
+   - `screen-review.sh reply {name} <번호> "<무엇을 어떻게 고쳤는지 1~2문장>"` 으로 답한다. 요청이 모호하면 고치지 말고 질문을 답글로 단다.
+   - 고친 화면은 Step 3 의 `screen-shot.sh` 로 찍어 확인한다. 브라우저는 파일이 바뀌면 스스로 새로고침한다.
+   - 해결 처리는 사용자가 한다(Claude 는 `resolve` 를 사용자가 채팅으로 요청할 때만 쓴다).
+5. **반복** — 3으로 돌아간다. 사용자가 "끝"·"그만"이라고 하면 `screen-review.sh stop` 후 Step 5(git commit)·Step 6 으로 간다. `screens/.review/` 를 커밋할지는 사용자에게 1번 묻는다(댓글 기록을 남기고 싶은지).
 
 ## Process
 
@@ -115,6 +129,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh
 ## 참조
 
 - `scripts/_internal/design-screen.sh` — 보일러플레이트 자동화 스크립트
+- `scripts/screen-review.sh` — `--review` 댓글 도구 (서버·댓글 파일 `scripts/_internal/screen-review/`) · 테스트 `scripts/tests/test-screen-review.sh`
 - `scripts/tests/test-design-screen.sh` — 스크립트 검증 테스트
 - `templates/screen.md` — 화면 스펙 마크다운 템플릿
 - `templates/screen.html` — HTML 미리보기 템플릿 (CSS 변수 기반)

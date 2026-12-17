@@ -19,7 +19,7 @@
 {"skill":"requesting-code-review-ko","bytes":8930,"lines":175}
 {"skill":"security-review-ko","bytes":10802,"lines":194}
 {"skill":"specifying-ko","bytes":32642,"lines":301}
-{"skill":"systematic-debugging-ko","bytes":11396,"lines":312}
+{"skill":"systematic-debugging-ko","bytes":11853,"lines":313}
 {"skill":"tdd-ko","bytes":12292,"lines":328}
 {"skill":"using-git-worktrees-ko","bytes":10974,"lines":298}
 {"skill":"using-specops-ko","bytes":4956,"lines":66}

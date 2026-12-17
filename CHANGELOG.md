@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.34.0] — 2026-12-17
+
 ### Added
 - **자유작업 따라잡기 (자유작업 동기화 3단계)** — `/start`·`/maintain`·`/basic` 진입에 `FREEWORK:` 블록이 나오면 갈래대로 가기 전에 새 절차 `skills/using-specops-ko/freework-sync.md` 를 따른다: 요청마다 문서 반영안·코드↔문서 충돌·코드 작업 후보를 표로 판정 → 질문 1묶음으로 승인 → **승인된 문서만** 고친다(코드는 고치지 않고 devFSD 절차로 넘긴다) → `freework-ledger.sh resolve <#번호> <docs|code|ok|skip> "<한 줄>"` 로 끝내고 `.specops/freelog.md` 에 1줄. 무인 모드에선 건너뛴다.
 - `freework-ledger.sh show` 가 요청마다 고정 번호(`#N` — 그 요청의 첫 기록 줄)와 절차 파일 경로를 보인다. `resolve` 는 끝낸 기록을 지우지 않고 `resolved` 로 표시하고, 남은 것이 없으면 기록을 비운다.
@@ -4878,7 +4880,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.33.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.34.0...HEAD
+[5.34.0]: https://github.com/andyko18/devFSD/compare/v5.33.0...v5.34.0
 [5.33.0]: https://github.com/andyko18/devFSD/compare/v5.32.1...v5.33.0
 [5.32.1]: https://github.com/andyko18/devFSD/compare/v5.32.0...v5.32.1
 [5.32.0]: https://github.com/andyko18/devFSD/compare/v5.31.0...v5.32.0

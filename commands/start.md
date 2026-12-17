@@ -6,7 +6,7 @@ description: "[단일·대화형] devFSD 한국어 자율 Lifecycle 단일 기�
 triggers:
   - "/start"
 mode: ask
-specops_version: 5.33.0
+specops_version: 5.34.0
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가
 ---
@@ -78,4 +78,4 @@ specops-ko 한국어 자율 Lifecycle의 **단일 진입 슬래시**. 자연어 
 
 ---
 
-*specops-ko v5.33.0 · 2026-04-21 · 단일 진입 슬래시 (자연어 진입과 동등)*
+*specops-ko v5.34.0 · 2026-04-21 · 단일 진입 슬래시 (자연어 진입과 동등)*

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.36.0] — 2026-12-17
+
 ### Changed
 - **계기판 리얼리티 장면을 도심 거리로** — 다리 위 도로(바다·다리 탑·빨간 가드레일) 대신, 차 뒤 조금 높은 시점에서 본 도심 거리를 그린다: 양옆 건물과 창(낮은 하늘 반사 · 저녁·밤은 켜진 불빛과 1층 가게·세로 간판) · 인도 · 3차선 한 방향 길(중앙선 없음 · 내 차는 가운데 차선) · 횡단보도 · 초록 신호등 · 앞차와 옆 차선 차(모두 같은 방향) · 지붕과 뒷유리가 보이고 번호판에 `devFSD` 가 적힌 내 차. 실사 느낌을 위해 먼 곳 안개 · 건물 벽 명암과 밑동 그늘 · 창·가로등·간판·미등의 빛 번짐 · 젖은 노면의 가로등 반사 · 아스팔트 결과 바퀴 자국 · 차체 광택과 부드러운 그림자를 더했다. 경로 띠·남은 단계·톨게이트·경고 빨강의 뜻과 하루의 때(아침·낮·저녁·밤)는 그대로이고, 신호등·간판에는 빨강을 쓰지 않는다(빨강은 사람 차례·실패 전용).
 
@@ -4892,7 +4894,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.35.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.36.0...HEAD
+[5.36.0]: https://github.com/andyko18/devFSD/compare/v5.35.0...v5.36.0
 [5.35.0]: https://github.com/andyko18/devFSD/compare/v5.34.0...v5.35.0
 [5.34.0]: https://github.com/andyko18/devFSD/compare/v5.33.0...v5.34.0
 [5.33.0]: https://github.com/andyko18/devFSD/compare/v5.32.1...v5.33.0

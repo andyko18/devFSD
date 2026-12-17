@@ -1,6 +1,6 @@
 // devFSD 계기판 — 입력창 바로 위 띠. 자료 수집(progress-pane.tsx)이 채운 상태를 읽어 그리기만 한다(차단·수정 없음).
 //   그림을 그리는 화면(데스크톱 앱 등): 어두운 장면 하나 — 넓으면 그림을 칸에 깔고 글자·버튼을 겹치고, 좁으면 세로로 쌓는다. 모드 둘을 버튼으로 바꾼다:
-//     전기차 모드(기본) = 리얼리티 장면(gauge-reality.ts — 다리 위 차 뒤 시점 · 파란 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts). 한도는 모두 글자.
+//     전기차 모드(기본) = 리얼리티 장면(gauge-reality.ts — 도심 거리를 차 뒤 조금 높은 시점에서 · 파란 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts). 한도는 모두 글자.
 //   터미널: 그림 요소가 없어 글자 세 줄로 그린다(상태+버튼 · 단계 점 · 모델·한도·비용).
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'

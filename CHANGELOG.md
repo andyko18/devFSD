@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.32.0] — 2026-12-17
+
 ### Fixed
 
 - **무인 실행 차단 장치의 구멍** — 무인 일괄 실행 중 `git push -fu`·`-uf`(묶은 짧은 플래그)·`-ud`, `git push --branches`, `gh api` 로 하는 PR 병합(REST·graphql)·ref 변경·릴리즈·파일 쓰기, `gh release create|delete|edit|upload` 가 막히지 않고 통과했다. 짧은 플래그를 하나씩 보고, `gh api` 쓰기와 `gh release` 발행을 막는다(조회는 통과). graphql 은 질의가 인용 안이라 필드를 준 것을 모두 막는다.
@@ -4848,7 +4850,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.31.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.32.0...HEAD
+[5.32.0]: https://github.com/andyko18/devFSD/compare/v5.31.0...v5.32.0
 [5.31.0]: https://github.com/andyko18/devFSD/compare/v5.30.0...v5.31.0
 [5.30.0]: https://github.com/andyko18/devFSD/compare/v5.29.7...v5.30.0
 [5.29.7]: https://github.com/andyko18/devFSD/compare/v5.29.6...v5.29.7

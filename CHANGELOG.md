@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.36.1] — 2026-12-17
+
 ### Fixed
 - **설치 직후 계기판이 안 뜨던 것** — 계기판은 관할 저장소(`.specops/` 있음)인지를 세션을 열 때 한 번만 판정했다. 그래서 `.specops/` 없는 폴더에서 연 세션에서 `/init-project`·`/start` 가 `.specops/` 를 만들면 새 세션을 열 때까지 계기판이 뜨지 않았다(설치 직후 제보). 이제 관할이 아닌 동안에는 도구 호출과 턴 끝마다 다시 보고, `.specops/` 가 생기면 그 세션에서 바로 띄운다(관할이 된 뒤에는 다시 보지 않는다 · `off` 로 숨긴 선택은 그대로). 세션 시작 때 명령 등록이 실패하면 판정까지 빠지던 순서도 바로잡았다.
 
@@ -4897,7 +4899,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.36.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.36.1...HEAD
+[5.36.1]: https://github.com/andyko18/devFSD/compare/v5.36.0...v5.36.1
 [5.36.0]: https://github.com/andyko18/devFSD/compare/v5.35.0...v5.36.0
 [5.35.0]: https://github.com/andyko18/devFSD/compare/v5.34.0...v5.35.0
 [5.34.0]: https://github.com/andyko18/devFSD/compare/v5.33.0...v5.34.0

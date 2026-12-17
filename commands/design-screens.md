@@ -16,6 +16,8 @@ reference_upstream: specops-ko 독자 추가
 
 > **분업**: lifecycle 안에서는 **Step 5.5**(단일 `/start`·`/maintain`)·**Phase 2.5-A**(`/start-all` batch)가 자동 처리한다 — 본 슬래시는 **lifecycle 밖 전용**이다. 분업 기준 SoT: `commands/design-screen.md` §화면 설계 경로 분업
 
+> **댓글로 여러 화면 고치기**: `/design-screens --review` 면 Step 1~3 대신 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/screen-review.sh start` 로 서버를 한 번 띄워 화면 목록 주소(`REVIEW-URL:`)를 주고, 화면마다 `commands/design-screen.md` §댓글로 고치기 의 3~5 를 따른다(`wait`·`list` 는 화면 이름별). 끝나면 `stop` 1회.
+
 ## Step 1: 화면 목록 자동 판단 + 승인 게이트
 
 args = 기능 설명. 비어 있거나 너무 짧으면(10자 미만) 최소 예시 목록을 제안하고 편집 게이트를 연다:

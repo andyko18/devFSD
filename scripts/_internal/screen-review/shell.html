@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ · 화면 댓글</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#f0eee6;font:13px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#141413}
+  body{display:flex;flex-direction:column}
+  .top{height:44px;flex:none;display:flex;align-items:center;gap:4px;padding:0 8px;background:#1f1e1d;color:#faf9f5}
+  .top a,.top button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+  .top a:hover,.top button:hover{background:#3d3d3a}
+  .top button:focus-visible,.top a:focus-visible{outline:2px solid #2c84db;outline-offset:1px}
+  .title{font-weight:600;margin-left:2px}
+  .grow{flex:1}
+  .grp{display:inline-flex;align-items:center}
+  .grp .cm{padding:0 6px}
+  .grp .more{padding:0 4px;color:#a6a39a}
+  .cm[aria-pressed=true] .bubble{fill:#2c84db;stroke:#2c84db}
+  .cm .badge{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#3d3d3a;color:#faf9f5;font-size:11px;line-height:16px;text-align:center}
+  .cm .badge:empty{display:none}
+  .vp .lbl{color:#c2c0b6}
+  svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .menu{position:fixed;top:40px;min-width:220px;padding:4px;background:#262624;color:#faf9f5;border:1px solid #3d3d3a;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);z-index:10}
+  .menu[hidden]{display:none}
+  .menu button{display:flex;width:100%;align-items:center;gap:8px;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .menu button:hover,.menu button:focus-visible{background:#3d3d3a;outline:0}
+  .menu .chk{width:14px;text-align:center;color:#2c84db}
+  .menu .key{margin-left:auto;color:#a6a39a;font-size:12px}
+  .menu hr{border:0;border-top:1px solid #3d3d3a;margin:4px 0}
+  .body{flex:1;display:flex;min-height:0}
+  .side{width:320px;flex:none;display:flex;flex-direction:column;background:#1f1e1d;color:#faf9f5;border-left:1px solid #3d3d3a}
+  .side[hidden]{display:none}
+  .stop{display:flex;align-items:center;padding:10px 8px 8px 14px;border-bottom:1px solid #30302e;font-weight:600}
+  .stop button{margin-left:auto;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#c2c0b6;cursor:pointer}
+  .stop button:hover{background:#3d3d3a;color:#faf9f5}
+  .slist{flex:1;overflow:auto;padding:6px}
+  .item{display:block;width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:9px 8px;border-radius:8px;cursor:pointer}
+  .item:hover,.item.on{background:#30302e}
+  .ihead{display:flex;align-items:center;gap:7px}
+  .av{flex:none;width:20px;height:20px;border-radius:50%;background:#f5b83d;color:#1f1e1d;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .iname{font-weight:600}
+  .itime{color:#a6a39a;font-size:12px}
+  .tags{margin-left:auto;display:flex;gap:4px}
+  .tag{font-size:11px;border-radius:5px;padding:1px 6px;background:#3d3d3a;color:#c2c0b6}
+  .tag.pend{background:#5a3a2c;color:#f0c9b8}
+  .itext{margin:3px 0 0 27px;color:#e8e6dc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;word-break:break-word}
+  .empty{color:#a6a39a;padding:14px 10px}
+  .sfoot{padding:8px 14px 12px;border-top:1px solid #30302e;color:#a6a39a;font-size:12px}
+  .sfoot a{color:#c2c0b6}
+  .sfoot details{margin-top:6px}
+  .stage{flex:1;overflow:auto;display:flex}
+  .stage iframe{border:0;background:#fff;display:block}
+  .stage.fill iframe{width:100%;height:100%}
+  .stage.fixed{padding:24px}
+  .stage.fixed iframe{margin:0 auto;flex:none;border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 28px rgba(0,0,0,.12)}
+</style>
+</head>
+<body data-screen="__NAME__">
+<header class="top" role="toolbar" aria-label="화면 도구">
+  <a href="/" title="화면 목록"><svg viewBox="0 0 20 20"><path d="M3 9.5 10 3l7 6.5V17h-4.5v-4.5h-5V17H3z"/></svg></a>
+  <span class="title">__TITLE__</span>
+  <span class="grow"></span>
+  <span class="grp" role="group" aria-label="댓글">
+    <button class="cm" type="button" aria-pressed="false" title="댓글 달기 ⌥C — 클릭하거나 드래그하여 댓글 달기">
+      <svg viewBox="0 0 20 20"><path class="bubble" d="M10 3.2c3.9 0 7 2.7 7 6.1s-3.1 6.1-7 6.1c-.9 0-1.8-.1-2.6-.4L3.8 16.6l1-3.1C3.7 12.4 3 11 3 9.3 3 5.9 6.1 3.2 10 3.2z"/></svg>
+      <span class="badge"></span>
+    </button>
+    <button class="more" type="button" aria-haspopup="menu" aria-expanded="false" title="댓글 옵션 더 보기">
+      <svg viewBox="0 0 20 20" style="width:12px;height:12px"><path d="m5 8 5 5 5-5"/></svg>
+    </button>
+  </span>
+  <button class="vp" type="button" aria-haspopup="menu" aria-expanded="false" title="뷰포트">
+    <svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 14v3"/></svg>
+    <span class="lbl">반응형</span>
+  </button>
+</header>
+<div class="menu cmenu" role="menu" hidden>
+  <button type="button" role="menuitemcheckbox" data-act="mode"><span class="chk"></span>댓글 모드<span class="key">⌥C</span></button>
+  <button type="button" role="menuitemcheckbox" data-act="list"><span class="chk"></span>댓글 목록</button>
+  <button type="button" role="menuitemcheckbox" data-act="resolved"><span class="chk"></span>해결된 댓글 보기</button>
+</div>
+<div class="menu vmenu" role="menu" hidden></div>
+<div class="body">
+  <main class="stage fill"><iframe title="__TITLE__" src="/screens/__NAME__.html"></iframe></main>
+  <aside class="side" role="region" aria-label="댓글 목록" hidden>
+    <div class="stop"><span class="scount">댓글</span><button type="button" class="sclose" aria-label="목록 닫기" title="목록 닫기">✕</button></div>
+    <div class="slist"></div>
+    <div class="sfoot"><label><input type="checkbox" class="sres"> 해결된 댓글 보기</label><div class="shist"></div></div>
+  </aside>
+</div>
+<script>
+(() => {
+  'use strict';
+  const NAME = document.body.dataset.screen;
+  const VIEWPORTS = [
+    { id: 'fill', label: '반응형' },
+    { id: 'mobile', label: '모바일', w: 375, h: 812 },
+    { id: 'tablet', label: '태블릿', w: 768, h: 1024 },
+    { id: '1024', label: '1024 × 768', w: 1024, h: 768 },
+    { id: '1280', label: '1280 × 800', w: 1280, h: 800 },
+  ];
+  const $ = (s) => document.querySelector(s);
+  const frame = $('iframe'), stage = $('.stage'), cmBtn = $('.cm'), moreBtn = $('.more'), vpBtn = $('.vp');
+  const cmenu = $('.cmenu'), vmenu = $('.vmenu');
+  const side = $('.side');
+  let info = { mode: false, showResolved: false, open: 0, threads: [], history: [], user: '나', openN: null };
+  let vp = localStorage.getItem('screen-review:viewport') || 'fill';
+  let panel = sessionStorage.getItem('screen-review:panel:' + NAME) === '1';
+
+  const api = () => { try { return frame.contentWindow.__screenReview || null; } catch (_) { return null; } };
+  // 화면 안의 댓글 도구가 상태를 알려 준다 (같은 출처라 직접 부른다).
+  let last = '';
+  window.__reviewShell = {
+    update(next) {
+      info = { ...info, ...next };
+      paint();
+      const key = JSON.stringify([info.threads, info.history, info.showResolved, info.openN]);
+      if (key !== last) { last = key; renderList(); }
+    },
+  };
+
+  function paint() {
+    cmBtn.setAttribute('aria-pressed', String(info.mode));
+    cmBtn.setAttribute('aria-label', (info.mode ? '댓글 작성 완료' : '댓글 달기') + ', 열린 댓글 ' + info.open + '개');
+    $('.cm .badge').textContent = info.open ? String(info.open) : '';
+    for (const b of cmenu.querySelectorAll('button')) {
+      const on = { mode: info.mode, list: panel, resolved: info.showResolved }[b.dataset.act];
+      b.setAttribute('aria-checked', String(on));
+      b.querySelector('.chk').textContent = on ? '✓' : '';
+    }
+    side.hidden = !panel;
+    $('.sres').checked = !!info.showResolved;
+  }
+  const mk = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  function ago(iso) {
+    const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (!isFinite(s)) return '';
+    if (s < 60) return '방금';
+    if (s < 3600) return Math.floor(s / 60) + '분';
+    if (s < 86400) return Math.floor(s / 3600) + '시간';
+    return Math.floor(s / 86400) + '일';
+  }
+  // 오른쪽 댓글 목록 — Artifact 처럼 화면 바깥에 둬서 좁은 뷰포트에서도 카드와 겹치지 않는다.
+  function renderList() {
+    const ts = info.threads.filter((t) => info.showResolved || t.status !== 'resolved');
+    $('.scount').textContent = '댓글 ' + info.open;
+    const items = ts.map((t) => {
+      const first = t.comments[0] || {}, lastC = t.comments[t.comments.length - 1] || {};
+      const nm = first.by === 'claude' ? 'Claude' : info.user;
+      const b = mk('button', 'item' + (info.openN === t.n ? ' on' : ''));
+      b.type = 'button';
+      const head = mk('div', 'ihead');
+      const tags = mk('span', 'tags');
+      if (t.pending) tags.append(mk('span', 'tag pend', 'Claude 대기열'));
+      if (t.status === 'resolved') tags.append(mk('span', 'tag', '해결'));
+      if (t.comments.length > 1) tags.append(mk('span', 'tag', '답글 ' + (t.comments.length - 1)));
+      head.append(mk('span', 'av', (nm || '?').charAt(0).toUpperCase()), mk('span', 'iname', nm), mk('span', 'itime', ago(lastC.at)), tags);
+      b.append(head, mk('div', 'itext', first.text || ''));
+      b.addEventListener('click', () => call((a) => a.openThread(t.n)));
+      return b;
+    });
+    $('.slist').replaceChildren(...(items.length ? items
+      : [mk('div', 'empty', '아직 댓글이 없어요. ⌥C 로 댓글 모드를 켜고 바꿀 곳을 클릭하거나 드래그하세요.')]));
+    const hist = $('.shist');
+    hist.replaceChildren();
+    if (info.history.length) {
+      const d = mk('details');
+      d.append(mk('summary', '', '이전 버전 ' + info.history.length + '개'));
+      for (const f of info.history) {
+        const a = mk('a', '', f.replace('.html', ''));
+        a.href = '/__review/history/' + encodeURIComponent(NAME) + '/' + encodeURIComponent(f);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        const row = mk('div');
+        row.append(a);
+        d.append(row);
+      }
+      hist.append(d);
+    }
+  }
+  function togglePanel() {
+    panel = !panel;
+    sessionStorage.setItem('screen-review:panel:' + NAME, panel ? '1' : '0');
+    paint();
+  }
+  $('.sclose').addEventListener('click', togglePanel);
+  $('.sres').addEventListener('change', () => call((a) => a.toggleResolved()));
+  function applyViewport() {
+    const v = VIEWPORTS.find((x) => x.id === vp) || VIEWPORTS[0];
+    stage.className = 'stage ' + (v.w ? 'fixed' : 'fill');
+    frame.style.width = v.w ? v.w + 'px' : '';
+    frame.style.height = v.h ? v.h + 'px' : '';
+    vpBtn.querySelector('.lbl').textContent = v.label;
+    vmenu.replaceChildren(...VIEWPORTS.map((x) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-checked', String(x.id === v.id));
+      const chk = document.createElement('span');
+      chk.className = 'chk';
+      chk.textContent = x.id === v.id ? '✓' : '';
+      b.append(chk, x.label);
+      if (x.w && !x.label.includes('×')) {
+        const k = document.createElement('span');
+        k.className = 'key';
+        k.textContent = x.w + ' × ' + x.h;
+        b.append(k);
+      }
+      b.addEventListener('click', () => { vp = x.id; localStorage.setItem('screen-review:viewport', vp); closeMenus(); applyViewport(); });
+      return b;
+    }));
+  }
+  function openMenu(menu, btn) {
+    const was = !menu.hidden;
+    closeMenus();
+    if (was) return;
+    const r = btn.getBoundingClientRect();
+    menu.hidden = false;
+    menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    const first = menu.querySelector('button');
+    if (first) first.focus();
+  }
+  function closeMenus() {
+    cmenu.hidden = true; vmenu.hidden = true;
+    moreBtn.setAttribute('aria-expanded', 'false'); vpBtn.setAttribute('aria-expanded', 'false');
+  }
+  const call = (fn) => { const a = api(); if (a) fn(a); };
+  cmBtn.addEventListener('click', () => call((a) => a.toggleMode()));
+  moreBtn.addEventListener('click', (e) => { e.stopPropagation(); openMenu(cmenu, moreBtn); });
+  vpBtn.addEventListener('click', (e) => { e.stopPropagation(); openMenu(vmenu, vpBtn); });
+  cmenu.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    closeMenus();
+    if (b.dataset.act === 'list') { togglePanel(); return; }
+    call((a) => (b.dataset.act === 'mode' ? a.toggleMode() : a.toggleResolved()));
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && e.code === 'KeyC') { e.preventDefault(); call((a) => a.toggleMode()); }
+    if (e.key === 'Escape') closeMenus();
+  });
+  frame.addEventListener('load', () => call((a) => a.sync()));
+  applyViewport();
+  paint();
+})();
+</script>
+</body>
+</html>

@@ -333,17 +333,6 @@ if want wiring; then
       {
         "hooks": [
           {
-            "async": false,
-            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/freecomment-capture.sh\"",
-            "timeout": 30,
-            "type": "command"
-          }
-        ],
-        "matcher": "*"
-      },
-      {
-        "hooks": [
-          {
             "async": true,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.sh\"",
             "timeout": 10,

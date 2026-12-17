@@ -154,7 +154,7 @@ printf '# Session Progress\n\n## 20260101-orphan\n\n- 2026-01-01 10:00 /verify P
 #   T6 의 의도("6항목이 진짜 warn")와 어긋나 픽스처 충실도가 떨어진다. 8일 전 pending 1건.
 printf '{"ts":"%s","files":["a.sh"],"prompt":"","type":"fix","fid":""}\n' \
   "$(python3 -c "import datetime;print((datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=8)).strftime('%Y-%m-%dT%H:%M:%SZ'))")" \
-  > "$R/.specops/pending-capture.jsonl"
+  > "$R/.specops/freework-ledger.jsonl"
 _run "$R"
 # 픽스처 재현과 본 단언을 **한 어서션**으로 묶는다 — 분리하면 미재현 시 총 개수가 12→13 으로 흔들린다.
 warns=$(printf '%s' "$_OUT" | grep -c '⚠️')
@@ -269,7 +269,7 @@ printf '# Session Progress\n' > "$R/.specops/session-progress.md"
 #   Given("정상 상태")을 재현하려면 최신 pending 1건(0일 전)이 필요하다.
 printf '{"ts":"%s","files":["a.sh"],"prompt":"","type":"fix","fid":""}\n' \
   "$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")" \
-  > "$R/.specops/pending-capture.jsonl"
+  > "$R/.specops/freework-ledger.jsonl"
 # bootstrap 은 "memory 존재 ∧ chore(init) 커밋 0" 이면 warn 이다 — 정상 상태 픽스처가
 #   커밋 0건이면 ✅ 6행이 되지 않는다. Given("정상 상태")을 실제로 재현한다.
 git -C "$R" add -A >/dev/null 2>&1
@@ -557,7 +557,7 @@ _flds=$( ( cd "$SB_A" && SPECOPS_ROOT=".specops" bash "$SH" --json 2>/dev/null )
 
 # T-stale.b (AC-2): pending 최고령 8일 → warn
 printf '{"ts":"%s","files":["a.sh"],"prompt":"","type":"fix","fid":""}\n' "$(_iso_ago 8)" \
-  > "$SB_B/.specops/pending-capture.jsonl"
+  > "$SB_B/.specops/freework-ledger.jsonl"
 [ "$(_stale_status "$SB_B")" = "warn" ] \
   && ok "T-stale.b pending 8일 → warn" || nope "T-stale.b" "got=$(_stale_status "$SB_B")"
 
@@ -570,9 +570,18 @@ printf '%s' "$_det" | grep -q '1건' && printf '%s' "$_det" | grep -q '8일' \
 
 # T-stale.c (AC-2 경계): pending 7일 → warn 아님 (ok)
 printf '{"ts":"%s","files":["a.sh"],"prompt":"","type":"fix","fid":""}\n' "$(_iso_ago 7)" \
-  > "$SB_C/.specops/pending-capture.jsonl"
+  > "$SB_C/.specops/freework-ledger.jsonl"
 [ "$(_stale_status "$SB_C")" = "ok" ] \
   && ok "T-stale.c pending 7일 경계 → ok" || nope "T-stale.c" "got=$(_stale_status "$SB_C")"
+
+# T-stale.c2 (20261217): 따라잡기를 끝낸(resolved) 오래된 기록은 적체로 세지 않는다 — 끝내지 않은 것만 센다
+SB_C2=$(mktemp -d); mkdir -p "$SB_C2/.specops"
+printf '{"ts":"%s","file":"a.sh","layer":"source","request":"x","fid":"","resolved":true}\n' "$(_iso_ago 30)" \
+  > "$SB_C2/.specops/freework-ledger.jsonl"
+printf '{"ts":"%s","file":"b.sh","layer":"source","request":"y","fid":""}\n' "$(_iso_ago 2)" >> "$SB_C2/.specops/freework-ledger.jsonl"
+[ "$(_stale_status "$SB_C2")" = "ok" ] \
+  && ok "T-stale.c2 끝낸 30일 기록 + 끝내지 않은 2일 기록 → ok" || nope "T-stale.c2" "got=$(_stale_status "$SB_C2")"
+rm -rf "$SB_C2"
 
 # T-stale.d (AC-2): 최근 5일 우회 3건 → warn
 _byp "$SB_D" 5 3
@@ -626,7 +635,7 @@ _after=$( (cd "$SB_B" && find .specops -type f | sort) )
 #   "셋 다 존재하고 임계 미만이면 ok" 를 literal 로 요구하므로 동시 픽스처를 1건 둔다.
 SB_I=$(mktemp -d); _mkrepo "$SB_I"
 printf '{"ts":"%s","files":["a.sh"],"prompt":"","type":"fix","fid":""}\n' "$(_iso_ago 1)" \
-  > "$SB_I/.specops/pending-capture.jsonl"
+  > "$SB_I/.specops/freework-ledger.jsonl"
 printf '# freelog\n\n## %s\n\n- 00:00 [fix] (x) a.sh — x\n' "$(_ymd_ago 1)" > "$SB_I/.specops/freelog.md"
 _byp "$SB_I" 5 1
 [ "$(_stale_status "$SB_I")" = "ok" ] \
@@ -654,7 +663,7 @@ rm -rf "$SB_K"; SB_K=""
 # T-stale.p (Phase C Important 2): 손상 라인만 있으면 ok 가 아니라 unknown
 #   훅 append 중단으로 부분 라인이 실제로 생긴다 — 못 읽은 줄을 "적체 없음" 으로 낙관 보고 금지.
 SB_L=$(mktemp -d); _mkrepo "$SB_L"
-printf 'CORRUPT\n' > "$SB_L/.specops/pending-capture.jsonl"
+printf 'CORRUPT\n' > "$SB_L/.specops/freework-ledger.jsonl"
 [ "$(_stale_status "$SB_L")" = "unknown" ] \
   && ok "T-stale.p 손상 전용 입력 → unknown (낙관 ok 금지)" || nope "T-stale.p" "got=$(_stale_status "$SB_L")"
 rm -rf "$SB_L"; SB_L=""
@@ -665,11 +674,11 @@ rm -rf "$SB_L"; SB_L=""
 #   유일한 어서션이 이것이다(없으면 pend_bad=1 → 0 변이가 전 스위트 생존, 실측).
 #   픽스처는 JSONL 경로를 **디렉토리**로 만든다 — jq·grep 모두 uid 무관 결정적 실패라
 #   chmod 000(root 에서 무력) 대비 CI 안정적이다.
-#   ※ 전제: 디렉토리가 `[ -s "$SPECOPS/pending-capture.jsonl" ]`(size>0)를 통과해야 해당 분기에
+#   ※ 전제: 디렉토리가 `[ -s "$SPECOPS/freework-ledger.jsonl" ]`(size>0)를 통과해야 해당 분기에
 #     진입한다. APFS·ext4·tmpfs·XFS 는
 #     참이지만 POSIX 보장은 아니다 — 이 어서션이 특정 FS 에서만 깨지면 그 전제를 먼저 의심할 것.
 SB_M=$(mktemp -d); _mkrepo "$SB_M"
-mkdir "$SB_M/.specops/pending-capture.jsonl"
+mkdir "$SB_M/.specops/freework-ledger.jsonl"
 if [ "$(_stale_status "$SB_M")" = "unknown" ] && _stale_detail "$SB_M" | grep -q '손상 라인'; then
   ok "T-stale.q jq 판독 불가(디렉토리) → unknown + 손상 라인 보고"
 else

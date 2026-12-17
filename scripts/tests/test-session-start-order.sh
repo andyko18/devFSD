@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SessionStart additionalContext 조립 순서·오프셋 계약 (FID 20260814-sessionstart-payload-order)
-# 계약: 행동 지시 블록(anchor·pending·reconcile)이 harness 프리뷰(2048B) 안에서 시작하고,
+# 계약: 행동 지시 블록(anchor·reconcile)이 harness 프리뷰(2048B) 안에서 시작하고,
 #       rehydrate 는 메타 본문 뒤 최후미에 온다 (clarify Q1 / AC-6).
 #       총량은 인라인 한도(UTF-16 단위 10,000) 아래 — 예산 9,500 가드 (FID 20260911-meta-skill-progressive-disclosure, T-bud.*).
 set -u
@@ -47,19 +47,19 @@ o_recon=$(offset_of "$CTX" session-progress-reconcile)
 o_rehy=$(offset_of "$CTX" session-progress-rehydrate)
 o_meta=$(offset_of "$CTX" EXTREMELY_IMPORTANT)
 
-# T-ord.a pending 오프셋 상한
-if [ -n "$o_pend" ] && [ "$o_pend" -le "$LIMIT" ]; then ok "T-ord.a pending 오프셋 ${o_pend}B <= ${LIMIT}B"
-else ng "T-ord.a pending 오프셋 상한" "got='${o_pend:-없음}' limit=$LIMIT"; fi
+# T-ord.a 옛 pending 파일이 있어도 pending 블록을 만들지 않는다 (20261217 — 자유작업은 편집마다 기록되고 진입 명령이 따라잡는다)
+if [ -z "$o_pend" ] && ! grep -q 'freework-pending\|미기록 자유작업' "$CTX"; then ok "T-ord.a 옛 pending 파일 → 블록 없음"
+else ng "T-ord.a 옛 pending 블록 잔존" "offset='${o_pend}'"; fi
 
 # T-ord.b reconcile 오프셋 상한
 if [ -n "$o_recon" ] && [ "$o_recon" -le "$LIMIT" ]; then ok "T-ord.b reconcile 오프셋 ${o_recon}B <= ${LIMIT}B"
 else ng "T-ord.b reconcile 오프셋 상한" "got='${o_recon:-없음}' limit=$LIMIT"; fi
 
-# T-ord.c 상대 순서 anchor < pending < reconcile < meta < rehydrate
-if [ -n "$o_anchor" ] && [ -n "$o_pend" ] && [ -n "$o_recon" ] && [ -n "$o_meta" ] && [ -n "$o_rehy" ] \
-   && [ "$o_anchor" -lt "$o_pend" ] && [ "$o_pend" -lt "$o_recon" ] \
+# T-ord.c 상대 순서 anchor < reconcile < meta < rehydrate
+if [ -n "$o_anchor" ] && [ -n "$o_recon" ] && [ -n "$o_meta" ] && [ -n "$o_rehy" ] \
+   && [ "$o_anchor" -lt "$o_recon" ] \
    && [ "$o_recon" -lt "$o_meta" ] && [ "$o_meta" -lt "$o_rehy" ]; then
-  ok "T-ord.c 상대 순서 anchor<pending<reconcile<meta<rehydrate"
+  ok "T-ord.c 상대 순서 anchor<reconcile<meta<rehydrate"
 else
   ng "T-ord.c 상대 순서" "anchor=$o_anchor pend=$o_pend recon=$o_recon meta=$o_meta rehy=$o_rehy"
 fi
@@ -112,27 +112,8 @@ else ng "T-bud.a 조건부 0개 총량/메타 전량" "chars=${n_a:-없음} limi
 #   값까지 본다: 비었거나, 미치환 변수($)가 남았거나, 플러그인의 그 폴더가 아니면 본문의 포인터(bootstrap-resume.md 등)가 끊긴다.
 ref_dir=$(sed -n 's/^보조 문서 디렉터리(Read 용 절대경로): \(.*\)$/\1/p' "$SB2/ctxj.txt" | head -1)
 if [ -n "$ref_dir" ] && [ "$ref_dir" = "$PLUGIN/skills/using-specops-ko" ] && [ -f "$ref_dir/bootstrap-resume.md" ] \
-   && [ -f "$ref_dir/guardrails.md" ] && [ -f "$ref_dir/freework-pending.md" ]; then ok "T-ref.a 보조 문서 디렉터리 절대경로 = 플러그인 폴더 · 보조 파일 3개 실재"
+   && [ -f "$ref_dir/guardrails.md" ] && [ -f "$ref_dir/freework-sync.md" ]; then ok "T-ref.a 보조 문서 디렉터리 절대경로 = 플러그인 폴더 · 보조 파일 3개 실재"
 else ng "T-ref.a 보조 문서 디렉터리" "값='${ref_dir}' 기대='$PLUGIN/skills/using-specops-ko'"; fi
-
-# T-pend.a pending 블록이 실재하는 절차 파일 절대경로를 가리킨다 (AC-4 ①)
-#   절차 본문은 메타 skill 밖(freework-pending.md)이라, 블록의 경로가 틀리면 자유작업 기록 경로가 끊긴다.
-fw_path=$(sed -n 's/^절차: \(.*\) 를 Read 해 따른다\..*/\1/p' "$CTX" | head -1)
-case "$fw_path" in
-  /*/skills/using-specops-ko/freework-pending.md)
-    if [ -f "$fw_path" ]; then ok "T-pend.a pending 블록 → 절차 파일 절대경로 실재"
-    else ng "T-pend.a pending 절차 경로" "파일 부재: $fw_path"; fi ;;
-  *) ng "T-pend.a pending 절차 경로" "절대경로 아님/미발견: '${fw_path}'" ;;
-esac
-
-# T-pend.b pending 블록이 플러그인 루트 절대경로와 치환 지시를 준다 (AC-7)
-#   Read 로 읽는 파일은 ${CLAUDE_PLUGIN_ROOT} 가 치환되지 않고, Bash 도구 환경에도 이 변수가 없다(실측 unset).
-root_path=$(sed -n 's/.*CLAUDE_PLUGIN_ROOT} 는 \(.*\) 로 바꿔 실행한다\..*/\1/p' "$CTX" | head -1)
-case "$root_path" in
-  /*) if [ -f "$root_path/scripts/freework-resolve-fid.sh" ]; then ok "T-pend.b pending 블록 → 플러그인 루트 치환 지시 + scripts 실재"
-      else ng "T-pend.b 플러그인 루트" "scripts/freework-resolve-fid.sh 부재: $root_path"; fi ;;
-  *) ng "T-pend.b 플러그인 루트" "치환 지시/절대경로 미발견: '${root_path}'" ;;
-esac
 
 # 전 조건부 블록 샌드박스 — make_ctx(…, 1) 에 미완 batch 1건을 더하고, $2=1 이면 최상단 FID 블록을
 #   20,000자 이상으로 부풀린다. 채움 줄에는 단계 표기(/specify 등)를 넣지 않는다 — reconcile 판정을
@@ -160,12 +141,12 @@ OMIT='(이하 생략 — 전체: .specops/session-progress.md)'
 # T-bud.b 전 조건부 블록 + 거대 rehydrate 에서도 9,500자 이하 (AC-2)
 #   ★ 공허 가드: 픽스처가 정말 전 블록을 냈는지·원문이 20,000자를 넘는지 먼저 확인한다.
 n_b=$(u16_of "$SB3/outj.json"); src_b=$(chars_of "$SB3/.specops/session-progress.md")
-blocks_b=$(grep -cE '^<(freecomment-pending|session-progress-reconcile|batch-resume|session-progress-rehydrate)>' "$SB3/ctxj.txt")
-if [ "$blocks_b" -eq 4 ] && [ "$src_b" -ge 20000 ] && [ "${n_b:-99999}" -le 9500 ] \
+blocks_b=$(grep -cE '^<(session-progress-reconcile|batch-resume|session-progress-rehydrate)>' "$SB3/ctxj.txt")
+if [ "$blocks_b" -eq 3 ] && [ "$src_b" -ge 20000 ] && [ "${n_b:-99999}" -le 9500 ] \
    && jq -e '.hookSpecificOutput.hookEventName == "SessionStart"' "$SB3/outj.json" >/dev/null 2>&1; then
   ok "T-bud.b 전 블록+거대 rehydrate(원문 ${src_b}자) → ${n_b}자 <= 9500, JSON 유효"
 else
-  ng "T-bud.b 거대 rehydrate 예산" "chars=${n_b:-없음} limit=9500 원문=$src_b 블록=$blocks_b/4"
+  ng "T-bud.b 거대 rehydrate 예산" "chars=${n_b:-없음} limit=9500 원문=$src_b 블록=$blocks_b/3"
 fi
 
 # T-bud.c 절단 시 rehydrate 태그 안 끝에 생략 포인터 + 앞 블록은 절단 없는 경우와 문자 단위 동일 (AC-2 ②③)

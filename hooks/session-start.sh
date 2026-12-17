@@ -82,7 +82,8 @@ _json_decoded_chars() {  # $1 = escape_for_json 규약의 문자열
 meta_escaped=$(escape_for_json "$meta_content")
 
 # --- 블록별 조립 (결합은 맨 아래 1회) -------------------------------------
-# 순서 계약: anchor → compact-skill-reminder(압축 직후만) → pending → reconcile → meta 본문 → rehydrate.
+# 순서 계약: anchor → compact-skill-reminder(압축 직후만) → reconcile → batch-resume → meta 본문 → rehydrate.
+#   (20261217: 자유작업 pending 블록은 걷어냈다 — 자유작업은 편집마다 기록되고 진입 명령이 따라잡기를 한다)
 #   harness 는 훅 출력이 UTF-16 단위 10,000 을 넘으면 파일로 밀어내고 선두 2KB 프리뷰만 인라인한다
 #   (위 CTX_BUDGET 주석 참조). 행동 지시 블록이 뒤에 있으면 모델에 도달하지 못한다
 #   (실측: pending 이 12,671B 지점 → 약 1개월간 미수신).
@@ -98,9 +99,9 @@ fi
 if [ -d "$(pwd)/.specops" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.path[:] = [p for p in sys.path if p not in ("", ".")]; import yaml' 2>/dev/null; }; then
   deps_warn="${deps_warn}\\n⚠️ python3·pyyaml 이 없다 — 태스크 문서의 YAML 을 읽지 못해 검증 러너가 테스트 명령을 찾지 못하고 태스크 id·크기 게이트가 건너뛴다. 사용자에게 1줄로 알리고 설치를 권하라(pip install pyyaml)."
 fi
-anchor_block="<specops-ko-anchor>\ndevFSD 자율 Lifecycle 플러그인 활성.\n바로 아래 지시 블록을 최우선으로 즉시 처리하라 (자유작업 pending · 재개 힌트).\n메타 skill 'using-specops-ko' 핵심 본문은 이 컨텍스트 하단에 첨부 — 기능 요청 신호 감지 시 반드시 따른다(상세는 본문이 가리키는 보조 문서를 Read).${deps_warn}\n</specops-ko-anchor>"
+anchor_block="<specops-ko-anchor>\ndevFSD 자율 Lifecycle 플러그인 활성.\n바로 아래 지시 블록을 최우선으로 즉시 처리하라 (재개 힌트).\n메타 skill 'using-specops-ko' 핵심 본문은 이 컨텍스트 하단에 첨부 — 기능 요청 신호 감지 시 반드시 따른다(상세는 본문이 가리키는 보조 문서를 Read).${deps_warn}\n</specops-ko-anchor>"
 
-# 보조 문서(bootstrap-resume.md·guardrails.md) 디렉터리 절대경로 — Read 는 ${CLAUDE_PLUGIN_ROOT} 를 치환하지 않는다(freework-pending 과 같은 이유).
+# 보조 문서(bootstrap-resume.md·guardrails.md) 디렉터리 절대경로 — Read 는 ${CLAUDE_PLUGIN_ROOT} 를 치환하지 않는다.
 ref_dir_json=$(escape_for_json "${PLUGIN_ROOT}/skills/using-specops-ko")
 meta_block="<EXTREMELY_IMPORTANT>\ndevFSD 자율 Lifecycle 플러그인이 활성화돼 있다.\n\n**아래는 'devfsd:using-specops-ko' 메타 skill 본문 — 모든 대화 시작 시 이 지시를 최우선으로 따른다. 다른 skill 은 Skill 도구로 호출한다:**\n\n${meta_escaped}\n\n보조 문서 디렉터리(Read 용 절대경로): ${ref_dir_json}\n</EXTREMELY_IMPORTANT>"
 
@@ -109,7 +110,7 @@ meta_block="<EXTREMELY_IMPORTANT>\ndevFSD 자율 Lifecycle 플러그인이 활�
 #   다시 붙이지 않는다(실측 3/3 — 요약문에만 흔적이 남는다). 그 상태의 모델은 빠진 규칙이 있는 줄 모르고 진행한다.
 #   실측(이어받은 세션 · implementing-ko 사본의 2만 자 뒤 규칙 1줄 · 그 규칙을 언급하지 않는 상황 질문):
 #   안내 없음 0/3(도구 0회) · 이 안내 5/6(파일 재읽기 6/6). 문구는 실측에 쓴 것에 접두 설명('devfsd:')만 덧붙였다 — 더 바꾸면 다시 잰다.
-#   절대경로는 훅만 안다(Read 는 ${CLAUDE_PLUGIN_ROOT} 를 치환하지 않는다 — freework-pending 과 같은 이유).
+#   절대경로는 훅만 안다(Read 는 ${CLAUDE_PLUGIN_ROOT} 를 치환하지 않는다).
 compact_out=""
 if [ "$is_compact" = "1" ]; then
   skills_dir_json=$(escape_for_json "${PLUGIN_ROOT}/skills")
@@ -118,7 +119,6 @@ fi
 
 rehydrate_out=""
 reconcile_out=""
-pending_out=""
 
 if [ -n "$progress_block" ]; then
 
@@ -160,20 +160,8 @@ if [ -n "$_bres" ]; then
   batch_out="\n\n<batch-resume>\n$(escape_for_json "$_bres")\n</batch-resume>"
 fi
 
-# pending 자유작업 안내 (freecomment-capture) — 기존 판정 로직 불변, 변수에만 담음
-pending_file="$(pwd)/.specops/pending-capture.jsonl"
-if [ -f "$pending_file" ] && [ -s "$pending_file" ]; then
-  pending_n=$(grep -c . "$pending_file" 2>/dev/null) || true
-  pending_n=${pending_n:-0}
-  # 절차 본문은 메타 skill 밖 참조 파일(freework-pending.md)에 있다 — 인라인 예산 때문에 필요할 때만 읽힌다.
-  #   절대경로는 훅만 안다: Read 로 읽는 파일은 ${CLAUDE_PLUGIN_ROOT} 가 치환되지 않고 Bash 환경에도 이 변수가 없다.
-  freework_doc=$(escape_for_json "${PLUGIN_ROOT}/skills/using-specops-ko/freework-pending.md")
-  plugin_root_json=$(escape_for_json "$PLUGIN_ROOT")
-  pending_out="\n\n<freecomment-pending>\n미기록 자유작업 ${pending_n}건 있음 — pending-capture.jsonl 을 요약해 .specops/freelog.md 와 learnings 에 기록 후 pending 비우고 1줄 보고하라.\n절차: ${freework_doc} 를 Read 해 따른다. 절차 명령의 \${CLAUDE_PLUGIN_ROOT} 는 ${plugin_root_json} 로 바꿔 실행한다.\n</freecomment-pending>"
-fi
-
 # 확정 순서로 1회 결합 (위 순서 계약 주석 참조) — rehydrate 는 예산 가드를 거쳐 맨 뒤에 붙는다
-head_context="${anchor_block}${compact_out}${pending_out}${reconcile_out}${batch_out}\n\n${meta_block}"
+head_context="${anchor_block}${compact_out}${reconcile_out}${batch_out}\n\n${meta_block}"
 
 # rehydrate + 예산 가드. 넘치면 rehydrate 만 선두(= 최신, prepend 포맷)부터 남는 예산만큼 두고 생략 포인터를 붙인다.
 #   ① rehydrate 는 참조 데이터라 잘려도 손실이 가장 작고, 최후미라 앞 블록 문자열이 바뀌지 않는다.

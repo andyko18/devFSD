@@ -222,7 +222,7 @@ _days_since() { # $1=ISO8601
 #   3지표 종합 1행. 임계는 상수(설정화는 오탐 관측 후) — 진단 전용이라 어떤 흐름도 막지 않는다.
 #
 # JSONL 손상 내성 — `jq -rs`(전체 슬럽)는 **마지막 1줄만 깨져도 전량이 사라진다**.
-#   friction-log·pending-capture 는 훅이 append 하는 파일이라 중단된 append 로 부분 라인이
+#   friction-log·freework-ledger 는 훅이 append 하는 파일이라 중단된 append 로 부분 라인이
 #   실제로 생긴다. 그 경우 슬럽 파싱이 실패 → 건수 0 → "적체 없음" 이라는 무음 낙관 보고가
 #   나온다(Phase C probeA·B 실증). 라인 단위로 파싱하고, 버려진 줄 수를 세어 판정을 강등한다.
 #
@@ -257,21 +257,22 @@ _chk_stale() {
   }
   now=$(date -u +%s); cutoff=$(( now - 30 * 86400 ))
 
-  # ① pending 적체 — 최고령 항목 경과일 > 7일
-  if [ -s "$SPECOPS/pending-capture.jsonl" ]; then
+  # ① 자유작업 따라잡기 적체 — 끝내지 않은(resolved 아님) 기록의 최고령 경과일 > 7일
+  #   (20261217: 옛 Stop 훅 pending 대신 편집마다 쌓는 freework-ledger.jsonl 을 본다 — /start·/maintain 진입이 따라잡는다)
+  if [ -s "$SPECOPS/freework-ledger.jsonl" ]; then
     have=1
     # "손상줄 유효건수 최고령일" 3필드를 jq 1회로 받는다. 건수는 **유효 라인만** 센다 —
     #   손상 라인은 내용을 신뢰할 수 없다. 경과일 없음(=ts 전무)은 `-` 로 표기한다.
     local pend_n pend_age pend_out pend_bad
     pend_out=$(jq -Rsr --argjson n "$now" "$_JQ_SPLIT"'
-      | ([ $J[] | .ts // empty | try fromdateiso8601 catch empty ] | sort) as $t
-      | "\($bad) \($J|length) \(if ($t|length) > 0 then (($n - $t[0]) / 86400 | floor) else "-" end)"' \
-      "$SPECOPS/pending-capture.jsonl" 2>/dev/null) || pend_out=""
+      | ([ $J[] | select(.resolved != true) | .ts // empty | try fromdateiso8601 catch empty ] | sort) as $t
+      | "\($bad) \([ $J[] | select(.resolved != true) ] | length) \(if ($t|length) > 0 then (($n - $t[0]) / 86400 | floor) else "-" end)"' \
+      "$SPECOPS/freework-ledger.jsonl" 2>/dev/null) || pend_out=""
     if [ -z "$pend_out" ]; then
       # jq 자체가 실패하면 파일 전체를 읽지 못한 것이다 — 낙관(0건)이 아니라 전부 손상 취급해
       #   판정을 unknown 으로 떨어뜨린다. `|| echo 0` 금지(grep -c 는 0건에 "0" 출력 + rc=1 이라
       #   재발동해 "0\n0" 이 된다 — 실측). 기존 관용구(`|| true` + `[ -n ] || =0`)와 동형.
-      pend_bad=$(grep -c . "$SPECOPS/pending-capture.jsonl" 2>/dev/null || true)
+      pend_bad=$(grep -c . "$SPECOPS/freework-ledger.jsonl" 2>/dev/null || true)
       # ★ 0·빈값이면 1 로 올린다 — 여기 온 파일은 `-s`(비어있지 않음)를 통과했는데 jq 가
       #   못 읽은 것이다. grep 마저 못 세면(권한 000 등) 0 이 되어 **다시 "적체 없음" 낙관**으로
       #   떨어진다(실측: chmod 000 픽스처가 ✅ 로 보고됐다). 못 읽은 파일은 최소 1줄 미상이다.
@@ -285,7 +286,7 @@ _chk_stale() {
     bad=$(( bad + pend_bad ))
     [ "$pend_age" = "-" ] && pend_age=""
     [ -n "$pend_age" ] && [ "$pend_age" -gt 7 ] \
-      && msgs="${msgs}${msgs:+ · }pending ${pend_n}건 적체(최고령 ${pend_age}일)"
+      && msgs="${msgs}${msgs:+ · }자유작업 따라잡기 ${pend_n}건 적체(최고령 ${pend_age}일)"
   fi
 
   # ② freelog 정체 — 마지막 기록 후 14일 초과 AND 그 이후 커밋 1건 이상
@@ -381,7 +382,7 @@ _chk_stale() {
   fi
 
   if [ "$have" -eq 0 ]; then
-    _add stale unknown "적체 지표 판정 불가 (pending·freelog·friction-log 전부 부재)" ""
+    _add stale unknown "적체 지표 판정 불가 (자유작업 기록·freelog·friction-log 전부 부재)" ""
   elif [ -n "$msgs" ]; then
     [ "$bad" -gt 0 ] && msgs="${msgs} · 손상 라인 ${bad}줄 제외"
     _add stale warn "$msgs" "\"인사이트 기록해줘\" 로 기록하거나 pending 을 처리하세요"
@@ -390,7 +391,7 @@ _chk_stale() {
     #   있으므로 무음 낙관 보고를 금지한다(Phase C Important 1·2).
     _add stale unknown "적체 지표 부분 판정 불가 (손상 라인 ${bad}줄)" "해당 JSONL 을 확인하세요"
   else
-    _add stale ok "적체 없음 (pending·freelog·우회 전부 임계 미만)" ""
+    _add stale ok "적체 없음 (자유작업 기록·freelog·우회 전부 임계 미만)" ""
   fi
 }
 

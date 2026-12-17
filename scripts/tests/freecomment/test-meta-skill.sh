@@ -4,26 +4,27 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_
 PASS=0; FAIL=0
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 META="$PLUGIN/skills/using-specops-ko/SKILL.md"
-# pending 절차는 메타 skill 밖 참조 파일로 옮겨졌다 (20260911-meta-skill-progressive-disclosure) —
-#   SessionStart 인라인 예산(문자 10,000) 때문에 필요할 때만 읽힌다. 절차 키워드는 이 파일에서 잠근다.
-FREEWORK="$PLUGIN/skills/using-specops-ko/freework-pending.md"
+# 자유작업 따라잡기 절차는 메타 skill 밖 참조 파일이다 (20261217 — 옛 pending 절차를 대체).
+#   진입 명령 출력의 FREEWORK 블록이 이 파일의 절대경로를 준다. 절차 키워드는 이 파일에서 잠근다.
+FREEWORK="$PLUGIN/skills/using-specops-ko/freework-sync.md"
 
-# T5.a 처리 규약 섹션 + 핵심 단계 키워드 존재
-if grep -q '자유작업 pending 처리' "$FREEWORK" && \
-   grep -q 'freelog.md' "$FREEWORK" && \
-   grep -q 'gbrain-append' "$FREEWORK" && \
-   grep -q '1줄 보고' "$FREEWORK" && \
-   grep -q '재분류' "$FREEWORK"; then
-  PASS=$((PASS+1)); echo "PASS T5.a 처리 규약 섹션"
+# T5.a 따라잡기 절차의 핵심 — 승인 1회 · 코드는 고치지 않음 · resolve 로 끝냄 · 무인은 건너뜀
+if grep -q '자유작업 따라잡기 절차' "$FREEWORK" && \
+   grep -q '코드는 이 절차에서 고치지 않는다' "$FREEWORK" && \
+   grep -q 'AskUserQuestion` \*\*한 번\*\*' "$FREEWORK" && \
+   grep -q 'freework-ledger.sh resolve <N>' "$FREEWORK" && \
+   grep -q '무인 진행' "$FREEWORK"; then
+  PASS=$((PASS+1)); echo "PASS T5.a 따라잡기 절차 핵심"
 else
   FAIL=$((FAIL+1)); echo "FAIL T5.a"
 fi
-# T5.b 메타 skill 에는 절차 본문이 없고 참조 파일 포인터만 있다 (중복 = 예산 낭비 + 두 곳 drift)
-#   ★ 앵커 고유성: 'using-specops-ko/freework-pending.md' 는 SKILL.md 포인터 행에만 있다 (grep -c = 1)
-if ! grep -q 'freework-resolve-fid' "$META" && [ "$(grep -c 'using-specops-ko/freework-pending.md' "$META")" -eq 1 ]; then
-  PASS=$((PASS+1)); echo "PASS T5.b 메타 skill 은 포인터만 (절차 본문 없음)"
+# T5.b 메타 skill 에는 절차 본문이 없고 참조 파일 포인터만 있다 · 옛 pending 포인터는 없다
+#   ★ 앵커 고유성: 'using-specops-ko/freework-sync.md' 는 SKILL.md 포인터 행에만 있다 (grep -c = 1)
+if ! grep -q 'freework-ledger.sh resolve' "$META" && ! grep -q 'freework-pending' "$META" \
+   && [ "$(grep -c 'using-specops-ko/freework-sync.md' "$META")" -eq 1 ] && [ ! -e "$PLUGIN/skills/using-specops-ko/freework-pending.md" ]; then
+  PASS=$((PASS+1)); echo "PASS T5.b 메타 skill 은 포인터만 (절차 본문 없음 · 옛 pending 없음)"
 else
-  FAIL=$((FAIL+1)); echo "FAIL T5.b — 메타 skill 에 절차 본문 잔존 또는 포인터 부재"
+  FAIL=$((FAIL+1)); echo "FAIL T5.b — 메타 skill 에 절차 본문 잔존·옛 포인터 잔존 또는 새 포인터 부재"
 fi
 # T: freework.md 템플릿 5필드 존재 (AC-7)
 TPL="$PLUGIN/templates/freework.md"
@@ -33,14 +34,15 @@ if [ -f "$TPL" ] && grep -q 'type' "$TPL" && grep -q 'files' "$TPL" \
 else
   FAIL=$((FAIL+1)); echo "FAIL freework.md 템플릿"
 fi
-# T4: 분기 지시 키워드 존재 (AC-3,4,5,6,8,9,10,11,12)
-if grep -q 'freework-resolve-fid' "$FREEWORK" && \
-   grep -q 'freework.md' "$FREEWORK" && \
-   grep -q 'ATTACH' "$FREEWORK" && \
-   grep -q '\-\-fid' "$FREEWORK"; then
-  PASS=$((PASS+1)); echo "PASS T4 분기 지시 키워드"
+# T4: 네 갈래(소스만·설계서만·둘 다·그 밖)와 결과 네 종류가 기록기의 것과 같다 — 둘이 어긋나면 resolve 가 rc 2 로 막는다
+SH="$PLUGIN/scripts/freework-ledger.sh"
+_kinds=ok; for k in docs code ok skip; do grep -q "\`$k\`" "$FREEWORK" || _kinds=no; done
+if [ "$_kinds" = ok ] && grep -q '설계서를 코드에 맞출 후보' "$FREEWORK" && grep -q '코드가 따라가야 할 후보' "$FREEWORK" && grep -q '서로 맞는지 확인' "$FREEWORK" \
+   && grep -q '설계서를 코드에 맞출 후보' "$SH" && grep -q '코드가 따라가야 할 후보' "$SH" && grep -q '서로 맞는지 확인' "$SH" \
+   && grep -q 'docs|code|ok|skip)' "$SH"; then
+  PASS=$((PASS+1)); echo "PASS T4 절차의 갈래·결과 종류 = 기록기의 것"
 else
-  FAIL=$((FAIL+1)); echo "FAIL T4 분기 지시 키워드"
+  FAIL=$((FAIL+1)); echo "FAIL T4 절차와 기록기의 갈래·결과 종류 불일치"
 fi
 # ★★ 이 스위트의 교훈 (T6.a·T6.b·T6.c 가 순차로 같은 결함을 냈다 — 3회차) ★★
 #   grep 앵커는 **검사 대상 행에만 존재하는 고유 문구**여야 한다.
@@ -92,12 +94,12 @@ if grep -q '1% 가능성이라도' "$META"; then
 else
   FAIL=$((FAIL+1)); echo "FAIL T6.d — '1% 가능성이라도' 문구 소실 = 화이트리스트 전환 위험"
 fi
-# T7.a 민감 문자열 제외·마스킹 한계·redact_failed 설명 (AC-8 · AC-10)
-if grep -q '민감' "$FREEWORK" && grep -q '완전 보장' "$FREEWORK" && grep -q 'redact_failed' "$FREEWORK" \
+# T7.a 자유작업 기록은 요청을 마스킹 관문으로 거르고, 관문은 한계를 고백한다 (AC-8 · AC-10 — 20261217 기록기로 옮김)
+if grep -q '_internal/redact.sh' "$PLUGIN/scripts/freework-ledger.sh" && grep -q 'redact_failed' "$PLUGIN/scripts/freework-ledger.sh" \
    && grep -q '완전 보장이 아니다' "$PLUGIN/scripts/_internal/redact.sh" 2>/dev/null; then
-  PASS=$((PASS+1)); echo "PASS T7.a 민감 문자열 제외·한계·redact_failed 지침"
+  PASS=$((PASS+1)); echo "PASS T7.a 기록기 마스킹·redact_failed·한계 고백"
 else
-  FAIL=$((FAIL+1)); echo "FAIL T7.a 민감 문자열 제외·한계·redact_failed 지침"
+  FAIL=$((FAIL+1)); echo "FAIL T7.a 기록기 마스킹·redact_failed·한계 고백"
 fi
 echo "---"; echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

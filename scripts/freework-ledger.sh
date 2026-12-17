@@ -55,6 +55,8 @@ cmd_record() {
   local input file request fid root rel layer surface req rf=false ts last
   input=$(cat 2>/dev/null) || exit 0
   governed || exit 0
+  # 끄는 법(옛 Stop 캡처 훅과 같은 자리): .specops/config.yaml 의 hooks.freework-ledger.enabled: false · 프로파일 standard·minimal
+  bash "$DIR/_internal/is-hook-enabled.sh" freework-ledger >/dev/null 2>&1 || exit 0
   file=$(printf '%s' "$input" | jq -r '.file // empty' 2>/dev/null) || exit 0
   request=$(printf '%s' "$input" | jq -r '.request // ""' 2>/dev/null) || exit 0
   fid=$(printf '%s' "$input" | jq -r '.fid // ""' 2>/dev/null) || exit 0
@@ -78,7 +80,7 @@ cmd_record() {
     req=""
   fi
   last=$(tail -n 1 "$LEDGER" 2>/dev/null || true)
-  if [ -n "$last" ] && printf '%s' "$last" | jq -e --arg f "$rel" --arg r "$req" '.file == $f and .request == $r' >/dev/null 2>&1; then
+  if [ -n "$last" ] && printf '%s' "$last" | jq -e --arg f "$rel" --arg r "$req" '.file == $f and .request == $r and .resolved != true' >/dev/null 2>&1; then
     exit 0
   fi
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -91,7 +93,12 @@ cmd_record() {
 cmd_show() {
   governed || exit 0
   [ -s "$LEDGER" ] || exit 0
-  jq -rs --arg clear "bash \"$DIR/freework-ledger.sh\" clear" '
+  # 줄 단위로 읽어 줄 번호를 지킨다 — 요청 번호(#N)는 그 요청의 첫 기록 줄 번호라 resolve 뒤에도 바뀌지 않는다. 깨진 줄은 건너뛴다.
+  jq -Rrn --arg tool "bash \"$DIR/freework-ledger.sh\"" '
+    [ inputs | (try fromjson catch null) ] | to_entries
+    | map(select((.value | type) == "object" and .value.file? != null and .value.resolved != true) | .value + {line: (.key + 1)})
+    | if length == 0 then empty else . end
+    |
     # 요청 하나 = 2줄: 층별 개수와 짝 설계서 · 앞 파일 3개(소스 먼저). 큰 요청도 읽을 수 있게 줄인다(pda 재생: 요청 7건에 파일 182개).
     def docof: if .surface == "api" then "api-spec.md" elif .surface == "db" then "data-model.md" elif .surface == "ui" then "screens/" else empty end;
     def kinds: [ (map(select(.layer == "requirements")) | length | select(. > 0) | "요구사항 \(.)"),
@@ -100,9 +107,10 @@ cmd_show() {
                  (map(select(.layer == "test")) | length | select(. > 0) | "테스트 \(.)"),
                  (map(select(.layer == "doc")) | length | select(. > 0) | "문서 \(.)") ] | join(" · ");
     def rank: {requirements: 0, design: 1, source: 2, test: 3, doc: 4}[.layer] // 5;
-    [ .[] | objects | select(.file? != null) ] as $all
-    | ($all | group_by(.request)) as $groups
+    . as $all
+    | ($all | group_by(.request) | sort_by(map(.line) | min)) as $groups
     | [ $groups[] | (unique_by(.file)) as $u | {
+          id: (map(.line) | min),
           request: (.[0].request | if . == "" then "(요청 문장 없음)" else . end),
           kinds: ($u | kinds),
           docs_for_code: ([ $u[] | select(.layer == "source") | docof ] | unique),
@@ -111,14 +119,45 @@ cmd_show() {
           docs: (map(select(.layer == "design" or .layer == "requirements")) | length > 0) } ] as $g
     | def files: (.sample[:3] | join(", ")) + (if (.sample | length) > 3 then " 외 \((.sample | length) - 3)개" else "" end);
       def target: if (.docs_for_code | length) > 0 then " → 맞출 설계서: \(.docs_for_code | join("·"))" else "" end;
-      def lines(sel): [ $g[] | select(sel) | "    - \"\(.request)\" — \(.kinds)\(target)", "        \(files)" ];
+      def lines(sel): [ $g[] | select(sel) | "    - #\(.id) \"\(.request)\" — \(.kinds)\(target)", "        \(files)" ];
       "FREEWORK: devFSD 밖에서 고친 파일 \($all | map(.file) | unique | length)개 (요청 \($g | length)건) — 설계서·요구사항·소스를 아직 맞추지 않았다",
       ( lines(.code and (.docs | not)) | if length > 0 then "  ▸ 설계서를 코드에 맞출 후보 (소스만 바뀜):", .[] else empty end ),
       ( lines(.docs and (.code | not)) | if length > 0 then "  ▸ 코드가 따라가야 할 후보 (설계서·요구사항만 바뀜 — devFSD 작업으로):", .[] else empty end ),
       ( lines(.code and .docs) | if length > 0 then "  ▸ 서로 맞는지 확인 (둘 다 바뀜):", .[] else empty end ),
       ( lines((.code | not) and (.docs | not)) | if length > 0 then "  ▸ 그 밖 (테스트·문서만 — 따라잡을 것 없음):", .[] else empty end ),
-      "  맞춘 뒤 비우기: \($clear)"
-  ' "$LEDGER" || true
+      "  요청마다 끝내기: \($tool) resolve <#번호> <docs|code|ok|skip> \"<한 줄>\"",
+      "  절차: \($sync)"
+  ' --arg sync "$(cd "$DIR/.." && pwd)/skills/using-specops-ko/freework-sync.md" < "$LEDGER" || true
+  exit 0
+}
+
+# 요청 하나의 따라잡기를 끝낸다 — 그 요청의 기록을 끝냄으로 표시하고 .specops/freelog.md 에 한 줄 남긴다.
+#   결과: docs 설계서·요구사항을 코드에 맞춤 · code 코드를 설계서에 맞출 devFSD 작업으로 넘김 · ok 이미 맞음 · skip 사용자가 버림
+#   rc: 0 끝냄 · 1 없는(또는 이미 끝낸) 번호 · 2 인자 오류. 남은 기록이 없으면 파일을 비운다.
+cmd_resolve() {
+  local id="${1:-}" kind="${2:-}" note="${3:-}" req n tmp day hm log
+  case "$id" in ''|*[!0-9]*) echo "resolve: 번호는 숫자(show 의 #N)" >&2; exit 2 ;; esac
+  case "$kind" in docs|code|ok|skip) ;; *) echo "resolve: 결과는 docs|code|ok|skip" >&2; exit 2 ;; esac
+  [ -n "$note" ] || { echo "resolve: 무엇을 했는지 한 줄이 필요하다" >&2; exit 2; }
+  governed || exit 0
+  [ -s "$LEDGER" ] || { echo "resolve: 기록 없음" >&2; exit 1; }
+  req=$(sed -n "${id}p" "$LEDGER" | jq -r 'select(type == "object" and .resolved != true and .file != null) | .request' 2>/dev/null)
+  [ -n "$(sed -n "${id}p" "$LEDGER" | jq -r 'select(type == "object" and .resolved != true and .file != null) | "y"' 2>/dev/null)" ] \
+    || { echo "resolve: #$id 없음(또는 이미 끝냄) — show 로 다시 확인" >&2; exit 1; }
+  tmp=$(mktemp "${LEDGER}.XXXXXX") || exit 1
+  jq -Rc --arg r "$req" '(try fromjson catch null) as $o | if ($o | type) == "object" and $o.resolved != true and $o.request == $r then $o + {resolved: true} elif $o == null then . else $o end' \
+    < "$LEDGER" > "$tmp" || { rm -f "$tmp"; exit 1; }
+  n=$(( $(grep -c '"resolved":true' "$tmp") - $(grep -c '"resolved":true' "$LEDGER") ))
+  if jq -Re '(try fromjson catch null) | select(type == "object" and .resolved != true and .file != null)' < "$tmp" >/dev/null 2>&1; then
+    mv "$tmp" "$LEDGER"
+  else
+    rm -f "$tmp"; : > "$LEDGER"
+  fi
+  log=".specops/freelog.md"; day=$(date +%Y%m%d); hm=$(date +%H:%M)
+  [ -L "$log" ] && { echo "RESOLVED: #$id $kind $n"; exit 0; }
+  grep -qx "## $day" "$log" 2>/dev/null || printf '\n## %s\n' "$day" >> "$log"
+  printf -- '- %s [freework:%s] "%s" (파일 %s개) — %s\n' "$hm" "$kind" "${req:-(요청 문장 없음)}" "$n" "$note" >> "$log"
+  echo "RESOLVED: #$id $kind $n"
   exit 0
 }
 
@@ -132,5 +171,6 @@ case "${1:-}" in
   record) cmd_record ;;
   show) cmd_show ;;
   clear) cmd_clear ;;
-  *) echo "usage: freework-ledger.sh record|show|clear" >&2; exit 2 ;;
+  resolve) shift; cmd_resolve "$@" ;;
+  *) echo "usage: freework-ledger.sh record|show|resolve|clear" >&2; exit 2 ;;
 esac

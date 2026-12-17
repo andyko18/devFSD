@@ -63,4 +63,4 @@ announce: "Using specifying-ko|analyzing-ko (maintenance) to <purpose>". 이후 
 - **프로젝트 최초 진입**: 신호 감지 뒤 분류 전에 `.specops/`·`CLAUDE.md` 존재를 1회 본다. 둘 다 없으면 "프로젝트가 초기화되지 않았습니다. `/init-project` 권장 [y/N]" 1줄, 한쪽만 없으면 `/init-project --resume` 권장 1줄(강제 X). 4분기 전체·`y`/`N` 처리: `bootstrap-resume.md`.
 - **미완 재개 통보**: `<session-progress-rehydrate>` 최상단 활동 줄이 종결 마커(`/lifecycle DONE`·`/finishing 완료`·`PR #N 생성`·`DONE (PR`)면 침묵, 아니면 `bootstrap-resume.md` 재개 절차(새 신호 우선 · 신호 없으면 능동 제안).
 - **chain 흐름도·적색 플래그·5원칙·행동 원칙·advisor**: `guardrails.md` (과잉 발동도 적색 플래그다 — 배제 조건 확인).
-- **자유작업 pending**: `<freecomment-pending>` 블록이 있으면 그 절차 파일(`using-specops-ko/freework-pending.md`)을 `Read` 해 **다음 사용자 턴 시작 시** 수행.
+- **자유작업 따라잡기**: 갈래 판정 출력에 `FREEWORK:` 블록이 있으면 진행 전에 `절차:` 파일(`using-specops-ko/freework-sync.md`)을 `Read` 해 따른다.

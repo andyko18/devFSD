@@ -71,7 +71,7 @@ Generator ↔ Evaluator 를 분리한다(구현 Phase B `spec-reviewer-ko` → P
 
 ### 학습 루프 (gbrain / freelog)
 
-세션 인사이트는 `.specops/memory/learnings.jsonl` 에 축적된다 — `scripts/gbrain-append.sh` append, `/gbrain` 조회. 자유작업(lifecycle 밖 편집)은 Stop 훅 `freecomment-capture.sh` 가 pending 적재 → SessionStart 가 LLM 요약해 `.specops/freelog.md` 기록 + mini-FID 또는 진행 중 FID 귀속. `/log` 로 수동 즉석 기록.
+세션 인사이트는 `.specops/memory/learnings.jsonl` 에 축적된다 — `scripts/gbrain-append.sh` append, `/gbrain` 조회. 자유작업(lifecycle 밖 편집)은 관제판 모듈이 편집마다 `.specops/freework-ledger.jsonl` 에 적고, `/start`·`/maintain`·`/basic` 진입이 `FREEWORK:` 블록과 `freework-sync.md` 절차로 따라잡는다(문서는 승인 1회로 반영 · 코드는 devFSD 절차 · 끝내면 `.specops/freelog.md` 1줄). `/log` 로 수동 즉석 기록.
 
 ## 주요 규약
 

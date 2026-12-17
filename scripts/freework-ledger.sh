@@ -2,6 +2,8 @@
 # freework-ledger.sh — devFSD 밖에서 한 수정(자유작업)의 기록과 따라잡기 판정 보고 (20261217)
 # Usage: freework-ledger.sh record   < {"file":"<경로>","request":"<요청 문장>","fid":"<진행 중 FID>"}
 #        freework-ledger.sh show     — 기록을 요청 단위로 묶어 따라잡기 방향을 보인다(아무것도 고치지 않는다)
+#        freework-ledger.sh resolve <#N> <docs|code|ok|skip> "<한 줄>" — 요청 하나를 끝낸다(code 는 넘길 일로 남긴다)
+#        freework-ledger.sh carry [<FID>] — 넘길 일을 CARRY 줄로 보이고 비운다(FID 를 주면 그 폴더에 옮겨 적는다)
 #        freework-ledger.sh clear    — 기록을 비운다(따라잡기를 끝낸 뒤)
 # 현재 폴더가 저장소 루트다(관제판 모듈이 `.specops/` 가 있는 폴더를 cwd 로 준다). 기록: .specops/freework-ledger.jsonl
 #   {ts, file(저장소 상대), layer(requirements|design|source|test|doc), surface(api|db|ui|code — source·test 만), request, fid[, redact_failed]}
@@ -15,6 +17,7 @@ set -u
 umask 077
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 LEDGER=".specops/freework-ledger.jsonl"
+CARRY=".specops/freework-carry.jsonl"   # resolve code 가 남기고 carry 가 받는 "이번 작업에 넣은 코드 맞추기"
 REQUEST_MAX=300
 
 governed() { [ -d .specops ] && [ ! -L .specops ] && [ ! -L "$LEDGER" ]; }
@@ -148,6 +151,15 @@ cmd_resolve() {
   jq -Rc --arg r "$req" '(try fromjson catch null) as $o | if ($o | type) == "object" and $o.resolved != true and $o.request == $r then $o + {resolved: true} elif $o == null then . else $o end' \
     < "$LEDGER" > "$tmp" || { rm -f "$tmp"; exit 1; }
   n=$(( $(grep -c '"resolved":true' "$tmp") - $(grep -c '"resolved":true' "$LEDGER") ))
+  # code = 코드가 따라갈 일을 이번 devFSD 작업에 넣었다 — 이 단계에는 FID 가 아직 없으므로 넘길 일을 따로 적어 두고,
+  #   기본 경로 start(또는 풀 경로의 carry 실행)가 받아 spec 범위에 싣는다(4단계 · 모델의 기억에 기대지 않는다).
+  if [ "$kind" = code ]; then
+    [ ! -L "$CARRY" ] || { rm -f "$tmp"; echo "resolve: $CARRY 가 symlink 다 — 거부" >&2; exit 1; }
+    jq -Rn --arg r "$req" --argjson id "$id" --arg note "$note" --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      '[ inputs | (try fromjson catch null) | select(type == "object" and .resolved != true and .request == $r and .file != null) | .file ] | unique
+       | {ts: $ts, id: $id, request: $r, files: ., note: $note}' < "$LEDGER" | jq -c . >> "$CARRY" \
+      || { rm -f "$tmp"; echo "resolve: 넘길 일을 적을 수 없다" >&2; exit 1; }
+  fi
   if jq -Re '(try fromjson catch null) | select(type == "object" and .resolved != true and .file != null)' < "$tmp" >/dev/null 2>&1; then
     mv "$tmp" "$LEDGER"
   else
@@ -167,10 +179,34 @@ cmd_clear() {
   exit 0
 }
 
+# 넘길 일(resolve code)을 이번 작업이 받는다 — CARRY 줄로 보이고 넘길 일 파일을 비운다.
+#   FID 를 주면 .specops/<FID>/freework-carry.jsonl 에 옮겨 적는다(기본 경로 start 가 부른다 · 무엇이 넘어왔는지 FID 에 남는다).
+#   FID 없이 부르면 보이기만 하고 비운다(풀 경로 — 진입 인자에 덧붙인다). 넘길 일이 없으면 아무것도 내지 않는다.
+cmd_carry() {
+  local fid="${1:-}" dst root
+  if [ -n "$fid" ]; then
+    printf '%s' "$fid" | grep -qE '^[0-9]{8}-[a-z0-9-]+$' || { echo "carry: FID 형식이 아니다: $fid" >&2; exit 2; }
+  fi
+  governed || exit 0
+  [ ! -L "$CARRY" ] && [ -s "$CARRY" ] || exit 0
+  if [ -n "$fid" ]; then
+    # FID 폴더는 basic-path 와 같은 해석(SPECOPS_ROOT — worktree 에서 메인 저장소를 가리킬 수 있다)을 따른다. 기록·넘길 일 자체는 cwd 의 .specops 다.
+    root="${SPECOPS_ROOT:-.specops}"
+    dst="$root/$fid/freework-carry.jsonl"
+    [ -d "$root/$fid" ] && [ ! -L "$root/$fid" ] && [ ! -L "$dst" ] || { echo "carry: $root/$fid 가 없거나 symlink 다" >&2; exit 1; }
+    cat "$CARRY" >> "$dst" || exit 1
+  fi
+  jq -r 'select(type == "object") | "CARRY: #\(.id) \"\(.request)\" (\(.files | join(", "))) — \(.note)"' < "$CARRY" 2>/dev/null
+  echo "CARRY-RULE: 위 일은 devFSD 밖에서 바뀐 설계서·요구사항을 코드가 따라가는 것이다 — 이번 spec 범위에 넣고 받는 수용 기준(AC)을 1개 이상 둔다"
+  : > "$CARRY"
+  exit 0
+}
+
 case "${1:-}" in
   record) cmd_record ;;
   show) cmd_show ;;
   clear) cmd_clear ;;
   resolve) shift; cmd_resolve "$@" ;;
-  *) echo "usage: freework-ledger.sh record|show|resolve|clear" >&2; exit 2 ;;
+  carry) cmd_carry "${2:-}" ;;
+  *) echo "usage: freework-ledger.sh record|show|resolve|clear|carry" >&2; exit 2 ;;
 esac

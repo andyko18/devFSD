@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.32.1] — 2026-12-17
+
 ### Changed
 
 - **버그를 고칠 때 같은 꼴의 다른 자리를 함께 본다** — `systematic-debugging-ko` Phase 4 와 `/quick-fix` 에 한 줄씩: 고치기 전에 결함의 꼴을 저장소 전체에서 `grep` 해 같은 결함의 형제 자리를 함께 고치거나 남기는 자리와 이유를 보고에 적는다("겸사겸사 금지"와 다르다 — 같은 근본 원인이다). 근거: 09/01 이후 fix 373건 중 5묶음이 같은 결함을 뒤늦게 다른 자리에서 다시 고친 것이었다.
@@ -4858,7 +4860,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.32.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.32.1...HEAD
+[5.32.1]: https://github.com/andyko18/devFSD/compare/v5.32.0...v5.32.1
 [5.32.0]: https://github.com/andyko18/devFSD/compare/v5.31.0...v5.32.0
 [5.31.0]: https://github.com/andyko18/devFSD/compare/v5.30.0...v5.31.0
 [5.30.0]: https://github.com/andyko18/devFSD/compare/v5.29.7...v5.30.0

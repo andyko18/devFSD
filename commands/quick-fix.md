@@ -5,7 +5,7 @@ description: "[유지보수·최소] 몇 줄짜리 수정 — 명세·분해 문
 triggers:
   - "/quick-fix"
 mode: ask
-specops_version: 2.20.0
+specops_version: 5.32.1
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가 (commands/maintain.md 보다 작은 수정)
 ---
@@ -84,4 +84,4 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
 
 ---
 
-*specops-ko v2.20.0 · 2026-10-10 · 최소 유지보수 진입 (문서 없음 · 영수증 + 코드 리뷰 1회 + 범위 상한)*
+*specops-ko v5.32.1 · 2026-10-10 · 최소 유지보수 진입 (문서 없음 · 영수증 + 코드 리뷰 1회 + 범위 상한)*

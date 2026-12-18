@@ -2,7 +2,7 @@
 # screen-review.sh — 화면 목업(screens/<name>.html)에 브라우저에서 댓글을 달고 Claude 가 반영하는 로컬 도구 (20261218)
 # Usage: screen-review.sh <start|stop|status|list|reply|resolve|wait|snapshot> [인자…]
 #   start [<name>]          작은 로컬 서버(127.0.0.1 임의 포트)를 띄우고 REVIEW-URL: 줄을 낸다 (이미 떠 있으면 재사용)
-#   stop                    서버를 끈다 (2시간 아무 요청이 없어도 스스로 꺼진다)
+#   stop                    서버를 끈다 (화면 탭을 모두 닫고 2시간이 지나면 스스로 꺼진다 — 열린 탭은 2초마다 묻는다)
 #   status                  떠 있으면 REVIEW-URL:, 아니면 REVIEW-STOPPED
 #   list <name> [--pending] 댓글 스레드 (--pending = "Claude 에게 보내기" 한 것만)
 #   reply <name> <n> <글>   Claude 답글 · resolve <name> <n> 해결로 닫기
@@ -23,9 +23,14 @@ die() { echo "screen-review: $*" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || die "python3 가 필요하다"
 py() { python3 -E -B "$PY" "$@"; }
 
+_ours() {  # pid 파일의 번호가 지금도 이 댓글 서버인가 — 꺼진 뒤 같은 번호를 받은 다른 프로그램을 끄지 않는다
+  local p; p=$(cat "$PIDF" 2>/dev/null) || return 1
+  case "$p" in ''|*[!0-9]*) return 1 ;; esac
+  ps -p "$p" -o command= 2>/dev/null | grep -q 'review\.py serve'
+}
 _alive() {
   [ -f "$PIDF" ] && [ -f "$PORTF" ] || return 1
-  kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null
+  _ours
 }
 _url() {  # $1 = 화면 이름(없으면 목록)
   local port; port=$(cat "$PORTF")
@@ -57,7 +62,7 @@ case "$cmd" in
     die "서버를 띄우지 못했다 — $RUN/server.log 를 본다"
     ;;
   stop)
-    if [ -f "$PIDF" ]; then kill "$(cat "$PIDF")" 2>/dev/null; fi
+    if _ours; then kill "$(cat "$PIDF")" 2>/dev/null; fi
     rm -f "$PIDF" "$PORTF"
     echo "REVIEW-STOPPED"
     ;;

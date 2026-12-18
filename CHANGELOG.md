@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.37.2] — 2026-12-18
+
 ### Fixed
 - **클라우드 세션 등에서 계기판이 안 뜨던 것 — 원인 진단과 관할 재판정** — 세션의 프로젝트 폴더가 저장소 바깥(클라우드 작업 공간 등)이면 저장소의 `.specops/` 를 못 찾아 계기판이 뜨지 않았고, 다시 볼 때도 세션 시작 때의 폴더만 봐서 끝내 못 찾았다. 이제 세션의 프로젝트 폴더와 지금 폴더까지 차례로 본다. 또 `/devfsd-gauge on` 은 그릴 수 없는 세션에서도 "켰습니다"라고 답해 원인을 알 수 없었다 — 이제 관할 밖이면 켰다고 하지 않고 이유를 말하며, `/devfsd-gauge`(인자 없음)·`on` 은 진단 한 줄(관할 · 숨김 · 붙은 화면 · 화면이 계기판 자리를 마지막으로 요청한 때)을 함께 보인다. 조건이 다 맞는데 화면이 요청하지 않으면 그 화면이 플러그인의 입력창 위 띠를 그리지 않는 경우라고 알린다.
 
@@ -4912,7 +4914,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.37.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.37.2...HEAD
+[5.37.2]: https://github.com/andyko18/devFSD/compare/v5.37.1...v5.37.2
 [5.37.1]: https://github.com/andyko18/devFSD/compare/v5.37.0...v5.37.1
 [5.37.0]: https://github.com/andyko18/devFSD/compare/v5.36.1...v5.37.0
 [5.36.1]: https://github.com/andyko18/devFSD/compare/v5.36.0...v5.36.1

@@ -1252,6 +1252,21 @@ test('this turn decides manual vs self-driving: a flagged manual turn ignores a 
   expect(turnOf(board({ fid: '20261120-x', stages: FULL, working: true }), true, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
 })
 
+// 끝난 작업이 띄워 둔 로컬 서버(백그라운드)만 남으면 완료다 — 종전에는 서버가 꺼질 때까지 자율주행 중이었다 (20261218 하류 실주행)
+test('a finished job with only a background server left reads as done, not self-driving', () => {
+  const server = { id: 'b1', kind: 'bash', label: '새 jar 빌드 후 로컬 서버 기동', detail: '', startedAt: 1 } as Board['running'][number]
+  const done = { fid: '20261218-x', stages: FULL, verify: '완료', running: [server], isManual: false }
+  expect(turnOf(board(done), false, stopsOf(FULL))).toEqual({ tone: 'idle', text: '완료 · 백그라운드 1건' })
+  expect(noteTint(turnOf(board(done), false, stopsOf(FULL)))).toBe('suggestion')
+  // 사용자가 끝난 뒤 새로 말을 걸어 수동으로 표시돼도, 턴이 끝나 서버만 남으면 완료다.
+  expect(turnOf(board({ ...done, isManual: true }), false, stopsOf(FULL)).text).toBe('완료 · 백그라운드 1건')
+  // AI 본체가 일하는 동안은 종전대로.
+  expect(turnOf(board(done), true, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
+  expect(turnOf(board({ ...done, working: true }), false, stopsOf(FULL)).tone).toBe('run')
+  // 아직 끝나지 않은 작업의 백그라운드(전체 스위트 등)는 여전히 자율주행이다.
+  expect(turnOf(board({ ...done, verify: '검증 PASS' }), false, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
+})
+
 test('only a stopped, touched, unfinished devFSD job counts as resumed by the next message', () => {
   const stopped = board({ fid: '20261120-x', stages: FULL })
   expect(isResumingFlow(stopped)).toBe(true)

@@ -929,7 +929,9 @@ export function registerProgress(on: Parameters<Register>[0]): void {
           //   앞서 쥔 devFSD 작업이 수동 요청에도 자율주행으로 보였다). 같은 턴에 끼어든 두 번째 말과 백그라운드 작업이 도는 중의 말은 종전대로 둔다.
           await safe(() => update($, board, b => {
             const isFirst = b.isPrompted !== true
-            if (b.running.length > 0 || (!isFirst && b.working === true)) return b
+            // 백그라운드 작업이 도는 중의 말은 그 작업에 끼어든 것으로 두되, 작업이 이미 끝났으면(/lifecycle DONE) 남은 것은 띄워 둔 서버 같은
+            //   것이라 새 요청으로 판정한다 — 종전에는 서버가 도는 동안 무슨 말을 해도 자율주행이 풀리지 않았다(20261218).
+            if ((b.running.length > 0 && b.verify !== '완료') || (!isFirst && b.working === true)) return b
 
             return { ...b, isPrompted: true, isManual: !isResumingFlow({ ...b, working: false, isStalled: isStalled || b.isStalled }) }
           }))

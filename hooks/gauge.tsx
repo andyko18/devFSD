@@ -203,6 +203,12 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
   //   종전에는 `대기`(또는 끝난 작업의 `진행 중`)로 보여 지금 일하는 중인지 알 수 없었다.
   // 이번 턴이 devFSD 쪽이라고 기록돼 있으면(skill 호출 · 멈춘 작업 이어 가기) 작업 기록이 아직 없거나(단계 0개) 앞 작업이 끝나 있어도 자율주행이다 —
   //   `/start` 직후 첫 기록이 남기 전에 수동으로 보이던 것. 반대로 사용자가 새 일을 시키고 skill 을 안 불렀으면(isManual) 남아 있는 작업 기록과 무관하게 수동이다.
+  // 작업이 끝났고(/lifecycle DONE) AI 본체는 쉬는데 띄워 둔 백그라운드 작업(데모·확인용 로컬 서버 등)만 남았다 — 끝났다고 말한다.
+  //   종전에는 백그라운드 작업도 "일하는 중"으로 세어, 꺼지지 않는 서버가 있으면 완료된 작업이 계속 자율주행 중으로 보였다(20261218 하류 실주행).
+  const isMainBusy = isRunning || b.working === true
+  if (!isMainBusy && b.running.length > 0 && b.fid && !b.isPast && b.verify === '완료') {
+    return { tone: 'idle', text: `완료 · 백그라운드 ${b.running.length}건` }
+  }
   if (isBusy && b.isManual === true) return { tone: 'free', text: '수동 작업 중' }
   if (isBusy && b.isManual === false && !b.isPast && !b.isUntouched) {
     const isStaleRun = b.fid !== undefined && b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)

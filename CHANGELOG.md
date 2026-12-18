@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.37.1] — 2026-12-18
+
 ### Fixed
 - **끝난 작업이 계속 "자율주행 중"으로 보이던 것** — 작업 끝에 데모·확인용 로컬 서버를 백그라운드로 띄워 두면, 계기판이 그 서버를 "AI 가 일하는 중"으로 세어 서버를 끌 때까지 자율주행 중으로 보였다. 새로 말을 걸어도 "도는 중에 끼어든 말"로 보고 판정을 건너뛰어 풀리지 않았다. 이제 작업이 끝났고(`/lifecycle DONE`) AI 본체가 쉬면 `완료 · 백그라운드 N건` 으로 보이고, 끝난 뒤의 말은 새 요청으로 판정한다. 끝나지 않은 작업의 백그라운드(전체 스위트 등)는 종전대로 자율주행이다.
 
@@ -4907,7 +4909,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.37.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.37.1...HEAD
+[5.37.1]: https://github.com/andyko18/devFSD/compare/v5.37.0...v5.37.1
 [5.37.0]: https://github.com/andyko18/devFSD/compare/v5.36.1...v5.37.0
 [5.36.1]: https://github.com/andyko18/devFSD/compare/v5.36.0...v5.36.1
 [5.36.0]: https://github.com/andyko18/devFSD/compare/v5.35.0...v5.36.0

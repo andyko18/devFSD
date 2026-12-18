@@ -140,15 +140,15 @@ run reply order-list 999 "x" >/dev/null 2>&1; [ $? -eq 2 ] && ok "SR5.u 없는 �
 # ── ③-b 다른 사이트 막기 (DNS rebinding · 끼워 넣기) ──
 port=$(cat "$D/screens/.review/server.port")
 code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: evil.example:$port" "$BASE/__review/state?screen=order-list")
-[ "$code" = 403 ] && ok "SR3.d 다른 이름(Host)으로 온 읽기는 403" || fail "SR3.d $code"
+[ "$code" = 403 ] && ok "SR3.h 다른 이름(Host)으로 온 읽기는 403" || fail "SR3.h $code"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Host: evil.example:$port" -H 'Content-Type: application/json' \
   -H 'X-Screen-Review: 1' -d '{"screen":"order-list","anchor":{"selector":"#t"},"text":"x","send":true}' "$BASE/__review/thread")
-[ "$code" = 403 ] && ok "SR3.e 다른 이름(Host)으로 온 쓰기는 403" || fail "SR3.e $code"
+[ "$code" = 403 ] && ok "SR3.i 다른 이름(Host)으로 온 쓰기는 403" || fail "SR3.i $code"
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Origin: http://evil.example' -H 'Content-Type: application/json' \
   -H 'X-Screen-Review: 1' -d '{"screen":"order-list","anchor":{"selector":"#t"},"text":"x"}' "$BASE/__review/thread")
-[ "$code" = 403 ] && ok "SR3.f 다른 출처(Origin)의 쓰기는 403" || fail "SR3.f $code"
+[ "$code" = 403 ] && ok "SR3.j 다른 출처(Origin)의 쓰기는 403" || fail "SR3.j $code"
 curl -s -D - -o /dev/null "$BASE/review/order-list" | grep -qi "frame-ancestors 'self'" \
-  && ok "SR3.g 다른 사이트가 화면을 끼워 넣지 못한다(frame-ancestors)" || fail "SR3.g"
+  && ok "SR3.k 다른 사이트가 화면을 끼워 넣지 못한다(frame-ancestors)" || fail "SR3.k"
 
 # ── ⑧ 깨진 댓글 파일은 덮어쓰지 않는다 · 실행 파일은 git 에서 빠진다 ──
 printf '%s' "$ORIG" > "$D/screens/broken.html"
@@ -181,8 +181,9 @@ fi
 
 # ── ⑦ stop ──
 pid=$(cat "$D/screens/.review/server.pid")
-run stop | grep -q REVIEW-STOPPED && ! kill -0 "$pid" 2>/dev/null && [ "$(run status)" = REVIEW-STOPPED ] \
-  && ok "SR8 stop 이 서버를 끈다" || fail "SR8"
+run stop | grep -q REVIEW-STOPPED && ! ps -p "$pid" -o command= 2>/dev/null | grep -q 'review\.py serve' \
+  && [ "$(run status)" = REVIEW-STOPPED ] \
+  && ok "SR8 stop 이 서버를 끈다" || fail "SR8 pid=$pid alive=$(kill -0 "$pid" 2>/dev/null && echo y || echo n) cmd=$(ps -p "$pid" -o command= 2>&1) status=$(run status)"
 [ ! -f "$D/screens/.review/server.pid" ] && ok "SR8.b 꺼지면 pid 파일이 남지 않는다" || fail "SR8.b"
 sleep 30 & other=$!
 echo "$other" > "$D/screens/.review/server.pid"; echo 1 > "$D/screens/.review/server.port"

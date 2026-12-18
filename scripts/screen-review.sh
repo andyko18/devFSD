@@ -62,7 +62,12 @@ case "$cmd" in
     die "서버를 띄우지 못했다 — $RUN/server.log 를 본다"
     ;;
   stop)
-    if _ours; then kill "$(cat "$PIDF")" 2>/dev/null; fi
+    if _ours; then
+      p=$(cat "$PIDF")
+      kill "$p" 2>/dev/null
+      # 정말 꺼질 때까지 (최대 5초) — 좀비(<defunct>)는 명령줄이 사라지므로 _ours 로 본다
+      for _ in $(seq 1 50); do _ours || break; sleep 0.1; done
+    fi
     rm -f "$PIDF" "$PORTF"
     echo "REVIEW-STOPPED"
     ;;

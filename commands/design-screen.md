@@ -5,7 +5,7 @@ description: "[lifecycle 밖] 화면 1개 설계 — screens/ 에 .md+.html 쌍 
 triggers:
   - "/design-screen"
 mode: ask
-specops_version: 3.1.21
+specops_version: 5.37.0
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
@@ -139,4 +139,4 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh
 
 ---
 
-*specops-ko v3.1.21 · 2026-05-20 · 화면별 목업 생성 슬래시*
+*specops-ko v5.37.0 · 2026-05-20 · 화면별 목업 생성 슬래시*

@@ -51,11 +51,28 @@ def store_path(root, name):
     return os.path.join(store_dir(root), name + ".json")
 
 
+MAX_HISTORY = 20
+IGNORE = "# screen-review 실행 파일 — 댓글(*.json)·이전 버전(history/)만 남길 만하다\nserver.*\n*.lock\n*.tmp\n"
+
+
+class CorruptStore(ValueError):
+    """댓글 파일이 깨졌다 — 빈 목록으로 읽고 그 위에 쓰면 댓글이 통째로 사라지므로 읽기·쓰기를 멈춘다."""
+
+
+def ensure_store(root):
+    d = store_dir(root)
+    os.makedirs(d, exist_ok=True)
+    ign = os.path.join(d, ".gitignore")
+    if not os.path.exists(ign):
+        with open(ign, "w", encoding="utf-8") as f:
+            f.write(IGNORE)
+
+
 class Locked:
     """같은 화면의 댓글 파일을 서버와 명령줄이 동시에 고치지 않게 잠근다."""
 
     def __init__(self, root, name):
-        os.makedirs(store_dir(root), exist_ok=True)
+        ensure_store(root)
         self.path = store_path(root, name)
         self.fh = open(self.path + ".lock", "a")
 
@@ -68,14 +85,17 @@ class Locked:
         self.fh.close()
 
     def load(self, name):
+        if not os.path.exists(self.path):
+            return {"screen": name, "threads": []}
         try:
             with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
-            if isinstance(data, dict) and isinstance(data.get("threads"), list):
-                return data
         except (OSError, ValueError):
-            pass
-        return {"screen": name, "threads": []}
+            data = None
+        if isinstance(data, dict) and isinstance(data.get("threads"), list):
+            return data
+        raise CorruptStore("댓글 파일이 깨졌다 — %s 를 고치거나 다른 이름으로 옮긴 뒤 다시 한다"
+                           % os.path.relpath(self.path))
 
     def save(self, data):
         tmp = self.path + ".tmp"
@@ -119,7 +139,7 @@ def clean_anchor(value):
     if not isinstance(value, dict):
         raise ValueError("anchor 가 없다")
     out = {}
-    for key, limit in (("selector", 1000), ("text", 200), ("tag", 40)):
+    for key, limit in (("selector", 1000), ("text", 200), ("tag", 40), ("label", 200)):
         v = value.get(key, "")
         out[key] = v[:limit] if isinstance(v, str) else ""
     for key in ("x", "y", "w", "h"):
@@ -136,11 +156,13 @@ def clean_anchor(value):
 def add_thread(data, anchor, text, send):
     if len(data["threads"]) >= MAX_THREADS:
         raise ValueError("댓글이 너무 많다")
-    n = max([t.get("n", 0) for t in data["threads"]] + [0]) + 1
+    # 번호는 늘어나기만 한다 — 지운 #3 의 번호를 새 스레드가 다시 받으면 Claude 의 'reply 3' 이 엉뚱한 스레드에 붙는다
+    n = max([t.get("n", 0) for t in data["threads"]] + [data.get("next_n", 1) - 1, 0]) + 1
+    data["next_n"] = n + 1
     data["threads"].append({
         "n": n, "anchor": anchor, "status": "open", "pending": bool(send),
         "created_at": now(),
-        "comments": [{"by": "user", "text": text, "at": now()}],
+        "comments": [{"by": "user", "text": text, "at": now(), "to_claude": bool(send)}],
     })
     return n
 
@@ -149,23 +171,48 @@ def add_comment(data, n, by, text, send=False):
     t = find_thread(data, n)
     if t is None:
         raise KeyError(n)
-    t["comments"].append({"by": by, "text": text, "at": now()})
+    c = {"by": by, "text": text, "at": now()}
+    if by == "user":
+        c["to_claude"] = bool(send)   # 화면에 @Claude 칩으로 보인다
     if by == "claude":
-        t["pending"] = False
-    else:
+        t["pending"] = unseen(t)   # Claude 가 읽은 뒤 온 보낸 댓글이 있으면 계속 기다린다
+        if not t["pending"]:
+            t.pop("seen", None)
+    t["comments"].append(c)
+    if by != "claude":
         t["status"] = "open"
         if send:
             t["pending"] = True
     return n
 
 
-def set_status(data, n, status):
+def unseen(t):
+    """'list --pending' 으로 Claude 가 읽은 뒤에 도착한 '보내기' 사용자 댓글이 있는가.
+    읽은 기록(seen)이 없으면 모두 읽은 것으로 본다(종전 동작)."""
+    seen = t.get("seen")
+    if not isinstance(seen, int):
+        return False
+    return any(c.get("by") == "user" and c.get("to_claude") for c in t["comments"][seen:])
+
+
+def mark_seen(data):
+    """보낸 스레드마다 지금 댓글 수를 '읽은 지점'으로 적는다 — list --pending 이 부른다."""
+    for t in data["threads"]:
+        if t.get("pending") and t.get("status") != "resolved":
+            t["seen"] = len(t["comments"])
+    return None
+
+
+def set_status(data, n, status, by="user"):
     t = find_thread(data, n)
     if t is None:
         raise KeyError(n)
+    if status == "resolved" and by == "claude" and unseen(t):
+        return n   # Claude 가 못 본 새 댓글이 있다 — 닫지 않고 열어 둔다
     t["status"] = status
     if status == "resolved":
         t["pending"] = False
+        t.pop("seen", None)
     return n
 
 
@@ -176,6 +223,48 @@ def set_pending(data, n):
     t["pending"] = True
     t["status"] = "open"
     return n
+
+
+def user_comment(data, n, i):
+    t = find_thread(data, n)
+    if t is None or not isinstance(i, int) or not 0 <= i < len(t["comments"]):
+        raise KeyError(n)
+    return t, t["comments"][i]
+
+
+def edit_comment(data, n, i, text):
+    _, c = user_comment(data, n, i)
+    if c.get("by") != "user":
+        raise ValueError("Claude 답글은 고칠 수 없다")
+    c["text"] = text
+    c["edited_at"] = now()
+    return n
+
+
+def remove_comment(data, n, i):
+    """답글 하나를 지운다. 첫 댓글은 스레드 삭제로 지운다."""
+    t, _ = user_comment(data, n, i)
+    if i == 0:
+        raise ValueError("첫 댓글은 스레드 삭제로 지운다")
+    del t["comments"][i]
+    return n
+
+
+def move_thread(data, n, anchor):
+    t = find_thread(data, n)
+    if t is None:
+        raise KeyError(n)
+    t["anchor"] = anchor
+    return n
+
+
+def resolve_all(data):
+    count = 0
+    for t in data["threads"]:
+        if t.get("status") != "resolved":
+            t["status"], t["pending"] = "resolved", False
+            count += 1
+    return count
 
 
 def delete_thread(data, n):
@@ -227,6 +316,16 @@ def make_handler(root, touch):
         def log_message(self, *args):  # 터미널을 시끄럽게 하지 않는다
             pass
 
+        def host_ok(self):
+            """DNS rebinding 막기 — 악성 사이트가 자기 이름을 127.0.0.1 로 바꿔 부르면 브라우저는 그 사이트와
+            같은 출처로 보고 사용자 정의 헤더도 막지 않는다. 그래서 Host(와 있으면 Origin)가 이 서버의 이름인지 본다."""
+            port = self.server.server_address[1]
+            allowed = {"127.0.0.1:%d" % port, "localhost:%d" % port}
+            if self.headers.get("Host", "") not in allowed:
+                return False
+            origin = self.headers.get("Origin")
+            return origin is None or origin in {"http://" + h for h in allowed}
+
         def send(self, code, body, ctype="application/json; charset=utf-8"):
             if isinstance(body, (dict, list)):
                 body = json.dumps(body, ensure_ascii=False)
@@ -237,6 +336,9 @@ def make_handler(root, touch):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            # 다른 사이트가 이 화면을 자기 페이지에 끼워 넣어 클릭을 훔치지 못하게
+            self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.end_headers()
             self.wfile.write(body)
 
@@ -244,7 +346,15 @@ def make_handler(root, touch):
             self.send(code, {"error": msg})
 
         def do_GET(self):
+            if not self.host_ok():
+                return self.fail(403, "허용되지 않은 주소")
             touch()
+            try:
+                return self.get_route()
+            except CorruptStore as e:
+                return self.fail(500, str(e))
+
+        def get_route(self):
             url = urlparse(self.path)
             path = unquote(url.path)
             if path == "/__review/overlay.js":
@@ -300,6 +410,8 @@ def make_handler(root, touch):
             return self.send(200, body, ctype)
 
         def do_POST(self):
+            if not self.host_ok():
+                return self.fail(403, "허용되지 않은 주소")
             touch()
             # 다른 사이트가 이 서버로 몰래 요청하지 못하게: 사용자 정의 헤더는 교차 출처에서 사전 요청(OPTIONS)을
             # 부르는데 이 서버는 그것을 허락하지 않는다.
@@ -334,6 +446,16 @@ def make_handler(root, touch):
                     fn = lambda d: set_pending(d, int(body.get("n")))
                 elif action == "/__review/delete":
                     fn = lambda d: delete_thread(d, int(body.get("n")))
+                elif action == "/__review/edit":
+                    text = clean_text(body.get("text"))
+                    fn = lambda d: edit_comment(d, int(body.get("n")), body.get("i"), text)
+                elif action == "/__review/remove":
+                    fn = lambda d: remove_comment(d, int(body.get("n")), body.get("i"))
+                elif action == "/__review/move":
+                    anchor = clean_anchor(body.get("anchor"))
+                    fn = lambda d: move_thread(d, int(body.get("n")), anchor)
+                elif action == "/__review/resolve-all":
+                    fn = resolve_all
                 else:
                     return self.fail(404, "없음")
                 data, n = mutate(root, name, fn)
@@ -367,6 +489,15 @@ def serve(root, portfile, idle_min):
             os.remove(portfile)
         except OSError:
             pass
+        # 꺼진 뒤 남은 pid 를 다른 프로그램이 받으면 'stop' 이 그것을 끌 수 있다 — 내 pid 면 지운다
+        pidfile = os.path.join(os.path.dirname(portfile), "server.pid")
+        try:
+            with open(pidfile) as f:
+                mine = f.read().strip() == str(os.getpid())
+            if mine:
+                os.remove(pidfile)
+        except OSError:
+            pass
 
 
 # ── 명령줄 ──────────────────────────────────────────────────────────
@@ -394,16 +525,18 @@ def fmt_thread(t):
 
 def need_screen(root, name):
     if not valid_name(name):
-        sys.exit("screen-review: 화면 이름이 올바르지 않다 — %s" % name)
+        fail("화면 이름이 올바르지 않다 — %s" % name)
     if not os.path.isfile(screen_html(root, name)):
-        sys.exit("screen-review: 화면 없음 — screens/%s.html" % name)
+        fail("화면 없음 — screens/%s.html" % name)
 
 
 def cmd_list(root, name, pending):
     need_screen(root, name)
-    threads = read_state(root, name)["threads"]
-    if pending:
-        threads = [t for t in threads if t.get("pending") and t.get("status") != "resolved"]
+    if pending:   # Claude 가 읽는 시점을 남긴다 — 그 뒤에 온 댓글은 reply·resolve 가 끄지 않는다
+        data, _ = mutate(root, name, mark_seen)
+        threads = [t for t in data["threads"] if t.get("pending") and t.get("status") != "resolved"]
+    else:
+        threads = read_state(root, name)["threads"]
     if not threads:
         print("(댓글 없음)" if not pending else "(보낸 댓글 없음)")
         return 0
@@ -416,9 +549,7 @@ def cmd_simple(root, name, fn):
     try:
         mutate(root, name, fn)
     except KeyError as e:
-        sys.exit("screen-review: 댓글 #%s 없음" % e.args[0])
-    except ValueError as e:
-        sys.exit("screen-review: %s" % e)
+        fail("댓글 #%s 없음" % e.args[0])
     return 0
 
 
@@ -448,11 +579,29 @@ def cmd_snapshot(root, name):
         dst = os.path.join(d, "%s-%d.html" % (stamp, i))
         i += 1
     shutil.copyfile(screen_html(root, name), dst)
+    files = sorted((os.path.join(d, f) for f in os.listdir(d)), key=lambda p: (os.path.getmtime(p), p))
+    for old in files[:-MAX_HISTORY]:   # 오래된 것부터 지워 최근 20개만 둔다
+        os.remove(old)
     print(os.path.relpath(dst, root))
     return 0
 
 
+def fail(msg):
+    """사용 오류는 rc 2 (screen-review.sh 의 종료 코드 계약)."""
+    print("screen-review: %s" % msg, file=sys.stderr)
+    sys.exit(2)
+
+
 def main(argv):
+    try:
+        return run(argv)
+    except CorruptStore as e:
+        fail(e)
+    except ValueError as e:   # 빈 답글·너무 긴 답글·번호가 숫자가 아님
+        fail(e)
+
+
+def run(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
     cmd, root = argv[1], argv[2]
@@ -471,7 +620,7 @@ def main(argv):
         text = clean_text(rest[2])
         return cmd_simple(root, name, lambda d: add_comment(d, int(rest[1]), "claude", text))
     if cmd == "resolve" and len(rest) >= 2:
-        return cmd_simple(root, name, lambda d: set_status(d, int(rest[1]), "resolved"))
+        return cmd_simple(root, name, lambda d: set_status(d, int(rest[1]), "resolved", by="claude"))
     if cmd == "wait":
         timeout = 3600.0
         if "--timeout" in rest:

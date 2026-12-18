@@ -26,6 +26,8 @@
   .menu[hidden]{display:none}
   .menu button{display:flex;width:100%;align-items:center;gap:8px;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
   .menu button:hover,.menu button:focus-visible{background:#3d3d3a;outline:0}
+  .menu button:disabled{opacity:.4;cursor:default;background:transparent}
+  .mention{color:#6aa8ee}
   .menu .chk{width:14px;text-align:center;color:#2c84db}
   .menu .key{margin-left:auto;color:#a6a39a;font-size:12px}
   .menu hr{border:0;border-top:1px solid #3d3d3a;margin:4px 0}
@@ -77,9 +79,8 @@
   </button>
 </header>
 <div class="menu cmenu" role="menu" hidden>
-  <button type="button" role="menuitemcheckbox" data-act="mode"><span class="chk"></span>댓글 모드<span class="key">⌥C</span></button>
-  <button type="button" role="menuitemcheckbox" data-act="list"><span class="chk"></span>댓글 목록</button>
-  <button type="button" role="menuitemcheckbox" data-act="resolved"><span class="chk"></span>해결된 댓글 보기</button>
+  <button type="button" role="menuitem" data-act="list">모든 댓글 보기<span class="key cnt"></span></button>
+  <button type="button" role="menuitem" data-act="resolve-all">모든 댓글 해결</button>
 </div>
 <div class="menu vmenu" role="menu" hidden></div>
 <div class="body">
@@ -125,11 +126,8 @@
     cmBtn.setAttribute('aria-pressed', String(info.mode));
     cmBtn.setAttribute('aria-label', (info.mode ? '댓글 작성 완료' : '댓글 달기') + ', 열린 댓글 ' + info.open + '개');
     $('.cm .badge').textContent = info.open ? String(info.open) : '';
-    for (const b of cmenu.querySelectorAll('button')) {
-      const on = { mode: info.mode, list: panel, resolved: info.showResolved }[b.dataset.act];
-      b.setAttribute('aria-checked', String(on));
-      b.querySelector('.chk').textContent = on ? '✓' : '';
-    }
+    $('.cmenu .cnt').textContent = String(info.open);
+    $('.cmenu [data-act="resolve-all"]').disabled = !info.open;
     side.hidden = !panel;
     $('.sres').checked = !!info.showResolved;
   }
@@ -158,11 +156,14 @@
       b.type = 'button';
       const head = mk('div', 'ihead');
       const tags = mk('span', 'tags');
-      if (t.pending) tags.append(mk('span', 'tag pend', 'Claude 대기열'));
+      if (t.pending) tags.append(mk('span', 'tag pend', 'Claude 작업 대기'));
       if (t.status === 'resolved') tags.append(mk('span', 'tag', '해결'));
       if (t.comments.length > 1) tags.append(mk('span', 'tag', '답글 ' + (t.comments.length - 1)));
       head.append(mk('span', 'av', (nm || '?').charAt(0).toUpperCase()), mk('span', 'iname', nm), mk('span', 'itime', ago(lastC.at)), tags);
-      b.append(head, mk('div', 'itext', first.text || ''));
+      const txt = mk('div', 'itext');
+      if (first.to_claude) txt.append(mk('span', 'mention', '@Claude '));
+      txt.append(first.text || '');
+      b.append(head, txt);
       b.addEventListener('click', () => call((a) => a.openThread(t.n)));
       return b;
     });
@@ -234,14 +235,15 @@
   }
   const call = (fn) => { const a = api(); if (a) fn(a); };
   cmBtn.addEventListener('click', () => call((a) => a.toggleMode()));
-  moreBtn.addEventListener('click', (e) => { e.stopPropagation(); openMenu(cmenu, moreBtn); });
+  // Artifact 처럼 옵션 메뉴를 열면 댓글 모드는 꺼진다.
+  moreBtn.addEventListener('click', (e) => { e.stopPropagation(); call((a) => a.setMode(false)); openMenu(cmenu, moreBtn); });
   vpBtn.addEventListener('click', (e) => { e.stopPropagation(); openMenu(vmenu, vpBtn); });
   cmenu.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     closeMenus();
-    if (b.dataset.act === 'list') { togglePanel(); return; }
-    call((a) => (b.dataset.act === 'mode' ? a.toggleMode() : a.toggleResolved()));
+    if (b.dataset.act === 'list') { if (!panel) togglePanel(); return; }
+    if (confirm('열린 댓글 ' + info.open + '개를 모두 해결할까요?')) call((a) => a.resolveAll());
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
   document.addEventListener('keydown', (e) => {

@@ -243,6 +243,41 @@ test('a reload while the shell sits in a subfolder keeps the gauge — the proje
   await ui.unmount()
 })
 
+// 클라우드 세션 제보(20261218): 세션의 프로젝트 폴더가 저장소 바깥(작업 공간)이면 저장소의 `.specops` 를 못 찾아 계기판이 안 떴고,
+//   `/devfsd-gauge on` 은 그래도 "켰습니다"라 원인을 알 수 없었다. 지금 폴더까지 보고, 명령은 안 보이는 이유를 말한다.
+test('a session whose project folder is outside the repo still finds the repo by its current folder', async ($, on) => {
+  started(on, true)
+  on('session.root', () => ({ value: '/workspace' }))
+  on('session.cwd', () => ({ value: '/repo' }))
+  await $.session.start({ cwd: '/workspace', ...START })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Button' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('the on command does not claim the gauge is on where it cannot show, and says why', async ($, on) => {
+  started(on, false)
+  on('session.surfaces', () => ({ value: ['desktop'] }))
+  await $.session.start({ cwd: '/other', ...START })
+  const said = (await $.command.run({ command: 'devfsd-gauge', args: 'on' })).text
+  expect(said).not.toMatch(/켰습니다/)
+  expect(said).toMatch(/보이지 않습니다/)
+  expect(said).toMatch(/관할 밖.*\/other/)
+})
+
+test('the bare command tells whether the screen has asked for the gauge yet', async ($, on) => {
+  started(on, true)
+  on('session.surfaces', () => ({ value: ['desktop'] }))
+  await $.session.start({ cwd: '/repo', ...START })
+  expect((await $.command.run({ command: 'devfsd-gauge', args: '' })).text).toMatch(/요청하지 않았습니다/)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.unmount()
+  const said = (await $.command.run({ command: 'devfsd-gauge', args: '' })).text
+  expect(said).toMatch(/화면도 요청했습니다/)
+  expect(said).toMatch(/화면 desktop · 마지막 그림 요청 desktop/)
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'on' })).text).toMatch(/켰습니다/)
+})
+
 test('another repo shows no gauge', async ($, on) => {
   started(on, false)
   await $.session.start({ cwd: '/other', ...START })

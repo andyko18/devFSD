@@ -344,6 +344,7 @@ export async function gaugeStart($: EngineInterface, cwd: string): Promise<void>
     const governed = await isGoverned($, cwd)
     const mode = modeOf(await $.store.get(MODE_KEY).catch(() => undefined))
     await update($, gaugeView, () => ({ isGoverned: governed, isHidden: false, mode }))
+    if (!governed) await gaugeRecheck($) // 프로젝트 폴더가 아니어도 지금 폴더가 관할일 수 있다(클라우드 작업 공간 등)
   } catch {
     // 관찰만 — 판정 못 하면 다음 도구 호출·턴 끝의 다시 보기(gaugeRecheck)가 잡는다.
   }
@@ -367,13 +368,47 @@ let gaugeDir = ''
 export async function gaugeRecheck($: EngineInterface): Promise<void> {
   try {
     if ((await read($, gaugeView)).isGoverned) return
-    const dir = gaugeDir || (await $.session.root().catch(() => ''))
-    if (!dir || !(await isGoverned($, dir))) return
-    gaugeDir = dir
-    await update($, gaugeView, v => ({ ...v, isGoverned: true }))
+    // 세션 시작 때 본 폴더 하나만 다시 보면, 그 폴더가 저장소 바깥(클라우드 작업 공간 등)이었을 때 끝내 관할을 못 찾는다 —
+    //   세션의 프로젝트 폴더와 지금 폴더까지 차례로 본다(20261218 클라우드 세션 제보).
+    for (const dir of await gaugeDirs($)) {
+      if (!(await isGoverned($, dir))) continue
+      gaugeDir = dir
+      await update($, gaugeView, v => ({ ...v, isGoverned: true }))
+      return
+    }
   } catch {
     // 관찰만 — 다음 호출에서 다시 본다.
   }
+}
+
+/** 관할을 찾아볼 폴더 — 세션 시작 때 정한 폴더, 세션의 프로젝트 폴더, 지금 폴더 순(겹치면 한 번). */
+async function gaugeDirs($: EngineInterface): Promise<string[]> {
+  const found = [gaugeDir, await $.session.root().catch(() => ''), await $.session.cwd().catch(() => '')]
+
+  return [...new Set(found.filter(Boolean))]
+}
+
+/** 계기판이 마지막으로 그려 달라는 요청을 받은 화면과 시각 — 진단용(재로드 때 비워진다). */
+let lastAsk: { surface: string; at: number } | undefined
+
+/** `/devfsd-gauge` 가 함께 보이는 진단 — 안 보일 때 어느 조건 때문인지 사용자가 바로 알게 한다. */
+async function gaugeDiagnosis($: EngineInterface): Promise<string> {
+  const v = await read($, gaugeView)
+  const dirs = await gaugeDirs($)
+  const surfaces = await $.session.surfaces().catch(() => [] as readonly string[])
+  const now = await $.clock.now().catch(() => 0)
+  const ask = lastAsk ? `${lastAsk.surface} · ${Math.max(0, Math.round((now - lastAsk.at) / 1000))}초 전` : '없음'
+  const why = !v.isGoverned
+    ? `관할 밖이라 계기판을 그리지 않습니다 — 본 폴더(${dirs.join(', ') || '모름'}) 어디에도 .specops 가 없습니다.`
+    : v.isHidden
+      ? '숨김 상태라 그리지 않습니다 — /devfsd-gauge on 으로 켭니다.'
+      : surfaces.length === 0
+        ? '이 세션에 붙은 화면이 없어 그릴 곳이 없습니다.'
+        : lastAsk === undefined
+          ? '그릴 조건은 맞지만 화면이 아직 계기판 자리를 요청하지 않았습니다 — 이 화면이 플러그인의 입력창 위 띠를 그리지 않는 경우입니다.'
+          : '그릴 조건이 맞고 화면도 요청했습니다.'
+
+  return [`진단: ${why}`, `관할 ${v.isGoverned ? '예' : '아니오'} · 숨김 ${v.isHidden ? '예' : '아니오'} · 화면 ${surfaces.join(', ') || '없음'} · 마지막 그림 요청 ${ask}`].join('\n')
 }
 
 /** 모드를 바꾸고 다음 세션을 위해 기억한다. 기억에 실패해도 이 세션은 바뀐다. */
@@ -385,18 +420,28 @@ export async function setMode($: EngineInterface, mode: GaugeMode): Promise<void
 export function registerGauge(on: Parameters<Register>[0]): void {
   on('command.run', { command: COMMAND }, async ($, e) => {
     const arg = String(e.args ?? '').trim()
-    if (arg === 'on' || arg === 'off') {
-      await update($, gaugeView, v => ({ ...v, isHidden: arg === 'off' }))
+    if (arg === 'off') {
+      await update($, gaugeView, v => ({ ...v, isHidden: true }))
 
-      return { text: `${arg === 'off' ? 'devFSD 계기판을 숨겼습니다.' : 'devFSD 계기판을 켰습니다.'}\n${USAGE}` }
+      return { text: `devFSD 계기판을 숨겼습니다.\n${USAGE}` }
     }
-    // 인자 없음·모르는 인자: 상태를 바꾸지 않고 지금 상태와 쓰는 법만 알린다(토글은 어느 쪽이 될지 몰라 헷갈렸다).
+    if (arg === 'on') {
+      await update($, gaugeView, v => ({ ...v, isHidden: false }))
+      await gaugeRecheck($)
+      // 켤 수 없으면 켰다고 말하지 않는다 — 종전에는 관할 밖이어도 "켰습니다"라 사용자가 원인을 헤맸다(20261218).
+      const head = (await read($, gaugeView)).isGoverned ? 'devFSD 계기판을 켰습니다.' : 'devFSD 계기판을 켜도 이 세션에는 보이지 않습니다.'
+
+      return { text: `${head}\n${await gaugeDiagnosis($)}\n${USAGE}` }
+    }
+    // 인자 없음·모르는 인자: 상태를 바꾸지 않고 지금 상태·진단과 쓰는 법만 알린다(토글은 어느 쪽이 될지 몰라 헷갈렸다).
+    await gaugeRecheck($)
     const { isHidden } = await read($, gaugeView)
 
-    return { text: `devFSD 계기판은 지금 ${isHidden ? '숨김' : '켜짐'} 상태입니다.\n${USAGE}` }
+    return { text: `devFSD 계기판은 지금 ${isHidden ? '숨김' : '켜짐'} 상태입니다.\n${await gaugeDiagnosis($)}\n${USAGE}` }
   }).catch(() => ({ text: 'devFSD 계기판 상태를 바꾸지 못했습니다.' }))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    lastAsk = { surface: e.surface, at: await $.clock.now().catch(() => 0) }
     const v = await read($, gaugeView)
     if (e.props.hasSurvey || !v.isGoverned || v.isHidden) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)

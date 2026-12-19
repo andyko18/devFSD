@@ -366,6 +366,7 @@ PR 게이트 처리 직후 (y/n 결과 무관 — 작업 자체는 완료됐으�
    ```
    tags 는 **영문 소문자 kebab 2~4개** — gbrain-recall 토큰 매칭 안정성 (한국어 토큰화 한계 보완)
 4. `COLLECT: EMPTY` 면 추출 skip — 기록 없음도 정직한 결과 (억지 인사이트 금지)
+5. **devFSD 자체의 결함**(게이트 오판·스크립트 오류·절차가 막힘)은 교훈이 아니라 결함으로 남긴다: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/defect-report.sh add --component <scripts/…·hooks/…·skills/… 경로> --symptom "<무엇이 어떻게 틀렸나 한 줄 — 프로젝트 이름·코드 없이>"` (이 컴퓨터에만 저장 · 묻지 않는다)
 
 **[batch 모드]**: `BATCH-PERF-DONE: <FID>` 출력 **직전** 에 동일 수행 (FID 별 추출).
 

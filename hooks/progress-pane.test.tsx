@@ -2,6 +2,7 @@ import { expect, mock, test as engineTest } from 'claude-code/testing'
 
 import type { Board } from '../types'
 
+import { scriptFaultOf } from './defect-watch'
 import {
   activeFid,
   batchOf,
@@ -1890,4 +1891,33 @@ test('devFSD: a denied edit during manual work is not recorded', async ($, on) =
   await $.tool.call(editCall('toolu_f3'))
   await drain()
   expect(ledgerRuns(w).length).toBe(0)
+})
+
+// ── 결함 자동 보고 (20261219) — devFSD 스크립트가 bash 오류로 깨진 출력만 scripts/defect-report.sh 로 넘긴다 ──
+test('devFSD: only a bash error line from a plugin script counts as a fault', () => {
+  const root = '/p/devfsd/5.0.0'
+  expect(scriptFaultOf(`ok\n${root}/scripts/a-b.sh: line 12: x: unbound variable\n`, root)).toEqual({ component: 'scripts/a-b.sh', line: '12', symptom: 'x: unbound variable' })
+  expect(scriptFaultOf(`bash: ${root}/hooks/h.sh: line 3: syntax error`, root)?.component).toBe('hooks/h.sh')
+  expect(scriptFaultOf('/repo/scripts/a-b.sh: line 12: x: unbound variable', root)).toBeUndefined() // 하류 자신의 스크립트
+  expect(scriptFaultOf(`${root}/scripts/a-b.sh: FID 가 없다`, root)).toBeUndefined() // 스크립트가 일부러 낸 안내
+  expect(scriptFaultOf(undefined, root)).toBeUndefined()
+})
+
+test('devFSD: a broken plugin script is reported once and the tool result is untouched', async ($, on) => {
+  const w = verifyWorld(on)
+  await begin($, w)
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'toolu_d0', command: 'ls' })
+  await drain()
+  // 플러그인 폴더는 모듈이 스스로 부른 devFSD 스크립트의 경로에서 읽는다
+  const root = [...w.runs, ...w.modeRuns].map(r => String(r.argv[1]).split('/scripts/')).find(p => p.length === 2)?.[0] ?? ''
+  expect(root === '').toBe(false)
+  const text = `${root}/scripts/a-b.sh: line 12: x: unbound variable`
+  w.reply = { result: {}, text }
+  const first = await $.tool.call({ tool: 'Bash', tool_use_id: 'toolu_d1', command: 'bash a' })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'toolu_d2', command: 'bash a' })
+  await drain()
+  expect(first.text).toBe(text)
+  const runs = w.runs.filter(r => String(r.argv[1]).endsWith('/scripts/defect-report.sh'))
+  expect(runs.length).toBe(1)
+  expect(runs[0]?.argv.slice(2, 7)).toEqual(['add', '--component', 'scripts/a-b.sh', '--symptom', 'x: unbound variable'])
 })

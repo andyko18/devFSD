@@ -101,6 +101,8 @@ if [ -n "$files" ]; then
   done <<< "$files"
 fi
 nfiles=$(printf '%s\n' "$files" | sed '/^$/d' | wc -l | tr -d ' ')
+# 기준 브랜치를 모르면 이미 커밋된 변경이 목록에서 통째로 빠진다 — 미커밋 문서만 보고 "모두 문서"로 건너뛰었다(20261219 · 하류 기록 2건).
+base_ref=$(rp::base_ref 2>/dev/null)
 
 # 통합 표면 낱말 — 하나라도 보이면 APPLY (skill 이 판정한다). 짧은 영문 낱말은 낱말 경계로만 잡는다.
 #   외부 저장소·메시지·결제 서비스의 제품 이름도 신호다(20261115) — 이름만 적힌 spec("Postgres 에 저장 · Redis 캐시")이 낱말 없음으로 SKIP 됐다.
@@ -113,6 +115,8 @@ sec=APPLY; sec_why=""; integ=APPLY; integ_why=""; perf=APPLY; perf_why=""
 
 if [ -z "$files" ]; then
   sec_why="변경 파일을 알 수 없다"; integ_why="$sec_why"
+elif [ -z "$base_ref" ]; then
+  sec_why="기준 브랜치를 알 수 없어 커밋된 변경을 볼 수 없다"; integ_why="$sec_why"
 elif [ -z "$scope_sec" ]; then
   sec_why="spec.md 에서 범위 절을 찾지 못했다"; integ_why="$sec_why"
 else

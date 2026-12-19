@@ -144,5 +144,16 @@ d=$(_mk gex "# spec
 - 없음" src/job.py)
 out=$(_run "$d" "$FID"); printf '%s\n' "$out" | grep -q '^GATE integration SKIP ' && ok "G-ext.neg 짧은 낱말은 경계로만(css3·mysqsx 는 신호 아님)" || no "G-ext.neg" "$(printf '%s' "$out" | grep integration)"
 
+# G-base (20261219) — 기준 브랜치를 모르는 저장소(main·master·origin/HEAD 없음)에서 코드는 커밋됐고 문서만 미커밋이면 건너뛰지 않는다.
+d=$(_mk gbase "# spec
+## 2. 범위
+- 계산식을 고친다
+## 5. 비기능 요구 (NFR)
+- 없음" src/calc.py)
+( cd "$d" && git branch -q -m main feat/old && printf 'more\n' >> README.md )
+out=$(_run "$d" "$FID")
+{ printf '%s\n' "$out" | grep -q '^GATE security APPLY 기준 브랜치' && printf '%s\n' "$out" | grep -q '^GATE integration APPLY 기준 브랜치'; } \
+  && ok "G-base 기준 브랜치를 모르면 보안·통합을 건너뛰지 않는다" || no "G-base" "$out"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

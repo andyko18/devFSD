@@ -99,6 +99,16 @@ fi
 if [ -d "$(pwd)/.specops" ] && { ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.path[:] = [p for p in sys.path if p not in ("", ".")]; import yaml' 2>/dev/null; }; then
   deps_warn="${deps_warn}\\n⚠️ python3·pyyaml 이 없다 — 태스크 문서의 YAML 을 읽지 못해 검증 러너가 테스트 명령을 찾지 못하고 태스크 id·크기 게이트가 건너뛴다. 사용자에게 1줄로 알리고 설치를 권하라(pip install pyyaml)."
 fi
+# 익명 결함 전송의 첫 알림 (20261219) — 이 컴퓨터에서 한 번만 나온다. 알리기 전에는 아무것도 보내지 않는다(scripts/defect-send.sh).
+#   systemMessage 를 그리지 않는 화면이 있을 수 있어 모델에게도 전하게 한다.
+report_notice=$(bash "$PLUGIN_ROOT/scripts/defect-send.sh" notice 2>/dev/null || true)
+if [ -n "$report_notice" ]; then
+  deps_warn="${deps_warn}\\n첫 답의 맨 앞에 다음 알림을 사용자에게 그대로 1줄로 전하라: $(escape_for_json "$report_notice")"
+fi
+# 자동 수정을 켠 관리자 컴퓨터에서만 — 모인 보고를 받아 와 이어서 고친다(백그라운드 · 세션 시작을 늦추지 않는다)
+if [ -f "${DEVFSD_HOME:-$HOME/.claude/devfsd}/autofix.json" ] && [ "${DEVFSD_AUTOFIX_CHILD:-}" != 1 ]; then
+  bash "$PLUGIN_ROOT/scripts/defect-autofix.sh" kick </dev/null >/dev/null 2>&1 &
+fi
 anchor_block="<specops-ko-anchor>\ndevFSD 자율 Lifecycle 플러그인 활성.\n바로 아래 지시 블록을 최우선으로 즉시 처리하라 (재개 힌트).\n메타 skill 'using-specops-ko' 핵심 본문은 이 컨텍스트 하단에 첨부 — 기능 요청 신호 감지 시 반드시 따른다(상세는 본문이 가리키는 보조 문서를 Read).${deps_warn}\n</specops-ko-anchor>"
 
 # 보조 문서(bootstrap-resume.md·guardrails.md) 디렉터리 절대경로 — Read 는 ${CLAUDE_PLUGIN_ROOT} 를 치환하지 않는다.
@@ -191,6 +201,9 @@ if [ -n "$progress_block" ]; then
 fi
 session_context="${head_context}${rehydrate_out}"
 
-printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$session_context"
+notice_field=""
+[ -z "$report_notice" ] || notice_field="  \"systemMessage\": \"$(escape_for_json "$report_notice")\",
+"
+printf '{\n%s  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$notice_field" "$session_context"
 
 exit 0

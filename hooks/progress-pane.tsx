@@ -7,6 +7,7 @@ import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
 import { isLifecycleCommand, requestOf } from './session-request'
+import { reportFault, resetFaults } from './defect-watch'
 import { editedPath, noteRequest, recordFreework } from './freework-ledger'
 
 const TICK_MS = 5000
@@ -791,6 +792,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
   endTicker = undefined
   isCiPolling = false
   gate = { refreshing: false, again: false }
+  resetFaults()
 
   // Subagents: done when a foreground call returns, else on its notification.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
@@ -819,7 +821,12 @@ export function registerProgress(on: Parameters<Register>[0]): void {
 
   // Background commands: done on their notification.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    if (e.agentId) return next(e)
+    if (e.agentId) {
+      const ran = await next(e)
+      void safe(() => reportFault($, cwd, ran.text)) // 서브에이전트가 돌린 devFSD 스크립트의 오류도 결함이다
+
+      return ran
+    }
     if (isLifecycleCommand(e.command)) await safe(() => update($, board, claimed))
     if (e.run_in_background !== true) {
       const done = await next(e)
@@ -832,6 +839,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         })
       }
       void refreshStatus($, cwd, gate)
+      void safe(() => reportFault($, cwd, done.text))
 
       return done
     }

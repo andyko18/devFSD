@@ -118,6 +118,8 @@ _ra_stop() {
 trap '_ra_stop 130' INT
 trap '_ra_stop 143' TERM
 trap 'rm -rf "$RA_WORK"' EXIT
+# 결함함·익명 전송 격리(20261219) — 스위트가 사용자 폴더에 쓰거나 실제 서버로 보내지 않게 한다
+export DO_NOT_TRACK=1 DEVFSD_HOME="$RA_WORK/devfsd-box"
 
 # 작업자 — 스위트 1개 실행 후 out.<i>·rc.<i> 를 남긴다. 인자: 작업디렉터리 plugin 상한 quiet 인덱스.
 #   ★ 함수를 export 하지 않고 소스 문자열로 넘긴다 — export -f 는 **모든 스위트의 환경**에

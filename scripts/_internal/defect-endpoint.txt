@@ -1,0 +1,2 @@
+# 결함 수집 서버 주소(https 한 줄). 비어 있으면 알림도 전송도 하지 않는다. 서버 코드: collector/
+https://devfsd-defects.devfsd-defect-collector.workers.dev/v1/defects

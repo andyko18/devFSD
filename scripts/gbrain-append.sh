@@ -86,3 +86,6 @@ jq -cn \
   --argjson tags "$TAGS" \
   --arg conf "${CONF_VAL:-}" \
   '{ts:$ts, fid:$fid, insight:$insight, tags:$tags} + (if $conf != "" then {confidence:$conf} else {} end)' >> "$TARGET"
+
+# devFSD 스크립트·훅 이름이 든 교훈은 플러그인 결함 후보로도 보낸다(20261219 — 하류에 두 번 적힌 게이트 오판이 플러그인에 닿지 않았다).
+printf '%s' "$INSIGHT" | bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/defect-report.sh" scan-text --source learning >/dev/null 2>&1 || true

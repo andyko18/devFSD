@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.38.0] — 2026-12-21
+
 ### Added
 - **devFSD 자체 결함의 자동 보고** — 쓰던 프로젝트에서 devFSD 스크립트가 bash 오류로 깨지거나, 남긴 교훈에 devFSD 스크립트·훅 이름이 있으면 이 컴퓨터의 결함함(`~/.claude/devfsd/defects.json`)에 한 줄로 모인다(같은 증상은 횟수만 늘고, 고친 뒤 새 버전에서 또 나오면 다시 열린다). 프로젝트 이름·경로·코드는 담지 않는다. 기본 경로와 풀 경로의 끝에서도 결함을 남긴다.
 - **`/evolve` — 결함 목록과 자동 수정** — 플러그인 관리자가 켜면(기본 꺼짐) 결함이 보고될 때 임시 복제본에서 모델이 고친다. 새 테스트가 수정 전 코드에서 실패하고 수정 후 통과하며 전체 스위트가 통과해야만 PR 로 올린다. 병합·릴리즈는 하지 않고, 커밋 게이트·훅 등록·CI·릴리즈를 바꾸는 수정은 사람에게 남긴다.
@@ -4922,7 +4924,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.37.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.38.0...HEAD
+[5.38.0]: https://github.com/andyko18/devFSD/compare/v5.37.2...v5.38.0
 [5.37.2]: https://github.com/andyko18/devFSD/compare/v5.37.1...v5.37.2
 [5.37.1]: https://github.com/andyko18/devFSD/compare/v5.37.0...v5.37.1
 [5.37.0]: https://github.com/andyko18/devFSD/compare/v5.36.1...v5.37.0

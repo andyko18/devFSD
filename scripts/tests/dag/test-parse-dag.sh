@@ -154,6 +154,35 @@ else
   FAIL=$((FAIL+1)); echo "FAIL T3.b — overlap 인데 disjoint 판정"
 fi
 
+# T3.c·T3.d·T4.dir — 폴더 항목(20261221 · 결함함 3b3457ba 의 형제 자리): 빗금으로 끝나는 outputs(`docs/`)는 그 아래 파일 전부다.
+#   종전엔 집합을 정확 경로로만 겹쳐 봐서 `docs/` 와 `docs/a.md` 를 쓰는 두 태스크를 겹치지 않는다고 보고 병렬로 돌릴 수 있었다.
+_dir_yaml='tasks:
+  - id: T1
+    depends_on: []
+    outputs: [docs/]
+  - id: T2
+    depends_on: []
+    outputs: [./docs/a.md]
+  - id: T3
+    depends_on: []
+    outputs: [docs-old/x.md]'
+if ! dag::outputs_disjoint "$_dir_yaml" T1 T2; then
+  PASS=$((PASS+1)); echo "PASS T3.c ★ 폴더 항목 docs/ 와 그 안 파일 ./docs/a.md → overlap"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T3.c — 폴더와 그 안 파일을 disjoint 로 판정"
+fi
+if dag::outputs_disjoint "$_dir_yaml" T1 T3; then
+  PASS=$((PASS+1)); echo "PASS T3.d 이름 앞부분만 같은 다른 폴더(docs-old/) → disjoint"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T3.d — docs/ 와 docs-old/x.md 를 overlap 으로 판정"
+fi
+out=$(dag::find_independent_batch "$_dir_yaml" | sort | tr '\n' ',')
+if [ "$out" = "T1,T3," ]; then
+  PASS=$((PASS+1)); echo "PASS T4.dir ★ 폴더와 겹치는 T2 는 batch 에서 빠진다 → T1,T3"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T4.dir (out=$out)"
+fi
+
 # --- T4: find_independent_batch ---
 # T4.a — fixture 01 → batch [T1, T2]
 yaml=$(dag::extract_yaml "$FIXTURES/01-two-leaves-disjoint.md")

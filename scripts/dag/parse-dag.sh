@@ -117,13 +117,38 @@ for t in tasks:
 '
 }
 
+# 두 outputs 목록이 겹치는가 — 아래 두 판정이 같이 쓴다(python 조각 앞에 붙인다).
+#   빗금으로 끝나는 항목(`docs/` · decomposing 예시 `.cache/`)은 그 아래 파일 전부다(20261221 · 결함함 3b3457ba 의 형제 자리 —
+#   종전엔 정확 경로로만 겹쳐 봐서 `docs/` 와 `docs/a.md` 를 쓰는 두 태스크를 병렬로 돌릴 수 있었다). 앞의 `./` 는 뗀다.
+#   저장소 전체(`./`)·밖(`..`)을 가리키는 항목은 모든 것과 겹친다고 본다(보수).
+__DAG_OVERLAP_PY='
+def _dag_norm(p):
+    p = str(p)
+    while p.startswith("./"):
+        p = p[2:]
+    return p
+
+def _dag_overlap(a, b):
+    xs = {_dag_norm(p) for p in (a or [])}
+    ys = {_dag_norm(p) for p in (b or [])}
+    if xs & ys:
+        return True
+    for x in xs:
+        for y in ys:
+            for d, f in ((x, y), (y, x)):
+                if d in ("", ".", "/") or d.startswith("../") or d.startswith("/"):
+                    return True
+                if d.endswith("/") and f.startswith(d):
+                    return True
+    return False
+'
+
 # dag::outputs_disjoint <yaml-string> <id1> <id2>
-# id1·id2 outputs 집합 교집합 0 + 같은 디렉터리 새 파일 추가도 disjoint=false (보수)
-# disjoint이면 exit 0, overlap이면 exit 1
+# id1·id2 outputs 가 겹치지 않으면 exit 0, 겹치면 exit 1 — 같은 파일이거나 한쪽 폴더 항목(`dir/`) 안의 파일이면 겹친다.
 dag::outputs_disjoint() {
   local yaml="$1" id1="$2" id3="$3"
   __dag_check_python || return 1
-  SPECOPS_DAG_YAML="$yaml" python3 -c '
+  SPECOPS_DAG_YAML="$yaml" python3 -c "$__DAG_OVERLAP_PY"'
 import os, sys
 sys.path[:] = [p for p in sys.path if p not in ("", ".")]
 import yaml
@@ -136,9 +161,7 @@ except Exception:
 tasks = {t["id"]: t for t in (doc.get("tasks") or []) if isinstance(t, dict) and "id" in t}
 if id1 not in tasks or id2 not in tasks:
     sys.exit(2)
-out1 = set(tasks[id1].get("outputs") or [])
-out2 = set(tasks[id2].get("outputs") or [])
-if out1 & out2:
+if _dag_overlap(tasks[id1].get("outputs"), tasks[id2].get("outputs")):
     sys.exit(1)
 sys.exit(0)
 ' "$id1" "$id3"
@@ -150,7 +173,7 @@ sys.exit(0)
 dag::find_independent_batch() {
   local yaml="$1"
   __dag_check_python || return 1
-  SPECOPS_DAG_YAML="$yaml" python3 -c '
+  SPECOPS_DAG_YAML="$yaml" python3 -c "$__DAG_OVERLAP_PY"'
 import os, sys
 sys.path[:] = [p for p in sys.path if p not in ("", ".")]
 import yaml
@@ -167,11 +190,7 @@ if len(candidates) < 2:
     sys.exit(0)
 
 def disjoint(a, b):
-    out_a = set(tasks[a].get("outputs") or [])
-    out_b = set(tasks[b].get("outputs") or [])
-    if out_a & out_b:
-        return False
-    return True
+    return not _dag_overlap(tasks[a].get("outputs"), tasks[b].get("outputs"))
 
 batch = []
 for cand in candidates:

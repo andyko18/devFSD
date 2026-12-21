@@ -256,6 +256,21 @@ for _c in 'echo proxy bash scripts/tests/run-all.sh' 'rtkx bash scripts/tests/ru
   _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
   _verify_exec_evidence "$_tx"; ck "T64s 다른 접두는 불인정: $_c" 1 $?
 done
+# T64w — 플러그인 경로에 공백이 있으면(데스크톱 앱 설치본 `~/Library/Application Support/…`) 러너 경로를 따옴표로 감싸 부른다.
+#   종전 앵커 `bash \S*run-verification.sh` 가 공백에서 끊겨 정직한 실행이 실행 증거로 안 쳐졌다(결함함 50c45060).
+#   따옴표 안 경로·역슬래시 공백만 넓힌다 — 앞에 다른 낱말이 서는 위장(echo·주석)은 종전대로 막힌다(T12·T13·T64s).
+for _c in 'bash "/opt/app/Library/Application Support/c/rpm/plugin_01/scripts/_internal/run-verification.sh" 20261221-x' \
+          "bash '/opt/app/Library/Application Support/p/scripts/tests/run-all.sh' 2>&1 | tail -5" \
+          'bash /opt/app/Library/Application\ Support/p/scripts/_internal/run-verification.sh 20261221-x' \
+          'cd /repo && rtk proxy bash "/a b/scripts/tests/run-related.sh" scripts/tests/test-x.sh'; do
+  _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
+  _verify_exec_evidence "$_tx"; ck "T64w ★ 공백 든 러너 경로 인정: $_c" 0 $?
+done
+for _c in 'echo bash "/a b/scripts/_internal/run-verification.sh" 20261221-x' \
+          'bash "/a b/x.sh" ./run-all.sh'; do
+  _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
+  _verify_exec_evidence "$_tx"; ck "T64w2 공백 경로를 핑계로 한 위장은 불인정: $_c" 1 $?
+done
 # T64q — 관련 스위트 러너(tests/run-related.sh)도 러너다 (20261113-commit-gate-related-evidence).
 #   러너는 변경이 닿는 스위트를 전부 덮었을 때만 VERIFY: PASS 를 낸다 — 훅은 그 줄을 run-all.sh 와 같은 술어로 읽는다.
 _rsum="==== run-related: suites PASS=1 FAIL=0 (total=1) — 관련 스위트만 돌렸다(전체 스위트 아님) ===="

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>로그인 — specops-ko</title>
+  <style>
+    :root {
+      --color-primary: #7C3AED;
+      --color-secondary: #6D28D9;
+      --color-bg: #FFFFFF;
+      --color-surface: #FFFFFF;
+      --color-text: #111827;
+      --color-text-secondary: #4B5563;
+      --color-error: #EF4444;
+      --color-success: #10B981;
+      --color-border: #D1D5DB;
+      --color-accent: #E0C9FF;
+      --font-body: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --radius: 8px;
+      --radius-lg: 12px;
+      --radius-pill: 9999px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.6;
+      word-break: keep-all;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .logo {
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--color-primary);
+      margin-bottom: 32px;
+      letter-spacing: -0.02em;
+    }
+    .card {
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 4px 12px -2px rgba(17,24,39,0.08);
+      padding: 32px;
+      width: 100%;
+      max-width: 400px;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 24px; }
+    .form { display: flex; flex-direction: column; gap: 16px; }
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 0.875rem; color: var(--color-text-secondary); }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      background-color: var(--color-surface);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      color: var(--color-text);
+      font-size: 1rem;
+      font-family: var(--font-body);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input::placeholder { color: #6B7280; }
+    input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px rgba(124,58,237,0.2); }
+    input.error-input { border-color: var(--color-error); }
+    .error-msg { color: var(--color-error); font-size: 0.875rem; display: none; margin-top: -8px; }
+    .error-msg.visible { display: block; }
+    .btn {
+      width: 100%;
+      padding: 10px 16px;
+      background-color: var(--color-primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-weight: 500;
+      font-family: var(--font-body);
+      cursor: pointer;
+      transition: background-color 0.15s;
+      margin-top: 8px;
+    }
+    .btn:hover:not(:disabled) { background-color: #6D28D9; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .forgot-link {
+      display: block;
+      text-align: center;
+      margin-top: 16px;
+      font-size: 0.875rem;
+      color: var(--color-secondary);
+      text-decoration: none;
+    }
+    .forgot-link:hover { text-decoration: underline; }
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-wrapper input {
+      padding-right: 40px;
+    }
+    .toggle-password {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--color-text-secondary);
+      font-size: 0.8rem;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+    .toggle-password:hover { color: var(--color-text); }
+    @media (max-width: 480px) {
+      body { padding: 16px; }
+      .card { padding: 24px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">specops-ko</div>
+  <div class="card">
+    <h1>로그인</h1>
+    <form class="form" onsubmit="handleLogin(event)">
+      <div class="input-group">
+        <label for="email">이메일</label>
+        <input id="email" type="email" placeholder="이메일을 입력하세요." autocomplete="email" aria-describedby="error-msg" required />
+      </div>
+      <div class="input-group">
+        <label for="password">비밀번호</label>
+        <div class="input-wrapper">
+          <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" aria-describedby="error-msg" required />
+          <button type="button" class="toggle-password" id="toggle-password" aria-label="비밀번호 표시/숨김" aria-pressed="false">보기</button>
+        </div>
+        <span id="error-msg" class="error-msg" role="alert" aria-live="assertive">이메일 또는 비밀번호가 올바르지 않습니다</span>
+      </div>
+      <button id="login-btn" type="submit" class="btn">로그인</button>
+    </form>
+    <a href="#" class="forgot-link">비밀번호를 잊으셨나요?</a>
+  </div>
+  <script>
+    function handleLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      const errorMsg = document.getElementById('error-msg');
+      const emailInput = document.getElementById('email');
+      const passwordInput = document.getElementById('password');
+      btn.disabled = true;
+      btn.textContent = '로그인 중...';
+      errorMsg.classList.remove('visible');
+      emailInput.classList.remove('error-input');
+      emailInput.removeAttribute('aria-invalid');
+      passwordInput.classList.remove('error-input');
+      passwordInput.removeAttribute('aria-invalid');
+      setTimeout(() => {
+        btn.disabled = false;
+        btn.textContent = '로그인';
+        errorMsg.classList.add('visible');
+        emailInput.classList.add('error-input');
+        emailInput.setAttribute('aria-invalid', 'true');
+        passwordInput.classList.add('error-input');
+        passwordInput.setAttribute('aria-invalid', 'true');
+      }, 1000);
+    }
+    document.getElementById('toggle-password').addEventListener('click', function() {
+      const input = document.getElementById('password');
+      if (input.type === 'password') {
+        input.type = 'text';
+        this.textContent = '숨기기';
+        this.setAttribute('aria-pressed', 'true');
+      } else {
+        input.type = 'password';
+        this.textContent = '보기';
+        this.setAttribute('aria-pressed', 'false');
+      }
+    });
+  </script>
+</body>
+</html>

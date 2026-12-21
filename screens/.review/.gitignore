@@ -1,0 +1,4 @@
+# screen-review 실행 파일 — 댓글(*.json)·이전 버전(history/)만 남길 만하다
+server.*
+*.lock
+*.tmp

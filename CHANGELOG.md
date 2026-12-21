@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.40.0] — 2026-12-21
+
 ### Changed
 - **풀 경로의 계획 단계부터 새 세션에서 돈다 (비용)** — 기본(`§일괄`)이면 clarify 끝에서 승인을 받은 뒤, 계획·분해·구현·게이트를 대화 맥락이 빈 자식 세션이 맡는다. 종전에는 구현부터만 맡겼다. 12월 실사용 실측에서는 분리가 돈 실행도 주 세션 비용의 44~58% 가 계획·분해 구간이었다(평균 문맥 260~290K 를 호출마다 다시 읽었다). 계획 중 사용자 판단이 필요하면 자식이 종전처럼 멈춰 돌아오고, 답을 받아 이어 간다. `--step` 은 단계마다 확인이 있어 종전대로 분해 끝에서 나눈다(`scripts/split-session.sh decide|run <FID> --from plan` · `skills/clarifying-ko/SKILL.md` · `skills/decomposing-ko/session-split.md`).
 - **기본 경로에서 코드를 쓴 뒤 풀 경로로 올라가도 세션 분리를 끄지 않는다** — 종전에는 이때 분리를 꺼서, 12월 하류에서 풀 경로로 올라간 13건 중 10건이 계획~PR 을 전부 커진 주 세션에서 돌았다. 자식 세션은 같은 작업 트리에서 돌기 때문에 커밋되지 않은 코드를 그대로 보고, 그 위에서 이어 가라는 지시를 받는다(`scripts/basic-path.sh promote` · `skills/specifying-ko/basic-promote.md`).
@@ -4949,7 +4951,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.39.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.40.0...HEAD
+[5.40.0]: https://github.com/andyko18/devFSD/compare/v5.39.1...v5.40.0
 [5.39.1]: https://github.com/andyko18/devFSD/compare/v5.39.0...v5.39.1
 [5.39.0]: https://github.com/andyko18/devFSD/compare/v5.38.0...v5.39.0
 [5.38.0]: https://github.com/andyko18/devFSD/compare/v5.37.2...v5.38.0

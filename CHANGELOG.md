@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.41.0] — 2026-12-21
+
 ### Changed
 - **`/init-project` 의 ② 사전 인터뷰(Phase 11.5)를 다이얼로그로 묻는다** — 종전에는 최대 10문항을 본문 한 메시지로 적어 사용자가 번호와 답을 손으로 써야 했다. 이제 `AskUserQuestion` 으로 4문항씩 연달아(최대 3회) 묻고, 추천 선택지를 맨 앞에 `(추천)` 으로, 마지막 선택지를 `나중에` 로 둔다. 직접 입력은 다이얼로그의 "Other" 로 받는다. 다이얼로그 도구가 없는 환경(헤드리스 등)은 종전대로 본문으로 묻는다. ① 입력 확정은 표를 보이고 고칠 것만 받는 단계라 본문 그대로다.
 
@@ -4954,7 +4956,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.40.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.41.0...HEAD
+[5.41.0]: https://github.com/andyko18/devFSD/compare/v5.40.0...v5.41.0
 [5.40.0]: https://github.com/andyko18/devFSD/compare/v5.39.1...v5.40.0
 [5.39.1]: https://github.com/andyko18/devFSD/compare/v5.39.0...v5.39.1
 [5.39.0]: https://github.com/andyko18/devFSD/compare/v5.38.0...v5.39.0

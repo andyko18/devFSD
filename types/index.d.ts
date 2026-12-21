@@ -203,7 +203,9 @@ export type Board = {
 /** devFSD 계기판(입력창 위 띠) — 관할 저장소에서만 뜨고, 숨김은 세션마다 풀린다. */
 /** `mode`: 전기차(리얼리티 장면 · 기본) 또는 내연기관(둥근 계기). 옛 상태에는 없다 — 없으면 전기차. 세션을 넘겨 `$.store` 에도 둔다. */
 export type GaugeMode = 'ev' | 'ice'
-export type GaugeView = { isGoverned: boolean; isHidden: boolean; mode?: GaugeMode }
+/** `scene`: 전기차 장면의 배경 — `auto`(날마다 바뀜 · 기본) 또는 고정 장면. 옛 상태에는 없다 — 없으면 `auto`. 세션을 넘겨 `$.store` 에도 둔다. */
+export type GaugeScene = 'auto' | 'coast' | 'forest' | 'field' | 'desert'
+export type GaugeView = { isGoverned: boolean; isHidden: boolean; mode?: GaugeMode; scene?: GaugeScene }
 
 declare module 'claude-code' {
   interface PluginState {

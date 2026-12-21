@@ -23,7 +23,10 @@ check "AC-2 btn.disabled 처리" 'btn.disabled'
 check "AC-2 로그인 중 텍스트" '로그인 중'
 check "AC-4 viewport meta" 'width=device-width'
 check "AC-5 비밀번호 토글 버튼" 'toggle-password'
-check "AC-5 토글 aria-label" 'aria-label="비밀번호 표시/숨김"'
+# 20261221 화면 댓글 수정: 고정 라벨 "표시/숨김" → 상태에 따라 바뀌는 라벨 + aria-pressed (screens/login.md Components)
+check "AC-5 토글 aria-label(가린 상태)" 'aria-label="비밀번호 보기"'
+check "AC-5 토글 aria-label(보이는 상태로 전환)" "'비밀번호 숨기기'"
+check "AC-5 토글 aria-pressed" 'aria-pressed="false"'
 check "좁은 폭 배치(@media) — 계측 규칙 A-MEDIA-NONE 대응" '@media (max-width: 480px)'
 check "한국어 줄바꿈 기본값" 'word-break: keep-all'
 

@@ -5,6 +5,7 @@ import { alignCurrent, commandOf, dialModelOf, guideOf, helpLead, limitParts, mo
 import { clusterAlt, clusterBand, clusterSvg, lampsOf } from './gauge-cluster'
 import { roadAlt, roadBand, roadSvg } from './gauge-road'
 import { phaseAt, realityAlt, realityBand, realitySvg } from './gauge-reality'
+import { SCENE_NAMES, sceneAt, sceneSettingOf, sceneWordOf } from './gauge-scenes'
 import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
@@ -375,7 +376,7 @@ const pickMode = async ($: Parameters<Parameters<typeof test>[1]>[0], mode: 'ev'
   await ui.unmount()
 }
 
-test('the command menu names on and off in its description and argument hint', async ($, on) => {
+test('the command menu names on, off and scene in its description and argument hint', async ($, on) => {
   const specs: { description?: string; argumentHint?: string }[] = []
   on('command.register', (_, e) => {
     if (e.name === 'devfsd-gauge') specs.push({ description: e.description, argumentHint: e.argumentHint })
@@ -387,7 +388,7 @@ test('the command menu names on and off in its description and argument hint', a
   expect(specs).toHaveLength(1)
   expect(specs[0].description).toMatch(/on 켜기/)
   expect(specs[0].description).toMatch(/off 끄기/)
-  expect(specs[0].argumentHint).toBe('on | off')
+  expect(specs[0].argumentHint).toBe('on | off | scene 자동|해안|숲|들판|사막')
 })
 
 test('the bare command and an unknown word change nothing and tell the state and usage', async ($, on) => {
@@ -950,13 +951,13 @@ test('the path ribbon is a rainbow with blue edges and grey traffic beside it; a
   expect(free).toContain('class="dash"')
 })
 
-test('the reality view draws a city street from just above and behind the car with a blue path, red only when a person must act, and no path for manual work', () => {
+test('the reality view draws an open road from just above and behind the car with a blue path, red only when a person must act, and no path for manual work', () => {
   const moving = roadOf(RUNNING, true)
   const svg = realitySvg(moving)
   expect(svg).toContain('url(#rs)') // 하늘
-  expect(svg).toContain('fill="#9FC3E6"') // 양옆 건물 창(낮은 하늘 반사)
-  expect(svg).toContain('fill="#3BE07A"') // 신호등은 초록 — 빨강은 사람 차례 전용
-  expect(realityBand(moving, 1100, 150, 'night')).toContain('fill="#FFD58A"') // 밤에는 켜진 창
+  expect(svg).toContain('fill="url(#rsea)"') // 기본 배경은 해안도로 — 바다
+  expect(svg).not.toContain('#3BE07A') // 도심 신호등·건물은 걷어냈다(답답하다는 의견 — 20261221)
+  expect(realityBand(moving, 1100, 150, 'night')).toContain('class="rlamp"') // 밤에는 가로등
   expect(svg).not.toContain('#E8C14A') // 한 방향 길 — 중앙선(노란 겹선)이 없다
   expect(svg.match(/>devFSD<\/text>/g)).toHaveLength(1) // 내 차 번호판에만 devFSD
   expect(svg).toContain('<path d="M-18 -21 L-15 -33 L15 -33 L18 -21 Z"') // 뒤에서 조금 위로 본 차 — 뒷유리
@@ -1034,6 +1035,81 @@ test('the reality view follows the local time of day — morning, noon, evening,
   const stopped = roadOf([stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')], false)
   expect(realityBand(stopped, 1100, 150, 'night')).toContain('#FF5A4E') // 밤에도 사람 차례는 빨강
   expect(realityBand(stopped, 1100, 150, 'night')).toContain('fill="url(#rtl)"') // 글자 바탕 유지
+})
+
+test('the background turns over once a local day through coast, forest, field and desert, and a fixed setting holds it', () => {
+  const day = (d: number, h = 12) => new Date(2026, 11, d, h, 0).getTime()
+  // 하루 안에서는 시각이 달라도 같은 장면 — 그림이 하루에 한 번만 바뀐다.
+  expect(new Set([0, 6, 12, 18, 23].map(h => sceneAt(day(21, h)))).size).toBe(1)
+  // 나흘 연속이면 네 장면이 한 번씩, 닷새째는 첫날과 같다.
+  const four = [21, 22, 23, 24].map(d => sceneAt(day(d)))
+  expect(new Set(four).size).toBe(4)
+  expect(sceneAt(day(25))).toBe(four[0])
+  expect(sceneAt(day(22))).toBe(SCENE_NAMES[(SCENE_NAMES.indexOf(four[0]!) + 1) % 4])
+  // 달·해가 바뀌어도 날짜 순서대로 이어진다(12월 31일 → 1월 1일).
+  const yearEnd = SCENE_NAMES.indexOf(sceneAt(day(31)))
+  expect(sceneAt(new Date(2027, 0, 1, 12).getTime())).toBe(SCENE_NAMES[(yearEnd + 1) % 4])
+  expect(sceneAt(0)).toBe('coast') // 시각을 아직 모르면 해안도로
+  expect(sceneAt(Number.NaN)).toBe('coast')
+  // 고정 설정은 날짜와 무관하다.
+  for (const d of [21, 22, 23, 24]) expect(sceneAt(day(d), 'desert')).toBe('desert')
+
+  expect(sceneSettingOf(undefined)).toBe('auto')
+  expect(sceneSettingOf('city')).toBe('auto') // 모르는 값은 자동
+  expect(sceneSettingOf('forest')).toBe('forest')
+  expect(['자동', '해안', '숲', '들판', '사막', 'COAST', '4'].map(sceneWordOf)).toEqual(['auto', 'coast', 'forest', 'field', 'desert', 'coast', 'desert'])
+  expect(sceneWordOf('도심')).toBeUndefined()
+})
+
+test('every background keeps the state layers, uses no red, and differs from the others', () => {
+  const moving = roadOf(RUNNING, true)
+  const marks: Record<string, string> = { coast: 'url(#rsea)', forest: '<ellipse', field: 'stroke-opacity=".1"', desert: 'stroke-linecap="round" fill="none"' }
+  const pics = SCENE_NAMES.map(s => realityBand(moving, 1100, 150, 'noon', s))
+  expect(new Set(pics).size).toBe(4)
+  expect(pics.filter(p => p.includes(marks.desert!))).toHaveLength(1) // 선인장 팔은 사막에만 — 아래 계기판 시험이 이 표지로 사막을 알아본다
+  for (const [i, p] of pics.entries()) {
+    expect(p).toContain(marks[SCENE_NAMES[i]!]!)
+    expect(p).toContain('stop-color="#4AA8FF"') // 파란 경로
+    expect(p).toContain('>검증</text>')
+    expect(p).toContain('class="rz"')
+    expect(p).not.toContain('#FF5A4E') // 배경에는 빨강이 없다
+    expect(p.match(/>devFSD<\/text>/g)).toHaveLength(1)
+  }
+  expect(realityBand(moving, 1100, 150, 'noon')).toBe(pics[0]) // 기본은 해안도로
+  // 사막의 밤만 은하수가 지난다 · 밤이면 어느 장면이든 별.
+  expect(realityBand(moving, 1100, 150, 'night', 'desert')).toContain('url(#rmw)')
+  expect(realityBand(moving, 1100, 150, 'noon', 'desert')).not.toContain('url(#rmw)')
+  for (const s of SCENE_NAMES) expect(realityBand(moving, 1100, 150, 'night', s)).toContain('class="rstar"')
+  const stopped = roadOf([stage('specify', '명세', '✓'), stage('clarify', '명확화', '✓'), stage('plan', '설계', '○')], false)
+  for (const s of SCENE_NAMES) expect(realityBand(stopped, 1100, 150, 'evening', s)).toContain('#FF5A4E') // 사람 차례는 어느 배경에서나 빨강
+})
+
+test('/devfsd-gauge scene fixes the background, remembers it across sessions, and 자동 puts the daily turn back', async ($, on) => {
+  started(on, true)
+  const store = new Map<string, unknown>()
+  on('store.get', (_, e) => ({ value: store.get(e.key) as never }))
+  on('store.set', (_, e) => {
+    store.set(e.key, e.value)
+
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/repo', ...START })
+  const asked = (await $.command.run({ command: 'devfsd-gauge', args: 'scene' })).text
+  expect(asked).toMatch(/날마다 바뀜/)
+  expect(asked).toMatch(/\/devfsd-gauge scene/)
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'scene 도심' })).text).toMatch(/모르는 배경/)
+  expect(store.get('gaugeScene')).toBeUndefined() // 모르는 낱말은 설정을 바꾸지 않는다
+
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'scene 사막' })).text).toMatch(/별 하늘 사막길 고정/)
+  expect(store.get('gaugeScene')).toBe('desert')
+  const fixed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(String((await fixed.find({ type: 'Svg' }))?.props?.source)).toContain('stroke-linecap="round" fill="none"') // 선인장 팔 — 사막에만
+  await fixed.unmount()
+
+  await $.session.start({ cwd: '/repo', ...START }) // 다음 세션에도 고정이 남는다
+  expect((await $.command.run({ command: 'devfsd-gauge', args: '배경' })).text).toMatch(/별 하늘 사막길 고정/)
+  expect((await $.command.run({ command: 'devfsd-gauge', args: 'scene 자동' })).text).toMatch(/날마다 바뀜/)
+  expect(store.get('gaugeScene')).toBe('auto')
 })
 
 test('waiting for approval stops the car at the approval tollgate', () => {

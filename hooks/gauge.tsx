@@ -1,16 +1,17 @@
 // devFSD 계기판 — 입력창 바로 위 띠. 자료 수집(progress-pane.tsx)이 채운 상태를 읽어 그리기만 한다(차단·수정 없음).
 //   그림을 그리는 화면(데스크톱 앱 등): 어두운 장면 하나 — 넓으면 그림을 칸에 깔고 글자·버튼을 겹치고, 좁으면 세로로 쌓는다. 모드 둘을 버튼으로 바꾼다:
-//     전기차 모드(기본) = 리얼리티 장면(gauge-reality.ts — 도심 거리를 차 뒤 조금 높은 시점에서 · 파란 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts). 한도는 모두 글자.
+//     전기차 모드(기본) = 리얼리티 장면(gauge-reality.ts — 날마다 바뀌는 배경(gauge-scenes.ts)의 길을 차 뒤 조금 높은 시점에서 · 파란 경로 띠 · 남은 단계 · 톨게이트) · 내연기관 모드 = 계기반(gauge-cluster.ts). 한도는 모두 글자.
 //   터미널: 그림 요소가 없어 글자 세 줄로 그린다(상태+버튼 · 단계 점 · 모델·한도·비용).
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Board, CmdBoard, CmdStep, GaugeMode, GaugeView, Main, StageMark, Usage } from '../types'
+import type { Board, CmdBoard, CmdStep, GaugeMode, GaugeScene, GaugeView, Main, StageMark, Usage } from '../types'
 import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmtUsd, limitLabel, prettyModel } from './core'
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
 import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
 import { SCENE_BG } from './gauge-road'
 import { phaseAt, REAL_H, REAL_W, realityAlt, realityBand, realitySvg } from './gauge-reality'
+import { SCENE_LABEL, sceneAt, sceneSettingOf, sceneWordOf } from './gauge-scenes'
 import { HELP_SECTIONS } from './gauge-help'
 import { isGoverned } from './progress-pane'
 
@@ -19,8 +20,9 @@ const HELP_TITLE = 'devFSD 도움말'
 const CONSOLE_PANE = 'devfsd-console'
 const CONSOLE_TITLE = 'devFSD 관제판'
 const COMMAND = 'devfsd-gauge'
-const USAGE = '켜기 /devfsd-gauge on · 끄기 /devfsd-gauge off · 모드는 계기판의 버튼으로 바꾼다'
+const USAGE = '켜기 /devfsd-gauge on · 끄기 /devfsd-gauge off · 배경 /devfsd-gauge scene 자동|해안|숲|들판|사막 · 모드는 계기판의 버튼으로 바꾼다'
 const MODE_KEY = 'gaugeMode' // $.store — 세션을 넘겨 기억한다
+const SCENE_KEY = 'gaugeScene' // $.store — 배경 고정 설정(없으면 날마다 바뀜)
 const WHEEL_PX = 28
 
 /** 핸들 그림 — `spin` 이면 좌우로 돈다(자율주행). 동작 줄이기 설정이면 멈춘다. */
@@ -343,7 +345,8 @@ export async function gaugeStart($: EngineInterface, cwd: string): Promise<void>
   try {
     const governed = await isGoverned($, cwd)
     const mode = modeOf(await $.store.get(MODE_KEY).catch(() => undefined))
-    await update($, gaugeView, () => ({ isGoverned: governed, isHidden: false, mode }))
+    const scene = sceneSettingOf(await $.store.get(SCENE_KEY).catch(() => undefined))
+    await update($, gaugeView, () => ({ isGoverned: governed, isHidden: false, mode, scene }))
     if (!governed) await gaugeRecheck($) // 프로젝트 폴더가 아니어도 지금 폴더가 관할일 수 있다(클라우드 작업 공간 등)
   } catch {
     // 관찰만 — 판정 못 하면 다음 도구 호출·턴 끝의 다시 보기(gaugeRecheck)가 잡는다.
@@ -351,8 +354,8 @@ export async function gaugeStart($: EngineInterface, cwd: string): Promise<void>
   await $.command
     .register({
       name: COMMAND,
-      description: 'devFSD 계기판 — on 켜기 · off 끄기',
-      argumentHint: 'on | off',
+      description: 'devFSD 계기판 — on 켜기 · off 끄기 · scene 배경',
+      argumentHint: 'on | off | scene 자동|해안|숲|들판|사막',
     })
     .catch(() => undefined)
 }
@@ -417,9 +420,34 @@ export async function setMode($: EngineInterface, mode: GaugeMode): Promise<void
   await $.store.set(MODE_KEY, mode).catch(() => undefined)
 }
 
+const SCENE_USAGE = '배경 바꾸기: /devfsd-gauge scene 자동(날마다 바뀜) · 해안 · 숲 · 들판 · 사막'
+
+/** 배경 설정을 글로 — 자동이면 오늘 장면까지. */
+function sceneText(setting: GaugeScene, now: number): string {
+  return setting === 'auto' ? `날마다 바뀜(오늘은 ${SCENE_LABEL[sceneAt(now)]})` : `${SCENE_LABEL[setting]} 고정`
+}
+
+/** `/devfsd-gauge scene <낱말>` — 배경을 고정하거나 날마다 바뀌게 되돌린다. 낱말이 없거나 모르면 지금 설정만 알린다. 기억에 실패해도 이 세션은 바뀐다. */
+export async function sceneCommand($: EngineInterface, word: string): Promise<string> {
+  const now = await $.clock.now().catch(() => 0)
+  const setting = sceneWordOf(word)
+  if (setting === undefined) {
+    const current = sceneSettingOf((await read($, gaugeView)).scene)
+    const unknown = word.trim() ? `'${word.trim()}' 은(는) 모르는 배경입니다. ` : ''
+
+    return `${unknown}계기판 배경은 지금 ${sceneText(current, now)} 입니다.\n${SCENE_USAGE}`
+  }
+  await update($, gaugeView, v => ({ ...v, scene: setting, isHidden: false }))
+  await $.store.set(SCENE_KEY, setting).catch(() => undefined)
+
+  return `계기판 배경을 ${sceneText(setting, now)} 으로 정했습니다.\n${SCENE_USAGE}`
+}
+
 export function registerGauge(on: Parameters<Register>[0]): void {
   on('command.run', { command: COMMAND }, async ($, e) => {
     const arg = String(e.args ?? '').trim()
+    const sceneArg = arg.match(/^(?:scene|배경)(?:\s+(.*))?$/i)
+    if (sceneArg) return { text: await sceneCommand($, sceneArg[1] ?? '') }
     if (arg === 'off') {
       await update($, gaugeView, v => ({ ...v, isHidden: true }))
 
@@ -574,7 +602,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
         const scene =
           mode === 'ice'
             ? { source: clusterBand(cluster, px, BAND_PX), alt: clusterAlt(cluster) }
-            : { source: realityBand(road, px, BAND_PX, phaseAt(at)), alt: realityAlt(road) }
+            : { source: realityBand(road, px, BAND_PX, phaseAt(at), sceneAt(at, v.scene)), alt: realityAlt(road) }
 
         return (
           <Box key="scene" backgroundColor={SCENE_BG} width="100%" overflow="hidden">
@@ -613,7 +641,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       const picture =
         mode === 'ice'
           ? { source: clusterSvg(cluster), alt: clusterAlt(cluster) }
-          : { source: realitySvg(road, phaseAt(at)), alt: realityAlt(road) }
+          : { source: realitySvg(road, phaseAt(at), sceneAt(at, v.scene)), alt: realityAlt(road) }
 
       return (
         <Box key="scene" flexDirection="column" backgroundColor={SCENE_BG} width="100%" overflow="hidden" paddingX={1}>

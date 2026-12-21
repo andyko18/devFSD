@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.39.1] — 2026-12-21
+
 ### Fixed
 - **데스크톱 앱 설치본에서 검증 실행이 커밋 증거로 안 쳐지던 것** — 플러그인이 `~/Library/Application Support/…` 처럼 공백 든 경로에 있으면 러너를 따옴표로 감싸 부르는데, 실행 증거 판정이 경로를 공백에서 끊어 정직하게 통과한 `run-verification.sh`·`run-all.sh` 실행을 인정하지 않았다. 이제 따옴표 안 경로와 역슬래시 공백을 받는다 — `echo`·주석 위장은 종전대로 막는다(`hooks/governance-lib.sh` · 결함 자동 보고가 찾았다).
 - **tasks.md outputs 에 폴더를 적으면 그 안 파일 커밋이 막히던 것** — decomposing 예시대로 `outputs: [docs/]` 처럼 빗금으로 끝나는 폴더를 적어도, 태스크 영수증 검사가 정확 경로로만 대조해 "staged outside outputs" 로 막았다. 이제 빗금으로 끝나는 항목은 그 아래 파일 전부다(빗금 없는 항목은 정확 경로 그대로 · 저장소 전체 `./`·밖 `../` 는 열지 않는다). 같은 뿌리로 병렬 배치 판정도 `docs/` 와 `docs/a.md` 를 쓰는 두 태스크를 겹치지 않는다고 봐서 동시에 돌릴 수 있던 것을 고쳤다(`scripts/_internal/check-task-receipt.sh` · `scripts/dag/parse-dag.sh`).
@@ -4939,7 +4941,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.39.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.39.1...HEAD
+[5.39.1]: https://github.com/andyko18/devFSD/compare/v5.39.0...v5.39.1
 [5.39.0]: https://github.com/andyko18/devFSD/compare/v5.38.0...v5.39.0
 [5.38.0]: https://github.com/andyko18/devFSD/compare/v5.37.2...v5.38.0
 [5.37.2]: https://github.com/andyko18/devFSD/compare/v5.37.1...v5.37.2

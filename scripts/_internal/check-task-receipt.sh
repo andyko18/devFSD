@@ -59,9 +59,25 @@ else
 fi
 outs=$(jq -r '.outputs[]?' "$receipt" 2>/dev/null)
 [ -n "$outs" ] || { echo "check-task-receipt: outputs empty" >&2; exit 1; }
+# 폴더 항목(20261221 · 결함함 3b3457ba): 빗금으로 끝나는 항목(`docs/` · `./docs/`)은 그 아래 파일 전부다 — decomposing 예시
+#   `outputs: [.cache/]` 처럼 폴더를 적어도 되는데, 정확 경로로만 대조해 폴더 안 파일이 막혔다. 빗금 없는 항목은 정확 경로 그대로다.
+#   저장소 전체·밖을 가리키는 폴더(`./`·`/`·`..` 포함)는 열지 않는다.
+_in_outputs() {  # $1=스테이징 경로 → rc 0 이면 outputs 안
+  local o
+  while IFS= read -r o; do
+    o=${o#./}
+    [ -n "$o" ] || continue
+    [ "$o" = "$1" ] && return 0
+    case "$o" in
+      /*|../*|*/../*|*/./*) ;;
+      */) case "$1" in "$o"*) return 0 ;; esac ;;
+    esac
+  done <<< "$outs"
+  return 1
+}
 while IFS= read -r f; do
   [ -z "$f" ] && continue
-  printf '%s\n' "$outs" | grep -Fxq -- "$f" \
+  _in_outputs "$f" \
     || { echo "check-task-receipt: staged outside outputs: $f" >&2; exit 1; }
 done <<< "$staged"
 

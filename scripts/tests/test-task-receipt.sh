@@ -486,4 +486,25 @@ _tk_err=$(cd "$_TK" && bash "$CHK" "$_tk_fid" T1 2>&1 >/dev/null); _tk_rc=$?
 rm -rf "$_TK"
 
 
+# TR-DIR 폴더 항목 (20261221 · 결함함 3b3457ba) — tasks.md outputs 에 빗금으로 끝나는 폴더(`docs/` · decomposing 예시 `.cache/`)를
+#   적으면 그 아래 파일은 산출물이다. 종전엔 정확 경로로만 대조해 폴더 안 파일 커밋이 "staged outside outputs" 로 막혔다.
+#   빗금 없는 항목은 종전대로 정확 경로다 · `./`·`/`·`..` 처럼 저장소 전체나 밖을 가리키는 폴더 항목은 열지 않는다.
+_td_case() {  # $1=outputs 목록 · $2..=stage 할 파일 → 검사 rc 를 stdout
+  local d fid=20261221-dir-outputs out="$1"; shift
+  d=$(mktemp -d) || return 1
+  _setup_fid "$d" "$fid"
+  sed "s|outputs: \[src/foo.sh, scripts/tests/test-foo.sh\]|outputs: [$out]|" "$d/.specops/$fid/tasks.md" > "$d/t.md" && mv "$d/t.md" "$d/.specops/$fid/tasks.md"
+  for f in "$@"; do mkdir -p "$d/$(dirname "$f")" && printf 'x\n' > "$d/$f"; done
+  (cd "$d" && git add -- "$@" && bash "$REC" "$fid" T1) >/dev/null 2>&1
+  (cd "$d" && bash "$CHK" "$fid" T1) >/dev/null 2>&1; printf '%s' $?
+  rm -rf "$d"
+}
+_r=$(_td_case "docs/" docs/a.md docs/sub/b.md); [ "$_r" = 0 ] && ok "TR-DIR1 ★ 폴더 항목(docs/) 아래 파일·하위 폴더 파일 → rc 0" || nope "TR-DIR1" "rc=$_r"
+_r=$(_td_case "./docs/" docs/a.md); [ "$_r" = 0 ] && ok "TR-DIR2 ./ 를 붙인 폴더 항목도 같은 폴더" || nope "TR-DIR2" "rc=$_r"
+_r=$(_td_case "docs/" docs/a.md src/x.sh); [ "$_r" = 1 ] && ok "TR-DIR3 폴더 밖 파일이 섞이면 rc 1" || nope "TR-DIR3" "rc=$_r"
+_r=$(_td_case "docs" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR4 빗금 없는 항목은 정확 경로 — 폴더로 넓히지 않는다" || nope "TR-DIR4" "rc=$_r"
+_r=$(_td_case "./" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR5 ./ 단독(저장소 전체)은 열지 않는다" || nope "TR-DIR5" "rc=$_r"
+_r=$(_td_case "docs-old/" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR6 이름 앞부분만 같은 다른 폴더는 아니다" || nope "TR-DIR6" "rc=$_r"
+_r=$(_td_case "../" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR7 저장소 밖(../)은 열지 않는다" || nope "TR-DIR7" "rc=$_r"
+
 finish

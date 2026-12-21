@@ -2,6 +2,8 @@
 
 > `skills/implementing-ko/SKILL.md` 에서 참조 — 최초 B·C 가 지적을 냈을 때(B FAIL · C `NEEDS_FIX`) 구현자를 다시 부르기 전에 읽는다.
 
+> **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
+
 ## Phase B/C 자동 재dispatch 정책 (Wave 2 U5)
 
 ### 수정 라운드 — end-loaded 는 재리뷰 없이 verify (20261112)
@@ -10,7 +12,11 @@ end-loaded(기본)에서 최초 B·C 가 지적을 내면 **수정 라운드 1�
 
 0. B 보고서의 `should`·`nice-to-have` 미충족은 판정이 PASS 라 수정 라운드 대상이 아니다 — `dev-decision.sh add <FID> backlog "<AC 번호·요지>"` 로 남긴다(PR 본문 "넘긴 것").
 1. B FAIL·C `NEEDS_FIX` 의 feedback 과 계약 안 Important(`dev-autonomy.md` §2)를 **한 번에 모아** 영향받은 tid 의 `devfsd:implementer-ko` 를 재dispatch 한다(feedback **경로만** · 아래 상향 규칙). 서로 outputs 가 겹치지 않는 tid 는 한 메시지에서 동시에 보낸다.
-2. 구현자가 `DONE` 이고 그 태스크의 관련 테스트가 통과하면 dispatch-log 에 tid 마다 `| <N> | <ISO-8601> | REVIEW-FIX:<tid> | implementer-ko | FIXED | reviews/<tid>-<B|C>-feedback.md |` 1행을 남기고 **재리뷰 없이** `verifying-evidence-ko` 로 간다. 고친 코드의 검증은 verify(AC 대조·전체 스위트·fix_loop)가 맡는다.
+2. 구현자가 `DONE` 이고 그 태스크의 관련 테스트가 통과하면 dispatch-log 에 tid 마다 `| <N> | <ISO-8601> | REVIEW-FIX:<tid> | implementer-ko | FIXED | reviews/<tid>-<B|C>-feedback.md |` 1행을 남기고, 진행 기록에 수용 1줄을 남긴 뒤 **재리뷰 없이** `verifying-evidence-ko` 로 간다. 고친 코드의 검증은 verify(AC 대조·전체 스위트·fix_loop)가 맡는다.
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /receive-review 완료 "수정 라운드 — B·C 지적 <N>건 반영 · 관련 테스트 통과"
+   ```
+   이 줄이 없으면 PR 게이트(`release-ready.sh` 의 `crit_high`)가 보고서에 남은 Critical·`NEEDS_FIX` 를 미해결로 읽어 PR 을 막는다 — 재리뷰가 없어 보고서는 고친 뒤에도 그대로이기 때문이다(12월 하류 실측: 한 하류 저장소의 PR 3건이 모두 `UNRESOLVED_REVIEW` 로 한 번씩 막혀 손으로 이 줄을 넣었다 · 20261221). 고치지 못한 것은 3번이다 — 이 줄을 쓰지 않는다.
 3. 구현자가 고치지 못하면(`BLOCKED` · 관련 테스트 FAIL · Critical 지적을 반영하지 않은 `DONE_WITH_CONCERNS`) **Critical 미해결**이다 — 아래 「cap 초과 처리」(전역 재시도 1회 → HARD GATE)를 그대로 탄다. verify 로 넘기지 않는다.
 4. C `NEEDS_DISCUSSION` 은 종전대로 사용자 판단 대기다(수정 라운드 대상이 아니다).
 

@@ -103,6 +103,29 @@ _mode auto
 out=$(cd "$(_mk)" && bash "$SS" decide "../x" 2>&1); rc=$?
 [ "$rc" = 2 ] && ok "D16 FID 에 경로 문자 → 사용법 오류(rc 2)" || nope "D16" "rc=$rc out=$out"
 
+# ── DP: decide --from plan (20261221 — 계획부터 자식에게) ─────────────────
+#   clarifying 끝에서 판정한다 — plan.md·tasks.md 는 아직 없다. §일괄 이 아니면(--step) 계획 단계마다 사용자 확인이
+#   있어 자식에게 맡기지 않는다. plan.md 가 이미 있으면(재진입) 종전 지점(분해 끝)에 맡긴다.
+_mkp() { local s; s=$(_mk) && rm -f "$s/.specops/$F/plan.md" "$s/.specops/$F/tasks.md" && printf '%s' "$s"; }
+_dp() { ( cd "$1" && shift && "$@" bash "$SS" decide "$F" --from plan 2>&1 ); }
+out=$(_dp "$(_mkp)" env); rc=$?
+[ "$rc" = 0 ] && [ "$out" = "SPLIT: yes" ] && ok "DP1 ★ --from plan · plan.md·tasks.md 없음 · §일괄 → yes" || nope "DP1" "rc=$rc out=$out"
+sb=$(_mkp); printf '# spec\n\n**§유형**: 신규\n' > "$sb/.specops/$F/spec.md"
+out=$(_dp "$sb" env); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -qF -- '--step' && ok "DP2 ★ §일괄 아님(--step) → no" || nope "DP2" "rc=$rc out=$out"
+sb=$(_mkp); : > "$sb/.specops/$F/plan.md"
+out=$(_dp "$sb" env); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'plan.md 가 이미' && ok "DP3 plan.md 가 이미 있다 → no(분해 끝에서)" || nope "DP3" "rc=$rc out=$out"
+sb=$(_mkp); printf '**§분리**: off\n' >> "$sb/.specops/$F/spec.md"
+out=$(_dp "$sb" env); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'no-split' && ok "DP4 --no-split 라벨은 --from plan 에도 → no" || nope "DP4" "rc=$rc out=$out"
+out=$(_dp "$(_mkp)" env SPECOPS_SPLIT_CHILD=1); rc=$?
+[ "$rc" = 1 ] && ok "DP5 자식 안에서는 --from plan 도 → no(재귀 차단)" || nope "DP5" "rc=$rc out=$out"
+out=$(_decide "$(_mkp)" env); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'plan.md 없음' && ok "DP6 --from 없으면 종전대로 plan.md 를 요구한다" || nope "DP6" "rc=$rc out=$out"
+out=$(cd "$(_mkp)" && bash "$SS" decide "$F" --from impl 2>&1); rc=$?
+[ "$rc" = 2 ] && ok "DP7 --from 에 모르는 값 → 사용법 오류(rc 2)" || nope "DP7" "rc=$rc out=$out"
+
 # ── R: run ───────────────────────────────────────────────────────────────
 _run() { ( cd "$1" && shift && "$@" bash "$SS" run "$F" 2>&1 ); }
 sb=$(_mk); : > "$STUB_ARGS"
@@ -151,6 +174,26 @@ out=$(cd "$sb" && STUB_MODE=done bash "$SS" run "$F" --resume "사용자 답: �
   && ok "R11 --resume → 같은 세션 id 로 이어 간다" || nope "R11" "rc=$rc args=$(cat "$STUB_ARGS")"
 out=$(cd "$(_mk)" && bash "$SS" run "$F" --resume "x" 2>&1); rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'session-id' && ok "R12 세션 id 없이 --resume → FAILED" || nope "R12" "rc=$rc out=$out"
+
+# ── RP: run --from plan (20261221) ──────────────────────────────────────
+sb=$(_mkp); : > "$STUB_ARGS"
+out=$(cd "$sb" && STUB_MODE=done bash "$SS" run "$F" --from plan 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q 'devfsd:planning-ko' "$STUB_ARGS" && ! grep -q 'Skill: devfsd:implementing-ko' "$STUB_ARGS" \
+  && grep -q "SPLIT-CHILD-HELD: $F" "$STUB_ARGS" && grep -q '커밋되지 않은 코드' "$STUB_ARGS" \
+  && [ "$(cat "$sb/.specops/$F/split/from")" = plan ] \
+  && ok "RP1 ★ --from plan → tasks.md 없이 돈다 · 진입 skill 은 planning-ko · 끝 마커 규칙 · 미커밋 코드 안내 · 시작점 기록" || nope "RP1" "rc=$rc out=$out args=$(cat "$STUB_ARGS")"
+: > "$STUB_ARGS"
+out=$(cd "$sb" && STUB_MODE=done bash "$SS" run "$F" --resume "사용자 답: 예" 2>&1); rc=$?
+[ "$rc" = 0 ] && grep -q -- '--resume sid-123' "$STUB_ARGS" && [ "$(cat "$sb/.specops/$F/split/from")" = plan ] \
+  && ok "RP2 ★ --from 없이 재개해도 tasks.md 없이 돈다(시작점은 기록에서) · 기록 유지" || nope "RP2" "rc=$rc out=$out"
+out=$(cd "$(_mkp)" && STUB_MODE=done bash "$SS" run "$F" 2>&1); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'tasks.md 없음' && ok "RP3 --from 없는 첫 실행은 종전대로 tasks.md 를 요구한다" || nope "RP3" "rc=$rc out=$out"
+sb=$(_mk); out=$(cd "$sb" && STUB_MODE=done bash "$SS" run "$F" 2>&1)
+[ "$(cat "$sb/.specops/$F/split/from")" = implement ] && ok "RP4 종전 실행은 시작점 implement 를 기록한다" || nope "RP4" "$(cat "$sb/.specops/$F/split/from" 2>&1)"
+grep -q 'split-session.sh decide <FID> --from plan' "$PLUGIN/skills/clarifying-ko/SKILL.md" \
+  && awk '/^## 다음 skill/{f=1} f' "$PLUGIN/skills/clarifying-ko/SKILL.md" | grep -q 'from plan' \
+  && grep -qF -- '`--from plan`' "$PLUGIN/skills/decomposing-ko/session-split.md" \
+  && ok "RP5 clarifying-ko 의 다음 skill 절이 --from plan 판정을 부르고 절차 문서가 그 갈래를 적는다" || nope "RP5"
 
 # 설정이 자식 인자로 간다
 sb=$(_mk); : > "$STUB_ARGS"

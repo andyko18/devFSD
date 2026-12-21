@@ -409,9 +409,9 @@ out=$(_bp "$u" seal "$FID" "bash scripts/tests/test-count.sh" 2>&1); rc=$?
 [ "$rc" = 3 ] && printf '%s' "$out" | grep -qF "basic-path.sh promote $FID" && ok "U6 ★ seal 의 풀 신호(rc 3) 안내가 promote 를 가리킨다" || no "U6" "rc=$rc $out"
 out=$(_bp "$u" promote "$FID" "위험 신호 DB 스키마(db/migrations)"); rc=$?
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx "BASIC: PROMOTED $FID stage=code kind=maintain" \
-  && [ "$(printf '%s\n' "$out" | grep '^ARGS: ' | head -3 | paste -sd'|' -)" = "ARGS: <!-- entry: maintain -->|ARGS: <!-- promoted-from-basic: $FID -->|ARGS: <!-- split: false -->" ] \
+  && [ "$(printf '%s\n' "$out" | grep '^ARGS: ' | head -3 | paste -sd'|' -)" = "ARGS: <!-- entry: maintain -->|ARGS: <!-- promoted-from-basic: $FID -->|ARGS: <원래 요청 한 줄>" ] \
   && printf '%s\n' "$out" | grep -qx 'NEXT: devfsd:analyzing-ko' \
-  && ok "U7 ★ 구현 뒤 승격(stage=code · 유지보수) — analyzing-ko 부터 · 약속어가 첫 줄 · 세션 분리 끔" || no "U7" "rc=$rc $out"
+  && ok "U7 ★ 구현 뒤 승격(stage=code · 유지보수) — analyzing-ko 부터 · 약속어가 첫 줄 · 세션 분리를 끄지 않는다(20261221 — 자식은 같은 작업 트리에서 이어 간다)" || no "U7" "rc=$rc $out"
 [ ! -e "$UD/reviews" ] && [ -f "$UD/basic-draft/reviews/T1-B-report.md" ] && [ -f "$UD/basic-draft/reviews/T1-C-report.md" ] && [ ! -e "$UD/tasks.md" ] \
   && grep -qx -- '- scripts/count.sh' "$UD/basic-draft/promoted.md" && grep -qx -- '- db/migrations/001.sql' "$UD/basic-draft/promoted.md" \
   && [ -f "$u/scripts/count.sh" ] && [ -f "$u/db/migrations/001.sql" ] \
@@ -429,7 +429,7 @@ PR="$PLUGIN/skills/specifying-ko/basic-promote.md"
 has "$PLUGIN/skills/specifying-ko/SKILL.md" '<!-- promoted-from-basic: <FID> -->' '`basic-promote.md`' && has "$PLUGIN/skills/analyzing-ko/SKILL.md" '<!-- promoted-from-basic: <FID> -->' 'basic-promote.md' \
   && ok "U12 specifying-ko·analyzing-ko 는 승격 진입을 보조 문서로 넘긴다(본문은 포인터 1줄)" || no "U12"
 has "$PR" 'FID·브랜치를 새로 만들지 않는다' '**다시 묻지 않는다**' '풀 형식으로 다시 쓴다' '`intent.md`' 'Step 5.6' '승인은 풀 형식으로 1회' '`clarifying-ko` → `planning-ko`' \
-  '## 이미 작성된 코드' '`plan-reviewer-ko`' '`<!-- split: false -->`' '전체 diff' '`§lite`·trivial 단축 경로를 쓰지 않는다' '실측은 아직 없다' \
+  '## 이미 작성된 코드' '`plan-reviewer-ko`' '세션 분리는 끄지 않는다' '전체 diff' '`§lite`·trivial 단축 경로를 쓰지 않는다' '실측은 아직 없다' \
   && ok "U13 승격 절차 문서 — FID 재사용 · spec 풀 형식 · 승인 1회 · clarify/plan 부터 · 이미 쓴 코드를 plan 리뷰·구현 뒤 리뷰가 본다 · 미주행 고지" || no "U13"
 has "$PLUGIN/commands/basic.md" '## 풀 경로로 올리기 (승격)' 'basic-path.sh promote <FID>' '`NOTICE:` 줄을 사용자에게 그대로 보인다' '멈추고 안내만 하지 않는다' \
   && ok "U14 /basic 문서 — 풀 신호는 멈춤이 아니라 승격" || no "U14"

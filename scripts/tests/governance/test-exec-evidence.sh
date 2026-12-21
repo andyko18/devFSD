@@ -262,12 +262,17 @@ done
 for _c in 'bash "/opt/app/Library/Application Support/c/rpm/plugin_01/scripts/_internal/run-verification.sh" 20261221-x' \
           "bash '/opt/app/Library/Application Support/p/scripts/tests/run-all.sh' 2>&1 | tail -5" \
           'bash /opt/app/Library/Application\ Support/p/scripts/_internal/run-verification.sh 20261221-x' \
-          'cd /repo && rtk proxy bash "/a b/scripts/tests/run-related.sh" scripts/tests/test-x.sh'; do
+          'cd /repo && rtk proxy bash "/a b/scripts/tests/run-related.sh" scripts/tests/test-x.sh' \
+          'bash "/opt/app/Library/Application Support/c/rpm/plugin_01"/scripts/_internal/run-verification.sh 20261221-x' \
+          "bash '/opt/app/Library/Application Support/c/rpm/plugin_01'/scripts/_internal/run-verification.sh 20261221-x"; do
   _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
   _verify_exec_evidence "$_tx"; ck "T64w ★ 공백 든 러너 경로 인정: $_c" 0 $?
 done
+# ↑ 마지막 둘이 skill 본문이 실제로 쓰는 꼴이다 — 플러그인 루트만 따옴표로 감싸고 `/scripts/…` 는 밖에 붙인다.
+#   v5.39.1 은 따옴표가 파일 이름까지 감싸는 꼴만 받아 이 꼴은 계속 막혔다(12월 하류 실측 — 우회 변수 사례 2건).
 for _c in 'echo bash "/a b/scripts/_internal/run-verification.sh" 20261221-x' \
-          'bash "/a b/x.sh" ./run-all.sh'; do
+          'bash "/a b/x.sh" ./run-all.sh' \
+          'bash "/a b/x.sh" scripts/tests/run-all.sh'; do
   _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
   _verify_exec_evidence "$_tx"; ck "T64w2 공백 경로를 핑계로 한 위장은 불인정: $_c" 1 $?
 done

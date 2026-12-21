@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### Changed
+- **풀 경로의 계획 단계부터 새 세션에서 돈다 (비용)** — 기본(`§일괄`)이면 clarify 끝에서 승인을 받은 뒤, 계획·분해·구현·게이트를 대화 맥락이 빈 자식 세션이 맡는다. 종전에는 구현부터만 맡겼다. 12월 실사용 실측에서는 분리가 돈 실행도 주 세션 비용의 44~58% 가 계획·분해 구간이었다(평균 문맥 260~290K 를 호출마다 다시 읽었다). 계획 중 사용자 판단이 필요하면 자식이 종전처럼 멈춰 돌아오고, 답을 받아 이어 간다. `--step` 은 단계마다 확인이 있어 종전대로 분해 끝에서 나눈다(`scripts/split-session.sh decide|run <FID> --from plan` · `skills/clarifying-ko/SKILL.md` · `skills/decomposing-ko/session-split.md`).
+- **기본 경로에서 코드를 쓴 뒤 풀 경로로 올라가도 세션 분리를 끄지 않는다** — 종전에는 이때 분리를 꺼서, 12월 하류에서 풀 경로로 올라간 13건 중 10건이 계획~PR 을 전부 커진 주 세션에서 돌았다. 자식 세션은 같은 작업 트리에서 돌기 때문에 커밋되지 않은 코드를 그대로 보고, 그 위에서 이어 가라는 지시를 받는다(`scripts/basic-path.sh promote` · `skills/specifying-ko/basic-promote.md`).
+
+### Fixed
+- **skill 이 쓰는 꼴의 검증 실행이 여전히 커밋 증거로 안 쳐지던 것** — skill 본문은 `bash "<플러그인 루트>"/scripts/_internal/run-verification.sh` 처럼 플러그인 루트만 따옴표로 감싸고 뒤를 밖에 붙인다. 5.39.1 은 따옴표가 파일 이름까지 감싸는 꼴만 받아, 공백 든 설치 경로(`~/Library/Application Support/…`)에서 이 꼴은 계속 막혔다. 12월 하류 기록에서 검증을 3회 돌리고도 막혀 우회 변수를 쓴 사례가 2건 있었다. 이제 경로 중간에서 따옴표가 닫혀도 한 낱말로 읽는다(`hooks/governance-lib.sh` · 위장 막기는 그대로).
+- **수정 라운드 뒤 PR 이 '리뷰 지적 미해결'로 막히던 것** — 기본(end-loaded) 흐름은 수정 라운드 뒤 재리뷰를 하지 않아 리뷰 보고서의 Critical·`NEEDS_FIX` 가 고친 뒤에도 그대로 남는데, PR 게이트는 진행 기록의 수용 흔적이 없으면 이를 미해결로 읽는다. 수정 라운드 절차가 그 기록을 남기라고 적지 않아, 12월 하류에서 PR 3건이 모두 `crit_high=UNRESOLVED_REVIEW` 로 한 번씩 막혔다. 이제 수정 라운드가 고친 뒤 `/receive-review 완료 "수정 라운드 …"` 1줄을 남긴다 — 고치지 못한 경우는 쓰지 않는다(`skills/implementing-ko/fix-round.md`).
+
 ## [5.39.1] — 2026-12-21
 
 ### Fixed

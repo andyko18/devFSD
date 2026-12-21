@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.39.0] — 2026-12-21
+
 ### Changed
 - **계기판 배경이 날마다 바뀐다** — 전기차 모드의 배경에서 양옆 도심 건물 줄을 걷어내고(답답하다는 의견), 탁 트인 배경 네 가지를 현지 날짜마다 하나씩 돌린다: 해안도로(바다·먼 산) · 숲길 · 들판과 먼 산 · 별 하늘 사막길. 그림은 하루에 한 번만 바뀐다(하루의 때처럼 애니메이션이 일하는 중에 처음부터 다시 돌지 않게). 경로 띠·단계·톨게이트·경고 빨강은 그대로다.
 
@@ -4933,7 +4935,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.38.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.39.0...HEAD
+[5.39.0]: https://github.com/andyko18/devFSD/compare/v5.38.0...v5.39.0
 [5.38.0]: https://github.com/andyko18/devFSD/compare/v5.37.2...v5.38.0
 [5.37.2]: https://github.com/andyko18/devFSD/compare/v5.37.1...v5.37.2
 [5.37.1]: https://github.com/andyko18/devFSD/compare/v5.37.0...v5.37.1

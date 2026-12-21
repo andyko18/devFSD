@@ -229,4 +229,6 @@ spec·AC 를 아래 8범주로 훑어 범주마다 **확인됨 · 부분 · 빠�
 Skill: devfsd:planning-ko
 ```
 
+**계획부터 새 세션 (20261221)**: 위 호출 **전에** `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/split-session.sh decide <FID> --from plan` 을 1회 실행한다. `SPLIT: yes` 면 planning-ko 를 여기서 호출하지 않고 `skills/decomposing-ko/session-split.md` 를 Read 해 `--from plan` 으로 따른다(계획~성능 게이트는 자식 세션 · 이 세션은 PR 게이트). `no` 면 위대로 호출한다(사유를 뒤집지 않는다).
+
 BLOCKED 상태로 남으면 chain 정지. 사용자 개입 필요.

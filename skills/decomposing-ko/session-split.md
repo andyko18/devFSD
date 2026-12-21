@@ -12,6 +12,15 @@
 - 적용 대상: 풀 경로(`plan.md` 가 있는 FID)만. `/basic` · `-lite` · `/quick-fix` · trivial · `§batch` 는 나누지 않는다(판정기가 `no` 를 낸다).
 - 끄는 방법: `/start --no-split …`(spec 에 `**§분리**: off`) · `.specops/config.yaml` 의 `session_split.enabled: false` · 환경변수 `SPECOPS_NO_SPLIT=1`.
 
+## 계획부터 맡기기 — `--from plan` (20261221)
+
+`§일괄`(기본)이면 clarifying-ko 끝에서 `decide <FID> --from plan` 이 먼저 판정한다. `yes` 면 계획·분해까지 자식이 맡는다 — 아래 절차를 그대로 따르되 명령마다 FID 뒤에 `--from plan` 을 붙인다(`run <FID> --from plan`). 재개(`--resume`)는 처음 시작점을 기록(`split/from`)에서 읽으므로 붙이지 않아도 된다.
+
+- 왜: 12월 실사용 실측에서 분리가 돈 실행도 주 세션 비용의 44~58% 가 계획·분해 구간이었다(평균 문맥 260~290K 를 호출마다 다시 읽는다). 계획은 승인된 spec·AC·clarifications 파일만 읽으면 된다.
+- 1번(외부·비가역 사전 승인)은 아직 tasks.md 가 없어 여기서 할 수 없다 — 자식이 구현 직전에 승인 기록 없는 비가역 작업을 만나면 `HELD` 로 돌아온다(아래 3의 `HELD` 처리 · 답과 함께 `--resume`).
+- 계획 중의 사용자 판단(plan 리뷰 Critical 이 2회차 뒤에도 남음 · 전문가가 사용자 질문을 냄 · NEEDS_DISCUSSION)도 `HELD` 로 온다. 처리는 같다.
+- `--step`(`§일괄` 아님)은 계획 단계마다 사용자 확인이 있어 판정기가 `no` 를 낸다 — 종전대로 분해 끝에서 나눈다.
+
 ## 절차
 
 ### 1. 시작 전 — 사용자에게 물을 것은 주 세션에서 먼저 묻는다

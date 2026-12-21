@@ -695,7 +695,8 @@ case "$ACTION" in
     echo "NOTICE: $(sed -n 's/^- 사유: //p' "$DR/promoted.md" | head -1) — 풀 경로로 올림."
     if [ "$kind" = maintain ]; then echo "NEXT: devfsd:analyzing-ko"; echo "ARGS: <!-- entry: maintain -->"; else echo "NEXT: devfsd:specifying-ko"; fi
     echo "ARGS: <!-- promoted-from-basic: $FID -->"
-    [ "$stage" != code ] || echo "ARGS: <!-- split: false -->"
+    # 구현 뒤(stage=code) 승격도 세션 분리를 끄지 않는다(20261221) — 자식 세션은 같은 작업 트리에서 돌아 커밋되지 않은 코드를
+    #   그대로 본다. 종전엔 여기서 끄는 바람에 12월 하류 풀 경로 13건 중 10건이 계획~PR 을 전부 큰 주 세션에서 돌았다.
     echo "ARGS: <원래 요청 한 줄>"
     echo "PROCEDURE: $BP_ROOT/skills/specifying-ko/basic-promote.md"
     ;;

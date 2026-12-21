@@ -360,6 +360,15 @@ _rr16_case() {  # $1=id $2=설명 $3=기대 rc $4=진행 기록에 덧붙일 내
 _rr16_case RR-16b "다른 FID 절의 /receive-review 는 수용 흔적이 아니다 → NOT_READY" 1 '\n## 20260801-other\n- 2026-08-01 09:00 /receive-review 완료 "다른 작업"\n'
 _rr16_case RR-16c "건너뜀 기록(review-skip 통과)은 수용 흔적이 아니다 → NOT_READY" 1 '- 2026-08-06 10:20 /receive-review 완료 "review-skip 통과 (end-loaded B/C 가 전체 FID diff 를 이미 리뷰)"\n'
 _rr16_case RR-16d "'수용 기준' 이라는 낱말은 수용 흔적이 아니다 → NOT_READY" 1 '- 2026-08-06 10:20 /specify 완료 "수용 기준 3건"\n'
+# RR-16j — 수정 라운드가 문서대로 남기는 줄이 이 게이트의 수용 흔적이다 (20261221). end-loaded 는 재리뷰가 없어
+#   보고서의 Critical·NEEDS_FIX 가 고친 뒤에도 남는다 — 문서(fix-round.md)의 기록 줄을 그대로 꺼내 게이트에 넣는다.
+#   문서 문구와 게이트 술어가 따로 바뀌어 어긋나면(예: 메모에 review-skip 이 들어가면) 여기서 떨어진다.
+_rr16i=$(grep -o '/receive-review 완료 "수정 라운드[^"]*"' "$PLUGIN/skills/implementing-ko/fix-round.md" | head -1)
+if [ -n "$_rr16i" ]; then
+  _rr16_case RR-16j "수정 라운드 기록 줄(fix-round.md 그대로)은 수용 흔적 → READY" 0 "- 2026-08-06 10:20 ${_rr16i}\n"
+else
+  nope RR-16j "fix-round.md 에 수정 라운드 /receive-review 기록 줄이 없다"
+fi
 _rr16_case RR-16e "이 FID 절의 리뷰 지적 수용 기록 → READY" 0 '- 2026-08-06 10:20 /implement 진행 "Critical 1건 수용 · 수정"\n'
 
 # RR-16f: B 보고서의 고정 판정 줄(`판정: PASS`)이 있으면 본문의 NEEDS_FIX 낱말로 미해결이라 하지 않는다.

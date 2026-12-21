@@ -2,8 +2,10 @@
 # split-session.sh — 구현 구간을 새 대화 맥락(헤드리스 자식 세션)에서 돌린다 (20261112)
 #
 # 사용:
-#   split-session.sh decide <FID>                  분리 여부 판정 — `SPLIT: yes|no (<사유>)` · rc 0=yes 1=no 2=사용법
-#   split-session.sh run <FID> [--resume "<전달문>"]  자식 세션 실행(끝날 때까지 대기 — 부모는 백그라운드로 부른다)
+#   split-session.sh decide <FID> [--from plan]    분리 여부 판정 — `SPLIT: yes|no (<사유>)` · rc 0=yes 1=no 2=사용법
+#   split-session.sh run <FID> [--from plan] [--resume "<전달문>"]  자식 세션 실행(끝날 때까지 대기 — 부모는 백그라운드로 부른다)
+#                                                   `--from plan` = 계획부터 맡긴다(clarifying 끝 · §일괄 만 · 20261221).
+#                                                   없으면 종전대로 구현부터(decomposing 끝).
 #                                                   마지막 줄 `SPLIT-RESULT: DONE|HELD|FAILED|TIMEOUT …`
 #                                                   rc 0=DONE 10=HELD 1=FAILED 124=TIMEOUT 2=사용법
 #   split-session.sh status <FID>                  자식 세션 진행 상황(진행 기록 끝 5줄 + 자식의 최근 도구 호출)
@@ -43,7 +45,7 @@ DEFAULT_WARN_TOKENS=150000
 # transcript 에서 usage 를 읽지 못할 때만 쓰는 근사 — 압축 전 기록은 토큰당 약 10바이트였다(3.2MB↔299K · 0.46MB↔74K).
 BYTES_PER_TOKEN=10
 
-usage() { sed -n '4,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+usage() { sed -n '4,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
 
 # `session_split:` 블록의 한 단계 키만 읽는다(YAML 파서 의존 없음). 없으면 빈 문자열.
 cfg() {
@@ -111,8 +113,15 @@ cmd_decide() {
   spec_has '^\*\*§batch\*\*:' && no "§batch — 오케스트레이터가 구현을 소유"
   spec_has '^\*\*§lite\*\*:[[:space:]]*true' && no "§lite 경로"
   spec_has '^\*\*§유형\*\*:[[:space:]]*trivial' && no "trivial 경로"
-  [ -r "$SPECOPS/$FID/plan.md" ] || no "plan.md 없음 — 풀 경로가 아니다"
-  [ -r "$SPECOPS/$FID/tasks.md" ] || no "tasks.md 없음"
+  if [ "$FROM" = plan ]; then
+    # 계획부터 맡기는 것은 §일괄(승인 1회 뒤 PR 까지 무정지)일 때만이다 — --step 은 계획 단계마다 사용자 확인이 있어
+    #   사용자 채널이 없는 자식에 맡기면 매번 HELD 로 되돌아온다. 그때는 종전대로 분해 끝에서 나눈다.
+    spec_has '^\*\*§일괄\*\*:[[:space:]]*true' || no "--step(§일괄 아님) — 분해 끝에서 나눈다"
+    [ -r "$SPECOPS/$FID/plan.md" ] && no "plan.md 가 이미 있다 — 분해 끝에서 나눈다"
+  else
+    [ -r "$SPECOPS/$FID/plan.md" ] || no "plan.md 없음 — 풀 경로가 아니다"
+    [ -r "$SPECOPS/$FID/tasks.md" ] || no "tasks.md 없음"
+  fi
   command -v "$CLAUDE_BIN" >/dev/null 2>&1 || no "claude CLI 없음"
   command -v jq >/dev/null 2>&1 || no "jq 없음 — 자식 결과를 읽을 수 없다"
   local why
@@ -121,11 +130,27 @@ cmd_decide() {
 }
 
 child_prompt() {
+  if [ "$FROM" = plan ]; then
+    cat <<EOF
+[분리 자식 세션 — FID $FID · 계획부터]
+이 세션은 계획부터 성능 게이트 판정까지 맡는다. 요구(spec·AC·clarifications)는 다른 세션에서 끝났고 사용자가 승인 묶음으로 승인했다(§일괄) — 요구를 다시 정하거나 다시 묻지 않는다. 필요한 것은 전부 \`$SPECOPS/$FID/\` 파일에 있다. 작업 트리에 이 FID 의 커밋되지 않은 코드가 있으면(\`basic-draft/promoted.md\` 의 「이미 쓴 코드」) 되돌리지 말고 그 위에서 이어 간다.
+
+할 일: \`Skill: devfsd:planning-ko\` 를 호출해 FID $FID 의 계획을 쓰고, 각 skill 의 \`## 다음 skill\` 을 따라(분해 → 구현 → 검증 → 보안·통합·성능 게이트) performance-test-ko 의 판정까지 간다. 분해 끝의 세션 분리 판정은 \`SPLIT: no (이미 분리된 자식 세션)\` 이 나오니 그대로 이 세션에서 구현한다.
+EOF
+    child_rules
+    return
+  fi
   cat <<EOF
 [분리 자식 세션 — FID $FID]
 이 세션은 구현 구간만 맡는다. 설계(spec·AC·plan·tasks)는 다른 세션에서 끝났고 사용자가 승인했다 — 다시 설계하거나 다시 묻지 않는다. 필요한 것은 전부 \`$SPECOPS/$FID/\` 파일에 있다.
 
 할 일: \`Skill: devfsd:implementing-ko\` 를 호출해 FID $FID 를 구현하고, 각 skill 의 \`## 다음 skill\` 을 따라 performance-test-ko 의 판정까지 간다.
+EOF
+  child_rules
+}
+
+child_rules() {
+  cat <<EOF
 
 이 세션의 규칙:
 1. 사용자 채널이 없다. 사용자에게 물어야 하는 지점(NEEDS_APPROVAL · NEEDS_DISCUSSION · HARD GATE · 승인 기록 없는 비가역/repo 밖 작업 · 실행 환경 부재 질문)에서는 묻지 말고, \`$SPECOPS/$FID/split/held.md\` 에 ① 무엇이 막혔는지 ② 선택지 ③ 답을 받으면 어디서 이어 가는지를 적고 마지막 줄을 \`SPLIT-CHILD-HELD: $FID\` 로 끝낸다.
@@ -162,9 +187,17 @@ cmd_run() {
   local resume_msg="" resume=0
   if [ "${1:-}" = "--resume" ]; then resume=1; resume_msg="${2:-이어서 진행하라.}"; fi
   command -v jq >/dev/null 2>&1 || { echo "SPLIT-RESULT: FAILED fid=$FID detail=jq 없음"; exit 1; }
-  [ -r "$SPECOPS/$FID/tasks.md" ] || { echo "SPLIT-RESULT: FAILED fid=$FID detail=tasks.md 없음"; exit 1; }
+  DIR="$SPECOPS/$FID/split"
+  # 재개는 처음 띄운 구간을 이어 간다 — 자식 맥락이 그대로라 시작점만 기록에서 읽는다.
+  [ "$resume" = 1 ] && [ -z "$FROM" ] && FROM=$(cat "$DIR/from" 2>/dev/null)
+  if [ "$FROM" = plan ]; then
+    [ -r "$SPECOPS/$FID/spec.md" ] || { echo "SPLIT-RESULT: FAILED fid=$FID detail=spec.md 없음"; exit 1; }
+  else
+    [ -r "$SPECOPS/$FID/tasks.md" ] || { echo "SPLIT-RESULT: FAILED fid=$FID detail=tasks.md 없음"; exit 1; }
+  fi
 
-  DIR="$SPECOPS/$FID/split"; mkdir -p "$DIR"
+  mkdir -p "$DIR"
+  [ "$resume" = 1 ] || printf '%s\n' "${FROM:-implement}" > "$DIR/from"
   OUT="$DIR/child.jsonl"; ERR="$DIR/child.err"
   local mode model budget tmin sid="" prompt
   mode=$(resolve_permission_mode) || { echo "SPLIT-RESULT: FAILED fid=$FID detail=권한 모드를 정할 수 없다"; exit 1; }
@@ -353,6 +386,11 @@ case "$sub" in
   decide|run|status)
     FID="${1:-}"; [ "$#" -gt 0 ] && shift
     is_fid "$FID" || { usage; exit 2; }
+    FROM=""
+    if [ "${1:-}" = --from ]; then
+      case "${2:-}" in plan) FROM=plan ;; *) usage; exit 2 ;; esac
+      shift 2
+    fi
     case "$sub" in decide) cmd_decide ;; run) cmd_run "$@" ;; status) cmd_status ;; esac ;;
   *) usage; exit 2 ;;
 esac

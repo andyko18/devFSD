@@ -74,7 +74,9 @@ cmd_add() {
   # 마스킹 실패면 남기지 않는다(gbrain-append 와 같은 fail-closed). 개인 경로는 ~ 로 줄인다.
   sym=$(printf '%s' "$sym" | tr '\n\r\t' '   ' | bash "$PLUGIN/scripts/_internal/redact.sh" --max "$SYMPTOM_MAX" 2>/dev/null) \
     || { echo "defect-report: 마스킹 불가 — 기록하지 않음" >&2; return 1; }
-  sym=${sym//"$PLUGIN/"/}; sym=${sym//"$HOME"/\~}
+  # 패턴은 변수에 담아 넘긴다 — bash 3.2 는 ${v//"$PLUGIN/"/} 에서 경로 본문만 지워 '//scripts/…' 를 남긴다
+  local plugin_prefix="$PLUGIN/"
+  sym=${sym//"$plugin_prefix"/}; sym=${sym//"$HOME"/\~}
   local ts ver proj id key
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   ver=$(jq -r '.version // ""' "$PLUGIN/.claude-plugin/plugin.json" 2>/dev/null)

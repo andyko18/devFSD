@@ -28,6 +28,9 @@ rep "$P1" add --component scripts/no-such-file.sh --symptom x >/dev/null 2>&1; b
 [ "$a" = 2 ] && [ "$b" = 2 ] && [ "$(q length)" = 1 ] && ok "R4 플러그인에 없는 부품은 거부" || nope "R4" "$a $b"
 rep "$P1" add --component scripts/gbrain-append.sh --symptom "실패 $HOME/work/x ghp_abcdefghijklmnopqrstuvwxyz0123456789" >/dev/null
 ! grep -qF "$HOME/work" "$DB" && ! grep -q 'ghp_abcdef' "$DB" && ok "R5 홈 경로·토큰을 가린다" || nope "R5" "$(q '.[1].symptom')"
+# bash 3.2 는 ${v//"$PLUGIN/"/} 에서 경로 본문만 지워 '//scripts/…' 를 남겼다(20261221 자동 수정 실주행이 찾음)
+rep "$P1" add --component scripts/gbrain-append.sh --symptom "bash: $PLUGIN/scripts/zz-slash.sh: line 3: x: unbound variable" >/dev/null
+grep -qF '"bash: scripts/zz-slash.sh: line 3' "$DB" && ! grep -qF '//scripts/zz-slash' "$DB" && ok "R5b 플러그인 경로를 지우면 'scripts/…' 만 남는다(빗금 두 개 없음)" || nope "R5b" "$(grep -o '[^"]*zz-slash[^"]*' "$DB")"
 id=$(q '.[0].id'); rep "$P1" set "$id" fixed
 rep "$P1" add --component "$GP" --symptom "line 1 에서 1개를 오판" >/dev/null
 s1=$(q '.[0].status'); jq '.[0].version = "0.0.1"' "$DB" > "$TMP/x" && cp "$TMP/x" "$DB"

@@ -116,6 +116,8 @@ cmd_run() {
   _lock || { echo "AUTOFIX: BUSY"; return 0; }
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/devfsd-autofix.XXXXXX") || exit 1
   trap 'rm -rf "$WORK" "$LOCK"' EXIT
+  # 세션 시작 훅이 사용자의 작업 폴더에서 띄운다 — 도는 동안 그 폴더가 지워지면 git 이 실패한다(20261223). 자기 폴더에서 돈다.
+  cd "$WORK" || exit 1
   [ "$(_today_runs)" -lt "$daily" ] || { echo "AUTOFIX: IDLE 하루 상한"; return 0; }
   ID=${1:-$(_next_id)}
   [ -n "$ID" ] || { echo "AUTOFIX: IDLE"; return 0; }

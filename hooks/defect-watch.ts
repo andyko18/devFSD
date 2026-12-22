@@ -5,6 +5,8 @@ import type { EngineInterface } from 'claude-code'
 
 const REPORT_SCRIPT = '/scripts/defect-report.sh'
 const SCAN_MAX = 200_000
+/** 인자 없이 부른 스크립트의 사용법 안내 — `${1:?usage: …}` 는 bash 가 `line N: 1: usage: …` 로 낸다. */
+const USAGE_NOTICE = /^\d+: .*(?:usage|required|사용법)/i
 
 export type ScriptFault = { component: string; line: string; symptom: string }
 
@@ -17,7 +19,7 @@ export function resetFaults(): void {
 
 /**
  * bash 가 스스로 낸 오류 줄(`<플러그인>/scripts/x.sh: line 12: …`)만 결함으로 본다.
- * 스크립트가 일부러 낸 거부·안내 문구에는 `line N:` 이 없어 걸리지 않는다.
+ * 스크립트가 일부러 낸 거부·안내 문구에는 `line N:` 이 없어 걸리지 않는다. 사용법 안내만 예외라 따로 거른다(20261223).
  */
 export function scriptFaultOf(text: string | undefined, root: string): ScriptFault | undefined {
   if (!text || root === '') return undefined
@@ -25,6 +27,7 @@ export function scriptFaultOf(text: string | undefined, root: string): ScriptFau
     const at = line.indexOf(`${root}/`)
     if (at < 0) continue
     const found = line.slice(at + root.length + 1).match(/^((?:scripts|hooks)\/[\w./-]+\.sh): line (\d+): (.+)$/)
+    if (found?.[3] && USAGE_NOTICE.test(found[3])) continue
     if (found?.[1] && found[2] && found[3]) return { component: found[1], line: found[2], symptom: found[3].trim().slice(0, 300) }
   }
 

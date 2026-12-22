@@ -14,7 +14,7 @@
 #   basic-path.sh seal <FID> "<test_command>"   리뷰 뒤: 변경 파일로 갈래 재판정 → 1-태스크 문서 · 리뷰 감사 행
 #   basic-path.sh design-scope <화면 수> [new|flow]   화면 설계 확인 범위 — `DESIGN: none|update|approve` + `UI:` 줄(이식·브라우저 점검 안내 — 항상 1줄)
 #   basic-path.sh promote <FID> "<사유>"        풀 경로로 올린다 — 기본 경로 산출물을 basic-draft/ 로 보존 · 진행 기록 · 이어 갈 skill 과 args 줄 안내
-#   basic-path.sh done <FID> "<한 줄 요약>"     종결 기록
+#   basic-path.sh done <FID> "<한 줄 요약>"     종결 기록 — 커밋 **전에** 부른다. `STAGE:` 줄의 파일을 같은 커밋에 넣는다
 # Exit: 0 = 성공 · 3 = 풀 경로 대상(위험 신호) · 4 = 리뷰 보고서 없음 · 1 = 그 밖(입력 오류 · 절 누락 · 관할 아님)
 #
 # 통합 절차 (20261114): 위험 신호는 갈래가 아니라 **켤 단계**를 정한다 — 신호가 걸리면 이 경로 안에서 분석 문서(유지보수)·계획·
@@ -708,6 +708,7 @@ case "$ACTION" in
     [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
     bash "$APPEND" "$FID" /lifecycle DONE "/basic — $ARG" >/dev/null || _die "진행 기록을 남길 수 없다"
     echo "BASIC: DONE $FID"
+    bash "$BP_ROOT/scripts/_internal/progress-stage.sh"
     ;;
 
   *) _die "usage: $0 {route <start|maintain> \"<인자>\" | promote <FID> \"<사유>\" | related | lane \"<요청>\" [<FID>] | start <FID> \"<요청>\" | approve <FID> | plan <FID> <태스크 수> | review <FID> | seal <FID> \"<test_command>\" | design-scope <화면 수> [new|flow] | done <FID> \"<요약>\"}" ;;

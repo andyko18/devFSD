@@ -342,7 +342,7 @@ bash scripts/basic-path.sh related                          # 검증에 쓸 test
 bash scripts/basic-path.sh seal <FID> "<test_command>"      # 리뷰 뒤: 변경 파일로 재판정 · tasks.md · 리뷰 감사 행 (4=리뷰 보고서 없음 · 검증 러너가 받지 않는 명령은 거부)
 bash scripts/basic-path.sh promote <FID> "<사유>"           # 풀 경로로 올린다 — 산출물을 basic-draft/ 로 보존 · /full 승격 기록 · NEXT·ARGS·PROCEDURE 안내
 bash scripts/basic-path.sh design-scope <화면 수> [new|flow] # 화면 설계 확인 범위 — none | update | approve (+ `UI:` 줄 — 목업 CSS 이식·브라우저 점검 안내)
-bash scripts/basic-path.sh done <FID> "<한 줄 요약>"        # 종결 기록
+bash scripts/basic-path.sh done <FID> "<한 줄 요약>"        # 커밋 전: 종결 기록 + `STAGE:` 줄(같은 커밋에 넣을 기록 파일)
 ```
 
 풀 신호는 `risk-profile.sh` 의 `rp::detect_strict_signals`(영문 낱말·경로)에 한글 낱말 5종을 더해 본다. 이 경로의 FID 는 spec + AC + tasks 를 가진 정식 구조라 커밋·PR 은 기존 R-1·R-2 가 그대로 판정한다(`run-verification.sh` 의 `VERIFY: PASS` 필요).
@@ -364,7 +364,7 @@ bash scripts/_internal/ci-suite-pass.sh                   # 같은 커밋 트리
 ```bash
 bash scripts/quick-fix.sh start <FID> "<한 줄 설명>"     # FID 폴더·진행 기록(기본 브랜치 위면 브랜치도)
 bash scripts/quick-fix.sh seal  <FID> "<test_command>"   # 태스크 문서 생성 + 범위·리뷰 판정 + 테스트 실행 + receipt (3=범위 초과 · 4=리뷰 미충족)
-bash scripts/quick-fix.sh done  <FID> "<한 줄 요약>"     # 커밋 뒤 종결 기록 + freelog 1줄
+bash scripts/quick-fix.sh done  <FID> "<한 줄 요약>"     # 커밋 뒤 종결 기록 + freelog 1줄 + `STAGE:` 줄(따로 커밋할 기록 파일)
 bash scripts/_internal/quick-scope.sh <FID> [<task-id>] [--explain]   # 판정기 단독 실행 (0=통과 · 3=범위 초과 · 4=리뷰 미충족)
 ```
 

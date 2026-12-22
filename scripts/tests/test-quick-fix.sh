@@ -284,6 +284,13 @@ rec=$(cd "$sb" && SPECOPS_ROOT="$sb/.specops" bash "$PLUGIN/scripts/_internal/re
   && grep -qE "^- [0-9]{2}:[0-9]{2} \[fix\] \($F\) src/a.sh — a.sh 값 v2 로$" "$sb/.specops/freelog.md" && [ -z "$rec" ] \
   && ok "S2.e done — 종결 줄 + 자유작업 로그 1줄, 진행 대조에 DESYNC 없음 (AC-6)" || nope "S2.e" "rc=$rc out=$out rec=$rec"
 
+# 종결 기록만 담은 커밋(20261223) — done 이 알려 준 파일을 따로 커밋하면 훅이 막지 않는다(종전엔 미커밋으로 남았다)
+stage=$(printf '%s\n' "$out" | sed -n 's/^STAGE: //p')
+# shellcheck disable=SC2086
+( cd "$sb" && git add $stage ) >/dev/null 2>&1; v=$(_hook "$sb" 'git commit -m "chore: 진행 기록"')
+[ "$v" = "ALLOW" ] && [ "$(cd "$sb" && git diff --cached --name-only | sort | tr '\n' ' ')" = ".specops/.gitignore .specops/freelog.md .specops/session-progress.md " ] \
+  && ok "S2.g ★ done 의 STAGE 파일만 담은 커밋 → 훅 통과" || nope "S2.g" "stage=$stage v=$(printf '%s' "$v" | head -3)"
+
 # 한글 파일명도 봉인 → 커밋이 열린다 (태스크 문서의 outputs 와 훅이 보는 스테이징 목록이 같은 표기여야 한다)
 sb=$(_mk); _SBS="$_SBS $sb"; ( cd "$sb" && bash "$QF" start "$F" "한글 파일" ) >/dev/null 2>&1
 ( cd "$sb" && printf 'echo v2\n' > src/a.sh && printf 'echo k\n' > src/한글.sh && git add src ); _review "$sb" PASS

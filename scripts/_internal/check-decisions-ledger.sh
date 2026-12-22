@@ -2,7 +2,7 @@
 # check-decisions-ledger.sh — 결정 원장의 "확정값" 기계 판정 (20260806)
 #
 # Usage:
-#   check-decisions-ledger.sh <주제 regex>   # exit 0 = 확정됨 · 1 = 미확정
+#   check-decisions-ledger.sh <주제 regex>   # exit 0 = 확정됨 · 1 = 미확정 · 2 = 주제 없음
 #   check-decisions-ledger.sh --list         # 확정된 주제만 줄단위 출력
 #
 # 왜 필요한가: `decisions.md` 소비 규칙(HARD)은 "확정값이 있는 주제는 BLOCKING 재질문 금지"
@@ -57,7 +57,9 @@ if [ "${1:-}" = "--list" ]; then
   exit 0
 fi
 
-TOPIC="${1:?usage: $0 <주제 regex> | --list}"
+# `${1:?}` 를 쓰지 않는다 — bash 오류 꼴(`line N:`)은 결함 감시가 스크립트 고장으로 읽고, rc=1 은 "미확정" 과 겹친다
+TOPIC="${1:-}"
+[ -n "$TOPIC" ] || { echo "usage: $0 <주제 regex> | --list" >&2; exit 2; }
 if _rows | grep -qE "$TOPIC"; then
   echo "DECISIONS: RESOLVED — $TOPIC"
   exit 0

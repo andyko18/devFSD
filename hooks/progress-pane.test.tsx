@@ -2,6 +2,8 @@ import { expect, mock, test as engineTest } from 'claude-code/testing'
 
 import type { Board } from '../types'
 
+import { BATCH_GRACE_MS, BATCH_SEEN, batchAtNow, isBatchCommand, isBatchDoc } from './batch-flow'
+import { personText, requestOf } from './session-request'
 import { scriptFaultOf } from './defect-watch'
 import {
   activeFid,
@@ -676,6 +678,7 @@ const verifyWorld = (on: PaneOn) => {
     spec: undefined as string | undefined, // 그 FID 의 spec.md 본문 — 없으면 ENOENT(일괄 판정이 돌지 않는다)
     batch: { exitCode: 0, stdout: '', stderr: '' },
     mode: { exitCode: 0, stdout: '', stderr: '' }, // board-mode.sh 의 답 — 비어 있으면 명령별 구성이 없다(종전 표시)
+    isBatchActive: false, // `.specops/batch-*/ACTIVE` 가 있는가
     modeRuns: [] as Run[], // board-mode.sh 호출은 따로 센다 — 표시용 읽기라 검증기 호출 수와 섞지 않는다
   }
   on('command.register', (_, e) => ({ value: { command: e.name } }))
@@ -689,7 +692,7 @@ const verifyWorld = (on: PaneOn) => {
     throw new Error('ENOENT')
   })
   on('fs.exists', (_, e) => ({
-    value:
+    value: e.path.endsWith('/ACTIVE') ? w.isBatchActive :
       e.path === '/repo/.specops' ||
       (w.fidDirs ? w.fidDirs.includes(e.path) : e.path.startsWith('/repo/.specops/') && w.dirOk),
   }))
@@ -1891,6 +1894,124 @@ test('devFSD: a denied edit during manual work is not recorded', async ($, on) =
   await $.tool.call(editCall('toolu_f3'))
   await drain()
   expect(ledgerRuns(w).length).toBe(0)
+})
+
+// ── 일괄(/start-all) 중의 말 (20261222) — 첫 FR 이 기록되기 전에는 활성 작업이 앞서 끝난 작업이다 ──
+const batchWorld = (on: PaneOn) => {
+  const w = verifyWorld(on)
+  w.isBatchActive = true
+  w.progress = PROG_DONE.replace('# p\n', '# p\n\n<!-- active-fid: 20261104-b -->\n')
+  on('fs.list', (_, e) => {
+    if (e.path !== '/repo/.specops') throw new Error('ENOENT')
+
+    return { value: [{ name: 'batch-20261104-0900', kind: 'dir', size: 0, mtimeMs: 0 }] as never }
+  })
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }) as never)
+  on('session.append', (_$, e, next) => next(e))
+  on('ui.status', () => ({ value: undefined }))
+
+  return w
+}
+const say = async ($: Pane$, uuid: string, door: string, text: string) => {
+  await $.session.append({ door, origin: { kind: 'human' }, uuid, message: { type: 'user', content: [{ type: 'text', text }] } } as never)
+  await drain()
+}
+const turnEnds = async ($: Pane$, turnId: string) => {
+  await $.turn.complete({ answer: '', durationMs: 10, isAborted: false, turnId, reason: 'answer' })
+  await drain()
+}
+const isManualShown = async ($: Pane$) => {
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  const found = await ui.find({ type: 'Text', text: /수동 작업 중/ })
+  await ui.unmount()
+
+  return found !== undefined
+}
+const START_ALL = `<command-name>/${['devfsd', 'start-all'].join(':')}</command-name>` // 이름을 나눠 적는다 — gate-presence 의 비활성 명령 호출 검사
+const QUEUE_MD = '/repo/.specops/batch-20261104-0900/queue.md'
+
+test('devFSD: words during /start-all stay devFSD work while the active task is an earlier finished one', async ($, on) => {
+  const w = batchWorld(on)
+  await begin($, w)
+  await say($, 'u1', 'command', START_ALL)
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await turnEnds($, 'W1')
+  await say($, 'u2', 'prompt', '진행중?')
+  await $.turn.start({ text: 'go', turnId: 'W2' })
+  await drain()
+  expect(await isManualShown($)).toBe(false)
+  await $.tool.call(editCall('toolu_b1', { file_path: '/repo/.specops/20261104-c/spec.md', agentId: 'sub1' }))
+  await drain()
+  expect(ledgerRuns(w).length).toBe(0) // 작업자가 쓴 문서는 자유작업이 아니다
+})
+
+test('devFSD: once the batch is over the next request is manual work again', async ($, on) => {
+  const w = batchWorld(on)
+  await begin($, w)
+  await say($, 'u1', 'command', START_ALL)
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await $.tool.call(fgBash('toolu_b2'))
+  await drain()
+  w.isBatchActive = false
+  await turnEnds($, 'W1')
+  await say($, 'u2', 'prompt', '이 변수 이름 바꿔')
+  await $.turn.start({ text: 'go', turnId: 'W2' })
+  await drain()
+  expect(await isManualShown($)).toBe(true)
+})
+
+test('devFSD: after an app restart, moving the batch queue claims the batch again', async ($, on) => {
+  const w = batchWorld(on)
+  await begin($, w)
+  await say($, 'u1', 'prompt', '이어서 해')
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await drain()
+  expect(await isManualShown($)).toBe(true) // 아직 근거가 없다
+  await $.tool.call(editCall('toolu_b3', { file_path: QUEUE_MD }))
+  await drain()
+  expect(await isManualShown($)).toBe(false)
+  expect(ledgerRuns(w).length).toBe(0)
+  await turnEnds($, 'W1')
+  await say($, 'u2', 'prompt', '진행중?')
+  await $.turn.start({ text: 'go', turnId: 'W2' })
+  await drain()
+  expect(await isManualShown($)).toBe(false)
+})
+
+test('devFSD: another session in the same folder does not become devFSD work because a batch is active', async ($, on) => {
+  const w = batchWorld(on)
+  await begin($, w)
+  await say($, 'u1', 'prompt', '이 변수 이름 바꿔')
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await $.tool.call(fgBash('toolu_b4', { command: `cat ${QUEUE_MD}` }))
+  await drain()
+  expect(await isManualShown($)).toBe(true)
+})
+
+test('devFSD: batch evidence is a queue script on a batch folder or a batch document, not a read', () => {
+  expect(isBatchCommand('bash "/p a/devfsd"/scripts/_internal/queue-set-status.sh .specops/batch-1/queue.md FR-7 PLAN_DONE x')).toBe(true)
+  expect(isBatchCommand('cd /r && bash /p/scripts/_internal/init-batch-queue.sh ".specops/$BATCH_ID"')).toBe(true)
+  expect(isBatchCommand('cat /p/scripts/_internal/queue-set-status.sh .specops/batch-1/queue.md')).toBe(false)
+  expect(isBatchCommand('bash scripts/tests/test-queue-set-status.sh')).toBe(false)
+  expect(isBatchDoc(QUEUE_MD)).toBe(true)
+  expect(isBatchDoc('/repo/.specops/20261104-b/plan.md')).toBe(false)
+  expect(batchAtNow(5, false, 5 + BATCH_GRACE_MS - 1)).toBe(5) // 명령 직후 — ACTIVE 가 아직 없다
+  expect(batchAtNow(5, false, 5 + BATCH_GRACE_MS)).toBeUndefined()
+  expect(batchAtNow(BATCH_SEEN, false, 1)).toBeUndefined() // 봤던 표시가 사라졌다 = 끝났다
+  expect(batchAtNow(undefined, true, 1)).toBeUndefined() // 다른 세션의 일괄
+})
+
+test('devFSD: text the app puts in the user slot is not a request, and a split child instruction is devFSD work', () => {
+  const note = '<system-reminder>\nIf a tool call above failed…\n</system-reminder>'
+  expect(requestOf('prompt', note)).toBeUndefined()
+  expect(requestOf('prompt', `${note}\n\nThe app was quit while you were working. Please continue from where you left off.`)).toBeUndefined()
+  expect(requestOf('prompt', `${note}\n<side-sessions-event>done</side-sessions-event>`)).toBeUndefined()
+  expect(requestOf('prompt', `${note}\n지금부터 opus 로`)).toBe('other')
+  expect(personText(`${note}\n지금부터 opus 로`)).toBe('지금부터 opus 로')
+  expect(requestOf('prompt', '[분리 자식 세션 재개 — FID 20261104-b] 사용자 답: B')).toBe('devfsd')
+  expect(requestOf('prompt', '[분리 자식 세션 — FID 20261104-b · 계획부터]\n…')).toBe('devfsd')
+  expect(requestOf('prompt', '분리 자식 세션이 뭐야?')).toBe('other')
 })
 
 // ── 결함 자동 보고 (20261219) — devFSD 스크립트가 bash 오류로 깨진 출력만 scripts/defect-report.sh 로 넘긴다 ──

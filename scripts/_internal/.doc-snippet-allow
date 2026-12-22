@@ -1,0 +1,12 @@
+# 문서 명령 조각 검사(check-doc-snippets.py)의 예외 — 일부러 둔 것만, 사유와 함께.
+# 형식: <종류> <문서 경로> <그 줄(syntax 는 그 블록)에 들어 있는 글자>
+#
+# 하류 저장소가 만들 래퍼의 예시 이름이다 — 이 저장소의 스크립트가 아니다.
+script commands/test.md `bash scripts/test.sh` 같은 래퍼
+# 함정을 설명하는 주의 주석이다.
+trap skills/e2e-test-ko/SKILL.md || echo 0 금지
+# E2E 하네스 블록은 bash 로 실행한다(zsh glob 오류와 무관).
+trap skills/e2e-test-ko/SKILL.md for _fid_dir in "$TMP"/.specops/*/
+# PR 본문 heredoc — 본문이 고정 양식이고 PR 훅이 이 꼴을 읽는다. bash 3.2 를 셸로 쓰는 환경에서만 작은따옴표에 깨진다.
+trap commands/start-all.md --body "$(cat <<'EOF'
+trap skills/performance-test-ko/SKILL.md --body "$(cat <<'EOF'

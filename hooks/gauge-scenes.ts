@@ -149,7 +149,7 @@ function fieldBackdrop(lw: number, vx: number, phase: DayPhase): string {
   const furrows = [-1500, -1150, -850, -600, 600, 850, 1150, 1500]
     .map(L => `<path d="M${vx} ${VY} L${at(vx, L, T)}" stroke="#000" stroke-opacity=".1" stroke-width="1.2"/>`)
     .join('')
-  const lone = [[-700, 0.12, 360, 1], [-1100, 0.3, 420, 1], [820, 0.18, 380, 0], [1300, 0.45, 440, 1], [-1700, 0.08, 300, 0], [1800, 0.1, 320, 1]]
+  const lone = ([[-700, 0.12, 360, 1], [-1100, 0.3, 420, 1], [820, 0.18, 380, 0], [1300, 0.45, 440, 1], [-1700, 0.08, 300, 0], [1800, 0.1, 320, 1]] as [number, number, number, number][])
     .map(([L, t, H, k]) => tree(vx, L, t, H, k, g))
     .join('')
   return (

@@ -48,7 +48,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
    - 그 밖의 실패 = 테스트 실패 등 → 고친 뒤 4번부터 다시.
 6. **커밋** — `git commit -m "<메시지> (Task: T1)"` 만 따로 실행한다. `-a`·`--all`·경로 인자를 쓰거나 다른 명령과 묶으면 훅이 막는다 — 판정은 스테이징된 변경을 보기 때문이다. 봉인 뒤 코드를 고치면 영수증이 무효다.
 7. **마무리** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh done <FID> "<한 줄 요약>"`
-   진행 기록에 종결 줄, 자유작업 로그(`.specops/freelog.md`)에 1줄.
+   진행 기록에 종결 줄, 자유작업 로그(`.specops/freelog.md`)에 1줄. `STAGE:` 줄에 파일이 나오면 그 파일만 `git add` 하고 `git commit -m "chore: 진행 기록"` 으로 따로 커밋한다(두 명령은 따로 — 봉인 영수증이 코드 커밋에 다른 파일을 받지 않는다). `STAGE: none` 이면 할 일이 없다.
 
 ## `/maintain` 과의 차이
 

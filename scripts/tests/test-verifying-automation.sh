@@ -847,7 +847,7 @@ _env_fix; rm -rf "$TMPDIR/.git"; out=$(_env_run DOCKER_HOST=unix:///s.sock)
   && ok "T-env.s2 git 밖 → 저장 안 함(판정은 그대로)" || nope "T-env.s2" "out=$out"
 rm -rf "$TMPDIR"
 # i. 새 프로젝트의 .specops/.gitignore 가 local-env 를 무시한다
-grep -qx 'local-env' "$PLUGIN/scripts/_internal/init-project/phases-artifacts.sh" \
+grep -qx 'local-env' "$PLUGIN/scripts/_internal/specops-gitignore.sh" \
   && ok "T-env.i init 의 .specops/.gitignore 에 local-env" || nope "T-env.i" "phases-artifacts.sh 에 local-env 줄 없음"
 
 echo ""

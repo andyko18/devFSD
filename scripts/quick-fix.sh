@@ -5,7 +5,7 @@
 #   quick-fix.sh start <FID> "<한 줄 설명>"   FID 폴더와 진행 기록을 연다(기본 브랜치 위면 브랜치도 만든다)
 #   quick-fix.sh seal  <FID> "<test_command>" 스테이징된 변경으로 1-태스크 문서를 만들고, 범위·리뷰를 판정하고,
 #                                             테스트를 실제로 돌려 영수증을 남긴다
-#   quick-fix.sh done  <FID> "<한 줄 요약>"   커밋 뒤 종결 기록(진행 기록 · 자유작업 로그 1줄)
+#   quick-fix.sh done  <FID> "<한 줄 요약>"   커밋 뒤 종결 기록(진행 기록 · 자유작업 로그 1줄) — `STAGE:` 줄의 파일은 기록 커밋으로 따로 남긴다
 #   quick-fix.sh precheck <FID>               스테이징 뒤·리뷰 전에 범위만 판정한다(0 = 범위 안 · 3 = 초과 — 리뷰하지 않고 넘긴다)
 #   quick-fix.sh handoff <FID> "<사유>"       커밋 없이 이 FID 를 닫는다 — 범위 초과·고위험으로 유지보수 경로에 넘길 때(20261206 · /test 자동 수정).
 #                                             고친 내용은 작업 트리에 그대로 두고, 진행 기록에 종결 줄을 남겨 미완 재개 알림에 걸리지 않게 한다
@@ -88,6 +88,7 @@ case "$ACTION" in
     grep -qx "## $day" "$log" 2>/dev/null || printf '\n## %s\n\n' "$day" >> "$log"
     printf -- '- %s [fix] (%s) %s — %s\n' "$(date +%H:%M)" "$FID" "${files:-(파일 목록 없음)}" "$ARG" >> "$log"
     echo "QUICK-FIX: DONE $FID"
+    bash "$PLUGIN/scripts/_internal/progress-stage.sh"
     ;;
 
   precheck)

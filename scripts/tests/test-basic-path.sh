@@ -1114,5 +1114,28 @@ cb=$(_repo nocarry)
 _bp "$cb" start "$FID" "목록 정렬을 이름순으로" >/dev/null
 ! grep -q '자유작업에서 넘어온 일' "$cb/.specops/$FID/spec.md" && ok "CA3 넘길 일이 없으면 spec 에 절을 넣지 않는다" || no "CA3"
 
+# ── FC 끝까지 — 관할이 없던 저장소에서 시작해 커밋한 뒤 작업 트리가 깨끗하다 (20261223 실주행) ──
+#   종전: 종결 줄을 커밋 뒤에 써서 `git switch` 가 거부됐고, .specops/.gitignore 가 없어 산출물·백업이 섞였다.
+fc="$TMP/fresh"; mkdir -p "$fc"
+( cd "$fc" && git init -q -b main && git config user.name t && git config user.email t@e.com && printf 'x\n' > a.txt && git add a.txt && git commit -qm init ) >/dev/null
+_bp "$fc" start "$FID" "빈 줄 제외 옵션 추가" open >/dev/null
+[ -f "$fc/.specops/.gitignore" ] && [ "$(cd "$fc" && git status --porcelain -uall | sort | tr '\n' ' ')" = "?? .specops/.gitignore ?? .specops/session-progress.md " ] \
+  && ok "FC1 ★ 처음 연 저장소에 .specops/.gitignore — FID 산출물·백업은 커밋 대상이 아니다" || no "FC1" "$(cd "$fc" && git status --porcelain -uall)"
+printf 'y\n' > "$fc/a.txt"
+out=$(_bp "$fc" "done" "$FID" "요약"); stage=$(printf '%s\n' "$out" | sed -n 's/^STAGE: //p')
+# shellcheck disable=SC2086
+( cd "$fc" && git add a.txt $stage && git commit -qm feat ) >/dev/null 2>&1
+left=$(cd "$fc" && git status --porcelain); sw=$(cd "$fc" && git switch -q main 2>&1); src=$?
+[ -z "$left" ] && [ "$src" = 0 ] && ok "FC2 ★ done → 커밋 뒤 미커밋 변경 0 · 기본 브랜치로 돌아갈 수 있다" || no "FC2" "left=$left sw=$sw stage=$stage"
+# 이미 쓰던 저장소의 커밋 정책은 바꾸지 않는다
+fo="$TMP/olduse"; mkdir -p "$fo/.specops/memory"
+( cd "$fo" && git init -q -b main && git config user.name t && git config user.email t@e.com && printf 'm\n' > .specops/memory/a.md && git add -A && git commit -qm init ) >/dev/null
+_bp "$fo" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null
+[ ! -e "$fo/.specops/.gitignore" ] && ok "FC3 .specops 를 이미 커밋해 쓰던 저장소 → 규칙 파일을 만들지 않는다" || no "FC3"
+fi_="$(_repo ignoredall)"; _bp "$fi_" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; out=$(_bp "$fi_" "done" "$FID" "요약")
+[ ! -e "$fi_/.specops/.gitignore" ] && printf '%s' "$out" | grep -q '^STAGE: none' && ok "FC4 .specops 를 통째로 무시하는 저장소 → 규칙 파일 없음 · STAGE: none" || no "FC4" "$out"
+st8=$(sed -n '/^8\. \*\*커밋/p' "$PLUGIN/commands/basic.md")
+case "$st8" in *"basic-path.sh done"*"git add"*) ok "FC5 ★ basic.md — 종결 기록이 커밋보다 먼저다" ;; *) no "FC5" "8번 순서" ;; esac
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

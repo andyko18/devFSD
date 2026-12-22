@@ -2022,6 +2022,13 @@ test('devFSD: only a bash error line from a plugin script counts as a fault', ()
   expect(scriptFaultOf('/repo/scripts/a-b.sh: line 12: x: unbound variable', root)).toBeUndefined() // 하류 자신의 스크립트
   expect(scriptFaultOf(`${root}/scripts/a-b.sh: FID 가 없다`, root)).toBeUndefined() // 스크립트가 일부러 낸 안내
   expect(scriptFaultOf(undefined, root)).toBeUndefined()
+  // 사용법 안내(`${1:?usage: …}`)는 결함이 아니다 — 그 뒤의 진짜 오류는 가리지 않는다
+  const usage = `${root}/scripts/a-b.sh: line 7: 1: usage: a-b.sh <FID>`
+  expect(scriptFaultOf(usage, root)).toBeUndefined()
+  expect(scriptFaultOf(`${root}/scripts/a-b.sh: line 3: 1: FID required`, root)).toBeUndefined()
+  expect(scriptFaultOf(`${usage}\n${root}/scripts/c.sh: line 9: y: unbound variable`, root)?.component).toBe('scripts/c.sh')
+  expect(scriptFaultOf(`${root}/scripts/a-b.sh: line 7: 1: unbound variable`, root)?.symptom).toBe('1: unbound variable')
+  expect(scriptFaultOf(`${root}/scripts/a-b.sh: line 7: usage: command not found`, root)?.symptom).toBe('usage: command not found')
 })
 
 test('devFSD: a broken plugin script is reported once and the tool result is untouched', async ($, on) => {

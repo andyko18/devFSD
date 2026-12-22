@@ -250,7 +250,7 @@ grep -q 'aria-label="시스템 구성도"' "$t/.specops/design-overview.html" &&
 rm -rf "$t"
 
 # ⑧ 생성 규칙 — 새 프로젝트의 .specops/.gitignore 가 생성물을 무시한다
-grep -q '^design-overview\.html$' "$PLUGIN/scripts/_internal/init-project/phases-artifacts.sh" \
+grep -q '^design-overview\.html$' "$PLUGIN/scripts/_internal/specops-gitignore.sh" \
   && ok "D9 .specops/.gitignore 규칙에 생성물 무시" || nope "D9" "무시 규칙 부재"
 
 # ── W: 설계가 끝나는 지점마다 통합 뷰를 다시 만든다 + M1 설계 완료 (20261112) ──────────────
@@ -316,7 +316,7 @@ _AGR="$PLUGIN/agents/design-reviewer-ko.md"
 _whas "W4.e design-reviewer-ko init 모드·리뷰 범위" "$(cat "$_AGR")" '**init 모드**' '.specops/.init-design/design-review.md' '**리뷰 범위 (batch)**' '목록을 받지 않았으면 전부가 대상이다'
 _whas "W4.f ui-designer-ko init 입력" "$(cat "$PLUGIN/agents/ui-designer-ko.md")" '**init 에서 부르면**' '.specops/.init-design/experts/ui.md'
 # .init-design 은 init 의 .gitignore 규칙(.init-*)에 걸려야 한다 — 규칙이 바뀌면 리뷰 산출물이 미추적 파일로 남는다
-grep -qx '\.init-\*' "$PLUGIN/scripts/_internal/init-project/phases-artifacts.sh" \
+grep -qx '\.init-\*' "$PLUGIN/scripts/_internal/specops-gitignore.sh" \
   && ok "W4.g .specops/.init-design 은 .init-* 규칙으로 무시된다" || nope "W4.g" ".init-* 규칙 부재"
 
 finish

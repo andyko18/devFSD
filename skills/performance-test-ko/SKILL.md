@@ -290,6 +290,15 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide <FID>
 
 ### 3. PR 생성 (`auto`·`auto-draft` 또는 y 응답 시)
 
+**종결 기록이 먼저다** — PR 뒤에 쓰면 미커밋으로 남는다:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /lifecycle DONE "PR 생성"
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/progress-stage.sh
+```
+
+`STAGE:` 줄의 파일을 `git add` 하고 따로 `git commit -m "chore: 진행 기록"` 한 뒤(`none` 이면 생략) push 하고 PR 을 만든다.
+
 ```bash
 FID="<현재 FID>"
 BASE=$(. "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/base-branch.sh && specops_default_branch) || BASE=main   # 로컬 develop 등도 본다
@@ -316,10 +325,10 @@ EOF
 )"
 ```
 
-### 4. PR 생성 후 session-progress append
+### 4. PR 생성이 막혔을 때만
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /lifecycle DONE "PR 생성 완료"
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /lifecycle BLOCK "PR 생성 실패 — <사유>"
 ```
 
 ### 5. 새 세션 안내 (고지만 — 묻지 않는다)

@@ -495,6 +495,8 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide-batch "$BATCH_ID"
 
 `/start-all-auto` 는 이 판정을 쓰지 않는다 — 가정 다이제스트 + [y/n] 1회(`commands/start-all-auto.md`). 위 Phase 3 의 미완·드리프트 확인은 이 판정과 별개로 묻는다. **머지는 자동으로 하지 않는다** — PR 주소를 알리고 멈춘다.
 
+push 전에 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/progress-stage.sh` 를 실행한다 — `STAGE:` 줄에 파일이 나오면 `git add` 하고 따로 `git commit -m "chore: 진행 기록"` 한다(남기면 PR 뒤 브랜치를 못 바꾼다).
+
 ```bash
 git push -u origin "feat/$BATCH_ID"
 ```

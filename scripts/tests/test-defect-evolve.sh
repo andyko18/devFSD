@@ -188,6 +188,7 @@ case "$FAKE_MODE" in
   none) printf 'NOT_REPRODUCED\n' > .autofix-result ;;
   silent) : ;;
 esac
+[ -z "${FAKE_RM:-}" ] || rm -rf "$FAKE_RM"   # 도는 동안 사용자가 작업 폴더를 지운 경우
 EOF
 chmod +x "$TMP/bin/gh" "$TMP/bin/fake-claude"
 export PATH="$TMP/bin:$PATH" DEVFSD_AUTOFIX_CLAUDE_BIN="$TMP/bin/fake-claude" FAKE_LOG="$TMP/calls.log"
@@ -209,6 +210,10 @@ done
 r=$(try none); [ "$r" = "AUTOFIX: REJECTED abcd1234" ] && [ "$(q '.[0].status')" = rejected ] && ok "A4 재현 안 되면 버린다" || nope "A4" "$r"
 r=$(GH_TOKEN=secret try good)
 [ "$r" = "AUTOFIX: PR abcd1234 https://example.test/pr/1" ] && [ "$(q '.[0].status')" = pr ] && [ "$(heads)" = "fix/auto-defect-abcd1234 main " ] && ok "A5 실패→통과와 전체 스위트를 지나면 PR 을 만든다" || nope "A5" "$r / $(heads) / $(cat "$DEVFSD_HOME/autofix-last.err")"
+# 시작한 폴더가 도는 동안 지워져도 끝까지 간다(20261223 — git 이 현재 폴더를 못 읽어 "복제 실패" 로 보류됐다)
+git -C "$TMP/origin.git" update-ref -d refs/heads/fix/auto-defect-abcd1234
+mkdir -p "$TMP/gone"; r=$(cd "$TMP/gone" && FAKE_RM="$TMP/gone" try good)
+[ ! -d "$TMP/gone" ] && [ "$r" = "AUTOFIX: PR abcd1234 https://example.test/pr/1" ] && ok "A5b ★ 시작한 작업 폴더가 지워져도 PR 까지 간다" || nope "A5b" "$r"
 grep -q 'claude child=1 token=none' "$FAKE_LOG" && ok "A6 자식은 GitHub 토큰 없이 돈다" || nope "A6" "$(cat "$FAKE_LOG")"
 ! grep -q 'pr merge' "$FAKE_LOG" && [ "$(git -C "$S" rev-parse HEAD)" = "$before" ] && [ -z "$(git -C "$S" status --porcelain)" ] && [ "$(git -C "$S" branch --format='%(refname:short)')" = main ] && ok "A7 병합하지 않고 실저장소를 건드리지 않는다" || nope "A7"
 jq '.[0].status = "open"' "$DB" > "$TMP/x" && cp "$TMP/x" "$DB"

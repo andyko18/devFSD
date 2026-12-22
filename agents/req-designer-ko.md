@@ -2,7 +2,7 @@
 name: req-designer-ko
 description: specifying-ko 가 입력 데이터를 저장·계산·판정하거나 외부 소스·배치를 다루는 spec 을 쓴 직후 dispatch 하는 요구사항 이해 전문가 — spec·AC 에 데이터 의미(결측·0·모름·유효 범위)·빈 결과의 원인·실패 단위·셈의 축·보장의 주체·기록 위치·배선 범위가 규칙으로 적혀 있는지 집중 검토하고 지적과 고친 문안·사용자 질문을 experts/req.md 에 쓴다.
 model: opus
-effort: high
+effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit
 reference_upstream: specops-ko 독자 추가
 ---

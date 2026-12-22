@@ -2,7 +2,7 @@
 name: ui-designer-ko
 description: specifying-ko Step 5.5 끝(단일)과 /start-all Phase 2.5-A 뒤(batch)에서 기능 화면 spec 을 만들거나 고친 직후 dispatch 하는 화면·UX 전문가 — screens/<name>.md·목업 :root 에 로딩·오류·0건 구분·일부 실패·공통 컴포넌트 계약·색 단독 전달·알림 수준·입력 동작 통일·근거 없는 라벨·앞서 가는 화면 값이 적혀 있는지 집중 검토하고 지적과 고친 문안·사용자 질문을 experts/ui.md 에 쓴다.
 model: opus
-effort: high
+effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit
 reference_upstream: specops-ko 독자 추가
 ---

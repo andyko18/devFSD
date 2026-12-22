@@ -228,8 +228,8 @@ footer 의 `재시도 누적: B=N/2 C=N/2 (cap=2)` 카운트도 시도마다 갱
 | 역할 | 에이전트 | model · effort |
 |---|---|---|
 | Generator | `implementer-ko` | sonnet · medium |
-| Evaluator (Phase B·설계) | `spec-reviewer-ko`·`design-reviewer-ko` | sonnet · high |
-| Evaluator (계획·Phase C) | `plan-reviewer-ko`·`code-reviewer-ko` | opus · high |
+| Evaluator(Phase B·설계) | `spec-reviewer-ko`·`design-reviewer-ko` | sonnet · high |
+| Evaluator(계획·Phase C) | `plan-reviewer-ko`·`code-reviewer-ko` | opus · medium |
 | self-config 감사 | `red-team-ko`·`blue-team-ko`·`auditor-ko` | inherit |
 
 **재dispatch 시 (상향 규칙)**: BLOCKED·Phase B/C FAIL 로 `implementer-ko` 를 재dispatch 할 때는 컨텍스트 보강과 함께 부모가 Agent 도구 `model` 인자로 `opus` 를 지정해 **1회 상향**한다(재dispatch 마다, 횟수·cap 불변). 상향 후에도 실패하면 B/C 는 `fix-round.md` 「cap 초과 처리」, BLOCKED 는 에스컬레이션이다. 상향한 때만 dispatch-log 에 `(모델 상향: sonnet → opus)` 를 기록한다(FORCE 설정 시 상향 불가).

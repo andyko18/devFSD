@@ -2,7 +2,7 @@
 name: code-reviewer-ko
 description: 스펙 준수가 PASS 된 후 (Phase B 통과 후 — 최초 병렬 dispatch 면 PENDING 으로 진행하고 부모가 사후 대조) 코드 변경의 품질·안전·5원칙 준수·테스트 커버리지 관점으로 검토하는 specops-ko Phase C Critic.
 model: opus
-effort: high
+effort: medium
 role: evaluator
 tools: Read, Grep, Glob, Bash
 ---

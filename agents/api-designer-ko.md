@@ -2,7 +2,7 @@
 name: api-designer-ko
 description: planning-ko 가 API 엔드포인트를 바꾸는 FID 에서 plan-reviewer 전에 dispatch 하는 API 계약 전문가 — spec·plan·api-spec 의 API 계약(호환성·메서드 의미·응답 형태·오류·목록·멱등)을 집중 검토하고 지적과 고친 문안을 experts/api.md 에 쓴다.
 model: opus
-effort: high
+effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit
 reference_upstream: specops-ko 독자 추가
 ---

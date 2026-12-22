@@ -562,7 +562,7 @@ else
   nope "단일 plan 리뷰 한도 초과" "단일 대화형 절·기계 판정·기록·정지 조건 중 빠진 것이 있다"
 fi
 
-# DB 설계 전문가 에이전트 — opus·high · Generator(evaluator 아님) · 산출 계약(파일 하나) · 사고 11규칙(굵은 이름 앵커) · 엔진 선택 (20261020-db-designer-agent)
+# DB 설계 전문가 에이전트 — opus·medium · Generator(evaluator 아님) · 산출 계약(파일 하나) · 사고 11규칙(굵은 이름 앵커) · 엔진 선택 (20261020-db-designer-agent)
 _DBA=agents/db-designer-ko.md
 # 규칙 이름만이 아니라 같은 줄의 본문 핵심구까지 잠근다 — 이름만 남기고 본문을 비워도 통과하던 구멍 (20261021 후속)
 _dba_body_ok() {
@@ -573,14 +573,14 @@ _dba_body_ok() {
     grep -F -- "- **$name**:" "$_DBA" | grep -qF -- "$body" || return 1
   done
 }
-if [ -f "$_DBA" ] && has "$_DBA" '^model: opus$' '^effort: high$' '쓰는 파일은 `\.specops/<FID>/experts/db\.md` 하나뿐이다' 'db-expert/engines/' '§1 유형' '^## 받는 컨텍스트' 'data-model\.md' \
+if [ -f "$_DBA" ] && has "$_DBA" '^model: opus$' '^effort: medium$' '쓰는 파일은 `\.specops/<FID>/experts/db\.md` 하나뿐이다' 'db-expert/engines/' '§1 유형' '^## 받는 컨텍스트' 'data-model\.md' \
      '\*\*바인드 파라미터 상한\*\*' '\*\*created_at 보존\*\*' '\*\*키 불균일 금지\*\*' '\*\*롤백 파일 위치\*\*' '\*\*적용 태스크\*\*' '\*\*ORM 과 DDL 제약 일치\*\*' \
      '\*\*커밋 경계\*\*' '\*\*인덱스 선두 컬럼\*\*' '\*\*문서와 구현 타입 일치\*\*' '\*\*fixture 대상 확인\*\*' '\*\*롤백·재전환 행 보존\*\*' \
      'plan\.md.*직접 수정하지 않는다' '^## 빈 출력 규칙' '\*\*Bash 행동계약\*\*' 'psql' '청크' 'migrations/' \
      '\*\*확인한 사실 위에서만 심각도를 매긴다\*\*' '^## 확인 필요' '확인 필요 1> — 확인 결과' \
    && ! grep -q '^role: evaluator' "$_DBA" && ! grep -q '미대조' "$_DBA" && grep -q 'agents/ .*← 16건' README.md && grep -q '^| db-designer-ko' README.md \
    && _dba_body_ok; then
-  ok "DB 설계 전문가 에이전트 — opus·high · 산출 파일 하나 · 사고 11규칙 · 확인 필요 절(심각도 없음) · 엔진 선택 · README 16건·모델 표"
+  ok "DB 설계 전문가 에이전트 — opus·medium · 산출 파일 하나 · 사고 11규칙 · 확인 필요 절(심각도 없음) · 엔진 선택 · README 16건·모델 표"
 else
   nope "DB 설계 전문가 에이전트" "파일·frontmatter·산출 계약·사고 규칙·엔진 선택·README 중 빠진 것이 있다"
 fi
@@ -630,7 +630,7 @@ else
   nope "planning-ko DB 전문가 패스" "위치(db=$_l_db bd=$_l_bd pr=$_l_pr) 또는 필수 문구 누락"
 fi
 
-# API 계약 전문가 에이전트 — opus·high · Generator · 산출 파일 하나 · 판정기 선실행·중복 금지 · 공통 원칙 13(이름·본문 짝) · 범위 경계 (20261021-api-designer-agent)
+# API 계약 전문가 에이전트 — opus·medium · Generator · 산출 파일 하나 · 판정기 선실행·중복 금지 · 공통 원칙 13(이름·본문 짝) · 범위 경계 (20261021-api-designer-agent)
 # Then 절별 같은 줄 연접 잠금 — 파일 전체 grep 이 다른 줄의 같은 구절로 통과하던 구멍(리뷰 B 2회)
 _APA=agents/api-designer-ko.md
 _apa_body_ok() {
@@ -642,7 +642,7 @@ _apa_body_ok() {
     grep -F -- "- **$name**:" "$_APA" | grep -qF -- "$body" || return 1
   done
 }
-if [ -f "$_APA" ] && has "$_APA" '^model: opus$' '^effort: high$' '쓰는 파일은 `\.specops/<FID>/experts/api\.md` 하나뿐이다' \
+if [ -f "$_APA" ] && has "$_APA" '^model: opus$' '^effort: medium$' '쓰는 파일은 `\.specops/<FID>/experts/api\.md` 하나뿐이다' \
      'CLAUDE_PLUGIN_ROOT\}"/scripts/_internal/check-api-contract\.sh <FID>' \
      'check-api-contract\.sh <FID>` 를 먼저 실행해 첫 줄과 rc 를 산출의 `## 판정기` 에 옮긴다.*판정기가 낸 위반.*다시 지적하지 않는다' \
      'api-expert/patterns/graphql\.md` \| api-spec §0 정의 방식이 GraphQL 이거나 plan 이 `\.graphql`·스키마·리졸버 파일을 만들거나 고칠 때' \
@@ -653,7 +653,7 @@ if [ -f "$_APA" ] && has "$_APA" '^model: opus$' '^effort: high$' '쓰는 파일
      '멱등 키 선점의 원자성\(유일 제약\)은 \*\*DB 전문가\*\* 몫이고, 인증·인가는 \*\*보안\*\* 분야, 타임아웃·재시도 정책\(횟수·백오프\)은 구조 분야다.*단 오류 응답의 입력값 반사는.*원칙 9' \
    && ! grep -q '^role: evaluator' "$_APA" && grep -q 'agents/ .*← 16건' README.md && grep -q '^| api-designer-ko' README.md \
    && _apa_body_ok; then
-  ok "API 계약 전문가 에이전트 — opus·high · 산출 파일 하나 · 판정기 선실행 · 공통 원칙 13(이름·본문·출처) · 엇갈리는 규약 · README 16건·모델 표"
+  ok "API 계약 전문가 에이전트 — opus·medium · 산출 파일 하나 · 판정기 선실행 · 공통 원칙 13(이름·본문·출처) · 엇갈리는 규약 · README 16건·모델 표"
 else
   nope "API 계약 전문가 에이전트" "파일·frontmatter·판정기 연계·원칙 13·범위 경계·README 중 빠진 것이 있다"
 fi
@@ -697,7 +697,7 @@ else
   nope "planning-ko API 전문가 패스" "위치(db=$_l_db3 api=$_l_api end=$_l_apiend sec=$_l_sec3 tst=$_l_tst3 pr=$_l_pr3) · 절 범위 문구 · 순서 문구 · DONE 행 중 문제"
 fi
 
-# 보안 설계 전문가 에이전트 — opus·high · Generator · 산출 파일 하나 · 판정기 선실행·중복 금지 · 질문 틀 · 공통 원칙 16(이름·본문·출처 같은 줄) · 범위 경계 (20261021-security-designer-agent)
+# 보안 설계 전문가 에이전트 — opus·medium · Generator · 산출 파일 하나 · 판정기 선실행·중복 금지 · 질문 틀 · 공통 원칙 16(이름·본문·출처 같은 줄) · 범위 경계 (20261021-security-designer-agent)
 # Then 절별 같은 줄 연접 잠금 — 파일 전체 grep 이 다른 줄의 같은 구절로 통과하던 구멍(API 전문가 리뷰 B 2회)
 _SDA=agents/security-designer-ko.md
 _sda_body_ok() {
@@ -716,7 +716,7 @@ _sda_order_ok() {
   b=$(grep -n '^## 신뢰 경계·자산$' "$_SDA" | head -1 | cut -d: -f1); j=$(grep -n '^## 지적$' "$_SDA" | head -1 | cut -d: -f1)
   [ -n "$b" ] && [ -n "$j" ] && [ "$b" -lt "$j" ]
 }
-if [ -f "$_SDA" ] && has "$_SDA" '^model: opus$' '^effort: high$' '쓰는 파일은 `\.specops/<FID>/experts/security\.md` 하나뿐이다' \
+if [ -f "$_SDA" ] && has "$_SDA" '^model: opus$' '^effort: medium$' '쓰는 파일은 `\.specops/<FID>/experts/security\.md` 하나뿐이다' \
      'CLAUDE_PLUGIN_ROOT\}"/scripts/_internal/check-security-design\.sh <FID>` 를 먼저 실행해 첫 줄과 rc 를 산출의 `## 판정기` 에 옮긴다.*판정기가 낸 위반.*다시 지적하지 않는다' \
      '^- \*\*STRIDE 는 이번 FID 의 경계만\*\*: 이번 FID 가 만들거나 바꾸는 경계마다 STRIDE 6범주\(위장·변조·부인·노출·서비스 거부·권한 상승\)를 묻고, 기존 경계는 다시 보지 않는다' \
      '^- \*\*신뢰 경계·자산 먼저\*\*:.*산출의 `## 신뢰 경계·자산` 에 먼저 적는다' \
@@ -732,7 +732,7 @@ if [ -f "$_SDA" ] && has "$_SDA" '^model: opus$' '^effort: high$' '쓰는 파일
      '\*\*Bash 행동계약\*\*' \
    && ! grep -q '^role: evaluator' "$_SDA" && grep -q 'agents/ .*← 16건' README.md && grep -q '^| security-designer-ko' README.md \
    && _sda_order_ok && _sda_body_ok; then
-  ok "보안 설계 전문가 에이전트 — opus·high · 산출 파일 하나 · 판정기 선실행 · 질문 틀(경계 먼저·STRIDE 는 이번 FID) · 원칙 16(이름·본문·출처) · 범위 경계 · README 16건·모델 표"
+  ok "보안 설계 전문가 에이전트 — opus·medium · 산출 파일 하나 · 판정기 선실행 · 질문 틀(경계 먼저·STRIDE 는 이번 FID) · 원칙 16(이름·본문·출처) · 범위 경계 · README 16건·모델 표"
 else
   nope "보안 설계 전문가 에이전트" "파일·frontmatter·판정기 연계·질문 틀·원칙 16·범위 경계·패턴 표·README 중 빠진 것이 있다"
 fi
@@ -766,7 +766,7 @@ else
   nope "planning-ko 보안 전문가 패스" "위치(db=$_l_db4 sec=$_l_sec pr=$_l_pr4) · 필수 문구 · 하위 제목 · DONE 행 중 문제"
 fi
 
-# 요구사항 이해 전문가 에이전트 — opus·high · Generator · 산출 파일 하나 · 빈칸 증명(찾은 곳·빈칸) · 핵심 규칙 12(이름·근거 같은 줄) · 공통 원칙 5(출처 같은 줄) · README 16건·모델 표 (20261023-req-expert-integrate)
+# 요구사항 이해 전문가 에이전트 — opus·medium · Generator · 산출 파일 하나 · 빈칸 증명(찾은 곳·빈칸) · 핵심 규칙 12(이름·근거 같은 줄) · 공통 원칙 5(출처 같은 줄) · README 16건·모델 표 (20261023-req-expert-integrate)
 _RQA=agents/req-designer-ko.md
 _rqa_rules_ok() {
   local name
@@ -779,17 +779,17 @@ _rqa_rules_ok() {
   done
   [ "$(awk '/^## 핵심 규칙/{f=1;next} /^## /{f=0} f' "$_RQA" | grep -c '^- \*\*')" -eq 12 ] && [ "$(awk '/^## 공통 원칙/{f=1;next} /^## /{f=0} f' "$_RQA" | grep -c '^- \*\*')" -eq 5 ] || return 1
 }
-if [ -f "$_RQA" ] && has "$_RQA" '^name: req-designer-ko$' '^model: opus$' '^effort: high$' '쓰는 파일은 `\.specops/<FID>/experts/req\.md` 하나뿐이다' \
+if [ -f "$_RQA" ] && has "$_RQA" '^name: req-designer-ko$' '^model: opus$' '^effort: medium$' '쓰는 파일은 `\.specops/<FID>/experts/req\.md` 하나뿐이다' \
      '^## 받는 컨텍스트' '^## 작업 순서' '^## 핵심 규칙' '^## 공통 원칙' '^## 범위 경계' '^### Important 의 자격 — 빈칸 증명' '^## 빈 출력 규칙' '^## 산출' '^## 하지 말 것' \
      '`찾은 곳:`' '`빈칸:`' 'Important 는 많아야 5건' '\*\*`## 확인 필요` 질문으로만\*\*' '\*\*확인한 사실 위에서만 심각도를 매긴다\*\*' '\*\*Bash 행동계약\*\*' \
-   && ! grep -q '^role: evaluator' "$_RQA" && grep -q 'agents/ .*← 16건 .*req-designer' README.md && grep -qE '^\| req-designer-ko .*\| opus · high \|' README.md \
+   && ! grep -q '^role: evaluator' "$_RQA" && grep -q 'agents/ .*← 16건 .*req-designer' README.md && grep -qE '^\| req-designer-ko .*\| opus · medium \|' README.md \
    && _rqa_rules_ok; then
-  ok "요구사항 이해 전문가 에이전트 — opus·high · 산출 파일 하나 · 빈칸 증명 · 핵심 규칙 12(근거) · 공통 원칙 5(출처) · README 16건·모델 표"
+  ok "요구사항 이해 전문가 에이전트 — opus·medium · 산출 파일 하나 · 빈칸 증명 · 핵심 규칙 12(근거) · 공통 원칙 5(출처) · README 16건·모델 표"
 else
   nope "요구사항 이해 전문가 에이전트" "파일·frontmatter·빈칸 증명·핵심 규칙·공통 원칙·README 중 빠진 것이 있다"
 fi
 
-# 화면·UX 전문가 에이전트 — opus·high · Generator · 산출 파일 하나 · 빈칸 증명(찾은 곳·빈칸) · 핵심 규칙 8(이름·근거 같은 줄) · 공통 원칙 6(출처 같은 줄) · Critical 없음 · README 16건·모델 표 (20261023-ui-expert-integrate)
+# 화면·UX 전문가 에이전트 — opus·medium · Generator · 산출 파일 하나 · 빈칸 증명(찾은 곳·빈칸) · 핵심 규칙 8(이름·근거 같은 줄) · 공통 원칙 6(출처 같은 줄) · Critical 없음 · README 16건·모델 표 (20261023-ui-expert-integrate)
 _UIA=agents/ui-designer-ko.md
 _uia_rules_ok() {
   local name
@@ -801,17 +801,17 @@ _uia_rules_ok() {
   done
   [ "$(awk '/^## 핵심 규칙/{f=1;next} /^## /{f=0} f' "$_UIA" | grep -c '^- \*\*')" -eq 8 ] && [ "$(awk '/^## 공통 원칙/{f=1;next} /^## /{f=0} f' "$_UIA" | grep -c '^- \*\*')" -eq 6 ] || return 1
 }
-if [ -f "$_UIA" ] && has "$_UIA" '^name: ui-designer-ko$' '^model: opus$' '^effort: high$' '쓰는 파일은 `\.specops/<FID>/experts/ui\.md` 하나뿐이다' \
+if [ -f "$_UIA" ] && has "$_UIA" '^name: ui-designer-ko$' '^model: opus$' '^effort: medium$' '쓰는 파일은 `\.specops/<FID>/experts/ui\.md` 하나뿐이다' \
      '^## 받는 컨텍스트' '^## 작업 순서' '^## 핵심 규칙' '^## 공통 원칙' '^## 범위 경계' '^### Important 의 자격 — 빈칸 증명' '^## 빈 출력 규칙' '^## 산출' '^## 하지 말 것' \
      '`찾은 곳:`' '`빈칸:`' 'Important 는 많아야 5건' '\*\*`## 확인 필요` 질문으로만\*\*' 'Critical 은 쓰지 않는다' '\*\*확인한 사실 위에서만 심각도를 매긴다\*\*' '\*\*Bash 행동계약\*\*' \
-   && ! grep -q '^role: evaluator' "$_UIA" && grep -q 'agents/ .*← 16건 .*ui-designer' README.md && grep -qE '^\| ui-designer-ko .*\| opus · high \|' README.md \
+   && ! grep -q '^role: evaluator' "$_UIA" && grep -q 'agents/ .*← 16건 .*ui-designer' README.md && grep -qE '^\| ui-designer-ko .*\| opus · medium \|' README.md \
    && _uia_rules_ok; then
-  ok "화면·UX 전문가 에이전트 — opus·high · 산출 파일 하나 · 빈칸 증명 · 핵심 규칙 8(근거) · 공통 원칙 6(출처) · Critical 없음 · README 16건·모델 표"
+  ok "화면·UX 전문가 에이전트 — opus·medium · 산출 파일 하나 · 빈칸 증명 · 핵심 규칙 8(근거) · 공통 원칙 6(출처) · Critical 없음 · README 16건·모델 표"
 else
   nope "화면·UX 전문가 에이전트" "파일·frontmatter·빈칸 증명·핵심 규칙·공통 원칙·README 중 빠진 것이 있다"
 fi
 
-# 구조 설계 전문가 에이전트 — opus·high · Generator · 산출 파일 하나 · 판정기 읽기 · 패턴 선택 5종 · 핵심 규칙 1(근거) · 공통 원칙 10(이름·본문·출처) · 근거 인용(찾은 곳·영향) · README 16건·모델 표 (20261023-arch-expert-integrate · #219 블록 확장)
+# 구조 설계 전문가 에이전트 — opus·medium · Generator · 산출 파일 하나 · 판정기 읽기 · 패턴 선택 5종 · 핵심 규칙 1(근거) · 공통 원칙 10(이름·본문·출처) · 근거 인용(찾은 곳·영향) · README 16건·모델 표 (20261023-arch-expert-integrate · #219 블록 확장)
 _ARA=agents/arch-designer-ko.md
 _ara_body_ok() {
   local pair name body
@@ -823,14 +823,14 @@ _ara_body_ok() {
   grep -F -- '- **프로세스 전역 설정을 바꾸는 호출**:' "$_ARA" | grep -qE '근거: Argus 2026[0-9]{4}-' || return 1
   [ "$(awk '/^## 핵심 규칙/{f=1;next} /^## /{f=0} f' "$_ARA" | grep -c '^- \*\*')" -eq 1 ] && [ "$(awk '/^## 공통 원칙/{f=1;next} /^## /{f=0} f' "$_ARA" | grep -c '^- \*\*')" -eq 10 ] || return 1
 }
-if [ -f "$_ARA" ] && has "$_ARA" '^name: arch-designer-ko$' '^model: opus$' '^effort: high$' 'bash "\$\{CLAUDE_PLUGIN_ROOT\}"/scripts/_internal/check-import-direction\.sh' '쓰는 파일은 `\.specops/<FID>/experts/arch\.md` 하나뿐이다' 'arch-expert/patterns/' \
+if [ -f "$_ARA" ] && has "$_ARA" '^name: arch-designer-ko$' '^model: opus$' '^effort: medium$' 'bash "\$\{CLAUDE_PLUGIN_ROOT\}"/scripts/_internal/check-import-direction\.sh' '쓰는 파일은 `\.specops/<FID>/experts/arch\.md` 하나뿐이다' 'arch-expert/patterns/' \
      '^## 받는 컨텍스트' '^## 작업 순서' '^## 핵심 규칙' '^## 공통 원칙' '^## 빈 출력 규칙' '^## 산출' '^## 하지 말 것' \
      'backend-layered-clean\.md' 'backend-distributed\.md' 'backend-runtime\.md' 'frontend-react\.md' 'frontend-nextjs\.md' \
      'plan\.md.*직접 수정하지 않는다' '\*\*Bash 행동계약\*\*' '\*\*확인한 사실 위에서만 심각도를 매긴다\*\*' '문서화된 기본 동작' '^## 확인 필요' '확인 필요 1> — 확인 결과' \
      '^### Critical·Important 의 자격 — 근거 인용' '`찾은 곳:`' '`영향:`' '합쳐 많아야 5건' '\*\*`## 확인 필요` 질문으로만\*\*' \
-   && ! grep -q '^role: evaluator' "$_ARA" && grep -q 'agents/ .*← 16건 .*arch-designer' README.md && grep -qE '^\| arch-designer-ko .*\| opus · high \|' README.md \
+   && ! grep -q '^role: evaluator' "$_ARA" && grep -q 'agents/ .*← 16건 .*arch-designer' README.md && grep -qE '^\| arch-designer-ko .*\| opus · medium \|' README.md \
    && _ara_body_ok; then
-  ok "구조 설계 전문가 에이전트 — opus·high · 산출 파일 하나 · 판정기 · 패턴 5종 · 핵심 규칙 1(근거) · 공통 원칙 10(출처) · 근거 인용 · README 16건·모델 표"
+  ok "구조 설계 전문가 에이전트 — opus·medium · 산출 파일 하나 · 판정기 · 패턴 5종 · 핵심 규칙 1(근거) · 공통 원칙 10(출처) · 근거 인용 · README 16건·모델 표"
 else
   nope "구조 설계 전문가 에이전트" "파일·frontmatter·산출 계약·규칙·근거 인용·README 중 빠진 것이 있다"
 fi
@@ -848,7 +848,7 @@ grep -q '직렬화할 수 있는 값' skills/planning-ko/arch-expert/patterns/fr
 grep -q '단순 CRUD 는 엔티티 단위 저장소' skills/planning-ko/arch-expert/patterns/backend-layered-clean.md 2>/dev/null || _arp_bad="$_arp_bad layered-clean(집합체 저장소는 DDD 조건부)"
 [ -z "$_arp_bad" ] && ok "구조 전문가 패턴 파일 5개 — 머리 주석 · 규칙 수 6·6·7·6·6" || nope "구조 전문가 패턴 파일" "$_arp_bad"
 
-# 테스트 설계 전문가 에이전트 — opus·high · Generator · 산출 파일 하나 · 핵심 규칙 4(이름·본문·근거 같은 줄) · 공통 원칙 11(이름·본문·출처 같은 줄) · 설계표 변이 열 · 범위 경계 (20261022-test-designer-agent)
+# 테스트 설계 전문가 에이전트 — opus·medium · Generator · 산출 파일 하나 · 핵심 규칙 4(이름·본문·근거 같은 줄) · 공통 원칙 11(이름·본문·출처 같은 줄) · 설계표 변이 열 · 범위 경계 (20261022-test-designer-agent)
 _TDA=agents/test-designer-ko.md
 _tda_rules_ok() {
   local pair name body
@@ -864,14 +864,14 @@ _tda_rules_ok() {
     grep -F -- "- **$name**:" "$_TDA" | grep -qF -- "$body" || return 1
   done
 }
-if [ -f "$_TDA" ] && has "$_TDA" '^model: opus$' '^effort: high$' '^reference_upstream: ' '쓰는 파일은 `\.specops/<FID>/experts/test\.md` 하나뿐이다' \
+if [ -f "$_TDA" ] && has "$_TDA" '^model: opus$' '^effort: medium$' '^reference_upstream: ' '쓰는 파일은 `\.specops/<FID>/experts/test\.md` 하나뿐이다' \
      '^## 받는 컨텍스트' '^## 작업 순서' '^## 핵심 규칙' '^## 공통 원칙' '^## 범위 경계' '^## 빈 출력 규칙' '^## 산출' '^## 하지 말 것' \
      'acceptance-criteria\.md' 'test-strategy\.md' '^## 수용 기준별 테스트 설계$' '^## 지적$' '^## 확인 필요' '\| AC \| 테스트 \| 떨어뜨리는 잘못된 구현 \| 단언\(값까지\) \| 픽스처가 태우는 경계 \|' \
      '`must` AC 는 모두 한 행씩 쓴다' '^\*\*확인한 사실 위에서만 심각도를 매긴다\*\*:' '테스트 DB 환경.*\*\*DB 전문가\*\*' \
      '^- plan\.md·spec\.md·acceptance-criteria\.md 는 직접 수정하지 않는다' '\*\*Bash 행동계약\*\*' \
    && ! grep -q '^role: evaluator' "$_TDA" && grep -q 'agents/ .*← 16건 .*test-designer' README.md && grep -q '^| test-designer-ko' README.md \
    && _tda_rules_ok; then
-  ok "테스트 설계 전문가 에이전트 — opus·high · 산출 파일 하나 · 핵심 규칙 4(근거) · 공통 원칙 11(출처) · 설계표 변이 열 · 범위 경계 · README 16건·모델 표"
+  ok "테스트 설계 전문가 에이전트 — opus·medium · 산출 파일 하나 · 핵심 규칙 4(근거) · 공통 원칙 11(출처) · 설계표 변이 열 · 범위 경계 · README 16건·모델 표"
 else
   nope "테스트 설계 전문가 에이전트" "파일·frontmatter·산출 계약·핵심 규칙·공통 원칙·설계표·범위 경계·README 중 빠진 것이 있다"
 fi

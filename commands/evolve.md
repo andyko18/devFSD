@@ -5,7 +5,7 @@ description: "[운영] 하류 프로젝트에서 자동으로 모인 devFSD 결�
 triggers:
   - "/evolve"
 mode: ask
-specops_version: 5.37.2
+specops_version: 5.42.0
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---

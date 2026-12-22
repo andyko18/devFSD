@@ -13,7 +13,7 @@
 {"skill":"integration-test-ko","bytes":15572,"lines":264}
 {"skill":"karpathy-ko","bytes":4261,"lines":112}
 {"skill":"performance-test-ko","bytes":18710,"lines":384}
-{"skill":"planning-ko","bytes":33254,"lines":348}
+{"skill":"planning-ko","bytes":33249,"lines":348}
 {"skill":"receiving-code-review-ko","bytes":8737,"lines":229}
 {"skill":"release-ko","bytes":4281,"lines":78}
 {"skill":"requesting-code-review-ko","bytes":9194,"lines":176}
@@ -24,4 +24,4 @@
 {"skill":"using-git-worktrees-ko","bytes":10974,"lines":298}
 {"skill":"using-specops-ko","bytes":4950,"lines":66}
 {"skill":"verifying-evidence-ko","bytes":27468,"lines":240}
-{"chain_bytes":250863,"chain_lines":3370}
+{"chain_bytes":250858,"chain_lines":3370}

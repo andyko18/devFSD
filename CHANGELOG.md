@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.42.0] — 2026-12-22
+
 ### Fixed
 - **사람이 보는 `/start-all` 일괄 batch 가 무인 실행으로 판정되던 것** — 일괄 모드도 FR 명세에 `§auto: true` 가 적혀, batch 가 도는 동안 `gh pr merge`·기본 브랜치 push 가 막혔다. 무인 판정이 queue 머리의 `mode:` 줄(일괄·step)을 보고 사람이 보는 batch 를 뺀다.
 - **`/start-all` 새 batch 에서 진행 표시를 못 쓰던 것** — 폴더를 만들기 전에 `ACTIVE` 를 썼다. 표시가 없으면 batch PR 게이트도 돌지 않는다. 진행 중 batch 찾기는 zsh 에서 매치 0건이어도 죽지 않게 했다.
@@ -4986,7 +4988,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.41.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.0...HEAD
+[5.42.0]: https://github.com/andyko18/devFSD/compare/v5.41.2...v5.42.0
 [5.41.2]: https://github.com/andyko18/devFSD/compare/v5.41.1...v5.41.2
 [5.41.1]: https://github.com/andyko18/devFSD/compare/v5.41.0...v5.41.1
 [5.41.0]: https://github.com/andyko18/devFSD/compare/v5.40.0...v5.41.0

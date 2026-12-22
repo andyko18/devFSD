@@ -188,7 +188,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-predispatch.sh <FID>
 - **rc=0** (`PREDISPATCH: OK` 또는 `SKIP`) → 아래 dispatch 진행
 - **rc=1** → 지적대로 `plan.md` 를 수정하고 **재실행**해 통과시킨 뒤 dispatch
 
-**근거**: plan-reviewer **1회차 FAIL 이 5/5** 이고 재dispatch 1회가 **+62~91k 토큰**이다. 검사기는 그 FAIL 을 만든 결함 중 **기계 판별 가능한 3클래스**만 본다 — ① 잠글 문자열이 repo 에도 plan 구현부에도 없어 어서션이 영구 FAIL ② propagation 레코드가 파서 스키마(`.edges[].path`)와 달라 잠금이 무음 사망 ③ Step 2 가 "이미 통과한다"고 단정하면서 실측 근거가 없음.
+**근거**: 재dispatch 1회가 **+62~91k 토큰**이다. 검사기는 FAIL 을 만든 결함 중 **기계 판별 가능한 4클래스**만 본다 — ① 잠글 문자열이 repo 에도 plan 구현부에도 없어 어서션이 영구 FAIL ② propagation 레코드가 파서 스키마와 달라 잠금 무음 사망 ③ Step 2 가 "이미 통과한다"고 단정하는데 실측 근거 없음 ④ 코드블록이 저장소·plan 에 없는 Python 함수 호출.
 
 > **리뷰어를 대체하지 않는다** — 왕복만 줄인다. 판별이 애매하면 **통과**시키므로(미탐 선택) 놓친 것은 plan-reviewer 가 여전히 잡는다. 실 코퍼스 28건 오탐 **0**.
 

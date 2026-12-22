@@ -438,6 +438,19 @@ for f in same.py evals.json.py real.py; do
   { [ "$e" = 1 ] && printf '%s' "$o" | grep -qE 'high=[1-9]'; } \
     && ok "JSON-2 양성 대조군: $f 는 여전히 high" || nope "JSON-2 $f" "o=$o e=$e"
 done
+# EXEC-1: JS RegExp#exec(`re.exec(s)`)는 위험함수가 아니다 — 맨몸 exec( 와 child_process.exec( 는 계속 high
+printf 'const m = /a(b)/.exec(s);\nconst r = re.exec(line);\n' > "$T/regex.js"
+o=$(bash "$SC" "$T/regex.js" 2>&1); e=$?
+{ [ "$e" = 0 ] && printf '%s' "$o" | grep -q 'crit=0 high=0'; } \
+  && ok "EXEC-1 RegExp#exec 호출은 high 를 내지 않는다" || nope "EXEC-1" "o=$o e=$e"
+printf 'exec(code)\n' > "$T/bare.py"
+printf 'child_process.exec(cmd)\n' > "$T/cp.js"
+printf 'x = 1; exec(code)\n' > "$T/bare2.py"
+for f in bare.py cp.js bare2.py; do
+  o=$(bash "$SC" "$T/$f" 2>&1); e=$?
+  { [ "$e" = 1 ] && printf '%s' "$o" | grep -qE 'high=[1-9]'; } \
+    && ok "EXEC-2 양성 대조군: $f 의 exec( 는 여전히 high" || nope "EXEC-2 $f" "o=$o e=$e"
+done
 printf '{"aws": "%s"}\n' "AKIA""IOSFODNN7EXAMPLE" > "$T/sec.json"
 o=$(bash "$SC" "$T/sec.json" 2>&1); e=$?
 { [ "$e" = 1 ] && printf '%s' "$o" | grep -qE 'crit=[1-9]'; } \

@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **`security-scan.sh` self-check 가 JS `RegExp#exec` 호출(`re.exec(s)`)을 위험함수 high 로 세지 않는다.** 종전 `\bexec\(` 룰이 `.exec(` 도 맞혀 보안 게이트가 오탐으로 막혔다. 이제 맨몸 `exec(` 와 `child_process.exec(` 만 센다.
+
 ## [5.41.0] — 2026-12-21
 
 ### Changed

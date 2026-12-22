@@ -74,7 +74,7 @@ _selfcheck_file() {
   grep -Eq 'AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|sk-[0-9A-Za-z]{20,}|-----BEGIN[^-]*PRIVATE KEY|(password|api_key|secret)[[:space:]]*=[[:space:]]*["'"'"'][^"'"'"']{6,}' "$f" 2>/dev/null && crit=$((crit+1))
   # 위험함수·SQL (비-bash·비-문서 만) → high
   if ! _is_bash "$f" && ! _is_doc "$f"; then
-    grep -Eq '\beval\(|\bexec\(|os\.system|subprocess[^)]*shell[[:space:]]*=[[:space:]]*True|dangerouslySetInnerHTML|\.innerHTML[[:space:]]*=' "$f" 2>/dev/null && high=$((high+1))
+    grep -Eq '\beval\(|(^|[^.[:alnum:]_])exec\(|child_process\.exec\(|os\.system|subprocess[^)]*shell[[:space:]]*=[[:space:]]*True|dangerouslySetInnerHTML|\.innerHTML[[:space:]]*=' "$f" 2>/dev/null && high=$((high+1))
     grep -Eq '(query|execute).*\+.*(req\.|request\.|params)|f["'"'"'][^"'"'"']*SELECT[^"'"'"']*\{' "$f" 2>/dev/null && high=$((high+1))
   fi
 }

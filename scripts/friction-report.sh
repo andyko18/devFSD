@@ -23,7 +23,8 @@ REPEAT=3
 STREAK=".specops/.friction-streak"
 COMPONENT=hooks/pretool-governance.sh
 
-_tok() { case "${1:-}" in ''|*[!a-z0-9/-]*) printf 'unknown' ;; *) printf '%s' "$1" | cut -c1-30 ;; esac; }
+# 판정기 낱말만 통과시킨다 — 빗금은 `n/a` 하나만 받는다(소문자뿐인 경로 `/home/x/secret` 이 낱말로 통과하던 것 · CI 리눅스가 찾음)
+_tok() { case "${1:-}" in n/a) printf 'n/a' ;; ''|*[!a-z0-9-]*) printf 'unknown' ;; *) printf '%s' "$1" | cut -c1-30 ;; esac; }
 _in_temp() {
   [ "${DEVFSD_FRICTION_ALLOW_TMP:-}" = 1 ] && return 1
   local here t; here=$(pwd -P)

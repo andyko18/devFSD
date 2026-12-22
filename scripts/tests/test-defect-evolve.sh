@@ -114,7 +114,7 @@ old=$(( $(date +%s) - 2000 )); printf '%s\tR-1\tmissing\tok\tclosed\n%s\tR-1\tmi
 n=$(q length); fr deny --rule R-1 --exec missing --anchor missing --receipt closed
 [ "$(q length)" = "$n" ] && [ "$(grep -c '' "$FP/.specops/.friction-streak")" = 1 ] && ok "F6 창을 지난 차단은 세지 않는다" || nope "F6"
 rm -f "$FP/.specops/.friction-streak"; n=$(q '.[0].count')
-fr deny --rule R-1 --exec 'x; rm -rf ~' --anchor "$HOME/secret" --receipt 'A B'; fr deny --rule 'R-1 x'; fr "${D[@]}"; fr "${D[@]}"
+fr deny --rule R-1 --exec 'x; rm -rf ~' --anchor "/home/runner/secret" --receipt 'A B'; fr deny --rule R-1 --exec n/a --anchor "$HOME/secret" --receipt n/a; grep -q 'n/a	unknown	n/a$' "$FP/.specops/.friction-streak" || nope "F7 n/a"; rm -f "$FP/.specops/.friction-streak"; fr deny --rule R-1 --exec missing --anchor "/home/runner/secret" --receipt x; fr deny --rule 'R-1 x'; fr "${D[@]}"; fr "${D[@]}"
 [ "$(q '.[0].count')" = $((n + 1)) ] && q '.[0].symptom' | grep -q '반복됐다 — R-1 exec=missing anchor=ok receipt=open-invalid' && ! grep -q 'secret\|rm -rf' "$DB" "$FP/.specops/.friction-streak" \
   && ok "F7 정해진 낱말이 아닌 값은 unknown 으로 바꾸고, 이상한 규칙 이름은 세지 않는다" || nope "F7" "$(cat "$FP/.specops/.friction-streak")"
 rm -f "$FP/.specops/.friction-streak"; n=$(q length)

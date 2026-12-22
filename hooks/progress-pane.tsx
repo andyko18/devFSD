@@ -20,7 +20,7 @@ const CONSOLE_PANE = 'devfsd-console'
 const CONSOLE_TITLE = 'devFSD 관제판'
 const PROGRESS_FILE = '.specops/session-progress.md'
 const VERIFY_TIMEOUT_MS = 10_000
-const REFRESH_TOOLS = ['Edit', 'Write', 'NotebookEdit'] // Bash·Agent·Skill 은 각자의 hook 안에서
+const REFRESH_TOOLS = /^(Edit|Write|NotebookEdit)$/ // 정규식 한 개 — 문자열 union 은 on() 의 도구별 overload 에 맞지 않는다 · Bash·Agent·Skill 은 각자의 hook 안에서
 
 // Change a tag when its value's fields change: it declines what an earlier
 // version stored, which outlives a reload.
@@ -917,23 +917,21 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     return ran
   }).catch(($, e, next) => next(e))
 
-  for (const tool of REFRESH_TOOLS) {
-    on('tool.call', { tool }, async ($, e, next) => {
-      const ran = await next(e)
-      if (!e.agentId) void refreshStatus($, cwd, gate)
-      // 수동 작업 중(계기판과 같은 판정)에 고친 파일은 자유작업 기록에 남긴다 — 다음 devFSD 진입이 따라잡기를 판정한다.
-      const file = editedPath(e as unknown as Record<string, unknown>)
-      if (file && ran.deny === undefined && ran.isError !== true) {
-        void safe(async () => {
-          if (!e.agentId && isBatchDoc(file)) return claimBatch($, cwd)
-          const b = await read($, board)
-          if (b.isManual === true) await recordFreework($, [cwd, projectRoot(cwd)], file, b.fid)
-        })
-      }
+  on('tool.call', { tool: REFRESH_TOOLS }, async ($, e, next) => {
+    const ran = await next(e)
+    if (!e.agentId) void refreshStatus($, cwd, gate)
+    // 수동 작업 중(계기판과 같은 판정)에 고친 파일은 자유작업 기록에 남긴다 — 다음 devFSD 진입이 따라잡기를 판정한다.
+    const file = editedPath(e as unknown as Record<string, unknown>)
+    if (file && ran.deny === undefined && ran.isError !== true) {
+      void safe(async () => {
+        if (!e.agentId && isBatchDoc(file)) return claimBatch($, cwd)
+        const b = await read($, board)
+        if (b.isManual === true) await recordFreework($, [cwd, projectRoot(cwd)], file, b.fid)
+      })
+    }
 
-      return ran
-    }).catch(($, e, next) => next(e))
-  }
+    return ran
+  }).catch(($, e, next) => next(e))
 
   on('session.append', async ($, e, next) => {
     const stored = await next(e)

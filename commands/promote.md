@@ -16,6 +16,8 @@ reference_upstream: specops-ko 독자 추가
 
 자유작업이 만든 mini-FID(freework.md 마커만 있는 경량 트랙)를 정식 lifecycle 로 in-place 승격. 자유작업에서 시작한 일을 spec→…→PR 로 끊김 없이 이어받는다. mini-FID 디렉토리를 그대로 재사용(FID 전환 없음).
 
+> **지금은 mini-FID 를 자동으로 만드는 곳이 없다.** 자유작업은 `.specops/freework-ledger.jsonl` 에 적히고, `/start`·`/maintain`·`/basic` 진입이 `FREEWORK:` 블록으로 따라잡는다 — 자유작업을 정식 절차로 올리려면 보통 `/maintain <설명>` 을 쓴다. `/promote` 는 `.specops/<FID>/freework.md`(양식 `templates/freework.md`)가 이미 있는 FID — 예전에 만들어졌거나 직접 만든 것 — 에만 쓴다. 없으면 1단계가 `REJECT:not-mini-fid` 로 끝난다.
+
 ## Process
 
 1. **진입 검증** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/promote-validate.sh <FID>` 호출. 출력 분기:

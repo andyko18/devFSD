@@ -33,7 +33,7 @@ FID="${2:-}"
 if [ "$CMD" = decide ]; then
   printf '%s' "$FID" | grep -qE '^[0-9]{8}-[a-z0-9-]+$' || die "invalid FID: ${FID:-없음}"
 else
-  printf '%s' "$FID" | grep -qE '^batch-[0-9]{8}-[0-9]{4}$' || die "invalid BATCH_ID: ${FID:-없음}"
+  printf '%s' "$FID" | grep -qE '^batch-[0-9]{8}(-[0-9]{4})?(-[0-9]{1,3})?$' || die "invalid BATCH_ID: ${FID:-없음}"
 fi
 
 # worktree 에서 불러도 FID 기록이 메인에만 있으면 메인을 쓴다 (dev-decision.sh 와 같은 해석)

@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- **사람이 보는 `/start-all` 일괄 batch 가 무인 실행으로 판정되던 것** — 일괄 모드도 FR 명세에 `§auto: true` 가 적혀, batch 가 도는 동안 `gh pr merge`·기본 브랜치 push 가 막혔다. 무인 판정이 queue 머리의 `mode:` 줄(일괄·step)을 보고 사람이 보는 batch 를 뺀다.
+- **`/start-all` 새 batch 에서 진행 표시를 못 쓰던 것** — 폴더를 만들기 전에 `ACTIVE` 를 썼다. 표시가 없으면 batch PR 게이트도 돌지 않는다. 진행 중 batch 찾기는 zsh 에서 매치 0건이어도 죽지 않게 했다.
+- **batch PR 판정이 문서가 허용한 batch 이름을 거부하던 것** — `pr-gate.sh decide-batch` 가 옛 꼴(`batch-<날짜>`)과 같은 분 재실행 접미(`-2`)를 사용 오류로 냈다.
+- **보안·통합·성능 게이트를 건너뛰면 PR 게이트가 기록 없음으로 읽던 것** — 건너뛰기 절이 머리 없는 한 줄만 남기게 적혀 있었다. 머리 있는 증거 절과 진행 기록을 남기게 고쳤다.
+- **코드 리뷰 요청이 리뷰어의 건너뛰기 조건에 걸리던 것** — `requesting-code-review-ko` 의 필수 필드에 Phase B 근거가 없어 리뷰어가 검토 없이 SKIP 을 돌려줄 수 있었다.
+
 ### Changed
 - **Opus 서브에이전트 9종의 effort 를 high 에서 medium 으로 낮췄다** — 계획·코드 리뷰어와 전문가 7종(요구사항·화면·DB·구조·API·보안·테스트). Opus 5.6 의 기본 effort 가 medium 이 된 데 맞췄다. 품질 영향은 실사용에서 재지 않았다(20261008 파일럿은 코드 리뷰어만 medium 5/6 · high 6/6). 되돌리려면 각 `agents/*.md` 의 `effort:` 를 high 로 바꾼다. Sonnet 에이전트는 그대로다.
 

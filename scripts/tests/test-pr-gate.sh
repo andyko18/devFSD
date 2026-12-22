@@ -154,6 +154,20 @@ R=$(mkb b5 'mode: 일괄'); approve "$R" 'batch 승인 묶음 승인 · PR 생�
 OUT=$(SPECOPS_PR_GATE=ask SPECOPS_ROOT="$R" bash "$PG" decide-batch "$B" 2>/dev/null)
 ck "G7.g SPECOPS_PR_GATE=ask 는 batch 에도 통한다" "${OUT%% (*}" "PR-GATE: ask"
 runb "$R" "20261114-not-a-batch"; ck "G7.h BATCH_ID 형식이 아니면 사용 오류(rc 2)" "$RC" "2"
+# /start-all 이 만드는 다른 두 꼴도 받는다 — 옛 꼴(batch-<날짜>)·같은 분 재실행 접미(-2) (20261222)
+runb "$R" "batch-20261117"; _a=$RC; runb "$R" "batch-20261117-0900-2"; _b=$RC; runb "$R" "batch-20261117-0900-x"; _c=$RC
+ck "G7.l ★ 옛 꼴·접미 꼴 BATCH_ID 는 사용 오류가 아니고, 숫자가 아닌 접미는 사용 오류" "$_a|$_b|$_c" "0|0|2"
+grep -qF 'mkdir -p ".specops/$BATCH_ID" && : > ".specops/$BATCH_ID/ACTIVE"' "$PLUGIN/commands/start-all.md" \
+  && ! grep -qF 'for m in .specops/batch-*/ACTIVE; do [ -f' "$PLUGIN/commands/start-all.md" \
+  && ok "G7.m ★ /start-all 이 ACTIVE 를 쓰기 전에 폴더를 만들고, 빈 매치에 죽는 glob 루프를 쓰지 않는다" || nope "G7.m" "start-all.md"
+_g=0; for _s in security-review integration-test performance-test; do
+  _f="$PLUGIN/skills/${_s}-ko/SKILL.md"
+  grep -qF "\`## /${_s} — <시각>\` 머리" "$_f" && grep -qF '기록 없음(MISSING)' "$_f" && ! grep -qF '(나머지 절차 스킵)' "$_f" || _g=1
+done
+[ "$_g" -eq 0 ] && ok "G7.n ★ 게이트 3종의 건너뛰기 절이 머리 있는 증거 절을 남기게 한다(PR 게이트 MISSING 방지)" || nope "G7.n" "게이트 skill"
+grep -qF '**이 줄이 없으면 리뷰어는 검토하지 않고 SKIP 을 돌려준다**' "$PLUGIN/skills/requesting-code-review-ko/SKILL.md" \
+  && grep -qF '경로도 병렬 표시도 없으면 SKIP 반환' "$PLUGIN/agents/code-reviewer-ko.md" \
+  && ok "G7.o ★ 코드 리뷰 요청이 Phase B 근거 줄을 필수로 넘긴다(리뷰어 SKIP 조건과 짝)" || nope "G7.o" "requesting-code-review-ko"
 # worktree 에서 부른 batch 판정도 메인의 기록을 읽는다(위 G8.d 의 저장소 — FID 는 이 batch 소속으로 바꾼다)
 mkdir -p "$WM/.specops/$B"; printf '> mode: 일괄\n' > "$WM/.specops/$B/queue.md"; printf '**확인 필요**: no (내부)\n' > "$WM/.specops/$B/demo.md"
 printf '# 명세\n\n**§batch**: %s\n' "$B" > "$WM/.specops/$F/spec.md"

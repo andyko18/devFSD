@@ -72,7 +72,8 @@ _lock() {
   mkdir "$LOCK" 2>/dev/null && echo $$ > "$LOCK/pid"
 }
 
-_next_id() { bash "$REPORT" list --json | jq -r 'map(select(.status == "open")) | .[0].id // ""'; }
+# 마찰(source 에 friction)은 고를 대상이 아니다 — "막힘이 되풀이된다"는 신호이지 고칠 자리가 정해진 결함이 아니다
+_next_id() { bash "$REPORT" list --json | jq -r 'map(select(.status == "open" and ((.source // "") | test("friction") | not))) | .[0].id // ""'; }
 
 cmd_kick() {
   [ -f "$CONF" ] || { echo "AUTOFIX: OFF"; return 0; }

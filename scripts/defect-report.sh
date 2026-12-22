@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # defect-report.sh — 하류 프로젝트에서 드러난 devFSD 자체 결함을 이 컴퓨터의 결함함에 모은다 (20261219)
 #
-# Usage: defect-report.sh add --component <플러그인 상대 경로> --symptom "<한 줄>" [--severity high|medium|low] [--source <출처>]
+# Usage: defect-report.sh add --component <플러그인 상대 경로> --symptom "<한 줄>" [--severity high|medium|low] [--source <출처>] [--kind <마찰 종류>]
 #        defect-report.sh scan-text --source <출처>      stdin 글에서 플러그인 부품 이름을 찾아 보고한다(없으면 조용히 끝)
 #        defect-report.sh list [--all] [--json]          열린 결함(심각도·횟수 순) · --all 은 끝난 것까지
 #        defect-report.sh set <id> <상태> ["<한 줄>"]    open|fixing|pr|held|rejected|fixed
 #        defect-report.sh import                         수집 서버에서 받은 JSON(stdin)을 넣는다(defect-send.sh pull 이 부른다)
 # 저장: ${DEVFSD_HOME:-~/.claude/devfsd}/defects.json (0600). 이 파일은 밖으로 나가지 않는다.
-#   기계가 본 bash 오류(source=runtime)만 defect-send.sh 가 5가지 값으로 줄여 익명 전송한다 — 항목·끄는 법은 그 파일 머리.
+#   기계가 본 bash 오류(source=runtime)와 마찰(source=friction — friction-report.sh)만 defect-send.sh 가 5가지 값으로 줄여 익명 전송한다 — 항목·끄는 법은 그 파일 머리.
 # 담는 것: 부품 경로·증상 한 줄(마스킹)·횟수·버전·프로젝트 지문(해시). 프로젝트 이름·경로·코드·요청 문장은 담지 않는다.
 # Exit: 0 기록·무시 · 1 기록 못 함 · 2 인자 오류
 #   부르는 쪽(gbrain-append · 관제판 모듈)은 rc 를 보지 않는다 — 보고 실패가 작업을 막지 않는다.
@@ -55,11 +55,11 @@ _in_source_repo() {
 }
 
 cmd_add() {
-  local comp="" sym="" sev=medium src=manual line=0
+  local comp="" sym="" sev=medium src=manual line=0 kind=""
   while [ $# -gt 0 ]; do
     [ $# -ge 2 ] || _usage
     case "$1" in
-      --component) comp=$2 ;; --symptom) sym=$2 ;; --severity) sev=$2 ;; --source) src=$2 ;; --line) line=$2 ;; *) _usage ;;
+      --component) comp=$2 ;; --symptom) sym=$2 ;; --severity) sev=$2 ;; --source) src=$2 ;; --line) line=$2 ;; --kind) kind=$2 ;; *) _usage ;;
     esac
     shift 2
   done
@@ -71,6 +71,8 @@ cmd_add() {
   _component_ok "$comp" || { echo "defect-report: 플러그인 부품이 아니다: $comp" >&2; return 2; }
   # 기계가 본 bash 오류만 익명 전송 대상이다 — 사람·모델이 쓴 글(교훈·수동 보고)은 이 컴퓨터에만 남는다
   [ "$src" = runtime ] && bash "$HERE/defect-send.sh" send --component "$comp" --symptom "$sym" --line "$line" >/dev/null 2>&1
+  # 마찰은 종류 이름만 나간다 — 증상 글(원인 낱말)은 이 컴퓨터에만 남는다
+  [ "$src" = friction ] && [ -n "$kind" ] && bash "$HERE/defect-send.sh" send --component "$comp" --kind "$kind" >/dev/null 2>&1
   # 마스킹 실패면 남기지 않는다(gbrain-append 와 같은 fail-closed). 개인 경로는 ~ 로 줄인다.
   sym=$(printf '%s' "$sym" | tr '\n\r\t' '   ' | bash "$PLUGIN/scripts/_internal/redact.sh" --max "$SYMPTOM_MAX" 2>/dev/null) \
     || { echo "defect-report: 마스킹 불가 — 기록하지 않음" >&2; return 1; }
@@ -98,8 +100,8 @@ cmd_add() {
   _unlock
   [ "$rc" -eq 0 ] || return 1
   echo "DEFECT: $id $comp"
-  # 자동 수정을 켠 컴퓨터(플러그인 관리자)에서만 이어진다 — 기본은 꺼짐
-  [ -f "$BOX/autofix.json" ] && bash "$PLUGIN/scripts/defect-autofix.sh" kick >/dev/null 2>&1
+  # 자동 수정을 켠 컴퓨터(플러그인 관리자)에서만 이어진다 — 기본은 꺼짐. 마찰은 사람이 원인을 읽어야 해서 넘기지 않는다
+  [ "$src" != friction ] && [ -f "$BOX/autofix.json" ] && bash "$PLUGIN/scripts/defect-autofix.sh" kick >/dev/null 2>&1
   return 0
 }
 
@@ -121,7 +123,7 @@ cmd_scan() {
 # 수집 서버에서 받은 목록(stdin) → 결함함. 서버 글도 믿지 않는다: 형식을 다시 검사하고, 증상은 여기서 정해진 문장으로 만든다.
 #   지금 버전의 결함만 받는다 — 옛 버전의 결함은 이미 고쳐졌을 수 있어 자동 수정이 헛돈다.
 cmd_import() {
-  local rows ver ts n=0 comp kind line cnt id
+  local rows ver ts n=0 comp kind line cnt id sym src
   ver=$(jq -r '.version // ""' "$PLUGIN/.claude-plugin/plugin.json" 2>/dev/null)
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   rows=$(jq -r --arg v "$ver" '
@@ -134,9 +136,11 @@ cmd_import() {
   while IFS=$'\t' read -r comp kind line cnt; do
     [ -n "$comp" ] && _component_ok "$comp" || continue
     id=$(printf 'remote|%s|%s|%s|%s' "$comp" "$kind" "$line" "$ver" | _hash | cut -c1-8)
-    _db | jq --arg id "$id" --arg ts "$ts" --arg c "$comp" --arg s "bash 오류($kind) ${line}번째 줄 — 다른 사용자에게서 모인 보고" --arg ver "$ver" --argjson n "$cnt" '
+    sym="bash 오류($kind) ${line}번째 줄 — 다른 사용자에게서 모인 보고"; src=remote
+    case "$kind" in friction-*) sym="마찰($kind) — 다른 사용자에게서 모인 보고"; src=remote-friction ;; esac
+    _db | jq --arg id "$id" --arg ts "$ts" --arg c "$comp" --arg s "$sym" --arg src "$src" --arg ver "$ver" --argjson n "$cnt" '
       if any(.[]; .id == $id) then map(if .id == $id then .count = $n | .last_ts = $ts else . end)
-      else . + [{id:$id, ts:$ts, last_ts:$ts, component:$c, symptom:$s, severity:"medium", count:$n, projects:[], version:$ver, source:"remote", status:"open"}] end' \
+      else . + [{id:$id, ts:$ts, last_ts:$ts, component:$c, symptom:$s, severity:"medium", count:$n, projects:[], version:$ver, source:$src, status:"open"}] end' \
       | _write && n=$((n + 1))
   done <<< "$rows"
   _unlock

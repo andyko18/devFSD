@@ -6,6 +6,10 @@
 export const KINDS = [
   'unbound-variable', 'syntax-error', 'command-not-found', 'bad-substitution',
   'no-such-file', 'permission-denied', 'integer-expected', 'other',
+  // 마찰 — 커밋·PR 차단의 반복·우회 (scripts/defect-send.sh FRICTION_KINDS 와 같은 목록)
+  'friction-repeat-receipt', 'friction-repeat-stale', 'friction-repeat-exec', 'friction-repeat-anchor', 'friction-repeat-other',
+  'friction-bypass-receipt', 'friction-bypass-stale', 'friction-bypass-exec', 'friction-bypass-anchor', 'friction-bypass-other',
+  'friction-bypass-cold',
 ]
 const SYSTEMS = ['darwin', 'linux', 'windows', 'other']
 const FIELDS = ['component', 'kind', 'line', 'version', 'os']

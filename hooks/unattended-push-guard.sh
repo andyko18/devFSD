@@ -16,6 +16,9 @@ _unattended_batch() {
     d=$(dirname "$m"); id=$(basename "$d")
     [ -f "$d/queue.md" ] || continue
     [ -n "$(find "$d/queue.md" -mmin "-$stale" 2>/dev/null)" ] || continue
+    # 사람이 보는 batch 는 무인이 아니다(20261222): /start-all 의 §일괄·--step 은 queue 머리에 `mode:` 줄을 남기고
+    #   /start-all-auto 의 queue 에는 그 줄이 없다. §일괄 도 FR 명세에 `§auto: true` 가 적히므로 라벨만으로는 가르지 못한다.
+    grep -qE '^[>[:space:]]*mode:[[:space:]]*(일괄|step)' <<< "$(head -20 "$d/queue.md" 2>/dev/null)" && continue
     for s in .specops/*/spec.md; do
       [ -f "$s" ] || continue
       grep -qF "**§batch**: $id" "$s" 2>/dev/null || continue

@@ -43,7 +43,7 @@ user-invocable: false
 ```
 INTEGRATION: SKIP — <근거: spec.md §섹션명 Lxx-yy, 표현 예: "§범위 L12-15 — CLI 단일 프로세스, DB·API·외부 IF 없음">
 ```
-위 문자열을 `.specops/<FID>/evidence.md`에 append 후 **즉시 `## 다음 skill`로 chain** (나머지 절차 스킵).
+위 근거를 「증거화」 절 형식(`## /integration-test — <시각>` 머리 + `**결과**: SKIP`)으로 `evidence.md`에 append 하고 session-progress 에 SKIP 을 남긴 뒤 **`## 다음 skill`로 chain** — 머리가 없으면 PR 게이트가 기록 없음(MISSING)으로 읽는다.
 
 > **SKIP 근거 의무** (V3): SKIP 근거에 spec.md **섹션명 + 라인 번호**를 반드시 인용한다 (예: `§NFR-1 L52`) — `§유형` 과 무관하다(`release-ready.sh` 가 인용 없는 SKIP 을 NOT_READY 로 본다). 근거 없는 SKIP 은 형식화 — 거부.
 > **관측**: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/skip-tracker.sh` 로 게이트별 누적 SKIP 비율(참고)과 **근거 없는(라인인용 없는) SKIP 건수**를 확인할 수 있다 (advisory — bare SKIP 이 형식화 신호). 판정 무기록 FID 는 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/gate-coverage.sh ~/repoA ~/repoB` (scripts/README).

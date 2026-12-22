@@ -81,6 +81,14 @@ printf '# spec\n**§batch**: %s\n' "$BID" > "$TD/.specops/20261213-fr1/spec.md"
 _allow_case "U3.c 대화형 batch(§auto 없음)" 'git push origin main'
 _auto_on; touch -t 202001010000 "$TD/.specops/$BID/queue.md"
 _allow_case "U3.d 오래된 표시(queue.md 24시간 넘게 그대로)" 'git push origin main'
+# 사람이 보는 batch(§일괄·--step)는 FR 명세에 §auto 가 적혀도 무인이 아니다 — queue 머리의 mode 줄로 가른다 (20261222)
+_auto_on; printf '# queue\n> mode: 일괄\n' > "$TD/.specops/$BID/queue.md"
+_allow_case "U3.f ★ §일괄 batch(mode: 일괄 + §auto 명세) — gh pr merge" 'gh pr merge 12'
+_allow_case "U3.g ★ §일괄 batch — main push" 'git push origin main'
+_auto_on; printf '# queue\nmode: step\n' > "$TD/.specops/$BID/queue.md"
+_allow_case "U3.h --step batch(mode: step)" 'git push origin main'
+_auto_on; { printf '# queue\n'; i=0; while [ "$i" -lt 25 ]; do echo "| FR-$i | PENDING |"; i=$((i + 1)); done; echo '> mode: 일괄'; } > "$TD/.specops/$BID/queue.md"
+_deny_case "U3.i 머리(20줄) 밖의 mode 낱말은 치지 않는다 — 무인 그대로" 'git push origin main'
 _auto_on; mv "$TD/.specops" "$TD/.specops.off"
 _allow_case "U3.e 관할 밖(.specops 없음)" 'git push origin main'
 mv "$TD/.specops.off" "$TD/.specops"

@@ -41,7 +41,7 @@ user-invocable: false
 ```
 PERFORMANCE: SKIP — <근거: spec.md §NFR Lxx-yy, 표현 예: "§NFR L8-12 — 성능 임계값 없음, CLI 도구">
 ```
-위 문자열을 `.specops/<FID>/evidence.md`에 append 후 **즉시 `## PR 생성 게이트`로 진행** (나머지 절차 스킵).
+위 근거를 「증거화」 절 형식(`## /performance-test — <시각>` 머리 + `**결과**: SKIP`)으로 `evidence.md`에 append 하고 session-progress 에 SKIP 을 남긴 뒤 **`## PR 생성 게이트`로 진행** — 머리가 없으면 PR 게이트가 기록 없음(MISSING)으로 읽는다.
 
 > **SKIP 근거 의무** (V3): SKIP 근거에 spec.md **§NFR 섹션명 + 라인 번호**를 반드시 인용한다 (예: `§NFR-3 L54`) — `§유형` 과 무관하다(`release-ready.sh` 가 인용 없는 SKIP 을 NOT_READY 로 본다). 근거 없는 SKIP 은 형식화 — 거부.
 > **관측**: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/skip-tracker.sh` 로 게이트별 누적 SKIP 비율(참고)과 **근거 없는(라인인용 없는) SKIP 건수**를 확인할 수 있다 (advisory — bare SKIP 이 형식화 신호). 판정 무기록 FID 는 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/gate-coverage.sh ~/repoA ~/repoB` (scripts/README).

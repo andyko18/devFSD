@@ -90,6 +90,7 @@ HEAD_SHA=$(git rev-parse HEAD)
 - `BASE_SHA` — 시작 커밋
 - `HEAD_SHA` — 종료 커밋
 - `DESCRIPTION` — 간략 요약
+- `FID`·`TID`·**Phase B 근거** — `reviews/<TID>-B-report.md` 경로(B 를 함께 dispatch 하면 `병렬 dispatch: yes (B 판정 대기)`). **이 줄이 없으면 리뷰어는 검토하지 않고 SKIP 을 돌려준다** — 채워서 다시 dispatch 한다.
 
 ### 3. 피드백 대응
 

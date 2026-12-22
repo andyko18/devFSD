@@ -35,7 +35,7 @@ reference_upstream: specops-ko 독자 추가
 
    ```bash
    # ① 진행 중 batch 탐색 — 훅(_batch_pr_gate)과 동일 관용구: .specops/batch-*/ACTIVE
-   for m in .specops/batch-*/ACTIVE; do [ -f "$m" ] && basename "$(dirname "$m")"; done
+   find .specops -maxdepth 2 -path '.specops/batch-*/ACTIVE' -type f 2>/dev/null | while IFS= read -r m; do basename "$(dirname "$m")"; done
    ```
 
    - **정확히 1개** → 그 batch **재개**. `BATCH_ID = basename`. (구 포맷 `batch-<YYYYMMDD>` 도
@@ -106,7 +106,7 @@ reference_upstream: specops-ko 독자 추가
 5. **queue.md 초기화 + ACTIVE 마커** — `.specops/$BATCH_ID/queue.md` 생성 (재진입 시 기존 파일 재사용).
    queue.md 를 만들거나 재사용할 때 함께 진행 표시를 남긴다:
    ```bash
-   : > ".specops/$BATCH_ID/ACTIVE"
+   mkdir -p ".specops/$BATCH_ID" && : > ".specops/$BATCH_ID/ACTIVE"
    ```
    이 마커가 batch PR 게이트(`hooks/pretool-governance.sh`)의 판정 범위다 — **마커가 있는 batch 만** 검사한다.
    `.specops/*` 는 gitignore 라 끝난 batch 디렉토리가 디스크에 계속 남는데, 마커 없이 아무 batch 나 집으면

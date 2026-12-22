@@ -16,12 +16,11 @@ reference_upstream: specops-ko 독자 추가
 
 실행:
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}"/scripts/gbrain-append.sh "$(cat <<'SPECOPS_LOG_EOF'
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/gbrain-append.sh - --tags freelog,manual <<'SPECOPS_LOG_EOF'
 $ARGUMENTS
 SPECOPS_LOG_EOF
-)" --tags freelog,manual
 ```
-메모는 따옴표 붙은 heredoc 으로 넘긴다 — 큰따옴표에 바로 넣으면 메모 속 백틱·`$( )` 가 명령으로 실행된다.
+메모는 따옴표 붙은 heredoc 으로 stdin 에 넘긴다 — 큰따옴표에 바로 넣으면 메모 속 백틱·`$( )` 가 명령으로 실행되고, `$( )` 안의 heredoc 은 메모에 작은따옴표가 있으면 bash 3.2 에서 깨진다.
 기록 후 "기록함: <요약>" 1줄 보고.
 
 ---

@@ -85,7 +85,7 @@ done | sort | uniq -c | sort -rn | \
 ```bash
 # 아래 코드는 루프 내 단편임 — $f는 외부 루프에서 주입. 단독 실행 불가.
 # public 심볼 수 추정 (언어별 패턴)
-symbols=$(grep -cE "^(export|def|func|pub|public) " "$f" 2>/dev/null || echo 0)
+symbols=$(grep -cE "^(export|def|func|pub|public) " "$f" 2>/dev/null); symbols=${symbols:-0}   # || echo 0 금지 — 0건이면 "0" 이 두 번 찍혀 산술이 깨진다
 lines=$(wc -l < "$f")
 ratio=$((lines / (symbols + 1)))
 

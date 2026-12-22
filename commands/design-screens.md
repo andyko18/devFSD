@@ -49,8 +49,8 @@ args = 기능 설명. 비어 있거나 너무 짧으면(10자 미만) 최소 예
 
 **Step 3-1: 스캐폴딩**
 
-`screens/{name}.html` 이 이미 존재하는지 먼저 확인한다:
-> "화면 `{name}`이 이미 존재합니다(`screens/{name}.html`). 덮어쓸까요? [y/n(건너뜀)]"
+`screens/{name}.md` 또는 `screens/{name}.html` 이 이미 존재하는지 먼저 확인한다(스크립트는 둘 중 하나만 있어도 멈춘다):
+> "화면 `{name}`이 이미 존재합니다. 덮어쓰면 스펙(`.md`)과 미리보기(`.html`)가 **둘 다** 템플릿으로 돌아갑니다. 덮어쓸까요? [y/n(건너뜀)] — 있는 화면을 고치려면 `/design-screen {name} --review`"
 > - `y` → `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/design-screen.sh {name} --force` 실행
 > - `n` → 해당 화면 건너뜀, 다음 화면 진행
 

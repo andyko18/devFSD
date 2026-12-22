@@ -103,7 +103,11 @@ case "$ACTION" in
 
   handoff)
     [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
-    [ ! -f "$SPECOPS/$FID/receipts/T1.json" ] || _die "$FID 는 이미 봉인됐다 — 커밋하고 done 으로 닫는다"
+    # 봉인 뒤에도 닫을 수 있다(20261222 — 커밋 훅이 거부한 회차는 커밋도 handoff 도 못 해 FID 가 열린 채 남았다).
+    #   영수증은 치워 둔다 — 넘긴 뒤 같은 영수증으로 커밋이 통과하지 않게.
+    if [ -f "$SPECOPS/$FID/receipts/T1.json" ]; then
+      mv -f "$SPECOPS/$FID/receipts/T1.json" "$SPECOPS/$FID/receipts/T1.handoff.json" || _die "영수증을 치울 수 없다"
+    fi
     bash "$APPEND" "$FID" /lifecycle DONE "quick-fix 이관 — 커밋 없음 · /maintain 으로 넘김: $ARG" >/dev/null || _die "진행 기록을 남길 수 없다"
     echo "QUICK-FIX: HANDOFF $FID — 고친 내용은 작업 트리에 남았다. 유지보수 경로로 이어 간다"
     ;;

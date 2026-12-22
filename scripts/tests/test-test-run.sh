@@ -233,12 +233,12 @@ git checkout -q -- src; rm -f src/m7.py
 printf 'test:\n  commands:\n    - bash tools/run.sh\n' > .specops/config.yaml; bash "$G" snapshot >/dev/null; mkdir -p tools; printf 'echo\n' > tools/run.sh; gcheck
 check "T18.k config 가 부르는 래퍼 스크립트는 테스트다" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "테스트 파일·테스트 설정을 고쳤다(tools/run.sh)"'
 
-# T19 quick-fix handoff — 봉인 전 FID 를 커밋 없이 닫는다 · 봉인된 FID 는 거부
+# T19 quick-fix handoff — FID 를 커밋 없이 닫는다 · 봉인된 FID 도 닫되 영수증을 치운다(20261222 — 커밋 훅이 거부한 회차)
 QF="$PLUGIN/scripts/quick-fix.sh"
 mkrepo r19; git checkout -qb work; Q=20261206-test-fix-x; mkdir -p ".specops/$Q"
 check "T19.a handoff → 종결 기록" 'bash "$QF" handoff "$Q" "범위 초과" 2>&1 | grep -q "^QUICK-FIX: HANDOFF" && grep -q "quick-fix 이관" .specops/session-progress.md'
 mkdir -p ".specops/$Q/receipts"; printf '{}\n' > ".specops/$Q/receipts/T1.json"
-check "T19.b 봉인된 FID 는 handoff 거부" '! bash "$QF" handoff "$Q" "x" >/dev/null 2>&1'
+check "T19.b ★ 봉인된 FID 도 handoff 로 닫힌다 · 영수증은 치워 그 위에 커밋이 못 탄다" 'bash "$QF" handoff "$Q" "커밋 훅 거부" 2>&1 | grep -q "^QUICK-FIX: HANDOFF" && [ ! -e ".specops/$Q/receipts/T1.json" ] && [ -f ".specops/$Q/receipts/T1.handoff.json" ]'
 Q2=20261206-test-fix-y; mkdir -p ".specops/$Q2"; printf 'module.exports = 1;\n' > calc.js; git add calc.js
 check "T19.c precheck — 범위 안이면 리뷰 전이라도 0" 'bash "$QF" precheck "$Q2" 2>&1 | grep -q "^QUICK-FIX: IN-SCOPE"'
 printf 'const t = check_jwt(token);\nmodule.exports = t;\n' > auth.js; git add auth.js

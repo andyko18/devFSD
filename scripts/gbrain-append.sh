@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Usage: gbrain-append.sh <insight> [--fid FID] [--tags tag1,tag2] [--confidence low|medium|high]
+# Usage: gbrain-append.sh <insight | - (stdin)> [--fid FID] [--tags tag1,tag2] [--confidence low|medium|high]
 set -euo pipefail
 
 INSIGHT="${1:-}"
+[ "$INSIGHT" = "-" ] && INSIGHT=$(cat)   # `-` 면 stdin 에서 읽는다(20261222 — /log 의 heredoc)
 if [ -z "$INSIGHT" ]; then
   echo "Usage: gbrain-append.sh <insight> [--fid FID] [--tags tag1,tag2] [--confidence low|medium|high]" >&2
   exit 1

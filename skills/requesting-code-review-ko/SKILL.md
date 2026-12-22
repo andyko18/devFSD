@@ -57,7 +57,7 @@ lite+단일태스크 `batch-review-skip` 경로와 **별개**다. end-loaded ski
 ### 1. git SHA 획득
 
 ```bash
-BASE_SHA=$(git rev-parse HEAD~1)  # 또는 origin/main
+BASE_SHA=$(git rev-parse HEAD~1)  # 커밋 1개일 때만. 태스크마다 커밋했으면 FID 시작 지점(예: git merge-base HEAD origin/main)
 HEAD_SHA=$(git rev-parse HEAD)
 ```
 

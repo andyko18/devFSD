@@ -278,8 +278,8 @@ auth 기능 구현 준비 완료
 `dispatching-parallel-agents-ko` DAG-aware 모드에서 호출 시:
 - 각 leaf id 마다 별도 worktree 생성 — `.worktrees/<FID>-<task-id>/`
 - leaf subagent 는 본인 worktree 안에서만 작업 (commit 권한 박탈, R8 보강)
-- 부모 implementing-ko 가 leaf 결과 수집 후 머지 순서 (output count 적은 leaf 먼저) → main worktree 로 fast-forward
-- 머지 실패 시 sequential fallback (leaf commit 재사용, rebase)
+- 부모 implementing-ko 가 leaf 결과 수집 후 머지 순서 (output count 적은 leaf 먼저) → leaf 의 변경을 `git apply --index` 로 가져와 부모가 커밋한다(leaf 는 커밋 권한이 없어 fast-forward·rebase 할 커밋이 없다)
+- 머지 실패 시 sequential fallback (그 leaf 를 부모 트리에서 순차로 다시 구현)
 
 **branch 명명 규약**: `feature/<FID>-<task-id>` (예: `feature/20260426-test-feature-T1`).
 

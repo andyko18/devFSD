@@ -95,7 +95,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/e2e-coverage.sh <FID>
 
 ```
 **E2E**: 실행(E2E-RUN: PASS (…) · E2E-COVERAGE: PASS (화면 AC <n>/<m> = <p>% · 기준 <t>% · 백엔드 <b> · 해당 없음 <k>))
-**E2E**: 미실행(NO_TOOL|NO_SPEC|TIMEOUT|USER_SKIP — <한 줄 사유>)
+**E2E**: 미실행(NO_TOOL|NO_SPEC|NO_DEVICE|NO_APP|TIMEOUT|USER_SKIP — <한 줄 사유>)
 ```
 
 ## 하지 않는 것

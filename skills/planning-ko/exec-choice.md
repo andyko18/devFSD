@@ -12,7 +12,7 @@
 >
 > **1. 서브에이전트 주도 (권장)** — 태스크별 fresh 서브에이전트 dispatch, FID 말미 스펙·코드 리뷰 각 1회, 빠른 반복
 >
-> **2. 인라인 실행** — 본 세션에서 배치 실행, 체크포인트마다 리뷰
+> **2. 태스크마다 리뷰** — 같은 서브에이전트 방식이되 태스크 하나가 끝날 때마다 스펙·코드 리뷰(`review_mode: per-task` · 느리지만 일찍 잡는다)
 >
 > 어느 쪽으로 할까요?"
 
@@ -20,6 +20,6 @@
 - 필수 하위 스킬: `devfsd:implementing-ko`
 - 태스크별 fresh 서브에이전트 + 2단계 리뷰
 
-**인라인 실행 선택 시**:
-- 하위 스킬: `devfsd:decomposing-ko`로 태스크 분할 후 인라인 순차 실행
-- 체크포인트마다 리뷰
+**태스크마다 리뷰 선택 시**:
+- 하위 스킬: `devfsd:decomposing-ko` → `devfsd:implementing-ko` (두 선택 모두 이 경로다 — 본 세션 인라인 실행 방식은 없다)
+- `.specops/config.yaml` 의 `review_mode: per-task` 로 돈다

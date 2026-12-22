@@ -804,10 +804,10 @@ PASS=25 FAIL=0 목표 (python3+pyyaml 없을 시 V8 SKIP — PASS≥24 허용)
 | V3 (AC 3개+) | AC-3 append 누락 | acceptance-criteria.md에 `### AC-3:` 블록 존재 여부 확인 |
 | V6 (tasks.md YAML) | 백틱 이스케이프 문제 | tasks.md에서 ` ```yaml ` 블록 직접 확인 |
 | V7 (session-progress) | scripts/session-progress-append.sh 실패 | stderr 사유 확인 후 재시도 |
-| V8 (DAG 파싱) | parse-dag.sh 로드 실패 | `bash scripts/dag/parse-dag.sh` 직접 실행해 오류 확인 |
+| V8 (DAG 파싱) | parse-dag.sh 로드 실패 | `source scripts/dag/parse-dag.sh && dag::extract_yaml <tasks.md>` 로 오류 확인(source 용 라이브러리 — `bash` 로 실행하면 아무것도 나오지 않는다) |
 | V9 (validate-structure) | 파일 개수 불일치 | validate-structure.sh 실행해 구체적 FAIL 항목 확인 |
 | V10~V12 (부트스트랩) | init-project.sh phase_4 fallback 진입 (parse <4/6) | stdin numbered list 라인이 `숫자. 라벨: 값` 형식인지·빈 줄 sentinel 누락 확인. `[Phase 4] ... 개별 입력 모드로 전환` 출력 시 fallback 진입 (parse 실패) |
-| V13 (brainstorming 참조) | `_check_memory`/`_check_brainstorming` prompt 미소비 | stdin 선두 `y`(재부트) + `Y`(참조) prepend 확인. 메모가 `.specops/memory/brainstorming-*.md` 경로인지 확인 |
+| V13 (brainstorming 참조) | `_check_memory`/`_check_brainstorming` prompt 미소비 | stdin 은 [S0] 과 같게 둔다(재부트·참조 질문은 없다 — 답을 앞에 더 넣으면 뒤 답이 밀린다). 메모가 `.specops/memory/brainstorming-*.md` 경로인지 확인 |
 | V14~V17 (finishing GATE) | git fixture 셋업 실패 | `git init --bare`/clone/push 단계 오류 확인. `gh pr` 실제 MERGED 경로는 검증 범위 외 (한계 고백 참조) |
 | V25 (intent.md) | S0.5 블록 미실행 또는 heredoc 내용에 `<...>` 잔존 | `.specops/$FID/intent.md` 존재 확인 후 `bash scripts/_internal/check-intent.sh "$FID"` 직접 실행 — `FAIL — intent 미채움` 이면 placeholder 잔존 |
 

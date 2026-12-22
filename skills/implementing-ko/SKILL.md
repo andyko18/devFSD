@@ -52,7 +52,7 @@ grep -E '^review_mode:' .specops/<FID>/tasks.md
 ```
 플랜 + tasks.md 1회 읽기 → review_mode 판정 (부재=end-loaded) → 할 일 목록 생성
     ↓
-DAG 초기화 (bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/parse-dag.sh)
+DAG 초기화 (source "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/parse-dag.sh)
     yaml=$(dag::extract_yaml .specops/<FID>/tasks.md)
     done=""   ← 완료 task id 집합 (공백 구분). **재개면** `receipts/<tid>.json` 이 있는 tid 로 채운다
     ↓
@@ -176,9 +176,9 @@ Phase B/C Evaluator dispatch 가 모델 불가(한도·overload·접근)로 실�
 
 
 
-## pre-dispatch irreversible 게이트 (§auto 전용)
+## pre-dispatch irreversible 게이트
 
-각 task dispatch **직전** `grep -A5 "id: <task-id>" .specops/<FID>/tasks.md | grep "irreversible: true"` 가 맞으면 같은 디렉터리 `irreversible-gate.md` 를 Read 하고 그 3-way 분기(`§batch` 진행 · `§auto` mini HARD GATE · 단일 모드 사전 승인/Step 0)를 따른다.
+각 task dispatch **직전** `grep -A5 -E "id: <task-id>([^0-9A-Za-z]|$)" .specops/<FID>/tasks.md | grep "irreversible: true"` 가 맞으면 같은 디렉터리 `irreversible-gate.md` 를 Read 하고 그 3-way 분기(`§batch` 진행 · `§auto` mini HARD GATE · 단일 모드 사전 승인/Step 0)를 따른다.
 
 ## 리뷰어 출력 파일 경로
 
@@ -238,7 +238,7 @@ footer 의 `재시도 누적: B=N/2 C=N/2 (cap=2)` 카운트도 시도마다 갱
 
 구현자 서브에이전트는 다섯 가지 상태 중 하나 보고(`agents/implementer-ko.md` 반환 상태와 1:1). 각각 적절히 처리:
 
-**DONE**: 스펙 준수 리뷰로 진행.
+**DONE**: 다음 태스크로(end-loaded 기본 — 리뷰는 전 태스크 뒤 1회). `review_mode: per-task` 면 스펙 준수 리뷰로 진행.
 
 **DONE_WITH_CONCERNS**: 구현자가 작업은 완료했으나 의문을 표시. 리뷰 전 우려사항 읽기. 정확성·범위 관련이면 **리뷰 전 처리**. 관찰(예: "이 파일이 커지고 있음")이면 메모 후 리뷰 진행.
 

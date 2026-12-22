@@ -208,7 +208,8 @@ export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): Tu
   // 작업이 끝났고(/lifecycle DONE) AI 본체는 쉬는데 띄워 둔 백그라운드 작업(데모·확인용 로컬 서버 등)만 남았다 — 끝났다고 말한다.
   //   종전에는 백그라운드 작업도 "일하는 중"으로 세어, 꺼지지 않는 서버가 있으면 완료된 작업이 계속 자율주행 중으로 보였다(20261218 하류 실주행).
   const isMainBusy = isRunning || b.working === true
-  if (!isMainBusy && b.running.length > 0 && b.fid && !b.isPast && b.verify === '완료') {
+  //   일괄 중이면 끝난 것은 FR 하나(또는 앞 작업)뿐이다 — 도는 에이전트가 다음 FR 을 하고 있다(20261222).
+  if (!isMainBusy && b.running.length > 0 && b.fid && !b.isPast && b.verify === '완료' && b.batchAt === undefined) {
     return { tone: 'idle', text: `완료 · 백그라운드 ${b.running.length}건` }
   }
   if (isBusy && b.isManual === true) return { tone: 'free', text: '수동 작업 중' }

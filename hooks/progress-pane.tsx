@@ -6,7 +6,8 @@ import { isMovedToBackground, reconcileJobs, taskIdOf } from './bg-tasks'
 import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
-import { isLifecycleCommand, requestOf } from './session-request'
+import { BATCH_SEEN, batchAtNow, hasActiveBatch, isBatchCommand, isBatchDoc } from './batch-flow'
+import { isBatchRequest, isLifecycleCommand, personText, requestOf } from './session-request'
 import { reportFault, resetFaults } from './defect-watch'
 import { editedPath, noteRequest, recordFreework } from './freework-ledger'
 
@@ -531,6 +532,23 @@ async function hasLifecycleDocs($: EngineInterface, dirs: readonly (string | und
   return false
 }
 
+/** 일괄 표시(`batchAt`)를 `ACTIVE` 에 맞춘다 — 일괄을 맡지 않은 세션에서는 아무것도 읽지 않는다. */
+async function settleBatch($: EngineInterface, cwd: string): Promise<void> {
+  if ((await read($, board)).batchAt === undefined) return
+  const isActive = await hasActiveBatch($, [cwd, projectRoot(cwd)])
+  const t = await $.clock.now()
+  await update($, board, b => {
+    const batchAt = batchAtNow(b.batchAt, isActive, t)
+
+    return batchAt === b.batchAt ? b : { ...b, batchAt }
+  })
+}
+
+/** 이 세션이 진행 중인 일괄의 큐를 움직였다 — 앱을 껐다 켠 뒤처럼 명령을 받은 기록이 없어도 그 일괄을 하고 있다. */
+async function claimBatch($: EngineInterface, cwd: string): Promise<void> {
+  if (await hasActiveBatch($, [cwd, projectRoot(cwd)])) await update($, board, b => ({ ...claimed(b), batchAt: BATCH_SEEN }))
+}
+
 type RefreshGate = { refreshing: boolean; again: boolean }
 
 /**
@@ -577,6 +595,7 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
   try {
     do {
       gate.again = false
+      await settleBatch($, cwd)
       const record = await readRecord($, cwd)
       const progress = record?.progress ?? ''
       const fid = activeFid(progress)
@@ -839,6 +858,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         })
       }
       void refreshStatus($, cwd, gate)
+      if (isBatchCommand(e.command)) void safe(() => claimBatch($, cwd))
       void safe(() => reportFault($, cwd, done.text))
 
       return done
@@ -905,6 +925,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
       const file = editedPath(e as unknown as Record<string, unknown>)
       if (file && ran.deny === undefined && ran.isError !== true) {
         void safe(async () => {
+          if (!e.agentId && isBatchDoc(file)) return claimBatch($, cwd)
           const b = await read($, board)
           if (b.isManual === true) await recordFreework($, [cwd, projectRoot(cwd)], file, b.fid)
         })
@@ -928,14 +949,22 @@ export function registerProgress(on: Parameters<Register>[0]): void {
       } else {
         // 새 요청 — devFSD 명령이면 자율주행이다. 그 밖의 말은 도는 중(턴·백그라운드 작업)에 끼어든 것이면 그대로 두고, 멈춰 있던 devFSD 작업
         //   (승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill·기본 경로 스크립트가 돌면 풀린다.
-        const kind = requestOf(e.door, textOf(e.message.content))
-        if (kind === 'devfsd') await safe(() => update($, board, b => ({ ...claimed(b), isPrompted: true })))
-        else if (kind === 'other') {
-          noteRequest(textOf(e.message.content))
+        const text = textOf(e.message.content)
+        const kind = requestOf(e.door, text)
+        if (kind === 'devfsd') {
+          await safe(async () => {
+            const batch = isBatchRequest(e.door, text) ? { batchAt: await $.clock.now() } : {}
+            await update($, board, b => ({ ...claimed(b), ...batch, isPrompted: true }))
+          })
+        } else if (kind === 'other') {
+          noteRequest(personText(text))
+          await safe(() => settleBatch($, cwd))
           const isStalled = await isStalledNow($, cwd).catch(() => false)
           // 턴의 첫 줄은 새 요청이다 — 엔진은 턴을 연 뒤에 이 줄을 붙이므로 그때 `working` 은 이미 true 다(종전: 그래서 판정이 건너뛰어
           //   앞서 쥔 devFSD 작업이 수동 요청에도 자율주행으로 보였다). 같은 턴에 끼어든 두 번째 말과 백그라운드 작업이 도는 중의 말은 종전대로 둔다.
           await safe(() => update($, board, b => {
+            // 일괄이 도는 세션의 말은 그 일괄에 하는 말이다 — 활성 작업이 앞서 끝난 작업이어도(첫 FR 기록 전) 수동으로 돌리지 않는다.
+            if (b.batchAt !== undefined) return { ...b, isPrompted: true, isManual: false }
             const isFirst = b.isPrompted !== true
             // 백그라운드 작업이 도는 중의 말은 그 작업에 끼어든 것으로 두되, 작업이 이미 끝났으면(/lifecycle DONE) 남은 것은 띄워 둔 서버 같은
             //   것이라 새 요청으로 판정한다 — 종전에는 서버가 도는 동안 무슨 말을 해도 자율주행이 풀리지 않았다(20261218).

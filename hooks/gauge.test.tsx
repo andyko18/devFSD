@@ -1371,6 +1371,7 @@ test('a finished job with only a background server left reads as done, not self-
   expect(noteTint(turnOf(board(done), false, stopsOf(FULL)))).toBe('suggestion')
   // 사용자가 끝난 뒤 새로 말을 걸어 수동으로 표시돼도, 턴이 끝나 서버만 남으면 완료다.
   expect(turnOf(board({ ...done, isManual: true }), false, stopsOf(FULL)).text).toBe('완료 · 백그라운드 1건')
+  expect(turnOf(board({ ...done, batchAt: 0 }), false, stopsOf(FULL)).text).toBe('자율주행 중') // 일괄 중 — 끝난 것은 FR 하나다
   // AI 본체가 일하는 동안은 종전대로.
   expect(turnOf(board(done), true, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
   expect(turnOf(board({ ...done, working: true }), false, stopsOf(FULL)).tone).toBe('run')

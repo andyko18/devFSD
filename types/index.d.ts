@@ -189,6 +189,11 @@ export type Board = {
    * false 는 devFSD skill 을 불렀거나 멈춰 있던 devFSD 작업을 이어 간다(자율주행). 없으면 종전 판정(작업 기록만 본다).
    */
   isManual?: boolean
+  /**
+   * devFSD: 이 세션이 일괄(/start-all)을 돌린다 — 명령을 받은 시각(ms), `ACTIVE` 표시를 본 뒤로는 0. 일괄이 끝나면 없다.
+   * 켜져 있는 동안의 말은 그 일괄을 이어 가는 말이다(hooks/batch-flow.ts).
+   */
+  batchAt?: number
   /** devFSD: 이 세션에서 움직이지 않은 지난 작업 — fid 만 남기고 단계·검증·경로는 싣지 않는다. */
   isPast?: boolean
   /** 마지막 단계 기록 뒤에 커밋됐고 검증·끝맺음이 없다 — 흐름을 벗어난 작업이다. */

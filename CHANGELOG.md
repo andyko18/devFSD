@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.42.3] — 2026-12-23
+
 ### Fixed
 - **작업을 끝내도 진행 기록이 미커밋으로 남던 것** — 종결 줄을 커밋·PR 뒤에 써서 `git switch` 가 거부되고 브랜치 정리도 멈췄다(기본 경로 실주행). 이제 커밋·PR 전에 쓰고, 넣을 파일을 `STAGE:` 줄로 알려 준다(`scripts/_internal/progress-stage.sh`). 기본·풀·일괄 경로와 `/quick-fix` 가 쓴다.
 - **`/init-project` 없이 시작한 저장소에 `.specops/.gitignore` 가 없던 것** — 작업 산출물이 기능 커밋에 섞이고 백업 파일이 남았다. 관할을 처음 여는 저장소에는 진행 기록 스크립트가 만든다(이미 쓰던 저장소는 그대로 둔다). 규칙은 `scripts/_internal/specops-gitignore.sh` 한 곳이다.
@@ -5015,7 +5017,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.3...HEAD
+[5.42.3]: https://github.com/andyko18/devFSD/compare/v5.42.2...v5.42.3
 [5.42.2]: https://github.com/andyko18/devFSD/compare/v5.42.1...v5.42.2
 [5.42.1]: https://github.com/andyko18/devFSD/compare/v5.42.0...v5.42.1
 [5.42.0]: https://github.com/andyko18/devFSD/compare/v5.41.2...v5.42.0

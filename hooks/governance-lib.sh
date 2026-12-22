@@ -2415,3 +2415,32 @@ _gov_prelude_note() {
   [ "${_GOV_PRELUDE_HELD:-}" = 1 ] || return 0
   printf '\n\n※ 같은 호출에서 커밋보다 먼저 파일을 만들거나 고칠 수 있는 명령이 돌아 문서 면제를 적용하지 않았습니다 — 그 변경은 이 판정이 보지 못합니다. 문서만 바꾼 커밋이면 그 명령을 먼저 따로 실행하고 `git add` 와 `git commit` 만 다시 내세요(한 호출에 커밋은 한 번).'
 }
+
+# receipt 무효의 실제 사유 1~2줄 (20261222 하류 실측) — deny 안내(pretool open-invalid)에서만 부른다.
+#   판정기(check-task-receipt.sh)는 무엇이 틀렸는지 stderr 로 정확히 아는데, 안내는 "outputs 안인지, 코드가 바뀌지 않았는지
+#   확인하세요" 만 말해 모델이 플러그인 내부 스크립트를 열어 원인을 찾았다(실측: 커밋 차단 4회 · T8 은 outputs 누락이었다).
+#   거부 경로에서만 판정기를 1회 더 돌린다. 사유를 못 얻으면 종전 일반 문안이다(진단 실패가 안내를 비우지 않는다).
+_receipt_invalid_reason() {
+  local cmd="${1:-}" rfid="${2:-}" rtask why generic
+  generic="   staged 파일이 해당 task 의 outputs 안에 있는지, receipt 기록 이후 코드가 바뀌지 않았는지 확인하세요."
+  rtask=$(_infer_commit_task "$cmd" 2>/dev/null) || rtask=""
+  if [ -z "$rfid" ] || [ -z "$rtask" ] || [ ! -f "$_CHECK_TASK_RECEIPT_SH" ]; then
+    printf '%s' "$generic"; return 0
+  fi
+  why=$(bash "$_CHECK_TASK_RECEIPT_SH" "$rfid" "$rtask" 2>&1 >/dev/null | grep -m1 '^check-task-receipt: ' | sed 's/^check-task-receipt: //')
+  case "$why" in
+    "staged outside outputs: "*)
+      printf '   %s 의 영수증: 스테이징된 %s 이(가) 이 태스크 outputs 밖입니다 — tasks.md 의 outputs 에 넣고 영수증을 다시 남기거나, 스테이징에서 빼세요.' \
+        "$rtask" "${why#staged outside outputs: }" ;;
+    "tree stale"*)
+      printf '   %s 의 영수증: 영수증을 남긴 뒤 이 태스크 outputs 의 코드가 바뀌었습니다 — 테스트를 다시 돌려 영수증을 새로 남기세요.' "$rtask" ;;
+    "test_command drift")
+      printf '   %s 의 영수증: 영수증 뒤 tasks.md 의 test_command 가 바뀌었습니다 — 영수증을 다시 남기세요.' "$rtask" ;;
+    "staged empty")
+      printf '   %s 의 영수증: 스테이징된 파일이 없습니다 — git add 를 먼저 따로 실행하세요.' "$rtask" ;;
+    "")
+      printf '%s' "$generic" ;;
+    *)
+      printf '   %s 의 영수증: %s' "$rtask" "$why" ;;
+  esac
+}

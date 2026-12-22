@@ -31,6 +31,10 @@ spec.rst|doc
 screens/login.html|doc
 screens/a/b.html|doc
 screens/sub/dir/x.html|doc
+screens/.review/login.json|doc
+screens/.review/.gitignore|doc
+screens/.review/history/login/20261221T095758.html|doc
+screens/app.js|code
 .specops/a/b.json|doc
 skills/foo/SKILL.md|code
 skills/implementing-ko/dev-autonomy.md|code

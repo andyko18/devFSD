@@ -80,10 +80,16 @@ for mv in "git -C $M commit -m 'feat: m1 (Task: T1)'" \
   [ "$(_dec "$r")" = "deny" ] && ok "WT-9x cwd=worktree + $mv → deny" || nope "WT-9x" "$mv dec=$(_dec "$r")"
 done
 
-# WT-10 receipt 뒤 worktree 에 추적 안 하는 파일이 생기면 지문이 바뀐다 — worktree 지문을 실제로 본다
+# WT-10 receipt 뒤 worktree 의 태스크 outputs 파일이 바뀌면 지문이 바뀐다 — worktree 지문을 실제로 본다(메인은 그대로다)
+#   20261222: 영수증 지문은 태스크 outputs 한정이라 outputs 밖 untracked 추가로는 무효가 되지 않는다(WT-10b) — 병렬 구현자 오차단 수정.
+cp "$W/src/foo.sh" "$TD/foo.bak"
+printf 'n\n' >> "$W/src/foo.sh"
+r=$(_pre "$C1" "$W" "$TR")
+[ "$(_dec "$r")" = "deny" ] && ok "WT-10 receipt 뒤 worktree 의 outputs 파일 변경 → deny (worktree 지문)" || nope "WT-10" "dec=$(_dec "$r")"
+cp "$TD/foo.bak" "$W/src/foo.sh"
 printf 'n\n' > "$W/new-untracked.sh"
 r=$(_pre "$C1" "$W" "$TR")
-[ "$(_dec "$r")" = "deny" ] && ok "WT-10 receipt 뒤 worktree 에 untracked 추가 → deny (worktree 지문)" || nope "WT-10" "dec=$(_dec "$r")"
+[ "$(_dec "$r")" = "allow" ] && ok "WT-10b outputs 밖 untracked 추가 → 영수증 유효(allow)" || nope "WT-10b" "dec=$(_dec "$r")"
 rm -f "$W/new-untracked.sh"
 
 # WT-3 (AC-3) — 판정 대상이 바뀌지 않는 다섯 입력 + 바뀌는 입력
@@ -550,7 +556,7 @@ BY=$(_in "SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON=test cd $W13P && git
   && ok "WT-E8.5b ★ 표식이 cd 에 붙은 우회 → deny + 표식 자리 안내" || nope "WT-E8.5b" "$(_dec "$BY")"
 # WT-E8.6 이동 deny 문안: 러너 재실행 안내가 섞이지 않고, 이동 위치 확인 불가도 같은 판정이라고 말한다 (리뷰 M-1·M-2·I-2 — 문서 면제 안내는 메인에 문서가 staged 인 경우 참이라 WT-12 가 요구한다)
 r=$(_pre13 "cd $W13P && git commit -m 'feat: moved'" "$M13P")
-! _why "$r" | grep -qF 'timeout 을 명시' && _why "$r" | grep -qF '확인하지 못한 경우' \
+! _why "$r" | grep -qF 'timeout 값을 명시' && _why "$r" | grep -qF '확인하지 못한 경우' \
   && ok "WT-E8.6 이동 deny 문안: 러너 재실행 안내 없음 · 확인 불가 포함 문구 있음" || nope "WT-E8.6" "$(_why "$r" | head -c 400)"
 # WT-E8.7 현행 고정: R-2(gh pr create)는 이 변경의 범위 밖이다 — 옮겨 만든 PR 은 종전 판정(메인 PASS 면 allow). 이 줄이 뒤집히면 R-2 를 고친 것이니 문안과 함께 갱신한다 (리뷰 M-5)
 r=$(_pre13 "cd $W13P && gh pr create --title t --body b" "$M13P")

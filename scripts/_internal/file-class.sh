@@ -28,6 +28,8 @@ FC_RUNTIME_RE='^(skills/(?![^/]+/README\.md$).*\.md|commands/.*\.md|agents/.*\.m
 
 # 문서·아티팩트 — 실행 코드가 살 수 없는 경로.
 #   screens/*.html 은 저장소 루트 한정(design-first 미리보기), .specops/ 는 lifecycle 아티팩트 도메인.
+#   screens/.review/ 는 화면 댓글 기록(`/design-screen --review` — 댓글 json·수정 전 화면·폴더 .gitignore)이다(20261222 하류 실측:
+#   댓글 기록 커밋이 코드로 막혀 우회 변수로 나갔다). 서버 실행 파일은 그 폴더의 .gitignore 가 빼므로 커밋에 오르지 않는다.
 # ★ screens 는 `.*` 다 — bash `screens/*.html` 이 `/` 를 넘으므로 `[^/]*` 로 쓰면 중첩 경로에서
 #   두 계열이 갈라진다(실측: `screens/a/b.html` → bash=doc · jq=code). 위 런타임 패턴이 같은 이유로
 #   `.*` 를 쓰는데 이 줄만 함정을 밟고 있었다 — Phase C I-2.
@@ -35,7 +37,7 @@ FC_RUNTIME_RE='^(skills/(?![^/]+/README\.md$).*\.md|commands/.*\.md|agents/.*\.m
 #   requirements/·constraints/ 폴더 아래 txt. 의존성 한 줄이 테스트 결과를 바꾸는데 "문서" 로 면제돼 verify 없이 열렸다.
 #   이 예외는 플러그인 repo 한정이 아니다 — 하류 앱의 requirements.txt 도 코드다. 예외는 Oniguruma 의 음의 전방탐색이라
 #   FC_DOC_RE 는 jq 전용이다(grep -E 로 쓰지 말 것 — bash 계열은 아래 fc::is_doc 의 case 가 같은 집합을 낸다).
-FC_DOC_RE='(\.md|\.rst)$|^(?!(?:.*/)?(?:CMakeLists|[^/]*requirements[^/]*|[^/]*constraints[^/]*)\.txt$)(?!(?:.*/)?(?:requirements|constraints)/).*\.txt$|^screens/.*\.html$|^\.specops/'
+FC_DOC_RE='(\.md|\.rst)$|^(?!(?:.*/)?(?:CMakeLists|[^/]*requirements[^/]*|[^/]*constraints[^/]*)\.txt$)(?!(?:.*/)?(?:requirements|constraints)/).*\.txt$|^screens/.*\.html$|^screens/\.review/|^\.specops/'
 
 # 이 저장소에서 `.md` 가 런타임인가 — Claude Code 플러그인 저장소 판정.
 #   루프 **밖에서 1회만** 부른다(파일마다 부르면 변경 파일 수만큼 프로세스를 스폰한다 — 훅은 hot path).
@@ -71,7 +73,7 @@ fc::is_doc() {
   esac
   case "$f" in
     *.md|*.txt|*.rst) return 0 ;;
-    screens/*.html|.specops/*) return 0 ;;
+    screens/*.html|screens/.review/*|.specops/*) return 0 ;;
     *) return 1 ;;
   esac
 }

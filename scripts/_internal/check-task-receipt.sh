@@ -62,22 +62,10 @@ outs=$(jq -r '.outputs[]?' "$receipt" 2>/dev/null)
 # 폴더 항목(20261221 · 결함함 3b3457ba): 빗금으로 끝나는 항목(`docs/` · `./docs/`)은 그 아래 파일 전부다 — decomposing 예시
 #   `outputs: [.cache/]` 처럼 폴더를 적어도 되는데, 정확 경로로만 대조해 폴더 안 파일이 막혔다. 빗금 없는 항목은 정확 경로 그대로다.
 #   저장소 전체·밖을 가리키는 폴더(`./`·`/`·`..` 포함)는 열지 않는다.
-_in_outputs() {  # $1=스테이징 경로 → rc 0 이면 outputs 안
-  local o
-  while IFS= read -r o; do
-    o=${o#./}
-    [ -n "$o" ] || continue
-    [ "$o" = "$1" ] && return 0
-    case "$o" in
-      /*|../*|*/../*|*/./*) ;;
-      */) case "$1" in "$o"*) return 0 ;; esac ;;
-    esac
-  done <<< "$outs"
-  return 1
-}
+# 판정은 vs::path_in_outputs 한 곳이다 — 영수증 지문(vs::outputs_fingerprint)과 같은 함수를 쓴다(20261222).
 while IFS= read -r f; do
   [ -z "$f" ] && continue
-  _in_outputs "$f" \
+  vs::path_in_outputs "$f" "$outs" \
     || { echo "check-task-receipt: staged outside outputs: $f" >&2; exit 1; }
 done <<< "$staged"
 
@@ -85,7 +73,21 @@ done <<< "$staged"
 #   receipt 는 verify 창이 닫혔을 때의 유일한 통로다 — 지문 층과 같은 맹점을 함께 푼다.
 #   nondoc_hash 부재(구버전 receipt)면 종전 전체 지문 비교로 떨어진다 = 더 엄격한 쪽(fail-safe).
 rec_nd=$(jq -r '.nondoc_hash // empty' "$receipt")
-if [ -n "$rec_nd" ] && [ "$rec_nd" != "NO_GIT" ]; then
+# 태스크 outputs 한정 지문이 있으면 그것으로 본다(20261222) — 같은 배치의 다른 구현자가 outputs 밖에 쓰는 동안에도
+#   영수증이 유효하다. 커밋은 staged ⊆ outputs(위)라 outputs 밖의 변경은 커밋 내용을 바꾸지 못한다.
+#   필드가 없는 영수증(구버전)은 아래 종전 비교로 떨어진다 = 더 엄격한 쪽.
+rec_op=$(jq -r '.outputs_hash // empty' "$receipt")
+# 기록기는 UNHASHABLE 을 남기지 않는다 — 어느 지문 칸이든 그 값이면 손으로 만든 영수증이다. 어느 비교 경로로 가든 거부한다.
+case "$rec_op|$rec_nd|$(jq -r '.tree_hash // empty' "$receipt")" in
+  *UNHASHABLE*) echo "check-task-receipt: 지문 산출 불가(UNHASHABLE) — 읽을 수 없는 파일 등" >&2; exit 1 ;;
+esac
+if [ -n "$rec_op" ] && [ "$rec_op" != "NO_GIT" ]; then
+  cur_op=$(vs::outputs_fingerprint "$outs")
+  [ "$rec_op" != "UNHASHABLE" ] && [ "$cur_op" != "UNHASHABLE" ] \
+    || { echo "check-task-receipt: 지문 산출 불가(UNHASHABLE) — 읽을 수 없는 파일 등" >&2; exit 1; }
+  [ "$rec_op" = "$cur_op" ] \
+    || { echo "check-task-receipt: tree stale (영수증 뒤 이 태스크 outputs 의 코드가 바뀜)" >&2; exit 1; }
+elif [ -n "$rec_nd" ] && [ "$rec_nd" != "NO_GIT" ]; then
   cur_nd=$(vs::nondoc_fingerprint)
   [ "$rec_nd" != "UNHASHABLE" ] && [ "$cur_nd" != "UNHASHABLE" ] \
     || { echo "check-task-receipt: 지문 산출 불가(UNHASHABLE) — 읽을 수 없는 파일 등" >&2; exit 1; }

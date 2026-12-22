@@ -462,7 +462,7 @@ if [ -n "$violation" ]; then
     _bg_hint="   ※ 백그라운드 실행은 감지됐으나 출력을 Read 로 회수한 기록이 없습니다.
       ${_EXEC_BG_PENDING_PATH} 를 Read 하면 그 결과가 실행 증거로 인정됩니다."
   else
-    _bg_hint="   ※ 긴 러너는 timeout 을 명시(최대 600s)해 **포그라운드**로 실행하세요 — 백그라운드로 돌리면
+    _bg_hint="   ※ 긴 러너는 Bash 도구의 timeout 값을 명시(최대 600000ms — 셸의 \`timeout\` 명령이 아니다. macOS 에는 없다)해 **포그라운드**로 실행하세요 — 백그라운드로 돌리면
       출력 파일을 Read 로 회수해야만 증거가 성립합니다."
   fi
 
@@ -555,7 +555,7 @@ if [ -n "$violation" ]; then
       open-invalid)
         _receipt_hint="
 ▶ receipt 경로는 열려 있으나 **기록된 receipt 가 유효하지 않습니다**:
-   staged 파일이 해당 task 의 outputs 안에 있는지, receipt 기록 이후 코드가 바뀌지 않았는지 확인하세요.
+$(_receipt_invalid_reason "$tool_cmd" "${fid:-}" 2>/dev/null)
    bash '${plugin_root}'/scripts/_internal/record-task-receipt.sh ${fid:-<FID>} <T#> 로 다시 기록할 수 있습니다." ;;
       closed-verified)
         # ★ 어느 verdict 인지 **단정하지 않는다**. 창은 PASS·STALE·WAIVED(+판정불가) 전부에서 닫히는데

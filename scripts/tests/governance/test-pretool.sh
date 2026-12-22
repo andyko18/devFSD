@@ -1362,6 +1362,8 @@ printf '<!-- active-fid: 20260910-z -->\n## 20260910-z\n- 2026-09-10 10:00 /impl
 _in_i=$(mkstdin 'git commit -m "fix: x (Task: T1)"' "$(_tr_for "$_PTI" "$FIX/exec-evidence-pass.jsonl")")
 msg5=$(_deny_msg "$_PTI" "$HOOK" "$_in_i")
 check "T-cause.h-1 receipt 무효 → 무효 문안" '기록된 receipt 가 유효하지 않습니다' "$msg5"
+# 20261222 하류 실측: 판정기가 아는 실제 사유(어느 파일이 outputs 밖인지)를 안내에 싣는다 — 일반 문안만이면 모델이 내부 스크립트를 뒤졌다.
+check "T-cause.h-1b ★ 무효 사유 — outputs 밖 파일 이름" '스테이징된 other.sh 이(가) 이 태스크 outputs 밖입니다' "$msg5"
 # 대조군: receipt 자체가 없으면 무효 문안이 아니라 기록 안내가 나와야 한다.
 rm -f "$_PTI/.specops/20260910-z/receipts/T1.json"
 msg6=$(_deny_msg "$_PTI" "$HOOK" "$_in_i")

@@ -5,7 +5,7 @@ description: 구현 전 아이디어 탐색·수요 검증 슬래시 — devfsd:
 triggers:
   - "/brainstorming"
 mode: ask
-specops_version: 2.6.0
+specops_version: 5.42.1
 specops_layer: Lifecycle-PreBootstrap
 reference_upstream: specops-ko 독자 추가
 ---
@@ -84,4 +84,4 @@ Startup 모드(YC 6 forcing questions 기반 수요 검증)와 Builder 모드(�
 
 ---
 
-*specops-ko v2.6.0 · 2026-07-09*
+*specops-ko v5.42.1 · 2026-07-09*

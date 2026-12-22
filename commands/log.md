@@ -5,7 +5,7 @@ description: 자유작업 인사이트 즉석 수동 기록 — gbrain-append �
 triggers:
   - "/log"
 mode: auto
-specops_version: 2.6.0
+specops_version: 5.42.1
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
@@ -25,4 +25,4 @@ SPECOPS_LOG_EOF
 
 ---
 
-*specops-ko v2.6.0 · 2026-06-25 · /log command*
+*specops-ko v5.42.1 · 2026-06-25 · /log command*

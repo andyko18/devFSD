@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.42.1] — 2026-12-22
+
 ### Fixed
 - **`/test` 자동 수정에서 커밋 훅이 거부한 회차를 닫을 수 없던 것** — 봉인된 FID 의 `quick-fix.sh handoff` 를 거부해 FID 가 열린 채 남았다. 이제 닫고, 영수증은 `T1.handoff.json` 으로 치워 그 위에 커밋이 타지 못한다. 시나리오·화면 점검 실패는 `[FAIL]` 줄이 명령이 아니라는 안내를 넣었다.
 - **`/log` 가 메모에 작은따옴표가 있으면 깨지던 것** — `$( )` 안의 heredoc 이 bash 3.2 에서 구문 오류였다. `gbrain-append.sh -` 로 stdin 을 받는다.
@@ -4997,7 +4999,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.1...HEAD
+[5.42.1]: https://github.com/andyko18/devFSD/compare/v5.42.0...v5.42.1
 [5.42.0]: https://github.com/andyko18/devFSD/compare/v5.41.2...v5.42.0
 [5.41.2]: https://github.com/andyko18/devFSD/compare/v5.41.1...v5.41.2
 [5.41.1]: https://github.com/andyko18/devFSD/compare/v5.41.0...v5.41.1

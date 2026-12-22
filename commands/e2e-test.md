@@ -5,7 +5,7 @@ description: devFSD E2E 자동 테스트 — (init-project 부트스트랩)→sp
 triggers:
   - "/e2e-test"
 mode: auto
-specops_version: 2.6.0
+specops_version: 5.42.1
 specops_layer: E2E-Test
 reference_upstream: specops-ko 독자 추가
 ---
@@ -51,4 +51,4 @@ specops-ko lifecycle chain의 **완전 자동 E2E 검증**. HARD GATE 없이 내
 
 ---
 
-*specops-ko v2.6.0 · 2026-05-03 · E2E 자동 테스트 진입점*
+*specops-ko v5.42.1 · 2026-05-03 · E2E 자동 테스트 진입점*

@@ -5,7 +5,7 @@ description: 온디맨드 보안 점검 슬래시 — SAST(소스코드) + DAST(
 triggers:
   - "/security-scan"
 mode: ask
-specops_version: 2.6.0
+specops_version: 5.42.1
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
@@ -89,4 +89,4 @@ reference_upstream: specops-ko 독자 추가
 
 ---
 
-*specops-ko v2.6.0 · 2026-06-20 · FID 20260620-security-scan-command*
+*specops-ko v5.42.1 · 2026-06-20 · FID 20260620-security-scan-command*

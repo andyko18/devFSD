@@ -5,7 +5,7 @@ description: "[lifecycle 밖] 인터페이스 1개 설계 — api-spec.md·data-
 triggers:
   - "/design-interface"
 mode: ask
-specops_version: 2.6.0
+specops_version: 5.42.1
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
@@ -79,4 +79,4 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh
 
 ---
 
-*specops-ko v2.6.0 · 2026-07-10 · 화면 대칭 인터페이스 설계 (무스크립트·마스터 append)*
+*specops-ko v5.42.1 · 2026-07-10 · 화면 대칭 인터페이스 설계 (무스크립트·마스터 append)*

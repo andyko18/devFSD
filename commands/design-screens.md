@@ -5,7 +5,7 @@ description: "[lifecycle 밖] 복수 화면 일괄 설계 — 목록 자동판�
 triggers:
   - "/design-screens"
 mode: ask
-specops_version: 5.37.0
+specops_version: 5.42.1
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---
@@ -120,4 +120,4 @@ rc≠0(python3 없음·설계 문서 없음)이면 `통합 뷰 생성 못 함 �
 
 ---
 
-*specops-ko v5.37.0 · 2026-06-19 · 복수 화면 일괄 디자인 오케스트레이터*
+*specops-ko v5.42.1 · 2026-06-19 · 복수 화면 일괄 디자인 오케스트레이터*

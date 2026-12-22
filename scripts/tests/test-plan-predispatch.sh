@@ -148,4 +148,40 @@ o=$(bash "$_tmp/home/plug/scripts/_internal/check-plan-predispatch.sh" --plan "$
   && ok "P17 바깥 저장소가 무시하는 하위 폴더여도 실재 문자열을 찾는다" || nope "P17" "rc=$rc out=[$o]"
 rm -rf "$_tmp"
 
+# P18~P23 — 규칙 4 missing-symbol: 저장소에도 plan 에도 없는 함수 호출 (20261222)
+#   2회차 재리뷰를 부른 Critical 의 절반이 이 클래스였다(하류 실측 — `<모듈>.<없는 함수>(`).
+#   저장소 = plan 이 든 프로젝트다(플러그인 폴더가 아니다) — 프로젝트 픽스처를 따로 만든다.
+_tmp=$(mktemp -d); _pj="$_tmp/proj"; _pl="$_pj/.specops/F/plan.md"
+mkdir -p "$_pj/engine" "$_pj/web" "$_pj/.specops/F"
+printf 'def default_slot(now):\n    return now\n' > "$_pj/engine/runner.py"
+printf 'export const client = {}\n' > "$_pj/web/client.ts"
+( cd "$_pj" && git init -q && printf '.specops/\n' > .gitignore && git add -A )
+_plan() { printf '%s\n' '## 3. 구현' '' '```python' "$@" '```' > "$_pl"; }
+_chk() { ( cd "$_pj" && bash "$CHK" --plan "$_pl" 2>&1 ); }
+_plan 'slot = runner.kst_minute(now)'
+o=$(_chk); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$o" | grep -q 'missing-symbol.*runner\.kst_minute(' \
+  && ok "P18 저장소에도 plan 에도 없는 함수 호출을 잡는다" || nope "P18" "rc=$rc out=[$o]"
+_plan 'slot = runner.default_slot(now)'
+o=$(_chk); rc=$?
+[ "$rc" -eq 0 ] && printf '%s' "$o" | grep -q 'PREDISPATCH: OK' \
+  && ok "P19 저장소에 있는 함수는 통과" || nope "P19" "rc=$rc out=[$o]"
+_plan 'def kst_minute(now):' '    return now' '' 'slot = runner.kst_minute(now)'
+o=$(_chk); rc=$?
+[ "$rc" -eq 0 ] && printf '%s' "$o" | grep -q 'PREDISPATCH: OK' \
+  && ok "P20 plan 이 정의하는 함수는 통과" || nope "P20" "rc=$rc out=[$o]"
+_plan 'const n = client.getQueryCache()' 'x = requests.fetch_all(url)'
+o=$(_chk); rc=$?
+[ "$rc" -eq 0 ] && printf '%s' "$o" | grep -q 'PREDISPATCH: OK' \
+  && ok "P21 Python 모듈이 아닌 이름(다른 언어 파일·외부 라이브러리)은 판정하지 않는다" || nope "P21" "rc=$rc out=[$o]"
+printf '%s\n' '만들 파일: `engine/provided_doc.py`' '' '```python' 'rows = provided_doc.match_api(ledger)' '```' > "$_pl"
+o=$(_chk); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$o" | grep -q 'missing-symbol.*provided_doc\.match_api(' \
+  && ok "P22 plan 이 새로 만드는 모듈의 정의 없는 함수도 잡는다" || nope "P22" "rc=$rc out=[$o]"
+printf '%s\n' '산문의 runner.kst_minute(now) 는 코드블록이 아니다' > "$_pl"
+o=$(_chk); rc=$?
+[ "$rc" -eq 0 ] && printf '%s' "$o" | grep -q 'PREDISPATCH: OK' \
+  && ok "P23 코드블록 밖의 글은 보지 않는다" || nope "P23" "rc=$rc out=[$o]"
+rm -rf "$_tmp"
+
 finish

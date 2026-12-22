@@ -33,7 +33,7 @@ invariants_check() {
   fm=$(awk 'NR == 1 && $0 == "---" { on = 1; next } on && $0 == "---" { exit } on' "$f")
   tools=$(printf '%s\n' "$fm" | grep '^tools:')
   sc=$(section "$f" '## 최종 메시지 형식')
-  printf '%s%s%s%s%s%s%s' "$(yn "$fm" 'role: evaluator')" "$(yn "$fm" 'model: opus')" "$(yn "$fm" 'effort: high')" "$([ "$tools" = 'tools: Read, Grep, Glob, Bash' ] && echo y || echo n)" "$(yn "$sc" '<<<REVIEW fid=')" "$(yn "$sc" 'phase=C')" "$(yn "$sc" '<<<END>>>')"
+  printf '%s%s%s%s%s%s%s' "$(yn "$fm" 'role: evaluator')" "$(yn "$fm" 'model: opus')" "$(yn "$fm" 'effort: medium')" "$([ "$tools" = 'tools: Read, Grep, Glob, Bash' ] && echo y || echo n)" "$(yn "$sc" '<<<REVIEW fid=')" "$(yn "$sc" 'phase=C')" "$(yn "$sc" '<<<END>>>')"
 }
 
 # ══ AC-1: 증거 규칙 절 ══
@@ -55,7 +55,7 @@ ck "T2.b 음성 대조: 리스크 플랜 절을 지운 사본 · (none) 을 바�
 ck "T2.c 절대 금지 목록에 증거 없는 Critical/Important 금지가 있다" "$(yn "$(section "$AG" '## 절대 금지')" '증거 없는')" "y"
 
 # ══ AC-3: 불변식(평가자 계약·저장 계약) ══
-ck "T3.a role: evaluator · model: opus · effort: high · tools 는 Read, Grep, Glob, Bash 만(Write·Edit 없음) · SubagentStop 저장 계약 블록(<<<REVIEW fid= · phase=C · <<<END>>>)이 그대로" "$(invariants_check "$AG")" "yyyyyyy"
+ck "T3.a role: evaluator · model: opus · effort: medium · tools 는 Read, Grep, Glob, Bash 만(Write·Edit 없음) · SubagentStop 저장 계약 블록(<<<REVIEW fid= · phase=C · <<<END>>>)이 그대로" "$(invariants_check "$AG")" "yyyyyyy"
 sed 's/^tools: Read, Grep, Glob, Bash$/tools: Read, Write, Grep, Glob, Bash/' "$AG" > "$SB/write-tool.md"
 sed 's/<<<END>>>/<<<FIN>>>/' "$AG" > "$SB/no-end.md"
 ck "T3.b 음성 대조: Write 도구를 준 사본 · 저장 계약 종료 마커를 바꾼 사본은 걸린다" "$(invariants_check "$SB/write-tool.md")|$(invariants_check "$SB/no-end.md")" "yyynyyy|yyyyyyn"
@@ -67,11 +67,11 @@ profile_check() {
   local fm; fm=$(awk 'NR == 1 && $0 == "---" { on = 1; next } on && $0 == "---" { exit } on' "$1")
   printf '%s%s%s' "$(printf '%s\n' "$fm" | grep -qx "model: $2" && echo y || echo n)" "$(printf '%s\n' "$fm" | grep -qx "effort: $3" && echo y || echo n)" "$(printf '%s\n' "$fm" | grep -qE 'fable|claude-' && echo n || echo y)"
 }
-ck "T4.a spec-reviewer-ko 는 sonnet·high, code-reviewer-ko 는 opus·high 이고 fable·전체 모델 ID 가 없다" "$(profile_check "$PLUGIN/agents/spec-reviewer-ko.md" sonnet high)|$(profile_check "$AG" opus high)" "yyy|yyy"
+ck "T4.a spec-reviewer-ko 는 sonnet·high, code-reviewer-ko 는 opus·medium 이고 fable·전체 모델 ID 가 없다" "$(profile_check "$PLUGIN/agents/spec-reviewer-ko.md" sonnet high)|$(profile_check "$AG" opus medium)" "yyy|yyy"
 sed 's/^model: opus$/model: fable/' "$AG" > "$SB/model-fable.md"
-sed 's/^effort: high$/effort: max/' "$AG" > "$SB/effort-max.md"
-ck "T4.b 음성 대조: model 을 fable 로 바꾼 사본 · effort 를 바꾼 사본은 걸린다" "$(profile_check "$SB/model-fable.md" opus high)|$(profile_check "$SB/effort-max.md" opus high)" "nyn|yny"
-ck "T4.c plan-reviewer-ko 는 opus·high, design-reviewer-ko 는 sonnet·high 이고 fable·전체 모델 ID 가 없다" "$(profile_check "$PLUGIN/agents/plan-reviewer-ko.md" opus high)|$(profile_check "$PLUGIN/agents/design-reviewer-ko.md" sonnet high)" "yyy|yyy"
+sed 's/^effort: medium$/effort: max/' "$AG" > "$SB/effort-max.md"
+ck "T4.b 음성 대조: model 을 fable 로 바꾼 사본 · effort 를 바꾼 사본은 걸린다" "$(profile_check "$SB/model-fable.md" opus medium)|$(profile_check "$SB/effort-max.md" opus medium)" "nyn|yny"
+ck "T4.c plan-reviewer-ko 는 opus·medium, design-reviewer-ko 는 sonnet·high 이고 fable·전체 모델 ID 가 없다" "$(profile_check "$PLUGIN/agents/plan-reviewer-ko.md" opus medium)|$(profile_check "$PLUGIN/agents/design-reviewer-ko.md" sonnet high)" "yyy|yyy"
 
 # ══ 20261007-fable-tips: 인용 규율 · 정답 예시 · 문체 ══
 _ev=$(section "$AG" '## 증거 규칙')

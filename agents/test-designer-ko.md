@@ -2,7 +2,7 @@
 name: test-designer-ko
 description: planning-ko 가 테스트 파일을 만들거나 고치는 FID 에서 plan-reviewer 전에 dispatch 하는 테스트 설계 전문가 — spec·AC·plan 의 테스트가 틀린 구현을 떨어뜨리는지(변이·값 단언·픽스처 경계·실패 경로·목 경계·가드 테스트)를 집중 검토하고 수용 기준별 설계표와 고친 문안을 experts/test.md 에 쓴다.
 model: opus
-effort: high
+effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit
 reference_upstream: specops-ko 독자 추가
 ---

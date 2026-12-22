@@ -7,9 +7,10 @@ import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
 import { BATCH_SEEN, batchAtNow, hasActiveBatch, isBatchCommand, isBatchDoc } from './batch-flow'
-import { isBatchRequest, isLifecycleCommand, personText, requestOf } from './session-request'
+import { isBatchRequest, isLifecycleCommand, isWorkCommand, personText, requestOf } from './session-request'
 import { reportFault, resetFaults } from './defect-watch'
 import { editedPath, noteRequest, recordFreework } from './freework-ledger'
+import { asideClose, asideNow, asideOpen, CLOSING_STAGES, isCodeFile, isNoCodeStage, talkClose, talkNote, talkNow, talkOpen } from './talk-resume'
 
 const TICK_MS = 5000
 const END_TICK_MS = 1000 // 끝난 명령이 카드에서 빠지는 순간을 맞추는 보조 틱
@@ -61,6 +62,17 @@ export function stageOf(skill: string): string | undefined {
   const label = STAGE_NAMES[base]
 
   return label ? `${label} (${name})` : name
+}
+
+/**
+ * 작업을 한 걸음 옮기는 skill 인가 — 단계 skill 과 일을 시작하는 명령. 디버깅·행동 원칙·조회 같은 보조 skill 은 수동 작업 중에도 불리므로
+ * 이 세션을 devFSD 작업으로 바꾸지 않는다(종전: `devfsd:` 로 시작하면 무엇이든 자율주행으로 바꿨다).
+ */
+export function isFlowSkill(skill: string): boolean {
+  const name = skill.match(/^(?:devfsd|specops-ko):(.+)$/)?.[1]
+  if (!name) return false
+
+  return STAGE_NAMES[name.replace(/-ko$/, '')] !== undefined || isWorkCommand(name)
 }
 
 /** First `## <FID>` heading of session-progress.md. */
@@ -159,12 +171,14 @@ const STALL_GRACE_MS = 5 * 60 * 1000
 /**
  * 흐름을 벗어나 커밋한 작업인가 — 마지막 단계 기록 뒤에 커밋이 있고, 검증 통과도 끝맺음도 없다. 그런 작업은 다음 단계가 돌지 않는데
  * 두 화면이 `리뷰 진행` 으로 말했다(20261215 실사용: 훅을 우회해 커밋한 뒤 일반 작업). `/freework` 는 자유작업 기록이라 단계 시각으로 치지 않는다.
- * 검증 통과 뒤의 커밋은 정상 흐름(PR 게이트 대기)이다.
+ * 검증 통과 뒤의 커밋은 정상 흐름이다(게이트가 남았다). 단 닫기(데모·PR)만 남은 작업이 커밋됐으면 끝맺음 없이 끝난 것이다 — 끝맺음은 커밋 전에
+ * 쓰므로(v5.42.3) 그 뒤의 커밋은 끝맺음을 건너뛴 흐름이고, 그대로 두면 같은 세션의 일반 요청이 모두 자율주행으로 읽혔다(하류 실측 20261223: 7건).
  */
 export function isStalledRecord(progress: string, fid: string, commitAt: number, now: number): boolean {
   const recs = recordsOf(progress, fid)
   if (recs.length === 0 || isLifecycleDone(progress, fid)) return false
-  if (recs.some(r => r.cmd === '/verify' && markOf(r.word) === '✓')) return false
+  const isVerified = recs.some(r => r.cmd === '/verify' && markOf(r.word) === '✓')
+  if (isVerified && !CLOSING_STAGES.includes(currentStageKey(progress, fid) ?? '')) return false
   const lines = progress.split('\n')
   const start = lines.findIndex(l => l.match(/^## (\S+)/)?.[1] === fid)
   let last = NaN
@@ -250,6 +264,18 @@ export const DIRECT_LANE = '직접 수정'
 // 단계가 있는 작업임을 말해 주는 기록 — 검증(`/verify`)과 자유작업(`/freework`)만으로는 어느 경로도 시작된 것이 아니다.
 const LIFECYCLE_CMDS: readonly string[] = [...new Set([...STAGES, ...BASIC_STAGES, BASIC_ANALYZE, BASIC_PLAN].flatMap(s => s.cmds)), BASIC_CMD, PROMOTED_CMD, '/quick-fix'].filter(c => c !== '/verify')
 
+// 흐름 밖에서도 남기는 기록 — 직접 고치고 남기는 검증과 자유작업은 devFSD 작업이 나아갔다는 근거가 아니다.
+const OFF_FLOW_CMDS: readonly string[] = ['/verify', '/freework']
+
+/** 활성 작업의 흐름 서명(작업 · 흐름 기록 수 · 가장 최근 흐름 기록) — 같으면 그 사이 devFSD 작업이 나아가지 않았다. 활성 작업이 없으면 빈 문자열. */
+export function flowSignature(progress: string): string {
+  const fid = activeFid(progress)
+  if (!fid) return ''
+  const recs = recordsOf(progress, fid).filter(r => !OFF_FLOW_CMDS.includes(r.cmd))
+
+  return `${fid}|${recs.length}|${recs[0]?.cmd ?? ''} ${recs[0]?.word ?? ''}`
+}
+
 /** 기록이 있는데 lifecycle 단계 기록은 하나도 없는가 — `/verify`·`/freework` 뿐인 작업(직접 고치고 검증만 남김).
  *  기록이 아예 없는 작업은 false 다 — 막 만든 작업일 수 있어 종전 표시를 둔다. */
 export function isDirectRecord(progress: string, fid: string): boolean {
@@ -323,8 +349,12 @@ export function withVerifyMark(stages: StageMark[], verify: string | undefined, 
   }))
 }
 
+/**
+ * 끝난 작업인가 — 가장 최근 **단계 기록**이 `/lifecycle DONE` 이다. 끝맺음 위에 쌓인 검증·자유작업 기록(`/verify`·`/freework` 등)은
+ * 끝난 작업을 다시 열지 않는다: 끝낸 뒤 직접 고치고 검증만 남기면 그 작업이 `답변 대기` 로 되살아나고 다음 일반 요청이 자율주행으로 읽혔다.
+ */
 export function isLifecycleDone(progress: string, fid: string): boolean {
-  const top = recordsOf(progress, fid)[0]
+  const top = recordsOf(progress, fid).find(r => LIFECYCLE_CMDS.includes(r.cmd))
 
   return top?.cmd === '/lifecycle' && top.word === 'DONE'
 }
@@ -546,7 +576,7 @@ async function settleBatch($: EngineInterface, cwd: string): Promise<void> {
 
 /** 이 세션이 진행 중인 일괄의 큐를 움직였다 — 앱을 껐다 켠 뒤처럼 명령을 받은 기록이 없어도 그 일괄을 하고 있다. */
 async function claimBatch($: EngineInterface, cwd: string): Promise<void> {
-  if (await hasActiveBatch($, [cwd, projectRoot(cwd)])) await update($, board, b => ({ ...claimed(b), batchAt: BATCH_SEEN }))
+  if (await hasActiveBatch($, [cwd, projectRoot(cwd)])) await claim($, b => ({ ...b, batchAt: BATCH_SEEN }))
 }
 
 type RefreshGate = { refreshing: boolean; again: boolean }
@@ -558,11 +588,69 @@ type RefreshGate = { refreshing: boolean; again: boolean }
 export function isResumingFlow(b: Board): boolean {
   const isBusy = b.working === true || b.running.length > 0
 
-  return !isBusy && b.fid !== undefined && b.isPast !== true && b.isUntouched !== true && b.isStalled !== true && (b.stages?.length ?? 0) > 0 && b.verify !== '완료'
+  return !isBusy && b.fid !== undefined && b.isPast !== true && b.isUntouched !== true && b.isStalled !== true && b.isAside !== true && (b.stages?.length ?? 0) > 0 && b.verify !== '완료'
 }
 
 /** 이 세션이 devFSD 일을 시작했다 — 첫 기록이 남기 전이라도 지난 작업·수동 작업으로 두지 않는다. */
-const claimed = (b: Board): Board => ({ ...b, opened: '', baseline: '', isUntouched: false, isPast: false, isStalled: false, isManual: false })
+const claimed = (b: Board): Board => ({ ...b, opened: '', baseline: '', isUntouched: false, isPast: false, isStalled: false, isManual: false, isAside: false })
+
+/** devFSD 신호 — 이 세션을 devFSD 작업으로 표시하고, 이어 가는 말의 판정 대기(talk-resume.ts)를 끝낸다. */
+async function claim($: EngineInterface, more: (b: Board) => Board = b => b): Promise<void> {
+  talkClose()
+  asideClose()
+  await update($, board, b => more(claimed(b)))
+}
+
+/** 이어 가는 말로 읽은 뒤 진행 기록이 움직였는가 — 움직였으면 devFSD 작업을 이은 것이다. 읽지 못하면 움직인 것으로 본다(바꾸지 않는 쪽). */
+async function hasFlowMoved($: EngineInterface, sig: string): Promise<boolean> {
+  const record = await readRecord($, cwd).catch(() => undefined)
+
+  return record === undefined || flowSignature(record.progress) !== sig
+}
+
+/** 이어 가는 말로 읽었던 턴이 다른 일이었다 — 수동 작업으로 바로잡고 그 턴에 고친 코드 파일을 자유작업으로 남긴다. */
+async function setAside($: EngineInterface, files: readonly string[], sig: string): Promise<void> {
+  talkClose()
+  asideOpen(sig)
+  await update($, board, b => ({ ...b, isManual: true, isAside: true }))
+  const b = await read($, board)
+  for (const file of files) await recordFreework($, [cwd, projectRoot(cwd)], file, b.fid)
+}
+
+/** 주 세션의 편집 1건 — 이어 가는 말로 읽은 턴에 신호 없이 코드를 고쳤으면 적어 두고, 코드를 고치지 않는 단계면 바로 판정한다. true 면 방금 바로잡았다. */
+async function noteTalkEdit($: EngineInterface, file: string): Promise<boolean> {
+  const t = talkNow()
+  if (!t || !isCodeFile(file)) return false
+  if (!isNoCodeStage(await read($, board))) {
+    talkNote(file)
+
+    return false
+  }
+  if (await hasFlowMoved($, t.sig)) {
+    talkClose()
+
+    return false
+  }
+  await setAside($, [file], t.sig)
+
+  return true
+}
+
+/** 다른 일로 바로잡은 뒤 진행 기록이 나아갔다 — devFSD 작업으로 돌아왔다(신호 없이 스크립트가 기록만 남긴 경우). */
+async function endAside($: EngineInterface, progress: string): Promise<void> {
+  const sig = asideNow()
+  if (sig === undefined || progress === '' || flowSignature(progress) === sig) return
+  asideClose()
+  await update($, board, b => (b.isAside === true ? { ...b, isAside: false, isManual: false } : b))
+}
+
+/** 턴이 정상으로 끝났다 — 이어 가는 말로 읽었는데 신호 없이 코드만 고쳤으면 다른 일이었다. */
+async function settleTalk($: EngineInterface): Promise<void> {
+  const t = talkNow()
+  talkClose()
+  if (!t || t.files.length === 0 || (await hasFlowMoved($, t.sig))) return
+  await setAside($, t.files, t.sig)
+}
 
 /** 마지막 커밋 시각(ms) — `.specops` 만 바꾼 커밋은 빼고 센다. 읽지 못하면 undefined. */
 async function lastCommitAt($: EngineInterface, cwd: string): Promise<number | undefined> {
@@ -598,6 +686,8 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
       await settleBatch($, cwd)
       const record = await readRecord($, cwd)
       const progress = record?.progress ?? ''
+      seenRecord = progress
+      await endAside($, progress)
       const fid = activeFid(progress)
       if (!fid) {
         // 작업(FID)이 없어도 명령이 돌고 있을 수 있다 — /init-project 는 끝날 때까지 작업을 만들지 않는다.
@@ -645,6 +735,18 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
   } finally {
     gate.refreshing = false
   }
+}
+
+/**
+ * 턴이 닫혀 있어도 기록은 바뀐다 — 분리 자식 세션(`split-session.sh run`)과 서브에이전트가 단계를 남긴다. 갱신은 주 세션의 도구 호출 때만 돌아,
+ * 자식이 구현부터 성능 게이트까지 가는 동안 두 화면이 부모가 멈춘 단계에 서 있었다(하류 실측 20261223: 자식 1회에 단계 기록 3~9줄).
+ * 일하는 중(턴·백그라운드 작업)에만 기록 파일을 읽고, 마지막으로 계산한 내용과 다를 때만 다시 계산한다. 읽지 못하면 그대로 둔다.
+ */
+async function followRecord($: EngineInterface): Promise<void> {
+  const b = await read($, board)
+  if (b.running.length === 0 && b.working !== true) return
+  const record = await readRecord($, cwd)
+  if (record && record.progress !== seenRecord) void refreshStatus($, cwd, gate)
 }
 
 function startJob($: EngineInterface, job: Job): Promise<unknown> {
@@ -740,6 +842,7 @@ let ciTicker: { cancel(): void } | undefined
 let endTicker: { cancel(): void } | undefined
 let isCiPolling = false
 let gate: RefreshGate = { refreshing: false, again: false }
+let seenRecord: string | undefined // 마지막으로 단계를 계산한 기록 내용 — followRecord 가 견준다
 
 /** devFSD: PR 의 CI 잡을 한 번 읽어 board.ci 에 쓴다. 겹치면 건너뛰고, 실패는 조용히 비운다. */
 async function pollCiOnce($: EngineInterface): Promise<void> {
@@ -789,6 +892,7 @@ export async function progressStart($: EngineInterface, cwdNow: string, ciOpt?: 
             if (paths.length > 0) await scanOutputs($, paths, t)
           }
         })
+        void safe(() => followRecord($))
       })
     })
     // 청하지 않은 열기는 엔진이 넓은 터미널에서만 자리를 준다(처음 144칸 · 연 뒤 110칸) — 못 잡았으면 여는 법을 한 줄 알린다(종전: 말없이 안 뜸).
@@ -811,11 +915,15 @@ export function registerProgress(on: Parameters<Register>[0]): void {
   endTicker = undefined
   isCiPolling = false
   gate = { refreshing: false, again: false }
+  seenRecord = undefined
+  talkClose()
+  asideClose()
   resetFaults()
 
   // Subagents: done when a foreground call returns, else on its notification.
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
     if (e.agentId) return next(e)
+    if (/^(?:devfsd|specops-ko):/.test(e.subagent_type ?? '')) talkClose() // devFSD 에이전트를 부른 턴은 그 작업을 잇는 중이다
     await safe(async () => {
       const startedAt = await $.clock.now()
       await startJob($, {
@@ -846,7 +954,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
 
       return ran
     }
-    if (isLifecycleCommand(e.command)) await safe(() => update($, board, claimed))
+    if (isLifecycleCommand(e.command)) await safe(() => claim($))
     if (e.run_in_background !== true) {
       const done = await next(e)
       // 시간 초과로 백그라운드에 옮겨진 명령 — 끝나면 같은 tool_use_id 로 종료 알림이 온다. 종전에는 보지 않아 도는 동안 `대기` 였다.
@@ -897,17 +1005,18 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         await update($, now, () => t)
       })
     }
+    await safe(() => settleTalk($))
 
     return done
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
-    const stage = e.agentId ? undefined : stageOf(e.skill)
+    const stage = e.agentId || !isFlowSkill(e.skill) ? undefined : stageOf(e.skill)
     if (stage) {
       await safe(async () => {
         const fid = await readFid($, cwd)
         // devFSD skill 을 부른 세션은 그 작업을 하고 있다.
-        await update($, board, b => claimed({ ...b, stage, fid: fid ?? b.fid }))
+        await claim($, b => ({ ...b, stage, fid: fid ?? b.fid }))
       })
     }
 
@@ -925,6 +1034,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     if (file && ran.deny === undefined && ran.isError !== true) {
       void safe(async () => {
         if (!e.agentId && isBatchDoc(file)) return claimBatch($, cwd)
+        if (!e.agentId && (await noteTalkEdit($, file))) return // 방금 수동 작업으로 바로잡았고 이 파일도 남겼다
         const b = await read($, board)
         if (b.isManual === true) await recordFreework($, [cwd, projectRoot(cwd)], file, b.fid)
       })
@@ -952,7 +1062,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         if (kind === 'devfsd') {
           await safe(async () => {
             const batch = isBatchRequest(e.door, text) ? { batchAt: await $.clock.now() } : {}
-            await update($, board, b => ({ ...claimed(b), ...batch, isPrompted: true }))
+            await claim($, b => ({ ...b, ...batch, isPrompted: true }))
           })
         } else if (kind === 'other') {
           noteRequest(personText(text))
@@ -960,16 +1070,28 @@ export function registerProgress(on: Parameters<Register>[0]): void {
           const isStalled = await isStalledNow($, cwd).catch(() => false)
           // 턴의 첫 줄은 새 요청이다 — 엔진은 턴을 연 뒤에 이 줄을 붙이므로 그때 `working` 은 이미 true 다(종전: 그래서 판정이 건너뛰어
           //   앞서 쥔 devFSD 작업이 수동 요청에도 자율주행으로 보였다). 같은 턴에 끼어든 두 번째 말과 백그라운드 작업이 도는 중의 말은 종전대로 둔다.
+          // 이번 말을 어떻게 읽었나 — `resumed` 이어 가는 말 · `fresh` 새 수동 요청이나 일괄 · `kept` 끼어든 말(판정을 바꾸지 않았다)
+          let reading = 'kept' as 'resumed' | 'fresh' | 'kept'
           await safe(() => update($, board, b => {
+            reading = 'fresh'
             // 일괄이 도는 세션의 말은 그 일괄에 하는 말이다 — 활성 작업이 앞서 끝난 작업이어도(첫 FR 기록 전) 수동으로 돌리지 않는다.
             if (b.batchAt !== undefined) return { ...b, isPrompted: true, isManual: false }
             const isFirst = b.isPrompted !== true
             // 백그라운드 작업이 도는 중의 말은 그 작업에 끼어든 것으로 두되, 작업이 이미 끝났으면(/lifecycle DONE) 남은 것은 띄워 둔 서버 같은
             //   것이라 새 요청으로 판정한다 — 종전에는 서버가 도는 동안 무슨 말을 해도 자율주행이 풀리지 않았다(20261218).
-            if ((b.running.length > 0 && b.verify !== '완료') || (!isFirst && b.working === true)) return b
+            if ((b.running.length > 0 && b.verify !== '완료') || (!isFirst && b.working === true)) {
+              reading = 'kept'
 
-            return { ...b, isPrompted: true, isManual: !isResumingFlow({ ...b, working: false, isStalled: isStalled || b.isStalled }) }
+              return b
+            }
+            const isResumed = isResumingFlow({ ...b, working: false, isStalled: isStalled || b.isStalled })
+            reading = isResumed ? 'resumed' : 'fresh'
+
+            return { ...b, isPrompted: true, isManual: !isResumed }
           }))
+          // 이어 가는 말로 읽은 것은 추정이다 — 이 턴이 한 일로 확인한다(talk-resume.ts). 기록을 못 읽으면 서명이 비어 바로잡지 않는 쪽이 된다.
+          if (reading === 'resumed') talkOpen(flowSignature((await readRecord($, cwd).catch(() => undefined))?.progress ?? ''))
+          else if (reading === 'fresh') talkClose()
         }
       }
     }

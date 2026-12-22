@@ -25,6 +25,11 @@ export function personText(text: string): string {
   return APP_CONTINUE_RE.test(own) ? '' : own
 }
 
+/** 일을 시작하는 devFSD 명령 이름인가(접두 없이). */
+export function isWorkCommand(name: string): boolean {
+  return WORK_COMMANDS.includes(name)
+}
+
 /** 명령 행의 devFSD 명령 이름(접두 없이). devFSD 명령이 아니면 undefined. */
 function workCommandOf(text: string): string | undefined {
   return text.match(/<command-name>\/(?:devfsd|specops-ko):([^<\s]+)<\/command-name>/)?.[1]

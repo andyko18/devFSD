@@ -5,7 +5,7 @@ description: 자유작업 mini-FID(freework.md)를 lifecycle full 트리로 in-p
 triggers:
   - "/promote"
 mode: ask
-specops_version: 2.6.0
+specops_version: 5.42.2
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가
 ---
@@ -47,4 +47,4 @@ reference_upstream: specops-ko 독자 추가
 
 ---
 
-*specops-ko v2.6.0 · 2026-06-25 · mini-FID 승격 진입 슬래시*
+*specops-ko v5.42.2 · 2026-06-25 · mini-FID 승격 진입 슬래시*

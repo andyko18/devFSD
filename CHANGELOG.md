@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.42.2] — 2026-12-23
+
 ### Added
 - **문서 속 명령 조각 검사** — 명령·스킬·에이전트 문서에 적힌 대로 실행하면 깨지는 곳을 릴리즈 전에 잡는다(`scripts/_internal/check-doc-snippets.py` · 스위트 `test-doc-snippets.sh`). ```bash 블록의 문법, 없는 스크립트 호출, 스크립트에 없는 옵션, 알려진 함정 꼴 5종을 본다. 지금까지는 스위트가 스크립트만 봐서, 문서 조각이 구현과 어긋나도 전부 통과했다. 조각을 실행해 보지는 않으므로 하위 명령 이름·종료 코드 약속의 어긋남은 못 잡는다.
 
@@ -5007,7 +5009,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.2...HEAD
+[5.42.2]: https://github.com/andyko18/devFSD/compare/v5.42.1...v5.42.2
 [5.42.1]: https://github.com/andyko18/devFSD/compare/v5.42.0...v5.42.1
 [5.42.0]: https://github.com/andyko18/devFSD/compare/v5.41.2...v5.42.0
 [5.41.2]: https://github.com/andyko18/devFSD/compare/v5.41.1...v5.41.2

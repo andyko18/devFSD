@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.41.2] — 2026-12-22
+
 ### Fixed
 - **`/start-all` 이 도는데 계기판이 "수동 작업 중"으로 보이던 것** — 일괄은 첫 FR 이 기록되기 전까지 활성 작업이 앞서 끝난 작업이고 주 세션이 skill 을 부르지 않아, 그 사이의 말("진행중?")이 새 수동 요청으로 읽혔다. 관제판은 큐를 읽어 `/start-all` 로 보였다(하류 실측). 이제 일괄 명령을 받았거나 그 큐를 움직인 세션은 `ACTIVE` 표시가 있는 동안 자율주행이다. 같은 폴더의 다른 세션은 영향이 없다.
 - **앱이 넣은 글을 사람의 요청으로 읽던 것** — 시스템 안내, 앱을 껐다 켠 뒤의 이어 가기 문구, 옆 세션 결과, 분리 자식 세션 지시가 수동 요청이 되어, devFSD 가 쓴 문서·코드가 자유작업으로 기록되고 다음 진입의 `FREEWORK:` 에 나왔다.
@@ -4969,7 +4971,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.41.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.41.2...HEAD
+[5.41.2]: https://github.com/andyko18/devFSD/compare/v5.41.1...v5.41.2
 [5.41.1]: https://github.com/andyko18/devFSD/compare/v5.41.0...v5.41.1
 [5.41.0]: https://github.com/andyko18/devFSD/compare/v5.40.0...v5.41.0
 [5.40.0]: https://github.com/andyko18/devFSD/compare/v5.39.1...v5.40.0

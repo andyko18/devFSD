@@ -358,7 +358,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-phase1-mode.sh .specops/$BA
 
 #### F. design 산출물 커밋 → Phase 3
 
-1. `screens/*.md`·`screens/*.html`·`DESIGN.md`·`.specops/memory/api-spec.md`·`.specops/memory/data-model.md`·`.specops/<BATCH_ID>/design-review.md`·`.specops/` **만** 담아 커밋(코드 혼입 금지). R-1 docs/design-only 면제 — **BYPASS 불요**.
+1. `screens/*.md`·`screens/*.html`·`DESIGN.md`·`.specops/memory/api-spec.md`·`.specops/memory/data-model.md` **만** 담아 커밋(코드 혼입 금지 · `.specops/<BATCH_ID>/` 아래 `design-review.md` 등은 gitignore 대상이라 `git add` 에 넣지 않는다 — 넣으면 `git add` 가 실패한다). R-1 docs/design-only 면제 — **BYPASS 불요**.
 2. 완료 → Phase 3. `implementing-ko`는 `screens/`·api-spec·data-model을 **§6 설계 계약**으로 소비하고, `verifying-evidence-ko` memory 동기화 점검이 역방향 안전망이다.
 
 ### Phase 3 — per FR 순차 구현 (무중단)

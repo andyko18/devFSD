@@ -35,6 +35,9 @@ printf 'start_all:\n  phase1_max_workers: 5\nother:\n  phase1_parallel: false\n'
 out=$(_run); [ "$out" = "PHASE1: parallel max=5 pending=2" ] && ok "P8 config 상한 5 · 다른 블록의 같은 키는 읽지 않는다" || nope "P8" "$out"
 out=$(cd "$TD" && SPECOPS_PHASE1_MAX_WORKERS=99 bash "$M" "$Q" 2>&1); [ "$out" = "PHASE1: parallel max=3 pending=2" ] && ok "P9 범위 밖 상한 → 3" || nope "P9" "$out"
 rm -f "$TD/.specops/config.yaml"
+{ echo "# batch-x 큐"; echo "> mode: 일괄"; echo; echo "| FR-ID | FID | FR 설명(1줄) | Status |"; echo "|---|---|---|---|"
+  echo "| FR-11 | — | 기능 | PENDING |"; echo "| FR-11b | — | 기능 | PENDING |"; echo "| FR-12 | — | 기능 | SKIP |"; } > "$Q"
+out=$(_run); [ "$out" = "PHASE1: parallel max=3 pending=2" ] && ok "P9b ★ 접미 붙은 FR(FR-11b)도 센다 — 안 세면 1개로 보고 직렬이 된다" || nope "P9b" "$out"
 bash "$M" >/dev/null 2>&1; rc1=$?; bash "$M" "$TD/없음.md" >/dev/null 2>&1; rc2=$?
 [ "$rc1" = 2 ] && [ "$rc2" = 2 ] && ok "P10 입력 없음·읽기 불가 → rc 2" || nope "P10" "$rc1/$rc2"
 

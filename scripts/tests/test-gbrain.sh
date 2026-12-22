@@ -31,6 +31,21 @@ T2_a() {
 }
 run "T2.a JSONL 레코드 추가" T2_a
 
+# T2.a2: `-` 면 stdin 에서 읽는다 — /log 의 heredoc(메모에 작은따옴표·백틱·$( ) 가 있어도 그대로 · 20261222)
+T2_a2() {
+  local tmp; tmp=$(mktemp)
+  GBRAIN_FILE="$tmp" bash "$PLUGIN/scripts/gbrain-append.sh" - --tags freelog,manual 2>/dev/null <<'SPECOPS_LOG_EOF'
+it's `not` run $(date) 메모
+SPECOPS_LOG_EOF
+  local got; got=$(jq -r '.insight' "$tmp" 2>/dev/null); rm -f "$tmp"
+  [ "$got" = "it's \`not\` run \$(date) 메모" ]
+}
+run "T2.a2 ★ stdin(-) 입력 — 작은따옴표·백틱·\$( ) 가 그대로 저장" T2_a2
+T2_a3() { ! printf '' | GBRAIN_FILE=/dev/null bash "$PLUGIN/scripts/gbrain-append.sh" - >/dev/null 2>&1; }
+run "T2.a3 stdin 이 비면 사용법 오류" T2_a3
+T2_a4() { grep -qF 'gbrain-append.sh - --tags freelog,manual <<' "$PLUGIN/commands/log.md" && ! grep -qF 'gbrain-append.sh "$(cat <<' "$PLUGIN/commands/log.md"; }
+run "T2.a4 log.md 는 stdin heredoc 꼴 — \$( ) 안 heredoc 금지(bash 3.2 에서 작은따옴표에 깨진다)" T2_a4
+
 # T2.b: insight 값 round-trip
 run "T2.b JSONL insight 값 round-trip" bash -c '
   tmp=$(mktemp)

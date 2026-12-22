@@ -153,7 +153,7 @@ src/agents/agent-tool-abort.test.ts의 실패 테스트 3개 수정:
 ### 모드 2: DAG-aware 자동 (implementing-ko 호출, 표준 경로)
 `implementing-ko` 가 다음 절차로 본 스킬 호출:
 
-1. **DAG 파싱**: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/parse-dag.sh` 의 `dag::find_independent_batch` 호출 — `tasks.md` 의 `## 의존 그래프` YAML 분석
+1. **DAG 파싱**: `source "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/parse-dag.sh` 뒤 `yaml=$(dag::extract_yaml <tasks.md>)` → `dag::find_independent_batch "$yaml" "$done"` (source 용 라이브러리다 — `bash` 로 실행하면 아무것도 나오지 않는다. 인자는 파일이 아니라 YAML 문자열) — `tasks.md` 의 `## 의존 그래프` YAML 분석
 2. **batch 발견 시 (≥2 leaf)**: 각 leaf에 대해:
    - `.specops/<FID>/dispatch/<task-id>-context.md` 작성 (5 컨텍스트 — `templates/dispatch-context.md`)
    - `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/validate-context.sh <path>` 실행 — exit 0 확인
@@ -163,7 +163,7 @@ src/agents/agent-tool-abort.test.ts의 실패 테스트 3개 수정:
    - 각 leaf 별로 `Agent` 도구 병렬 호출 (단일 메시지 다중 tool_use)
    - leaf subagent는 worktree 안에서 작업 + context md 의 5 컨텍스트만 사용
    - leaf 가 NEEDS_CONTEXT 반환 시 부모(implementing-ko)가 보강 후 재dispatch
-5. **결과 통합**: 모든 leaf 완료 후 `git diff` 로 충돌 확인 → 머지 순서 (output count 적은 leaf 먼저) → main worktree 로 fast-forward
+5. **결과 통합**: 모든 leaf 완료 후 `git diff` 로 충돌 확인 → 머지 순서 (output count 적은 leaf 먼저) → 부모가 leaf 의 변경을 `git apply --index` 로 가져와 커밋한다(leaf 는 커밋하지 않는다 — fast-forward 할 커밋이 없다 · 절차는 `implementing-ko` 「부모 머지」)
 
 ### batch 미발견 시 (leaf 0~1)
 implementing-ko 의 기본 순차 dispatch 경로 유지. 본 스킬 호출 안 함.

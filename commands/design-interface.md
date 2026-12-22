@@ -55,7 +55,7 @@ reference_upstream: specops-ko 독자 추가
 
 갱신한 마스터 문서를 커밋한다 (화면 `/design-screen` Step 5 대칭 — 미커밋 방치·`/design-interfaces` 다건 루프 누적 방지):
 ```bash
-git add .specops/memory/api-spec.md .specops/memory/api-spec-consumer.md .specops/memory/data-model.md 2>/dev/null
+for f in .specops/memory/api-spec.md .specops/memory/api-spec-consumer.md .specops/memory/data-model.md; do [ -f "$f" ] && git add "$f"; done   # 없는 파일이 하나라도 섞이면 git add 가 전부 거부한다
 git commit -m "design(if): <name> 인터페이스 설계 반영"
 ```
 > 복수 `/design-interfaces` 진행 중이면 각 인터페이스마다 커밋하거나 루프 종료 후 1회 일괄 커밋(오케스트레이터 재량).

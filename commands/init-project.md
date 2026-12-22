@@ -242,7 +242,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/init-finalize.sh
 
 **제목과 출력이 남은 미채움을 말한다** — 커밋한 문서에 자리표시자·예시 블록이 없으면 제목이 `부트스트랩+enrich (파일 N개)`, 남아 있으면 `부트스트랩 (파일 N개 · 미채움 M건 · 예시 블록 E건)`(해당하는 것만) 이고 출력에 문서별 건수가 나온다(막지는 않는다). 스캔하지 못했으면 제목은 `부트스트랩 (파일 N개)` 이다. 이 출력을 사용자에게 그대로 전한다 — 예시 블록이 남았다는 고지는 보강이 빠졌다는 신호다. 미확정 마커가 있으면 제목 끝에 `· 미확정 U건` 이 붙고 출력에 문서별 건수(많은 순 5개)가 나온다 — 자리표시자(미채움)와 따로 센다. 사용자가 미룬 결정(답변 파일의 `later` 키 · `principles=skip` + `.specops/.init-deferred`)이 있으면 제목에 `· 미룬 결정 D개` 가 그 앞에 붙고, 출력이 결정 이름(8개까지)을 마커 건수보다 먼저 말한다.
 
-**보강이 끝나지 않았으면 커밋하지 않는다 (rc=1)** — 이번 부트스트랩이 쓴 문서에 예시 블록이 남았거나, 깊게 대상 문서(`PRD`·`DESIGN`·`requirements`·`api-spec`·`data-model`·`frontend-architecture`·`backend-architecture`·`process-design`)에 원시 자리표시자가 남았을 때다. 출력이 파일별 건수를 알려 준다 — 그 문서를 보강한 뒤 같은 명령을 다시 실행한다(우회 변수 `SPECOPS_INIT_ALLOW_UNFILLED=1` 은 사용자가 골격만 커밋하겠다고 했을 때만 쓴다). 기존 문서·`--enrich` 대상처럼 init 이 이번에 쓰지 않은 문서는 종전대로 건수만 알린다. FR 이 마일스톤 시드 3행 그대로면 경고 한 줄이 나온다 — M1 FR 분해를 확인한다.
+**보강이 끝나지 않았으면 커밋하지 않는다 (rc=1)** — 이번 부트스트랩이 쓴 문서에 예시 블록이 남았거나, 깊게 대상 문서(`PRD`·`DESIGN`·`requirements`·`api-spec`·`data-model`·`frontend-architecture`·`backend-architecture`·`process-design`·`test-strategy`·`architecture`)에 원시 자리표시자가 남았을 때다. 출력이 파일별 건수를 알려 준다 — 그 문서를 보강한 뒤 같은 명령을 다시 실행한다(우회 변수 `SPECOPS_INIT_ALLOW_UNFILLED=1` 은 사용자가 골격만 커밋하겠다고 했을 때만 쓴다). 기존 문서·`--enrich` 대상처럼 init 이 이번에 쓰지 않은 문서는 종전대로 건수만 알린다. FR 이 마일스톤 시드 3행 그대로면 경고 한 줄이 나온다 — M1 FR 분해를 확인한다.
 
 **커밋 범위는 init 산출물뿐이다** — 루트 4종 · `.specops/memory/` · 화면 목록에 있는 `screens/<name>.{md,html}` · `.specops/.gitignore` · `session-progress.md`. 그 밖은 커밋하지 않고 **출력으로 알린다**(사용자에게 그대로 전달할 것):
 - 미리 stage 돼 있던 무관한 파일 → 인덱스에 그대로 남는다.

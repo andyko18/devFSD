@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### Fixed
+- **`/test` 자동 수정에서 커밋 훅이 거부한 회차를 닫을 수 없던 것** — 봉인된 FID 의 `quick-fix.sh handoff` 를 거부해 FID 가 열린 채 남았다. 이제 닫고, 영수증은 `T1.handoff.json` 으로 치워 그 위에 커밋이 타지 못한다. 시나리오·화면 점검 실패는 `[FAIL]` 줄이 명령이 아니라는 안내를 넣었다.
+- **`/log` 가 메모에 작은따옴표가 있으면 깨지던 것** — `$( )` 안의 heredoc 이 bash 3.2 에서 구문 오류였다. `gbrain-append.sh -` 로 stdin 을 받는다.
+- **`/start-all` 병렬 판정이 접미 붙은 FR(`FR-11b`)을 세지 않던 것** — 대기 FR 이 적게 세어져 직렬로 떨어졌다.
+- **문서대로 하면 실패하던 명령 조각** — `/design-interface` 의 `git add`(없는 파일이 섞이면 전부 거부) · `/design-screens` 의 덮어쓰기 확인(`.md` 미확인 · 스펙까지 초기화된다는 고지 없음) · `/start-all` 설계 커밋의 gitignore 대상 `git add` · 브랜치 정리의 빈 `$FEAT_BRANCH` · `parse-dag.sh` 를 `bash` 로 실행하라던 안내 3곳(source 용) · leaf 를 fast-forward 하라던 안내(leaf 는 커밋하지 않는다) · `/gbrain --fid` 블록의 위치 인자 · 구조 분석의 `grep -c … || echo 0`.
+
+### Changed
+- **잘못된 안내 정리** — 릴리즈 예행 연습이 전체 스위트를 돌린다는 점 · 기본 경로 승격의 세션 분리 · 검증 실행기가 받는 러너 목록(`test:unit`·`npx`·`mvn`·`gradle`·`dotnet`) · 도달할 수 없던 "인라인 실행" 선택지 · 구현자 `DONE` 뒤 흐름(end-loaded) · 비가역 게이트 제목과 태스크 id 경계 · `/security-scan` 출력 꼴과 self-config 전제 · `/doctor` 관제판 `unknown` 표기 · `/init-project` 보강 검사 대상 · 무인 batch 의 파괴적 태스크 처리 · `/quick-fix` 범위 초과 때 닫기 · `--step` 위치 · 모바일 E2E 미실행 사유 · 코드 리뷰 base.
+
 ## [5.42.0] — 2026-12-22
 
 ### Fixed

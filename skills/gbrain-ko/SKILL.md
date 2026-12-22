@@ -91,8 +91,10 @@ bash "${CLAUDE_PLUGIN_ROOT:-.}/scripts/gbrain-friction.sh" || true
 
 ### Step 3: --fid 필터링 (인자 지정 시)
 
+이 블록은 Step 2 블록과 **같은 Bash 호출**에 이어 붙여 실행한다(`parse_line`·`GBRAIN_FILE` 이 거기서 정의된다 — 따로 실행하면 없다).
+
 ```bash
-FID_FILTER="${1:-}"
+FID_FILTER="<--fid 뒤의 FID — 없으면 빈 값>"   # 위치 인자는 없다. 사용자가 준 FID 를 직접 적는다
 if [ -n "$FID_FILTER" ]; then
   echo ""
   echo "### FID 필터: $FID_FILTER"

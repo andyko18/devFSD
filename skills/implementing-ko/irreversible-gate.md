@@ -2,13 +2,14 @@
 
 > `skills/implementing-ko/SKILL.md` 에서 참조 — tasks.md YAML 의 task 에 `irreversible: true` 가 있을 때 그 task dispatch 직전에 읽는다.
 
-## pre-dispatch irreversible 게이트 (§auto 전용)
+## pre-dispatch irreversible 게이트
 
 각 task dispatch **직전**, tasks.md YAML에서 `irreversible: true` 필드를 확인:
 
 ```bash
 # 해당 task-id 의 irreversible 필드 확인
-grep -A5 "id: <task-id>" .specops/<FID>/tasks.md | grep "irreversible: true"
+grep -A5 -E "id: <task-id>([^0-9A-Za-z]|$)" .specops/<FID>/tasks.md   # 끝 경계 — T1 이 T10 을 잡지 않게
+# | grep "irreversible: true"
 ```
 
 **3-way 분기**:

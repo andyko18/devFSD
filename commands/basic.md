@@ -77,7 +77,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
 6. **리뷰 1회 (동시)** — 먼저 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh review <FID>` 로 진행 기록(구현 완료 · 리뷰 진행)을 남긴다(관제판 단계 표시용 — 판정은 없다). 이 명령이 `BASE: <sha>` 줄을 낸다(기본 브랜치와의 merge-base — 못 찾으면 `BASE: none`). 그다음 한 메시지에서 함께 보낸다:
    - `devfsd:spec-reviewer-ko` — FID · tid `T1` · `기본 경로: yes` · `spec.md`·`acceptance-criteria.md` 경로 · 리뷰 대상 `git diff <BASE 줄의 값>`(`BASE: none` 이면 `git diff HEAD`) — 커밋한 변경과 작업 트리 변경을 함께 본다. 태스크 문서·dispatch 컨텍스트 파일은 없다(리뷰어 정의의 「기본 경로」 규약).
    - `devfsd:code-reviewer-ko` — 같은 대상 · `기본 경로: yes` · `병렬 dispatch: yes (B 판정 대기)`.
-   - 보안 스캔 — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/security-scan.sh <변경 파일…>` 을 백그라운드(Bash `run_in_background`)로.
+   - 보안 스캔 — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/security-scan.sh <변경 파일…>`(삭제된 파일은 뺀다 — 없는 경로가 섞이면 rc 2 · `git diff --name-only --diff-filter=d`) 을 백그라운드(Bash `run_in_background`)로.
    - 두 리뷰어 프롬프트에 `<<<REVIEW fid=<FID> tid=T1 phase=<B|C> verdict=…>>>` 보고 형식(`skills/implementing-ko/SKILL.md` 「부모 dispatch 프롬프트 규약」)과 실행 상한(대상 테스트 실행 B 2회·C 3회 이내 · 전체 스위트 실행 금지 · 되돌려-관찰은 임시 복사본에서)을 적는다. 저장 훅이 `.specops/<FID>/reviews/T1-B-report.md`·`T1-C-report.md` 로 옮긴다.
    - 리뷰어가 도는 동안 주 세션은 **PR 본문을 준비**한다(기다리기만 하지 않는다).
    - **지적 처리**: B 보고서의 `should`·`nice-to-have` 미충족은 판정이 PASS 다 — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh add <FID> backlog "<AC 번호·요지>"` 로 남긴다(PR 본문 "넘긴 것"에 싣는다). 스펙 미충족(`must`)·Critical(`[기존]` 라벨이 붙어도 같다)·보안 Critical/High 는 주 세션이 고치고 **관련 테스트를 다시 돌린다 — 재리뷰는 없다**. Important 는 이번 변경이 만든 결함이면 고치고 아니면(리뷰어의 `[기존]` 라벨) PR 본문 "넘긴 것" 에 적는다. 고칠 수 없는 Critical 이나 `NEEDS_DISCUSSION` 은 멈추고 사용자에게 묻는다. `NEEDS_DISCUSSION` 은 C 보고서의 선택지를 그대로 보이고 스스로 고르지 않는다 — 답을 받아 고른 대로 고치고, 봉인(7) 뒤 검증 전에 `.specops/<FID>/dispatch-log.md` 에 `| - | <ISO-8601> | DISCUSSION:<tid> | 사용자 | DECIDED | <고른 선택지> |` 행을 남긴다(없으면 검증 러너의 리뷰 감사가 막는다).
@@ -129,7 +129,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
 | 1번 start | 없음 | 처음부터(승격 아님 — 풀 경로 진입) |
 | 4-1번 (plan — 태스크 4개 이상 · 전문가가 계약 문서 수정을 요구) | spec 1장 (+ 분석 문서 · 계획 · 전문가 보고서) | 아래 행과 같다. 분석·계획·전문가 보고서는 보존 폴더에서 풀 경로가 이어 쓴다(`basic-promote.md`) |
 | 2~4번 (spec · approve) | spec 1장 | spec 을 풀 형식으로 → 승인 묶음(풀 형식) → clarify → plan |
-| 5번 (구현 중 계약 문서 필요) · 7번 seal | spec 1장 + 코드 (+ 리뷰 보고서) | 위와 같고, plan 이 "이미 작성된 코드" 를 싣고 plan 리뷰·구현 뒤 스펙·코드 리뷰가 그 코드를 본다. 세션 분리는 끈다 |
+| 5번 (구현 중 계약 문서 필요) · 7번 seal | spec 1장 + 코드 (+ 리뷰 보고서) | 위와 같고, plan 이 "이미 작성된 코드" 를 싣고 plan 리뷰·구현 뒤 스펙·코드 리뷰가 그 코드를 본다. 세션 분리는 풀 경로와 같게 유지한다(20261221) |
 
 ## 이 경로가 하지 않는 것
 

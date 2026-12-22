@@ -131,6 +131,8 @@ git branch -d "$FEAT_BRANCH" 2>/dev/null || git branch -D "$FEAT_BRANCH"
 ### Step 5: Remote branch 삭제 (사용자 확인)
 
 ```bash
+FEAT_BRANCH="<Step 4 에서 정리한 feature 브랜치 이름>"   # 블록마다 셸이 새로 뜬다 — 이미 기본 브랜치 위라 git branch --show-current 로는 못 구한다
+[ -n "$FEAT_BRANCH" ] || { echo "브랜치 이름이 비었다 — 삭제하지 않는다"; exit 1; }
 echo "remote branch '$FEAT_BRANCH'를 삭제하시겠습니까? [y/n]"
 # 사용자 응답 대기
 # y 시:

@@ -45,7 +45,7 @@ case "$sw" in
 esac
 
 # Status 칸(마지막 칸)이 PENDING 인 FR 행 — 강조 표기(**PENDING**)도 센다
-pending=$(awk -F'|' '/^\|[[:space:]]*FR-[0-9]+[[:space:]]*\|/ {
+pending=$(awk -F'|' '/^\|[[:space:]]*FR-[0-9]+[a-z]?[[:space:]]*\|/ {
   s = $(NF-1); gsub(/[[:space:]*]/, "", s); if (s == "PENDING") n++ } END { print n + 0 }' "$Q")
 [ "$pending" -ge 2 ] || { echo "PHASE1: serial — PENDING FR $pending 개(2개 이상일 때만 병렬)"; exit 0; }
 

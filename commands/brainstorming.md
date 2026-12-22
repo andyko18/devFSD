@@ -45,7 +45,7 @@ Startup 모드(YC 6 forcing questions 기반 수요 검증)와 Builder 모드(�
 
 → brainstorming-ko 호출
 → "Startup / Builder 모드 선택" GATE
-→ Startup 선택 → YC 6 질문 진행
+→ Startup 선택 → 수요 검증 질문 진행(질문 수는 `brainstorming-ko` 본문 기준)
 → .specops/memory/brainstorming-20260515-143022-sanae-iljeong-gwanri-aep.md 저장
   (slug 은 scripts/slug.sh 가 국립국어원 로마자 표기법으로 한글 주제를 ASCII kebab 변환)
 → "/init-project 로 부트스트랩하시겠어요?" 안내

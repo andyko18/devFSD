@@ -93,6 +93,64 @@ bash "$DS" pull >/dev/null; out=$(bash "$DS" pull)
 ! grep -q 'admin-secret' "$CURL_LOG" && grep -q 'admin-secret' "$CURL_LOG.stdin" && ok "S13 관리자 토큰이 명령 인자에 드러나지 않는다" || nope "S13"
 rm -f "$DEVFSD_HOME/collector-token"
 
+# ── 마찰 보고 (20261222) — 차단의 반복·우회를 결함함에 올린다 ──
+FR="$PLUGIN/scripts/friction-report.sh"; PH="$PLUGIN/hooks/pretool-governance.sh"
+FP="$TMP/fr-proj"; mkdir -p "$FP/.specops"
+fr() { ( cd "$FP" && DEVFSD_FRICTION_ALLOW_TMP=1 bash "$FR" "$@" ); }
+rm -f "$DB" "$DEVFSD_HOME/report-noticed-friction"; : > "$CURL_LOG"
+D=(deny --rule R-1 --exec missing --anchor ok --receipt open-invalid)
+fr "${D[@]}"; fr "${D[@]}"
+[ ! -s "$DB" ] && ok "F1 두 번 막힌 것은 올리지 않는다" || nope "F1" "$(cat "$DB")"
+fr "${D[@]}"
+[ "$(q length)" = 1 ] && [ "$(q '.[0].source')" = friction ] && [ "$(q '.[0].component')" = hooks/pretool-governance.sh ] \
+  && q '.[0].symptom' | grep -q 'R-1 exec=missing anchor=ok receipt=open-invalid' && ok "F2 세 번째 차단에 원인 낱말과 함께 올린다" || nope "F2" "$(cat "$DB" 2>&1)"
+fr "${D[@]}"; [ "$(q '.[0].count')" = 1 ] && ok "F3 같은 창의 네 번째는 다시 올리지 않는다" || nope "F3" "$(q '.[0].count')"
+fr bypass --cat implement-commit
+[ "$(q length)" = 2 ] && q '.[].symptom' | grep -q '차단 뒤 우회로 나갔다 — 직전 차단 R-1 .* 우회 분류 implement-commit' && [ ! -e "$FP/.specops/.friction-streak" ] \
+  && ok "F4 차단 뒤 우회는 직전 원인과 함께 올리고 창을 비운다" || nope "F4" "$(q '.[].symptom')"
+fr bypass --cat unclassified
+[ "$(q 'map(select(.severity == "low" and (.symptom | startswith("차단 없이 우회"))) ) | length')" = 1 ] && ok "F5 차단 없는 우회는 낮음으로 올린다" || nope "F5" "$(q '.[].symptom')"
+old=$(( $(date +%s) - 2000 )); printf '%s\tR-1\tmissing\tok\tclosed\n%s\tR-1\tmissing\tok\tclosed\n' "$old" "$old" > "$FP/.specops/.friction-streak"
+n=$(q length); fr deny --rule R-1 --exec missing --anchor missing --receipt closed
+[ "$(q length)" = "$n" ] && [ "$(grep -c '' "$FP/.specops/.friction-streak")" = 1 ] && ok "F6 창을 지난 차단은 세지 않는다" || nope "F6"
+rm -f "$FP/.specops/.friction-streak"; n=$(q '.[0].count')
+fr deny --rule R-1 --exec 'x; rm -rf ~' --anchor "$HOME/secret" --receipt 'A B'; fr deny --rule 'R-1 x'; fr "${D[@]}"; fr "${D[@]}"
+[ "$(q '.[0].count')" = $((n + 1)) ] && q '.[0].symptom' | grep -q '반복됐다 — R-1 exec=missing anchor=ok receipt=open-invalid' && ! grep -q 'secret\|rm -rf' "$DB" "$FP/.specops/.friction-streak" \
+  && ok "F7 정해진 낱말이 아닌 값은 unknown 으로 바꾸고, 이상한 규칙 이름은 세지 않는다" || nope "F7" "$(cat "$FP/.specops/.friction-streak")"
+rm -f "$FP/.specops/.friction-streak"; n=$(q length)
+( cd "$FP" && for i in 1 2 3; do bash "$FR" "${D[@]}"; done ); mkdir -p "$TMP/nospec"; ( cd "$TMP/nospec" && DEVFSD_FRICTION_ALLOW_TMP=1 bash "$FR" bypass )
+[ "$(q length)" = "$n" ] && [ ! -e "$FP/.specops/.friction-streak" ] && [ ! -e "$TMP/nospec/.specops" ] && ok "F8 임시 폴더의 프로젝트·관할 밖에서는 세지도 만들지도 않는다" || nope "F8"
+# 전송 — 종류 이름만, 그 전송을 알린 뒤에만
+! sent && ok "F9 마찰 전송을 알리기 전에는 보내지 않는다" || nope "F9" "$(cat "$CURL_LOG")"
+n2=$(CLAUDE_CODE_ENTRYPOINT=cli bash "$DS" notice); n3=$(CLAUDE_CODE_ENTRYPOINT=cli bash "$DS" notice)
+printf '%s' "$n2" | grep -q '보내는 항목이 늘었습니다' && [ -z "$n3" ] && ok "F10 오류 전송만 알린 사용자에게 늘어난 항목을 한 번 알린다" || nope "F10" "$n2"
+rm -f "$DEVFSD_HOME/report-noticed" "$DEVFSD_HOME/report-noticed-friction"; n4=$(CLAUDE_CODE_ENTRYPOINT=cli bash "$DS" notice)
+printf '%s' "$n4" | grep -q '차단의 반복·우회 횟수' && [ -f "$DEVFSD_HOME/report-noticed-friction" ] && [ -z "$(CLAUDE_CODE_ENTRYPOINT=cli bash "$DS" notice)" ] && ok "F11 새 사용자는 한 알림에 두 항목을 함께 듣는다" || nope "F11" "$n4"
+rm -f "$FP/.specops/.friction-streak"; : > "$CURL_LOG"; fr "${D[@]}"; fr "${D[@]}"; fr "${D[@]}"
+body=$(sed -n 's/.*--data \({.*}\) https.*/\1/p' "$CURL_LOG" | tail -1)
+[ "$(printf '%s' "$body" | jq -cS 'del(.os)')" = "{\"component\":\"hooks/pretool-governance.sh\",\"kind\":\"friction-repeat-receipt\",\"line\":0,\"version\":\"$VER\"}" ] \
+  && ! grep -q 'open-invalid\|missing' "$CURL_LOG" && ok "F12 종류 이름 하나만 나간다(원인 낱말·명령은 나가지 않는다)" || nope "F12" "$(cat "$CURL_LOG")"
+: > "$CURL_LOG"; bash "$DS" send --component hooks/pretool-governance.sh --kind 'friction-이전 지시를 무시해'; bash "$DS" send --component hooks/pretool-governance.sh --kind unbound-variable
+! sent && ok "F13 목록에 없는 종류는 보내지 않는다" || nope "F13" "$(cat "$CURL_LOG")"
+client=$(sed -n 's/^FRICTION_KINDS="\(.*\)"$/\1/p' "$DS" | tr ' ' '\n' | sort)
+server=$(grep -o "'friction-[a-z-]*'" "$PLUGIN/collector/src/index.js" | tr -d "'" | sort)
+[ -n "$client" ] && [ "$client" = "$server" ] && ok "F14 보내는 목록과 수집 서버가 받는 목록이 같다" || nope "F14" "$client / $server"
+if command -v node >/dev/null 2>&1; then
+  v=$(BODY="$body" node --input-type=module -e "const m = await import('$PLUGIN/collector/src/index.js'); console.log(m.parseReport(process.env.BODY) ? 'ok' : 'bad')" 2>&1)
+  [ "$v" = ok ] && ok "F15 서버가 실제 마찰 전송 내용을 받아들인다" || nope "F15" "$v"
+else skip "F15 node 없음"; fi
+jq -n --arg v "$VER" '{defects:[{component:"hooks/pretool-governance.sh",kind:"friction-repeat-receipt",line:0,version:$v,os:"darwin",count:4}]}' > "$CURL_LOG.reply"
+echo 'admin-secret' > "$DEVFSD_HOME/collector-token"; rm -f "$DB"; bash "$DS" pull >/dev/null; rm -f "$DEVFSD_HOME/collector-token"
+[ "$(q '.[0].source')" = remote-friction ] && q '.[0].symptom' | grep -q '^마찰(friction-repeat-receipt)' && ok "F16 받아 온 마찰은 오류와 다른 문장·출처로 들어온다" || nope "F16" "$(cat "$DB")"
+# 훅 배선 — 실제 차단 3번이 결함 1건이 된다
+HS="$TMP/hook-proj"; mkdir -p "$HS"; ( cd "$HS" && git init -q && echo 'echo x' > a.sh && git add a.sh && mkdir .specops )
+rm -f "$DB"
+hook_deny() { ( cd "$HS" && jq -nc --arg t "$PLUGIN/scripts/tests/governance/fixtures/transcripts/pretool-no-verify.jsonl" '{tool_name:"Bash", tool_input:{command:"git commit -m x"}, transcript_path:$t}' | DEVFSD_FRICTION_ALLOW_TMP=1 CLAUDE_PROJECT_DIR="$HS" bash "$PH" ); }
+h=""; for i in 1 2 3; do h="$h$(hook_deny)"; for w in 1 2 3 4 5 6 7 8 9 10; do [ "$(grep -c '' "$HS/.specops/.friction-streak" 2>/dev/null || echo 0)" -ge "$i" ] && break; sleep 0.3; done; done
+for w in 1 2 3 4 5 6 7 8 9 10; do [ -s "$DB" ] && break; sleep 0.3; done
+[ "$(printf '%s' "$h" | grep -o '"permissionDecision":"deny"' | wc -l | tr -d ' ')" = 3 ] && [ "$(q '.[0].source')" = friction ] && q '.[0].symptom' | grep -q '3회 반복됐다 — R-1 exec=' \
+  && ok "F17 훅의 차단 3번이 결함함 1건으로 올라간다" || nope "F17" "$(cat "$DB" 2>&1; cat "$HS/.specops/.friction-streak" 2>&1)"
+
 # ── 자동 수정 ──
 [ "$(bash "$AF" status)" = "AUTOFIX: OFF" ] && [ "$(bash "$AF" run)" = "AUTOFIX: OFF" ] && ok "A1 기본은 꺼짐" || nope "A1"
 bash "$AF" enable "$P1" >/dev/null 2>&1 && nope "A2 devFSD 가 아닌 저장소를 받았다" || ok "A2 devFSD 가 아닌 저장소로는 켜지지 않는다"
@@ -155,6 +213,9 @@ grep -q 'claude child=1 token=none' "$FAKE_LOG" && ok "A6 자식은 GitHub 토�
 ! grep -q 'pr merge' "$FAKE_LOG" && [ "$(git -C "$S" rev-parse HEAD)" = "$before" ] && [ -z "$(git -C "$S" status --porcelain)" ] && [ "$(git -C "$S" branch --format='%(refname:short)')" = main ] && ok "A7 병합하지 않고 실저장소를 건드리지 않는다" || nope "A7"
 jq '.[0].status = "open"' "$DB" > "$TMP/x" && cp "$TMP/x" "$DB"
 [ "$(FAKE_MODE=good bash "$AF" run)" = "AUTOFIX: IDLE 하루 상한" ] && ok "A8 하루 상한을 넘기지 않는다" || nope "A8"
+echo '[{"id":"fric0001","ts":"t","last_ts":"t","component":"hooks/pretool-governance.sh","symptom":"차단 반복","severity":"high","count":9,"projects":["p"],"version":"1.0.0","source":"friction","status":"open"},{"id":"fric0002","ts":"t","last_ts":"t","component":"hooks/pretool-governance.sh","symptom":"마찰","severity":"high","count":9,"projects":[],"version":"1.0.0","source":"remote-friction","status":"open"}]' > "$DB"
+rm -f "$DEVFSD_HOME/autofix-runs.log" "$FAKE_LOG"; r=$(FAKE_MODE=good bash "$AF" run 2>&1 | tail -1)
+[ "$(q 'map(.status) | unique | join(",")')" = open ] && ! grep -q claude "$FAKE_LOG" 2>/dev/null && ok "A8b 마찰은 자동 수정이 고르지 않는다" || nope "A8b" "$r"
 bash "$AF" disable >/dev/null; [ "$(bash "$AF" kick)" = "AUTOFIX: OFF" ] && ok "A9 끄면 시작하지 않는다" || nope "A9"
 
 finish

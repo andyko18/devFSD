@@ -274,6 +274,9 @@ if _is_cmd_pos_env "$tool_cmd_scan" "SPECOPS_GOVERNANCE_BYPASS=1" \
         "cat=${_bypass_cat} | inline BYPASS reason=${_bypass_reason:-(추출실패)} | cmd: ${tool_cmd:0:200}" 0 \
         "$(_commit_scope_class)" 2>/dev/null || true
       _record_bypass_metric "$_bypass_fid"
+      # 모델이 고른 우회는 마찰 신호다 — 결함함으로 올린다(friction-report.sh · 뒤에서 돌고 훅을 기다리게 하지 않는다).
+      #   세션 env 우회(위)는 사용자가 정한 것이라 올리지 않는다.
+      ( bash "$plugin_root/scripts/friction-report.sh" bypass --cat "$_bypass_cat" >/dev/null 2>&1 & ) 2>/dev/null || true
     fi
     allow
   fi
@@ -619,6 +622,8 @@ $_receipt_hint
    문서만 바꾸는 커밋(*.md 등)은 검증 없이 통과합니다.${_nolc_plugin}
 우회(사유 병기 필수): SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>${_compound_hint}"
   fi
+  # 되풀이되는 차단은 마찰 신호다 — 원인 낱말만 넘긴다(friction-report.sh 가 횟수를 세고 3번째에 올린다).
+  ( bash "$plugin_root/scripts/friction-report.sh" deny --rule "$violation" --exec "${_c_exec:-}" --anchor "${_c_anchor:-}" --receipt "${_c_receipt:-}" >/dev/null 2>&1 & ) 2>/dev/null || true
   jq -nc --arg r "$reason$(_gov_target_note "$plugin_root" "${fid:-}")$(_gov_moved_note "$tool_cmd_scan")$(_gov_prelude_note "$tool_cmd_scan")" \
     '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
   exit 0

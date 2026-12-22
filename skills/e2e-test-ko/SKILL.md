@@ -453,7 +453,7 @@ e2e_check V2 "spec.md §1·§2·§5" "$r"
 
 ```bash
 f=".specops/$FID/acceptance-criteria.md"
-cnt=$(grep -cE "^### AC-[0-9]" "$f" 2>/dev/null || echo 0)
+cnt=$(grep -cE "^### AC-[0-9]" "$f" 2>/dev/null); cnt=${cnt:-0}
 [ "$cnt" -ge 3 ] && r=0 || r=1
 e2e_check V3 "AC 3개+" "$r"
 ```

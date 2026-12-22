@@ -14,6 +14,7 @@ devFSD(개발 자율주행)는 **Claude Code 전용 한국어 자율 Lifecycle �
 bash scripts/tests/run-all.sh                    # 전체 스위트 (릴리즈 pre-flight 게이트와 동일 · 병렬 수 SPECOPS_RUN_ALL_JOBS)
 bash scripts/_internal/validate-structure.sh     # 플러그인 구조 무결성
 bash scripts/_internal/check-doc-numbers.sh      # 문서 수치 doc-lock
+python3 scripts/_internal/check-doc-snippets.py  # 문서 속 명령 조각(문법·없는 스크립트·없는 옵션·함정 꼴)
 bash scripts/skill-routing-eval.sh               # 결정론 skill 라우팅 eval (토큰 0)
 ```
 

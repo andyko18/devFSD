@@ -462,6 +462,11 @@ bash scripts/_internal/check-matrix-patterns.sh
 2. **몸통을 도려낸 패턴**은 못 잡습니다 — `^cp_out=` 는 코드 줄에 매치하므로 통과합니다.
 3. **줄끝 주석**(`cmd  # 설명`)에만 있으면 통과합니다. `#` 시작 위치를 정확히 가르려면 문자열 안 `#` 을 구분해야 해 파서가 필요하고, 단순 휴리스틱은 정상 edge 를 차단합니다.
 
+## check-doc-snippets.py — 문서 명령 조각 검사
+
+- `_internal/check-doc-snippets.py [<plugin-root>]` — 명령·스킬·에이전트 문서에 적힌 대로 실행하면 깨지는 곳을 잡는다(20261223). 검사 4종: `syntax`(```bash 블록이 셸 문법인가 — `<자리표시자>` 는 낱말로 바꿔 본다) · `script`(부르는 `scripts/…` 가 있는가) · `flag`(붙은 `--옵션` 글자가 그 스크립트 소스에 있는가) · `trap`(알려진 함정 꼴 5종 — 파일 머리의 `TRAPS`). 일부러 둔 것은 `_internal/.doc-snippet-allow` 에 `<종류> <문서> <그 줄의 글자>` 와 사유 주석으로 적는다. rc 0 깨끗 · 1 발견 · 2 사용 오류. `run-all` 은 `test-doc-snippets.sh` 로 돌린다(S1 이 실제 문서 전체).
+- **한계**: 조각을 실행해 보지는 않는다 — 스크립트의 하위 명령 이름·인자 개수·종료 코드 약속이 어긋난 것은 못 잡는다. 새 함정을 겪으면 `TRAPS` 에 한 줄 더한다.
+
 ## check-doc-numbers.sh — 문서 수치 doc-lock
 
 - `_internal/check-doc-numbers.sh` — 문서의 스위트 수 주장을 실측과 대조 (doc-lock). `DOC_NUMBERS_ROOT` 로 대상 트리 지정 가능. `run-all` 은 `test-doc-numbers.sh` 스위트를 통해 이 검사를 돌립니다 — 단독 실행도 가능합니다. 실측 재현이 `run-all.sh` 수집 목록과 드리프트하지 않도록 `doc-number-lock` 레코드가 양쪽 앵커를 잠급니다. 스킬·커맨드·서브에이전트·템플릿 개수는 개수 마커(doc-lock 뒤에 count 와 종류)를 단 줄만 대조한다 — 정의는 .structure-baseline 의 glob.

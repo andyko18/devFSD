@@ -7,7 +7,7 @@
 # Exit:  0 통과 또는 SKIP · 1 발견 1건 이상
 #
 # 왜 필요한가: plan-reviewer 1회차 FAIL 이 **5/5** 이고 재dispatch 1회가 **+62~91k 토큰**이다.
-#   그 FAIL 을 만든 결함 중 **기계 판별 가능한 3클래스**를 dispatch 전에 잡아 왕복을 없앤다.
+#   그 FAIL 을 만든 결함 중 **기계 판별 가능한 4클래스**를 dispatch 전에 잡아 왕복을 없앤다(규칙 4 는 20261222 추가).
 #
 # 왜 미탐을 택하는가: 오탐은 정상 plan 을 막아 게이트 신뢰를 깎는다(같은 세션에 게이트
 #   오탐 3건 전례). 판별이 애매하면 **통과시킨다** — 놓친 건 plan-reviewer 가 여전히 잡는다.
@@ -126,6 +126,39 @@ _red=$(awk '
 ' "$PLAN" 2>/dev/null)
 if [ "${_red:-0}" -gt 0 ] 2>/dev/null; then
   _report red-evidence "Step 2 절 ${_red}건이 \"이미 통과한다\"고 단정하면서 실측 근거가 없다 → 측정 가능한데 측정하지 않았다"
+fi
+
+# ── 규칙 4: missing-symbol (없는 함수 호출 — 20261222) ───────────────────
+# 실측(10~12월 1회차 보고서 47건): 2회차 재리뷰를 부른 Critical 보고서 8건 가운데 4건이
+#   "계획 코드가 저장소에도 계획에도 없는 심볼을 부른다"였다(`runner.kst_minute` — grep 0건 등).
+#   Critical 이 0 이면 2회차를 부르지 않으므로, 이 한 클래스가 재리뷰의 절반이다.
+# 판별(좁게 — 애매하면 통과): 코드블록의 `<모듈>.<이름>(` 호출에서
+#   ① <모듈> 이 이 저장소의 Python 파일 이름(`.py` 뺀 것)이거나 이 plan 이 적은 `.py` 파일 이름이고
+#   ② <이름> 이 저장소 어디에도 낱말로 없고  ③ plan 에서도 그 호출 꼴 말고는 나오지 않으면 보고한다.
+#   plan 이 그 함수를 정의하면(③) 통과한다. 외부 라이브러리 것이면 plan 에 그 사실을 한 줄 적으면 통과한다.
+# 저장소 = plan 파일이 든 git 저장소(하류 프로젝트). git 저장소가 아니면 판정하지 않는다(미탐).
+_proj=$(git -C "$(dirname "$PLAN_ABS")" rev-parse --show-toplevel 2>/dev/null) || _proj=""
+if [ -n "$_proj" ]; then
+  _calls=$(awk '/^[[:space:]]*```/ { inb = !inb; next } inb' "$PLAN" 2>/dev/null \
+           | grep -oE '(^|[^A-Za-z0-9_.])[a-z_][a-z0-9_]*\.[a-z_][A-Za-z0-9_]{3,}\(' \
+           | sed -E 's/^[^a-z_]//; s/\($//' | sort -u | head -300)
+  # Python 파일만 모듈로 본다 — 다른 언어의 `x.y(` 는 대개 객체의 메서드라 변수 이름이 파일 이름과 우연히 겹친다
+  #   (하류 plan 162건 실측: 전 언어로 보면 오탐 1건 `client.getQueryCache(` · .py 로 좁히면 0건).
+  _stems=$( { git -C "$_proj" -c core.quotePath=false ls-files 2>/dev/null
+              grep -oE '`[^` ]+\.py`' "$PLAN" 2>/dev/null | tr -d '`'; } \
+            | grep -E '\.py$' | sed -E 's#.*/##; s/\.py$//' | sort -u)
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    _mod=${c%%.*}; _name=${c#*.}
+    printf '%s\n' "$_stems" | grep -qxF -- "$_mod" || continue                      # ①
+    # ② — 검사 대상 plan 자신은 뺀다(규칙 1 과 같은 이유: 자기 매치로 영원히 통과한다)
+    git -C "$_proj" -c core.quotePath=false grep -lwF --untracked -e "$_name" -- . ':!.specops' ':!.worktrees' 2>/dev/null \
+      | awk -v p="$_proj/" '{ print p $0 }' | grep -qvxF -- "$PLAN_ABS" && continue
+    sed "s/${_mod}\.${_name}//g" "$PLAN" 2>/dev/null | grep -qwF -- "$_name" && continue   # ③
+    _report missing-symbol "저장소에도 plan 에도 없는 함수를 부른다: ${c}( — 실재하는 이름으로 고치거나, 이 plan 이 만든다면 정의를 적는다(외부 라이브러리 것이면 그 사실을 한 줄 적는다)"
+  done <<EOF_C
+$_calls
+EOF_C
 fi
 
 # ── 판정 ────────────────────────────────────────────────────────────────

@@ -104,6 +104,29 @@ git -C "$TD" restore src/foo.sh
 (cd "$TD" && bash "$REC" "$FID" T1) >/dev/null
 (cd "$TD" && git add src/foo.sh scripts/tests/test-foo.sh)
 
+# TR-PAR (20261222 하류 실측): 같은 배치의 다른 구현자가 outputs **밖**에 쓰는 동안에도 영수증은 유효하다.
+#   종전에는 작업 트리 전체 지문이라 옆 태스크의 새 파일·수정이 영수증을 곧바로 무효로 만들었다.
+jq -e '.outputs_hash | length > 0' "$TD/.specops/$FID/receipts/T1.json" >/dev/null \
+  && ok "TR-PAR0 영수증에 outputs_hash 를 남긴다" || nope "TR-PAR0" "outputs_hash 없음"
+mkdir -p "$TD/other" && printf 'sibling\n' > "$TD/other/new.ts"
+(cd "$TD" && bash "$CHK" "$FID" T1) >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 0 ] && ok "TR-PAR1 ★ outputs 밖의 새 파일(옆 구현자) → 영수증 유효(rc 0)" || nope "TR-PAR1" "rc=$rc"
+cp "$TD/.specops/$FID/receipts/T1.json" "$TD/t1.bak"
+jq 'del(.outputs_hash)' "$TD/t1.bak" > "$TD/.specops/$FID/receipts/T1.json"
+(cd "$TD" && bash "$CHK" "$FID" T1) >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 1 ] && ok "TR-PAR2 outputs_hash 없는 구버전 영수증은 종전대로 전체 지문(rc 1)" || nope "TR-PAR2" "rc=$rc"
+mv "$TD/t1.bak" "$TD/.specops/$FID/receipts/T1.json"
+printf 'dirty\n' >> "$TD/src/foo.sh"
+(cd "$TD" && bash "$CHK" "$FID" T1) >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 1 ] && ok "TR-PAR3 outputs 안의 파일이 바뀌면 여전히 stale(rc 1)" || nope "TR-PAR3" "rc=$rc"
+_err=$(cd "$TD" && bash "$CHK" "$FID" T1 2>&1 >/dev/null)
+printf '%s' "$_err" | grep -q 'outputs 의 코드가 바뀜' \
+  && ok "TR-PAR4 stale 사유가 outputs 변경임을 말한다" || nope "TR-PAR4" "err=$_err"
+git -C "$TD" restore src/foo.sh
+rm -rf "$TD/other"
+(cd "$TD" && bash "$REC" "$FID" T1) >/dev/null
+(cd "$TD" && git add src/foo.sh scripts/tests/test-foo.sh)
+
 # TR-6: test_command drift → 1
 # tasks.md 의 test_command 변경
 perl -pi -e 's/test-foo\.sh/test-foo.sh --x/' "$TD/.specops/$FID/tasks.md" 2>/dev/null \
@@ -315,6 +338,16 @@ if (cd "$_RU" && bash "$CHK" "$_ru_fid" T1) >/dev/null 2>&1; then
   nope "TR-U3 기록값 UNHASHABLE receipt 거부" "통과해버림"
 else
   ok "TR-U3 기록값 UNHASHABLE receipt 거부"
+fi
+# TR-U3b 새 칸(outputs_hash, 20261222)에 UNHASHABLE 이 기록돼 있어도 거부한다
+(cd "$_RU" && bash "$REC" "$_ru_fid" T1) >/dev/null 2>&1
+jq '.outputs_hash="UNHASHABLE"' "$_RU/.specops/$_ru_fid/receipts/T1.json" > "$_RU/rc.tmp" \
+  && mv "$_RU/rc.tmp" "$_RU/.specops/$_ru_fid/receipts/T1.json"
+(cd "$_RU" && git add src scripts) >/dev/null 2>&1
+if (cd "$_RU" && bash "$CHK" "$_ru_fid" T1) >/dev/null 2>&1; then
+  nope "TR-U3b 기록값 UNHASHABLE outputs_hash 거부" "통과해버림"
+else
+  ok "TR-U3b 기록값 UNHASHABLE outputs_hash 거부"
 fi
 
 # TR-U4 기록값도 현재값도 UNHASHABLE(같은 값)이어도 일치로 보지 않는다 — 가드가 없으면 UNHASHABLE == UNHASHABLE 로 통과한다

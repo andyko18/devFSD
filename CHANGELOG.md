@@ -5,6 +5,10 @@
 ## [Unreleased]
 
 ### Fixed
+- **병렬 구현 중 태스크 커밋이 영수증을 남기고도 막히던 것** — 태스크 영수증은 "기록 뒤 코드가 안 바뀌었다"를 작업 트리 **전체** 지문으로 봐서, 같은 배치의 다른 구현자가 옆에서 파일을 쓰는 동안에는 영수증을 남기자마자 무효가 됐다(하류 실측: 병렬 3태스크에서 커밋 차단 2회 · 재기록 뒤 우연히 통과). 이제 영수증에 그 태스크 outputs 만의 지문(`outputs_hash`)을 남기고 그것으로 본다 — 커밋은 staged ⊆ outputs 라 outputs 밖 변경은 커밋 내용을 바꾸지 못한다. 필드가 없는 옛 영수증은 종전대로 전체 지문이다(`scripts/_internal/record-task-receipt.sh` · `check-task-receipt.sh` · `verification-state.sh vs::outputs_fingerprint`).
+- **영수증이 무효일 때 커밋 차단 안내가 실제 이유를 말하지 않던 것** — 판정기는 "어느 파일이 outputs 밖인지"·"outputs 코드가 바뀌었는지"를 아는데, 안내는 둘 다 확인하라는 일반 문구뿐이라 모델이 플러그인 내부 스크립트를 열어 원인을 찾았다(하류 실측 4회). 이제 판정기의 사유를 안내에 싣는다(`hooks/governance-lib.sh _receipt_invalid_reason`).
+- **화면 댓글 기록(`screens/.review/`)이 코드로 분류되던 것** — 댓글 json·폴더 `.gitignore` 만 커밋해도 검증을 요구해, 하류에서 우회 변수로 나갔다. 이제 문서다(`scripts/_internal/file-class.sh`).
+- **실행 증거 안내의 "timeout 을 명시" 를 셸 `timeout` 명령으로 읽던 것** — macOS 에는 그 명령이 없어 검증 러너가 한 번 실패했다. 이제 "Bash 도구의 timeout 값" 이라고 적는다.
 - **`security-scan.sh` self-check 가 JS `RegExp#exec` 호출(`re.exec(s)`)을 위험함수 high 로 세지 않는다.** 종전 `\bexec\(` 룰이 `.exec(` 도 맞혀 보안 게이트가 오탐으로 막혔다. 이제 맨몸 `exec(` 와 `child_process.exec(` 만 센다.
 
 ## [5.41.0] — 2026-12-21

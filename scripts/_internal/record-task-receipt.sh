@@ -68,9 +68,12 @@ tree=$(vs::workspace_fingerprint)
 # 비문서 지문을 함께 남긴다 — 문서 전용 변경이 receipt 를 무효화하지 않게 한다
 #   (20260912-verify-stale-docs-scope). 소비측은 이 필드가 없으면 종전 tree_hash 비교로 떨어진다.
 nondoc=$(vs::nondoc_fingerprint)
+# 태스크 outputs 한정 지문(20261222) — 판정기는 이 값이 있으면 이것으로 비교한다. 같은 배치의 다른 구현자가
+#   outputs 밖에서 파일을 쓰는 동안에도 영수증이 무효가 되지 않게 한다(vs::outputs_fingerprint 머리 참조).
+outputs_fp=$(vs::outputs_fingerprint "$outputs")
 # 읽을 수 없는 파일 등으로 지문을 믿을 수 없으면 receipt 를 만들지 않는다 — 만들면 이후 어떤 변경도 STALE 로 못 잡는다
 #   (20261005-fingerprint-add-failclosed). 확인: git add -A -n 으로 permission 오류를 찾아 권한을 고친다.
-if [ "$tree" = "UNHASHABLE" ] || [ "$nondoc" = "UNHASHABLE" ]; then
+if [ "$tree" = "UNHASHABLE" ] || [ "$nondoc" = "UNHASHABLE" ] || [ "$outputs_fp" = "UNHASHABLE" ]; then
   echo "record-task-receipt: 지문 산출 불가(UNHASHABLE) — 읽을 수 없는 파일 등으로 git add 가 실패했다. git add -A -n 으로 원인(permission 오류 등)을 찾아 고치세요" >&2
   exit 1
 fi
@@ -102,11 +105,11 @@ fi
 
 jq -n \
   --argjson schema_version 1 --arg fid "$FID" --arg task "$TASK" \
-  --arg tree_hash "$tree" --arg nondoc_hash "$nondoc" --arg test_command "$test_cmd" \
+  --arg tree_hash "$tree" --arg nondoc_hash "$nondoc" --arg outputs_hash "$outputs_fp" --arg test_command "$test_cmd" \
   --arg test_command_hash "$cmd_hash" --argjson outputs "$outputs_json" \
   --arg verdict PASS --arg recorded_at "$ts" --arg runner "record-task-receipt.sh" \
   --arg tdd_red "$tdd_red" \
-  '{schema_version:$schema_version,fid:$fid,task:$task,tree_hash:$tree_hash,nondoc_hash:$nondoc_hash,
+  '{schema_version:$schema_version,fid:$fid,task:$task,tree_hash:$tree_hash,nondoc_hash:$nondoc_hash,outputs_hash:$outputs_hash,
     test_command:$test_command,test_command_hash:$test_command_hash,
     outputs:$outputs,verdict:$verdict,tdd_red:$tdd_red,
     recorded_at:$recorded_at,runner:$runner}' \

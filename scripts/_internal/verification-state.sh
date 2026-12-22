@@ -132,6 +132,8 @@ vs::nondoc_fingerprint() {
     [ -z "$line" ] && continue
     f=${line#*$'\t'}
     fc::is_doc "$f" "$plugin_rc" && continue
+    # 태스크 outputs 한정(vs::outputs_fingerprint 가 동적 스코프로 넘긴다) — 비어 있으면 종전 그대로 전체다
+    [ -z "${_VS_OUT_FILTER:-}" ] || vs::path_in_outputs "$f" "$_VS_OUT_FILTER" || continue
     out="${out}${line}"$'\n'
   done <<EOF
 $(GIT_INDEX_FILE="$idx" git -C "$top" -c core.quotePath=false ls-files -s --full-name 2>/dev/null)
@@ -145,6 +147,34 @@ EOF
 #   $1 = 마커 경로. rc 0 = 일치(stdout 에 지금 지문) · rc 1 = 불일치·판정 불가(stdout 에 사유 1줄). 판정이 애매하면 rc 1 이다.
 #   소비자: full-suite-fresh.sh(.full-suite-pass) · related-suite-fresh.sh(.related-suite-pass) — 둘이 같은 판정을 두 벌로 갖고 있었다.
 #   마커 부재·빈 첫 줄은 소비자가 자기 어휘("마커 부재"·"통과 기록 부재")로 먼저 막는다 — 여기 사유는 그 뒤의 공통 구간이다.
+# 경로가 태스크 outputs 안인가 — $1=저장소 상대 경로 · $2=outputs(줄마다 1개). rc 0 이면 안.
+#   빗금으로 끝나는 항목(`docs/` · `./docs/`)은 그 아래 파일 전부(20261221 · 결함함 3b3457ba), 빗금 없는 항목은 정확 경로다.
+#   저장소 전체·밖을 가리키는 항목(`/`·`..`·`./` 포함)은 열지 않는다. check-task-receipt 의 staged ⊆ outputs 판정과 같은 함수다.
+vs::path_in_outputs() {
+  local o
+  while IFS= read -r o; do
+    o=${o#./}
+    [ -n "$o" ] || continue
+    [ "$o" = "$1" ] && return 0
+    case "$o" in
+      /*|../*|*/../*|*/./*) ;;
+      */) case "$1" in "$o"*) return 0 ;; esac ;;
+    esac
+  done <<< "$2"
+  return 1
+}
+
+# 태스크 outputs 의 비문서 지문 (20261222 — 태스크 영수증 전용).
+#   왜 전체 지문이 아닌가: 같은 배치의 다른 구현자가 옆에서 파일을 쓰는 동안 전체 지문은 계속 바뀌어,
+#   영수증을 남기자마자 무효가 됐다(하류 실측: 병렬 3태스크 중 커밋 차단 2회 · 영수증 재기록 뒤 우연히 통과).
+#   커밋은 staged ⊆ outputs 라 outputs 밖의 변경은 커밋 내용을 바꾸지 못한다 — 그 밖을 보는 것은 판정에 보탬이 없었다.
+#   $1 = outputs(줄마다 1개). 반환 값은 vs::nondoc_fingerprint 와 같다(EMPTY · UNHASHABLE · NO_GIT · 해시).
+vs::outputs_fingerprint() {
+  local _VS_OUT_FILTER="$1"
+  [ -n "$_VS_OUT_FILTER" ] || { printf 'UNHASHABLE'; return 0; }   # outputs 없이 부르면 전체로 퍼지지 않게 판정 불가로 낸다
+  vs::nondoc_fingerprint
+}
+
 vs::marker_fresh() {
   local marker="$1" rec top unreadable now
   rec=$(head -1 "$marker" 2>/dev/null || printf '')

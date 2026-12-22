@@ -197,4 +197,15 @@ grep -qF '새 칸은 끝에만' "$PLUGIN/scripts/_internal/check-decisions-ledge
   && grep -qF '새 칸은 끝에만' "$PLUGIN/scripts/_internal/foundation-kind.sh" \
   && ok "T16 판독기 칸 계약 주석" || nope "T16" "판독기 주석 부재"
 
+# T17: 인자 없이(또는 빈 주제로) 부르면 사용법 안내 + rc=2 — bash 오류 꼴(`line N:`)이면 결함 감시가
+#   스크립트 고장으로 보고하고, rc=1 이면 "미확정" 과 구별되지 않는다
+TD=$(mktemp -d)
+for c in none empty; do
+  if [ "$c" = none ]; then out=$(cd "$TD" && bash "$CHK" 2>&1); rc=$?
+  else out=$(cd "$TD" && bash "$CHK" '' 2>&1); rc=$?; fi
+  [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q 'usage:' && ! printf '%s' "$out" | grep -qE 'line [0-9]+:' \
+    && ok "T17 인자 $c → 사용법 안내 rc=2" || nope "T17 $c" "rc=$rc out=$out"
+done
+rm -rf "$TD"
+
 finish

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.41.1] — 2026-12-22
+
 ### Fixed
 - **병렬 구현 중 태스크 커밋이 영수증을 남기고도 막히던 것** — 태스크 영수증은 "기록 뒤 코드가 안 바뀌었다"를 작업 트리 **전체** 지문으로 봐서, 같은 배치의 다른 구현자가 옆에서 파일을 쓰는 동안에는 영수증을 남기자마자 무효가 됐다(하류 실측: 병렬 3태스크에서 커밋 차단 2회 · 재기록 뒤 우연히 통과). 이제 영수증에 그 태스크 outputs 만의 지문(`outputs_hash`)을 남기고 그것으로 본다 — 커밋은 staged ⊆ outputs 라 outputs 밖 변경은 커밋 내용을 바꾸지 못한다. 필드가 없는 옛 영수증은 종전대로 전체 지문이다(`scripts/_internal/record-task-receipt.sh` · `check-task-receipt.sh` · `verification-state.sh vs::outputs_fingerprint`).
 - **영수증이 무효일 때 커밋 차단 안내가 실제 이유를 말하지 않던 것** — 판정기는 "어느 파일이 outputs 밖인지"·"outputs 코드가 바뀌었는지"를 아는데, 안내는 둘 다 확인하라는 일반 문구뿐이라 모델이 플러그인 내부 스크립트를 열어 원인을 찾았다(하류 실측 4회). 이제 판정기의 사유를 안내에 싣는다(`hooks/governance-lib.sh _receipt_invalid_reason`).
@@ -4963,7 +4965,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.41.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.41.1...HEAD
+[5.41.1]: https://github.com/andyko18/devFSD/compare/v5.41.0...v5.41.1
 [5.41.0]: https://github.com/andyko18/devFSD/compare/v5.40.0...v5.41.0
 [5.40.0]: https://github.com/andyko18/devFSD/compare/v5.39.1...v5.40.0
 [5.39.1]: https://github.com/andyko18/devFSD/compare/v5.39.0...v5.39.1

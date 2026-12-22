@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.42.4] — 2026-12-23
+
 ### Fixed
 - **분리된 자식 세션이 도는 동안 계기판·관제판의 단계가 멈춰 있던 것** — 단계는 주 세션의 도구 호출 때만 다시 계산돼, 자식이 구현부터 성능 게이트까지 가는 동안 부모가 멈춘 단계에 서 있었다(하류 실측: 자식 1회에 단계 기록 3~9줄). 일하는 중(대화 턴·백그라운드 작업)에는 5초마다 진행 기록을 읽어 바뀌었을 때만 다시 계산한다.
 - **끝난 작업이 진행 중으로 되돌아가던 것** — 끝맺음(`/lifecycle DONE`) 위에 검증·자유작업 기록이 쌓이면 끝난 작업이 `답변 대기` 로 되살아나고, 다음 일반 요청이 `자율주행 중` 으로 읽혔다(하류 실측 4건). 이제 가장 최근 **단계 기록**으로 끝났는지를 본다.
@@ -5024,7 +5026,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.4...HEAD
+[5.42.4]: https://github.com/andyko18/devFSD/compare/v5.42.3...v5.42.4
 [5.42.3]: https://github.com/andyko18/devFSD/compare/v5.42.2...v5.42.3
 [5.42.2]: https://github.com/andyko18/devFSD/compare/v5.42.1...v5.42.2
 [5.42.1]: https://github.com/andyko18/devFSD/compare/v5.42.0...v5.42.1

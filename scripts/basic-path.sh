@@ -245,6 +245,33 @@ _changed_files() {
   { rp::collect_files; git -c core.quotePath=false ls-files -o --exclude-standard 2>/dev/null; } | sed '/^$/d' | grep -v '^\.specops/' | sort -u
 }
 
+# 변경 파일에서 "내용이 그대로인 이동" 을 뺀다(20261224) — 옮긴 파일의 경로가 새 위험 신호로 읽혀 풀 경로로 올라가던 것(하류 승격 17건 중 4건).
+#   옮기기 전과 후의 폴더가 같은 위험 신호를 낼 때만 뺀다 — 위험한 폴더로 들어가거나 거기서 나오는 이동은 그대로 신호다.
+#   위험 판정에만 쓴다. 태스크 문서·리뷰·관련 스위트가 보는 변경 파일 목록은 줄이지 않는다.
+_without_pure_moves() {  # <변경 파일 목록>
+  local ref base drop="" old new octx nctx seen="" key
+  # shellcheck source=/dev/null
+  . "$BP_ROOT/scripts/_internal/risk-profile.sh" 2>/dev/null || { printf '%s' "$1"; return 0; }
+  ref=$(rp::base_ref); base=$(git merge-base "${ref:-HEAD}" HEAD 2>/dev/null) || { printf '%s' "$1"; return 0; }
+  while IFS='	' read -r old new octx nctx; do
+    [ -n "$new" ] || continue
+    key="|$octx>$nctx"
+    case "$seen" in
+      *"$key=y|"*) ;;
+      *"$key=n|"*) continue ;;
+      *) if [ "$(_signals "" "" "$octx")" = "$(_signals "" "" "$nctx")" ]; then seen="$seen$key=y|"; else seen="$seen$key=n|"; continue; fi ;;
+    esac
+    drop="$drop$old
+$new
+"
+  done <<EOF
+$(printf '%s\n' "$1" | bash "$BP_ROOT/scripts/_internal/pure-moves.sh" "$base")
+EOF
+  [ -n "$drop" ] || { printf '%s' "$1"; return 0; }
+  printf '%s\n' "$1" | grep -vxF -- "${drop%?}"
+  return 0
+}
+
 # 관련 스위트 — 이 저장소가 스위트 매핑(scripts/tests/run-related.sh)을 가질 때만 변경 파일이 닿는 스위트를 고른다.
 #   stdout: 스위트 경로(한 줄에 하나) · rc 0 = 골랐다 · 3 = 매핑이 없거나 고를 수 없다(사유 1줄을 stdout 에 — 호출자는 프로젝트의 테스트 명령 전체를 쓴다)
 BP_RELATED="scripts/tests/run-related.sh"
@@ -573,10 +600,15 @@ case "$ACTION" in
       #   ② 켜기로 한 전문가의 보고서가 없으면 그 단계를 건너뛴 것이다 → 받지 않는다.
       [ -f "$D/steps.txt" ] || _die "판정 기록(steps.txt)이 없다 — 승인 뒤 basic-path.sh plan $FID <태스크 수> 를 실행하지 않았다"
       seen=$(sed -n 's/^signals=//p' "$D/steps.txt" | head -1)
-      new=""
-      for w in $(printf '%s\n' "$lo" | sed -n 's/^SIGNALS: //p'); do
-        case " $seen " in *" $w "*) ;; *) new="${new:+$new }$w" ;; esac
-      done
+      _new_signals() { local w out=""; for w in $(printf '%s\n' "$lo" | sed -n 's/^SIGNALS: //p'); do case " $seen " in *" $w "*) ;; *) out="${out:+$out }$w" ;; esac; done; printf '%s' "$out"; }
+      new=$(_new_signals)
+      if [ -n "$new" ]; then
+        rest=$(_without_pure_moves "$files")
+        if [ "$rest" != "$files" ]; then
+          lo=$(_lane "" "$FID" "$rest"); new=$(_new_signals)
+          [ -n "$new" ] || echo "MOVED: 내용이 그대로인 이동 $(( ($(printf '%s\n' "$files" | grep -c .) - $(printf '%s\n' "$rest" | grep -c .)) / 2 ))개는 새 위험 신호로 보지 않았다"
+        fi
+      fi
       if [ -n "$new" ]; then
         echo "basic-path: 계획 때 없던 위험 신호가 바뀐 파일에서 나왔다($(_sig_ko "$new")) — 그 검토 없이 구현됐다. basic-path.sh promote $FID \"<사유>\" 로 풀 경로에 올린다." >&2
         exit 3

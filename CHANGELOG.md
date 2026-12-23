@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.42.5] — 2026-12-23
+
 ### Fixed
 - **일괄 실행의 되돌릴 수 없는 작업 규칙이 문서끼리 어긋나던 것** — 구현 쪽 문서 셋은 "진행", 무인 일괄 문서는 "보류"라고 적었다. 승인 기록이 있으면 진행하고 없으면 그 기능만 보류하는 것으로 통일했다. `/start-all` 은 설계 승인 때 이런 작업을 함께 보이고 미리 승인받는다(무인 일괄은 승인을 대신 만들지 않는다).
 - **`/basic` 을 입력해도 실행되지 않던 것** — 메뉴를 줄이며 직접 입력까지 막혔는데 안내 문서는 쓸 수 있다고 적었다. 다시 메뉴에 보이고 직접 부를 수 있다.
@@ -5033,7 +5035,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.4...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.5...HEAD
+[5.42.5]: https://github.com/andyko18/devFSD/compare/v5.42.4...v5.42.5
 [5.42.4]: https://github.com/andyko18/devFSD/compare/v5.42.3...v5.42.4
 [5.42.3]: https://github.com/andyko18/devFSD/compare/v5.42.2...v5.42.3
 [5.42.2]: https://github.com/andyko18/devFSD/compare/v5.42.1...v5.42.2

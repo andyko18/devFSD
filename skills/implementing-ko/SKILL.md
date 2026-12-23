@@ -174,11 +174,9 @@ Wave loop 완료 후의 **최종 코드 리뷰어(전체 구현)** 는 **태스�
 
 Phase B/C Evaluator dispatch 가 모델 불가(한도·overload·접근)로 실패하면 **부모 self-review 로 후퇴 금지** — 같은 디렉터리 `evaluator-fallback.md` 를 Read 하고 그 순서(같은 Evaluator 를 독립 서브에이전트로 가용 모델 override 재dispatch · dispatch-log degradation 기록 · 메트릭 1줄)를 따른다. 미기록 리뷰는 `check-review-audit.sh` 가 `VERIFY: PASS` 를 막는다.
 
-
-
 ## pre-dispatch irreversible 게이트
 
-각 task dispatch **직전** `grep -A5 -E "id: <task-id>([^0-9A-Za-z]|$)" .specops/<FID>/tasks.md | grep "irreversible: true"` 가 맞으면 같은 디렉터리 `irreversible-gate.md` 를 Read 하고 그 3-way 분기(`§batch` 진행 · `§auto` mini HARD GATE · 단일 모드 사전 승인/Step 0)를 따른다.
+각 task dispatch **직전** `grep -A5 -E "id: <task-id>([^0-9A-Za-z]|$)" .specops/<FID>/tasks.md | grep "irreversible: true"` 가 맞으면 `irreversible-gate.md` 를 Read 하고 그 분기(`§batch` 승인 기록 없으면 보류 · `§auto` mini HARD GATE · 단일 모드 사전 승인/Step 0)를 따른다.
 
 ## 리뷰어 출력 파일 경로
 

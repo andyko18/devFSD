@@ -13,7 +13,7 @@ grep -A5 -E "id: <task-id>([^0-9A-Za-z]|$)" .specops/<FID>/tasks.md   # 끝 경�
 ```
 
 **3-way 분기**:
-- `§batch` 감지 → 진행 (오케스트레이터 책임)
+- `§batch` 감지 → 승인 기록(`dispatch/<task-id>-approval.md` — `/start-all` 승인 묶음이 남긴다)이 있으면 그 범위 안에서 진행, 없으면 dispatch 하지 않고 `needs-approval.md` 4항대로 그 FR 만 보류한다(`BATCH-FR-HELD: <FID>`). 무인이어도 같다
 - `§auto` 감지 + `irreversible: true` → **mini HARD GATE (발생 위치에서 정지)**:
   ```
   AUTO-HARD-GATE: <task-id> 비가역 작업 — 최종 게이트로 큐잉 불가

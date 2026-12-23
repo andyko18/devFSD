@@ -277,7 +277,7 @@ git commit -m "feat: <기능명> 추가"
 2. 태스크 헤더에 `⚠️ 사용자 승인 필요` 표기
 3. **Step 0 삽입**: "사용자에게 파괴적 변경 승인 요청. 승인 없으면 태스크 중단"
 4. **DAG YAML 노드에 `irreversible: true` 필드 추가** — implementing-ko(부모)가 pre-dispatch에서 이 필드를 읽어 분기 처리:
-   - `§batch` → 진행 (오케스트레이터 책임)
+   - `§batch` → 승인 기록 없으면 보류
    - `§auto` → mini HARD GATE (발생 위치에서 정지): `"AUTO-HARD-GATE: <task-id> 비가역 작업 — 확인 필요 [y/n]"`
    - 단일 모드 → 기존 Step 0 확인
 

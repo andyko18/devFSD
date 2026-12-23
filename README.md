@@ -483,7 +483,6 @@ specops 는 Claude Code 에서 **Sonnet 과 Opus 만** 쓰도록 서브에이전
 
 | 기능 | 이렇게 말한다 | 용도 |
 |---|---|---|
-| `basic` | "기본 경로로 진행해줘" | 기본 경로를 직접 지정(`/start`·`/maintain` 이 자동으로 고르는 그 경로). 진행 중 위험 신호가 나오면 만든 spec·코드를 들고 풀 경로로 올라간다 |
 | `brainstorming` | "브레인스토밍 하자" | (선택) 구현 전 아이디어 탐색 |
 | `doctor` | "devfsd doctor 돌려줘" | 설치·환경 건강 진단 10항목 (read-only) |
 | `security-scan` | "보안 스캔 돌려줘" | 온디맨드 SAST + DAST (`--self-config` 로 자기 번들 적대감사) |
@@ -500,6 +499,7 @@ specops 는 Claude Code 에서 **Sonnet 과 Opus 만** 쓰도록 서브에이전
 
 | 슬래시 | 용도 |
 |---|---|
+| `/basic` | 기본 경로를 직접 지정(`/start`·`/maintain` 이 자동으로 고르는 그 경로). 진행 중 위험 신호가 나오면 만든 spec·코드를 들고 풀 경로로 올라간다 |
 | `/status` | 진행 중 FID 의 단계·아티팩트 현황 (내장 `/status` 와 겹치면 `/devfsd:status`) |
 | `/design-overview` | 설계 문서를 읽기 전용 HTML 한 장으로 — 구성도·프로세스 흐름·ERD 그림, 추적표, 미확정/가정 목록 (`--check` 로 낡음 확인 · 설계가 끝나는 지점마다 자동으로 다시 만든다) |
 | `/gbrain` | 세션 인사이트 조회 (즉석 기록 `log` 는 말로 요청) |

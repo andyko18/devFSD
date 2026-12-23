@@ -268,7 +268,7 @@ else nope "auto-perm: start-all-auto 무인 권한 준비 안내 부재"; fi
 #   스스로 부르지 않게 설명에 조건을 적는다. ③ 보이는 명령에 숨김이 붙으면 진입점이 사라진다. ④ skill 은 내부 단계라 전부 숨긴다.
 _fm() { awk 'NR==1&&$0=="---"{on=1;next} on&&$0=="---"{exit} on' "$1"; }
 _menu_ok=ok
-for c in basic brainstorming doctor e2e-test improve-arch log promote release security-scan start-all-auto statusline-install; do
+for c in brainstorming doctor e2e-test improve-arch log promote release security-scan start-all-auto statusline-install; do
   _fm "$PLUGIN/commands/$c.md" | grep -qx 'user-invocable: false' || { _menu_ok=no; echo "  (숨김 누락: commands/$c.md)"; }
   _fm "$PLUGIN/commands/$c.md" | grep -q 'disable-model-invocation' && { _menu_ok=no; echo "  (숨긴 명령을 모델도 못 부른다: $c)"; }
 done
@@ -276,14 +276,14 @@ for c in e2e-test promote release start-all-auto; do  # basic 은 아래에서 �
   _fm "$PLUGIN/commands/$c.md" | grep '^description:' | grep -q '사용자가 명시적으로 요청할 때만 호출한다' || { _menu_ok=no; echo "  (부작용 명령 설명에 호출 조건 없음: $c)"; }
 done
 _fm "$PLUGIN/commands/basic.md" | grep '^description:' | grep -q '명시적으로 요청할 때만 호출한다(갈래를 추론해 부르지 않는다)' || { _menu_ok=no; echo "  (basic 설명에 갈래 추론 금지 조건 없음)"; }
-for c in start maintain quick-fix start-all init-project start-foundation status gbrain feedback design-screen design-screens design-interface design-interfaces design-overview; do
+for c in start maintain basic quick-fix start-all init-project start-foundation status gbrain feedback design-screen design-screens design-interface design-interfaces design-overview; do
   _fm "$PLUGIN/commands/$c.md" | grep -q 'user-invocable' && { _menu_ok=no; echo "  (보여야 할 명령이 숨겨졌다: $c)"; }
 done
 for s in "$PLUGIN"/skills/*/SKILL.md; do
   _fm "$s" | grep -qx 'user-invocable: false' || { _menu_ok=no; echo "  (skill 숨김 누락: ${s#"$PLUGIN"/})"; }
   _fm "$s" | grep -q 'disable-model-invocation' && { _menu_ok=no; echo "  (skill 을 모델이 못 부른다 — 체인이 끊긴다: ${s#"$PLUGIN"/})"; }
 done
-[ "$_menu_ok" = ok ] && ok "menu: 보이는 명령 14종 · 숨긴 명령 11종(말로 요청하면 모델이 호출) · skill 전부 숨김" || nope "menu: 메뉴 노출 계약 위반"
+[ "$_menu_ok" = ok ] && ok "menu: 보이는 명령 15종 · 숨긴 명령 10종(말로 요청하면 모델이 호출) · skill 전부 숨김" || nope "menu: 메뉴 노출 계약 위반"
 # 비활성 command 를 skill 호출 문법(devfsd:<cmd>)으로 부르는 본문이 없다 — 있으면 모델이 못 불러 체인이 끊긴다
 _dmi_ref=$(cd "$PLUGIN" && git grep -n -E 'devfsd:(brainstorming|design-interfaces?|design-screens?|doctor|e2e-test|gbrain|improve-arch|log|maintain|promote|release|security-scan|start-all-auto|start-all|start-foundation|start|statusline-install)([^-a-z]|$)' -- skills agents hooks 2>/dev/null | head -3)
 [ -z "$_dmi_ref" ] && ok "dmi: 비활성 command 를 모델이 skill 로 호출하는 본문 0건" || nope "dmi: 비활성 command 호출 참조" "$_dmi_ref"
@@ -452,6 +452,18 @@ if has skills/implementing-ko/SKILL.md 'NEEDS_DISCUSSION.*BATCH-FR-HELD: <FID>' 
   ok "FR 보류 신호 — 방출(implementing·needs-approval) ↔ 수신(start-all 1b · start-all-auto)"
 else
   nope "FR 보류 신호" "방출·수신 중 한쪽에 BATCH-FR-HELD 가 없다"
+fi
+# 일괄 실행의 비가역 태스크 — 승인 기록이 있으면 진행, 없으면 FR 보류(20261223). 종전엔 구현 쪽 셋이 "진행", 무인 쪽이 "보류"라 적었다.
+if has skills/implementing-ko/irreversible-gate.md '`§batch` 감지 → 승인 기록.*없으면 dispatch 하지 않고.*BATCH-FR-HELD: <FID>' \
+   && has skills/implementing-ko/SKILL.md '`§batch` 승인 기록 없으면 보류' \
+   && has skills/implementing-ko/dev-autonomy.md '승인 기록이 있으면 진행하고, 없으면 `BATCH-FR-HELD: <FID>`' \
+   && has skills/decomposing-ko/SKILL.md '`§batch` → 승인 기록 없으면 보류' \
+   && has commands/start-all.md '⑥ PLAN_DONE FID .*`irreversible: true`·`external:`.*<task-id>-approval\.md.*사용자가 뺀 태스크는 남기지 않고' \
+   && has commands/start-all-auto.md '승인 기록은 만들지 않는다' \
+   && ! grep -rqE '`§batch`[^|]*→ 진행 \(오케스트레이터 책임\)' skills commands agents; then
+  ok "일괄 비가역 태스크 — 승인 기록 있으면 진행 · 없으면 FR 보류(문서 여섯 곳 일치 · 무인은 승인을 만들지 않음)"
+else
+  nope "일괄 비가역 태스크" "승인 기록 규칙이 빠졌거나 '진행 (오케스트레이터 책임)' 이 되살아났다"
 fi
 # 보류에서 돌아온 FR 의 리뷰 기준점은 다시 쓰지 않는다 · 보류 FR 은 Phase 3 완료 게이트에서 세 번째 답으로 되살린다
 if has commands/start-all.md '파일이 이미 있으면 다시 쓰지 않는다' '`HELD` FR 이 있으면 FR 별 사유·선택지.*세 번째 답' \

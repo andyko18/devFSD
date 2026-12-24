@@ -696,7 +696,7 @@ is_docs_only_change() {
   #   상태인데 `code` 로 기록). 나아가 working-tree 가 all-docs 면 block 레코드에 `docs-only` 가
   #   출현해 AC-3 이 세운 "구조적 불가" 이상신호 축을 자기오염시킨다. 판정·종료코드와는 무관한
   #   계측 전용 결함이지만, 계측이 사실을 말하지 않으면 존재 이유가 없다(5원칙 1).
-  _SPECOPS_SCOPE_FILES=""
+  _SPECOPS_SCOPE_FILES=""; _GOV_HELD_FILES=""
   # 명령이 다른 작업 트리로 옮겨 커밋하면 면제하지 않는다 (20261016-docs-exempt-moved-target — 함수 머리 참조)
   _gov_cmd_moves_elsewhere "${1:-}" && return 1
   local files
@@ -757,7 +757,7 @@ is_docs_only_change() {
   [ -z "$files" ] && return 1
   if [ "$_held" = 1 ]; then
     # 목록이 문서뿐이어도 면제하지 않는다. 실제 커밋 범위를 모르므로 계측 목록은 비워 둔다(block 기록에 docs-only 가 나오지 않게).
-    _files_all_docs "$files" && _GOV_PRELUDE_HELD=1
+    if _files_all_docs "$files"; then _GOV_PRELUDE_HELD=1; else _GOV_HELD_FILES="$files"; fi   # 뒤의 것은 안내용이다(_gov_code_files_note)
     return 1
   fi
   # 계측용 노출 (20260813-friction-staged-record) — 위 staged 경로와 대칭.
@@ -2414,6 +2414,51 @@ _gov_moved_note() {
 _gov_prelude_note() {
   [ "${_GOV_PRELUDE_HELD:-}" = 1 ] || return 0
   printf '\n\n※ 같은 호출에서 커밋보다 먼저 파일을 만들거나 고칠 수 있는 명령이 돌아 문서 면제를 적용하지 않았습니다 — 그 변경은 이 판정이 보지 못합니다. 문서만 바꾼 커밋이면 그 명령을 먼저 따로 실행하고 `git add` 와 `git commit` 만 다시 내세요(한 호출에 커밋은 한 번).'
+}
+
+# deny 사유에 붙인다 — **어느 파일 때문인지** (20261224). 하류 실측: 22개 중 잠금 파일 1개가 코드라 막혔는데 안내에 이름이 없어,
+#   모델이 "문서 커밋도 막힌다" 로 읽고 그 뒤 문서뿐인 커밋까지 막히기 전에 우회했다.
+#   목록은 방금 면제 판정(is_docs_only_change)이 본 것을 그대로 쓴다 — 다시 구하면 판정과 안내가 갈라진다. 못 봤으면 빈 값.
+#   $1 = 규칙(R-1|R-2) · $2 = 인용을 걷어 낸 명령.
+_gov_code_files_note() {
+  local files="${_SPECOPS_SCOPE_FILES:-${_GOV_HELD_FILES:-}}" f plugin_rc=1 total=0 code=0 shown="" staged
+  [ -n "$files" ] || return 0
+  fc::is_plugin_repo && plugin_rc=0
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    total=$((total+1))
+    fc::is_doc "$f" "$plugin_rc" && continue
+    code=$((code+1))
+    [ "$code" -le 5 ] && shown="$shown"$'\n'"   · ${f:0:160}"
+  done <<< "$files"
+  [ "$code" -gt 0 ] || return 0
+  [ "$code" -gt 5 ] && shown="$shown"$'\n'"   · 그 밖에 $((code-5))개"
+  printf '\n\n▶ 코드로 본 파일 %d개 (이 판정이 본 변경 %d개 중):%s' "$code" "$total" "$shown"
+  # 나눠 커밋하는 안내는 커밋만일 때 — PR 은 이미 커밋된 범위라 나눌 것이 없다
+  [ "${1:-}" = "R-1" ] && ! grep -Eq "$_PR_CREATE_RE" <<< "${2:-}" || return 0
+  staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null)
+  if [ -n "$staged" ] && _files_all_docs "$staged"; then
+    printf '\n   스테이징한 파일은 모두 문서입니다 — `git commit -m "…"` 만 따로 실행하면(-a·다른 명령과 묶기 없이) 우회 없이 통과합니다.'
+  elif [ "$code" -lt "$total" ]; then
+    printf '\n   나머지는 문서입니다 — 문서만 스테이징하고 `git commit -m "…"` 만 따로 실행하면 우회 없이 통과합니다.'
+  fi
+}
+
+# 이 우회가 **없어도 통과했을** 것인가 → 0 (20261224). 한 번 막힌 뒤로 막히지도 않을 커밋까지 미리 우회하는 습관을 드러낸다.
+#   기록과 안내에만 쓴다 — 판정은 바꾸지 않는다. 확실할 때만 0 이다: 문서 면제에 들거나, 커밋이고 실행 증거가 있으며 R-1 위반이 없을 때.
+#   판정 불가(fail-open)로 열렸을 것은 세지 않는다. PR 은 문서 면제만 본다(뒤에 RELEASE_READY 게이트가 더 있다).
+#   $1 = 걷어 낸 명령 · $2 = 명령 원문 · $3 = transcript · $4 = rules.jsonl.
+_gov_bypass_unneeded() {
+  local plain rule efid
+  plain=$(sed -E 's/(SPECOPS_GOVERNANCE_BYPASS|SPECOPS_BYPASS_(REASON|BY))=[^[:space:]]*[[:space:]]+//g' <<< "$1")
+  is_docs_only_change "$plain" && return 0
+  grep -Eq "$_PR_CREATE_RE" <<< "$1" && return 1
+  [ -f "${3:-}" ] && [ -f "${4:-}" ] || return 1
+  efid=$(detect_fid 2>/dev/null || echo "")
+  _verify_exec_evidence "$3" "${efid:+.specops/$efid}" || return 1
+  rule=$(jq -c 'select(.id == "R-1" and .enabled == true)' "$4" 2>/dev/null)
+  [ -n "$rule" ] || return 1
+  [ -z "$(apply_lookback_rule "$rule" "$3" Bash "$2" 2>/dev/null)" ]
 }
 
 # receipt 무효의 실제 사유 1~2줄 (20261222 하류 실측) — deny 안내(pretool open-invalid)에서만 부른다.

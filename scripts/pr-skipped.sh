@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# pr-skipped.sh — PR 본문의 「건너뛴 검사」·「확인받지 않고 정한 것」 절을 기록에서 만든다 (20261224 · 읽기 전용)
+# pr-skipped.sh — PR 본문의 「건너뛴 검사」·「확인받지 않고 정한 것」·「리뷰에서 확인하지 못한 것」 절을 기록에서 만든다 (20261224 · 읽기 전용)
 # Usage:
 #   pr-skipped.sh <FID>
 #   pr-skipped.sh --batch <BATCH_ID>      queue.md 의 IMPL_DONE 기능을 모아 같은 내용은 한 줄로 묶는다
-# stdout: 절 둘 — 항목(없으면 '없음' 1줄) · Exit: 0 만듦 · 1 모으지 못함(그 사실도 stdout 에 적는다)
+# stdout: 절 셋 — 항목(없으면 '없음' 1줄) · Exit: 0 만듦 · 1 모으지 못함(그 사실도 stdout 에 적는다)
 #
 # 왜 스크립트인가: 건너뛴 게이트(evidence.md)·브라우저 미실행·개발 중 skip 결정(dev-decisions.md)·검사 우회(friction-log.jsonl)는
 #   로컬 기록에만 남고 PR 에는 모델이 옮겨 적은 것만 실렸다. 우회는 어느 양식에도 없었다. PR 명령이 이 출력을 본문에 바로 넣는다.
@@ -17,10 +17,11 @@ set -u
 # shellcheck source=/dev/null
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/assumptions-lib.sh"
 ASK_TITLE="## 확인받지 않고 정한 것"
+UNV_TITLE="## 리뷰에서 확인하지 못한 것"
 
 echo "## 건너뛴 검사"
 echo
-_fail() { printf -- '- 모으지 못했다 — %s\n\n%s\n\n- 모으지 못했다 — %s\n' "$1" "$ASK_TITLE" "$1"; exit 1; }
+_fail() { printf -- '- 모으지 못했다 — %s\n\n%s\n\n- 모으지 못했다 — %s\n\n%s\n\n- 모으지 못했다 — %s\n' "$1" "$ASK_TITLE" "$1" "$UNV_TITLE" "$1"; exit 1; }
 command -v jq >/dev/null 2>&1 || _fail "jq 가 없다"
 
 mode=fid; id="${1:-}"
@@ -68,6 +69,21 @@ _gate() {  # <evidence.md> <제목 토큰> → `<PASS|SKIP|FAIL>\t<근거>` · �
     }' "$1"
 }
 
+_partial() {  # <evidence.md> → 마지막 보안 점검 절에 남은 "일부만 돌았다" 표시(없으면 빈 출력) — security-scan.sh 가 판정 줄 끝에 붙인 괄호
+  [ -f "$1" ] || return 0
+  awk '
+    /^## / { inside = ($2 == "/security-review"); if (inside) p = ""; next }
+    !inside { next }
+    {
+      s = $0
+      while (match(s, /\((self-check only|외부 SAST 미반영|semgrep 룰 없는 언어)([^()]|\([^()]*\))*\)/)) {
+        got = substr(s, RSTART + 1, RLENGTH - 2); s = substr(s, RSTART + RLENGTH)
+        if (index(p, got) == 0) p = p (p == "" ? "" : " · ") got   # 한 절에 범위가 다른 스캔이 여럿이다 — 새 절에서만 비운다
+      }
+    }
+    END { if (p != "") print p }' "$1"
+}
+
 _bypasses() {  # <friction-log.jsonl> → 항목 줄(없으면 빈 출력)
   [ -s "$1" ] || return 0
   # 줄마다 따로 읽는다 — 깨진 줄 하나가 나머지 우회를 가리지 않게 하고, 깨진 줄 수도 적는다.
@@ -106,7 +122,9 @@ _items() {  # <FID> → 항목 줄들(가리기 전)
     tok=${g%% *}; name=${g#* }
     row=$(_gate "$d/evidence.md" "$tok"); v=${row%%$'\t'*}; why=${row#*$'\t'}
     case "$v" in
-      PASS) ;;
+      PASS)
+        [ "$tok" != security-review ] || v=$(_partial "$d/evidence.md")
+        [ "$tok" != security-review ] || [ -z "$v" ] || printf -- '- %s: 일부만 돌림 — %s\n' "$name" "$v" ;;
       SKIP) printf -- '- %s: 건너뜀 — %s\n' "$name" "${why:-근거가 적혀 있지 않다}" ;;
       FAIL) printf -- '- %s: 실패로 남음%s\n' "$name" "${why:+ — $why}" ;;
       *) if [ "$basic" = 1 ] && [ "$tok" != security-review ]; then
@@ -114,9 +132,11 @@ _items() {  # <FID> → 항목 줄들(가리기 전)
          else printf -- '- %s: 돌린 기록이 없음\n' "$name"; fi ;;
     esac
   done
-  # 브라우저 점검은 다시 돌 수 있다 — 마지막 줄만 본다.
-  [ -f "$d/evidence.md" ] && grep -E '^\*\*브라우저\*\*:' "$d/evidence.md" | tail -1 \
-    | sed -nE 's/^\*\*브라우저\*\*: *(미실행|USER_SKIP) *\(?(.*)$/- 브라우저 점검: 돌리지 않음 — \2/p' | sed -E 's/\) *$//'
+  # 브라우저 점검·E2E 는 다시 돌 수 있다 — 마지막 줄만 본다.
+  for g in "브라우저 브라우저 점검" "E2E E2E 시나리오"; do
+    [ -f "$d/evidence.md" ] && grep -E "^\*\*${g%% *}\*\*:" "$d/evidence.md" | tail -1 \
+      | sed -nE "s/^\*\*${g%% *}\*\*: *(미실행|USER_SKIP) *\(?(.*)\$/- ${g#* }: 돌리지 않음 — \2/p" | sed -E 's/\) *$//'
+  done
   [ -f "$d/dev-decisions.md" ] && sed -nE 's/^- [0-9T:Z-]+ \[skip\] /- 개발 중 건너뜀: /p' "$d/dev-decisions.md"
   _bypasses "$d/friction-log.jsonl"
 }
@@ -132,6 +152,8 @@ _decided() {  # <FID> <승인됨 0|1> <꼬리표> → `A<탭>- 줄`(확인받지
   [ -z "$docs" ] || printf '%s\n' "$docs" | sed 's/^ASSUMED · //' | _clean 300 | awk -v t="$tag" -v s="$3" '{ print t "\t- " $0 s }'
   assum_decisions "$SPECOPS" "$1" assumed | sed 's/^\[assumed\] //' | _clean 300 | awk -v s="$3" '{ print "A\t- " $0 s }'
   q=$(assum_open_questions "$SPECOPS" "$1"); [ "$q" = 0 ] || printf 'Q\t%s\n' "$q"
+  assum_has_reports "$SPECOPS" "$1" && printf 'R\t1\n'
+  assum_unverified "$SPECOPS" "$1" | _clean 240 | awk -v s="$3" '{ print "V\t- " $0 s }'
 }
 
 if [ "$mode" = fid ]; then
@@ -158,7 +180,7 @@ else
 fi
 
 if [ -n "$out" ]; then printf '%s\n' "$out"
-else echo "없음 — 보안·통합·성능 검사를 모두 돌렸고 우회 기록이 없다."; fi
+else echo "없음 — 보안·통합·성능 검사가 모두 통과로 적혀 있고, 일부만 돌았다는 표시와 우회 기록이 없다."; fi
 
 printf '\n%s\n\n' "$ASK_TITLE"
 _pick() { printf '%s\n' "$dec" | awk -F'\t' -v t="$1" '$1 == t { sub(/^[A-Z]\t/, ""); print }'; }
@@ -171,3 +193,13 @@ mine=$(_pick A); seen=$(_pick B); q=$(_sum Q); u=$(_sum U)
 if [ -n "$seen" ]; then
   printf '\n<details><summary>설계 승인 기록이 있는 작업의 가정 %s건 (승인 뒤 더한 것은 가려내지 못한다)</summary>\n\n%s\n\n</details>\n' "$(printf '%s\n' "$seen" | grep -c .)" "$seen"
 fi
+
+printf '\n%s\n\n' "$UNV_TITLE"
+unv=$(_pick V); UNV_MAX=10
+if [ -n "$unv" ]; then
+  n=$(printf '%s\n' "$unv" | grep -c .)
+  printf '<details><summary>리뷰어가 확인하지 못했다고 적은 것 %s건 — 병합 전에 볼 것</summary>\n\n%s\n' "$n" "$(printf '%s\n' "$unv" | head -n "$UNV_MAX")"
+  [ "$n" -le "$UNV_MAX" ] || printf -- '- 그 밖에 %s건 (작업 폴더의 reviews/ 보고서)\n' "$((n - UNV_MAX))"
+  printf '\n</details>\n'
+elif [ "$(_sum R)" = 0 ]; then echo "리뷰 보고서가 없어 알 수 없다."
+else echo "없음 — 리뷰 보고서에 확인하지 못했다는 표시가 없다."; fi

@@ -73,9 +73,29 @@ rm -rf "$TD"
 TD=$(mktemp -d); ( _repo "$TD" >/dev/null 2>&1
   git checkout -qb feat/squash2; printf 'w\n' >> a.txt; git commit -qam feature
   git checkout -q main )
-out=$(cd "$TD" && SPECOPS_BRANCH_GH_STATE=MERGED bash "$CHK" feat/squash2 2>&1); rc=$?
+out=$(cd "$TD" && SPECOPS_BRANCH_GH_STATE=MERGED SPECOPS_BRANCH_GH_HEAD=$(git rev-parse feat/squash2) bash "$CHK" feat/squash2 2>&1); rc=$?
 [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q 'MERGED' \
   && ok "T7 gh MERGED 증거 → 허용" || nope "T7" "rc=$rc out=$out"
+rm -rf "$TD"
+
+# T7b: ★ 병합 뒤 로컬에 더한 커밋 → 금지 + 남은 커밋을 보여 준다 (20261224 재현: 종전엔 허용돼 사라졌다)
+TD=$(mktemp -d); ( _repo "$TD" >/dev/null 2>&1
+  git checkout -qb feat/more; printf 'w\n' >> a.txt; git commit -qam feature; git tag prhead
+  printf 'u\n' >> a.txt; git commit -qam "after merge"
+  git checkout -q main )
+out=$(cd "$TD" && SPECOPS_BRANCH_GH_STATE=MERGED SPECOPS_BRANCH_GH_HEAD=$(git rev-parse prhead) bash "$CHK" feat/more 2>&1); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'after merge' \
+  && ok "T7b 병합 뒤 더한 커밋 → 금지" || nope "T7b" "rc=$rc out=$out"
+# T7c: PR 마지막 커밋을 모르거나 로컬에 없으면 판정 불가 → 금지
+o1=$(cd "$TD" && SPECOPS_BRANCH_GH_STATE=MERGED bash "$CHK" feat/more 2>&1); r1=$?
+o2=$(cd "$TD" && SPECOPS_BRANCH_GH_STATE=MERGED SPECOPS_BRANCH_GH_HEAD=1111111111111111111111111111111111111111 bash "$CHK" feat/more 2>&1); r2=$?
+[ "$r1" -eq 1 ] && [ "$r2" -eq 1 ] && printf '%s' "$o1$o2" | grep -q 'git fetch origin pull/' \
+  && ok "T7c PR 마지막 커밋을 확인 못 함 → 금지(fail-CLOSED)" || nope "T7c" "r1=$r1 r2=$r2 $o1 $o2"
+# T7d: 로컬이 PR 보다 뒤처졌을 뿐이면 허용 · gh 응답 한 줄을 상태·커밋으로 읽는다
+mkdir -p "$TD/bin"; printf '#!/bin/sh\necho "MERGED %s 7"\n' "$(git -C "$TD" rev-parse feat/more)" > "$TD/bin/gh"; chmod +x "$TD/bin/gh"
+( cd "$TD" && git branch feat/behind prhead )
+out=$(cd "$TD" && PATH="$TD/bin:$PATH" bash "$CHK" feat/behind 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ok "T7d 로컬 커밋이 모두 PR 안 → 허용(gh 조회 경로)" || nope "T7d" "rc=$rc out=$out"
 rm -rf "$TD"
 
 # T8: gh 상태가 OPEN → 금지 (증거가 있어도 머지 아님)

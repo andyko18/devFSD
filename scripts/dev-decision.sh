@@ -67,6 +67,13 @@ printf '## 개발 중 결정 %s건 — %s\n\n' "$n" "$fid"
 q=0
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/assumptions-lib.sh" 2>/dev/null && q=$(assum_open_questions "$SPECOPS" "$fid")
 [ "$q" = 0 ] || printf "전문가의 '확인 필요' 질문 %s건 — 그중 확인하지 못한 채 진행한 것으로 적힌 것은 없다(assumed 0건).\n\n" "$q"
+u=""; command -v assum_unverified >/dev/null 2>&1 && u=$(assum_unverified "$SPECOPS" "$fid")
+if [ -n "$u" ]; then
+  un=$(printf '%s\n' "$u" | grep -c .)
+  printf '리뷰어가 확인하지 못했다고 적은 것 %s건:\n%s\n' "$un" "$(printf '%s\n' "$u" | head -n 10 | sed 's/^/  · /')"
+  [ "$un" -le 10 ] || printf '  · 그 밖에 %s건 — %s/reviews/\n' "$((un - 10))" "$dir"
+  echo
+fi
 if [ "$n" = 0 ]; then
   echo "(없음 — 개발 구간에서 묻지 않고 정한 것이 기록되지 않았다)"
   exit 0

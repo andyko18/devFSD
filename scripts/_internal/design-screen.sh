@@ -152,7 +152,7 @@ source "$PLUGIN/scripts/_internal/init-project/lib.sh"
 if [ "$FORCE" -ne 1 ]; then
   for _ext in md html; do
     if [ -e "screens/${NAME}.${_ext}" ]; then
-      echo "Error: screens/${NAME}.${_ext} 이미 존재합니다. 덮어쓰려면 --force 사용." >&2
+      echo "Error: screens/${NAME}.${_ext} 이미 존재합니다. 고치려면 그 파일을 직접 고치세요. 템플릿으로 되돌려 새로 만들지는 사용자에게 먼저 묻습니다(내용이 사라집니다 · 방법은 --help)." >&2
       exit 1
     fi
   done

@@ -11,10 +11,11 @@
 #
 # 판정 근거 2종:
 #   ① git 조상 — `merge-base --is-ancestor <branch> <base>` (일반 merge)
-#   ② gh MERGED  — squash/rebase merge 는 조상이 아니므로 PR 상태로만 확인 가능
+#   ② gh MERGED  — squash/rebase merge 는 조상이 아니므로 PR 상태로만 확인 가능. 단 병합된 것은 **PR 의 마지막 커밋까지**다 —
+#      로컬 브랜치 끝이 그 커밋에 들어 있을 때만 허용한다(20261224: 병합 뒤 로컬에 더한 커밋이 -D 로 사라졌다 · 같은 이름을 다시 쓴 브랜치도 같다)
 # **fail-CLOSED**: 판정 불가(gh 미설치·응답 불가)면 **금지**. 다른 게이트의 fail-open 과
 #   반대인 이유는 결과가 비가역 데이터 손실이기 때문이다(안전 쪽이 "안 지움").
-# 테스트·비대화 주입: SPECOPS_BRANCH_GH_STATE 로 gh 조회를 대체(실 네트워크 의존 제거).
+# 테스트·비대화 주입: SPECOPS_BRANCH_GH_STATE(상태)·SPECOPS_BRANCH_GH_HEAD(PR 마지막 커밋)로 gh 조회를 대체(실 네트워크 의존 제거).
 set -u
 
 BRANCH="${1:-}"
@@ -48,17 +49,32 @@ if git merge-base --is-ancestor "$BRANCH" "$BASE" 2>/dev/null; then
 fi
 
 # ② gh MERGED — squash/rebase merge 대응. 자기세팅 변수가 아니라 실제 조회 결과를 본다.
-gh_state="${SPECOPS_BRANCH_GH_STATE-}"
+gh_state="${SPECOPS_BRANCH_GH_STATE-}"; gh_head="${SPECOPS_BRANCH_GH_HEAD-}"; gh_num=""
 if [ -z "${gh_state}" ] && [ "${SPECOPS_BRANCH_GH_STATE+set}" != "set" ]; then
   if command -v gh >/dev/null 2>&1; then
-    gh_state=$(gh pr list --head "$BRANCH" --state all --limit 1 --json state \
-      --jq '.[0].state // empty' 2>/dev/null || echo "")
+    read -r gh_state gh_head gh_num <<< "$(gh pr list --head "$BRANCH" --state all --limit 1 --json state,headRefOid,number \
+      --jq '.[0] | select(. != null) | "\(.state) \(.headRefOid) \(.number)"' 2>/dev/null || echo "")"
   fi
 fi
 
 case "$gh_state" in
   MERGED)
-    echo "BRANCH-DELETE: OK — 조상은 아니나 gh 가 PR state=MERGED 확인 (squash/rebase merge). -D 허용"
+    if [ -z "$gh_head" ] || ! git cat-file -e "$gh_head^{commit}" 2>/dev/null; then
+      cat >&2 <<EOF
+BRANCH-DELETE: 금지 — PR 은 MERGED 지만 병합된 마지막 커밋(${gh_head:-모름})이 로컬에 없어, 병합되지 않은 커밋이 남았는지 확인하지 못했습니다.
+  해법: git fetch origin pull/${gh_num:-<PR 번호>}/head 뒤 재실행하세요.
+EOF
+      exit 1
+    fi
+    if ! git merge-base --is-ancestor "refs/heads/$BRANCH" "$gh_head" 2>/dev/null; then
+      cat >&2 <<EOF
+BRANCH-DELETE: 금지 — PR 은 MERGED 지만 그 PR 에 들어가지 않은 커밋이 $BRANCH 에 있습니다. 지우면 사라집니다:
+$(git log --oneline "$gh_head..refs/heads/$BRANCH" 2>/dev/null | head -5 | sed 's/^/    /')
+  해법: 필요한 커밋이면 새 브랜치로 옮겨 PR 을 만드세요. 버릴 것이면 사용자가 직접 git branch -D 합니다.
+EOF
+      exit 1
+    fi
+    echo "BRANCH-DELETE: OK — 조상은 아니나 gh 가 PR state=MERGED 확인, 로컬 커밋이 모두 그 PR 에 들어 있음 (squash/rebase merge). -D 허용"
     exit 0 ;;
   "")
     cat >&2 <<EOF

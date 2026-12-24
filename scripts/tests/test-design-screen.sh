@@ -120,6 +120,10 @@ bash "$SCRIPT" login 2>/dev/null; code=$?
   && ok  "T6.a 기존 파일 + --force 없음 → exit 1" \
   || nope "T6.a 충돌 보호" "exit code=$code (0이면 안 됨)"
 
+out=$(bash "$SCRIPT" login 2>&1)
+printf '%s' "$out" | grep -q '사용자에게 먼저 묻습니다' && ! printf '%s' "$out" | grep -q -- '--force' \
+  && ok  "T6.a2 막을 때 덮어쓰는 옵션을 권하지 않는다 (20261224)" || nope "T6.a2" "$out"
+
 # T6.c ★ `.html` 만 있어도 덮어쓰지 않는다 (20261114 재현 — 충돌 검사가 `.md` 만 봐서, 사용자가 다듬은 목업
 #   screens/<name>.html 이 --force 없이 템플릿 껍데기로 덮였다)
 mkdir -p screens && printf '<html>내가 다듬은 목업</html>\n' > screens/onlyhtml.html

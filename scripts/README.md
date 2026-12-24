@@ -346,6 +346,7 @@ bash scripts/basic-path.sh route <start|maintain> "<인자>" # /start·/maintain
 bash scripts/basic-path.sh lane "<요청 한 줄>" [<FID>]      # 갈래 판정만 — LANE: basic | full <신호> (rc 0 | 3)
 bash scripts/basic-path.sh start <FID> "<요청 한 줄>" [maintain]  # 판정 → FID 폴더·진행 기록·spec 골격 (3=풀 경로 대상 · maintain=유지보수 골격: 현재 동작 절 + AC-R-1)
 bash scripts/basic-path.sh approve <FID>                    # 승인 뒤: spec 절 확인 · 재판정 · acceptance-criteria.md 도출
+bash scripts/basic-path.sh contract <FID>                   # 시작 뒤 바뀐 계약 문서(api-spec·data-model) 줄 — 승인 화면에 싣는다 (CONTRACT: none = 안 바뀜)
 bash scripts/basic-path.sh review <FID>                     # 구현 뒤·리뷰 직전: 진행 기록만(구현 완료 · 리뷰 진행 — 관제판 단계 표시)
 bash scripts/basic-path.sh related                          # 검증에 쓸 test_command 제안 — RELATED: <명령> | RELATED: none — <사유>
 bash scripts/basic-path.sh seal <FID> "<test_command>"      # 리뷰 뒤: 변경 파일로 재판정 · tasks.md · 리뷰 감사 행 (4=리뷰 보고서 없음 · 검증 러너가 받지 않는 명령은 거부)
@@ -489,6 +490,10 @@ bash scripts/_internal/check-matrix-patterns.sh
 ## merge-check.sh — 머지 전 필수 검사 확인·설정
 
 `merge-check.sh status` 는 GitHub 기본 브랜치에 필수 검사가 걸려 있는지 읽기만 한다(`OK`·`OPEN`·`MANUAL`·`LATER`·`SKIP`). `merge-check.sh apply <검사 이름…>` 은 보호 규칙이 **없는** 기본 브랜치에만, 머지된 최근 PR 마다 돈 검사만 건다 — 저장소 설정을 바꾸므로 사용자가 켜라고 한 뒤에만 실행한다. 기존 규칙은 고치지 않고 새 규칙(ruleset)을 더하기만 하며, 관리자는 지나갈 수 있다.
+
+## ui-probe-flow.cjs — 핵심 동작 확인 (경고 전용)
+
+`_internal/ui-probe.cjs --flow <json>` 이 화면 점검 뒤 핵심 동작 1~3개를 실제로 눌러 본다. 판정(PASS·FAIL)은 바꾸지 않고 `핵심 동작 됨|경고|못 봄` 줄과 `.specops/e2e-observe.jsonl`(`kind: flow`)로 남긴다. 로컬 화면만 누르고 바깥 서버로 가는 브라우저의 쓰기 요청은 끊는다(로컬 서버가 307·308 로 넘긴 쓰기는 끊지 못하고 알린다). 형식은 파일 머리 주석.
 
 ## ui-probe-layout.cjs — 화면 배치 계측 (경고 전용)
 

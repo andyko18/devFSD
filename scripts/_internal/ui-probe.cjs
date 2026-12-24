@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ui-probe.cjs — 웹 화면을 실제 브라우저로 여러 폭에서 열어 찍고 기계 판정한다 (20261109-ui-harness)
 // Usage: node ui-probe.cjs --out <폴더> [--widths 375,768,1280] <URL>...
-//        [--vitals | --vitals-max lcp=<ms>,cls=<값>] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]]
+//        [--vitals | --vitals-max lcp=<ms>,cls=<값>] [--flow <json>] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]]
 //   URL 은 이미 떠 있는 화면(http://localhost:3000/tracked) 또는 file:// 경로. dev 서버는 띄우지 않는다.
 // 출력 (stdout):
 //   UI-PROBE: PASS|FAIL (<N>화면·<M>폭 · 넘침 <a> · 콘솔 오류 <b> · 접근성 심각 <c> | 접근성 SKIP(사유))
@@ -15,6 +15,8 @@
 //     주소는 쿼리·해시·userinfo 를 뺀다(경로는 남는다). 화면·폭마다 10줄까지(넘으면 `외 N건`). 있을 때만 요약 끝에 ` · 요청 실패 <N>` 이 붙는다.
 //   화면 속도(--vitals·--vitals-max 일 때만 — 수치는 늘 ui-probe.json): `  - <화면>@<폭> 화면 속도: LCP <ms> · CLS <값>` ·
 //     기준을 넘으면 `화면 속도 초과: <지표> <값> > <기준>` 이 FAIL 로 들어가고 요약 끝에 ` · 속도 초과 <N>` · 못 잰 것은 `화면 속도 못 잼` · ` · 속도 못 잼 <N>`(판정 밖)
+//   핵심 동작(--flow <json> 일 때만 — 경고이고 판정에 들어가지 않는다 · 형식은 ui-probe-flow.cjs): `  - 핵심 동작 됨|경고|못 봄: <이름> — <사유>` ·
+//     요약 끝에 ` · 핵심 동작 <됨>/<전체>` · `<.specops>/<FID>/ui` 에 찍으면 .specops/e2e-observe.jsonl 에 kind=flow 로 남는다
 //   규칙 정의: node ui-probe.cjs --rules  (배치 L-* 는 ui-probe-layout.cjs · 조작 A-* 는 ui-probe-operate.cjs 가 유일한 곳)
 //   <폴더>/ui-probe.json · <폴더>/<화면>@<폭>.png
 // rc: 0 PASS · 1 FAIL · 3 SKIP · 2 인자 오류
@@ -34,8 +36,9 @@ const state = require('./ui-probe-state.cjs');
 const layout = require('./ui-probe-layout.cjs');
 const operate = require('./ui-probe-operate.cjs');
 const vitals = require('./ui-probe-vitals.cjs');
+const flow = require('./ui-probe-flow.cjs');
 
-const USAGE = 'usage: node ui-probe.cjs --out <폴더> [--widths 375,768,1280] [--vitals | --vitals-max lcp=<ms>,cls=<값>] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]] <URL>...';
+const USAGE = 'usage: node ui-probe.cjs --out <폴더> [--widths 375,768,1280] [--vitals | --vitals-max lcp=<ms>,cls=<값>] [--flow <json>] [--memory <파일> [--start-cmd <명령>]] [--storage-state <파일>] [--mock <html>]... [--expect "<4xx> <메서드> <경로>"]... [--a11y-baseline <파일> [--a11y-baseline-update]] <URL>...';
 
 const WARN_IMPACTS = ['critical', 'serious'];
 const A11Y_DETAIL_MAX = 5;   // 위반 줄 아래에 적는 요소 수 — 나머지는 '외 N곳' (전체는 ui-probe.json)
@@ -63,7 +66,7 @@ const pathOf = (u) => { try { return new URL(String(u)).pathname; } catch (_) { 
 const originOf = (u) => { try { return new URL(String(u)).origin; } catch (_) { return ''; } };
 
 function parseArgs(argv) {
-  const a = { out: '', widths: [375, 768, 1280], urls: [], memory: '', startCmd: '', storageState: '', mocks: [], expects: [], baseline: '', baselineUpdate: false, rules: false, vitals: false, vitalsMax: null, missing: [] };
+  const a = { out: '', widths: [375, 768, 1280], urls: [], memory: '', startCmd: '', storageState: '', mocks: [], expects: [], baseline: '', baselineUpdate: false, rules: false, vitals: false, vitalsMax: null, flow: '', missing: [] };
   let i = 0;
   const next = (k) => { if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) { a.missing.push(k); return ''; } i += 1; return argv[i]; };
   for (; i < argv.length; i++) {
@@ -80,6 +83,7 @@ function parseArgs(argv) {
     else if (k === '--rules') a.rules = true;
     else if (k === '--vitals') a.vitals = true;
     else if (k === '--vitals-max') a.vitalsMax = next(k);
+    else if (k === '--flow') a.flow = next(k);
     else a.urls.push(k);
   }
   return a;
@@ -296,7 +300,9 @@ async function main() {
       else if (!mockErr.has(r.tag)) { mockErr.add(r.tag); extra.push(`${r.tag} 목업 촬영 실패: ${r.error}`); }
     }
   }
-  await browser.close();
+  // 핵심 동작은 여는 점검이 다 끝난 뒤에 누른다 — 눌러서 바뀐 데이터가 스크린샷·접근성 결과에 섞이지 않게
+  const flowRes = a.flow ? await flow.run(browser, { file: a.flow, firstUrl: a.urls[0], width: widest, out: a.out, storageState: ssFile }).catch(() => ({ error: '누르는 중에 오류가 났다', results: [] })) : null;
+  await browser.close().catch(() => {});   // 누르다 브라우저가 죽어도 앞에서 모은 결과는 낸다
 
   const widestRows = results.filter((r) => r.width === widest);
   const viol = [];
@@ -365,14 +371,17 @@ async function main() {
   let a11yNote = axeFile ? `접근성 심각 ${severe}${minor ? ` · 경미 ${minor}` : ''}` : '접근성 SKIP(axe-core 없음)';
   if (axeFile && bl.mode === 'compare') a11yNote += ` · 기준선 ${same}`;
   if (axeFile && bl.mode === 'record') a11yNote += ` · 기준선 기록 ${recorded}`;
-  console.log(`UI-PROBE: ${verdict} (${a.urls.length}화면·${a.widths.length}폭 · 넘침 ${over} · 콘솔 오류 ${cerr} · ${a11yNote}${L.note}${O.note}${nreq ? ` · 요청 실패 ${nreq}` : ''}${nexp ? ` · 예상한 응답 ${nexp}` : ''}${vover ? ` · 속도 초과 ${vover}` : ''}${vmiss ? ` · 속도 못 잼 ${vmiss}` : ''})`);
+  const F = flowRes ? flow.summarize(flowRes) : { note: '', lines: [] };
+  if (flowRes) flow.record(a.out, flowRes);
+  console.log(`UI-PROBE: ${verdict} (${a.urls.length}화면·${a.widths.length}폭 · 넘침 ${over} · 콘솔 오류 ${cerr} · ${a11yNote}${L.note}${O.note}${nreq ? ` · 요청 실패 ${nreq}` : ''}${nexp ? ` · 예상한 응답 ${nexp}` : ''}${vover ? ` · 속도 초과 ${vover}` : ''}${vmiss ? ` · 속도 못 잼 ${vmiss}` : ''}${F.note})`);
   for (const i of issues) console.log(i.startsWith('      · ') ? i : `  - ${i}`);   // 요소 상세 줄은 위반 줄에 딸린 줄이라 머리표를 붙이지 않는다
   for (const w of L.lines) console.log(`  - ${w}`);
   for (const w of O.lines) console.log(`  - ${w}`);
+  for (const w of F.lines) console.log(`  - ${w}`);
   for (const e of extra) console.log(e.startsWith('      · ') ? e : `  - ${e}`);
   for (const r of results) if (r.png) console.log(`  png: ${r.png}`);
   for (const m of mockPngs) console.log(`  mock: ${m}`);
-  fs.writeFileSync(path.join(a.out, 'ui-probe.json'), JSON.stringify({ verdict, widths: a.widths, playwright: pw.dir, axe: Boolean(axeFile), ...(mockPngs.length ? { mocks: mockPngs } : {}), results }, null, 2));
+  fs.writeFileSync(path.join(a.out, 'ui-probe.json'), JSON.stringify({ verdict, widths: a.widths, playwright: pw.dir, axe: Boolean(axeFile), ...(mockPngs.length ? { mocks: mockPngs } : {}), ...(flowRes ? { flows: flowRes.results } : {}), results }, null, 2));
   process.exit(verdict === 'PASS' ? 0 : 1);
 }
 

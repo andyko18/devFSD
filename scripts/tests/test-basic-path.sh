@@ -1138,5 +1138,137 @@ fi_="$(_repo ignoredall)"; _bp "$fi_" start "$FID" "빈 줄 제외 옵션 추가
 st8=$(sed -n '/^8\. \*\*커밋/p' "$PLUGIN/commands/basic.md")
 case "$st8" in *"basic-path.sh done"*"git add"*) ok "FC5 ★ basic.md — 종결 기록이 커밋보다 먼저다" ;; *) no "FC5" "8번 순서" ;; esac
 
+# ── CT 계약 문서(api-spec·data-model)를 기본 경로에서 고친다 (20261224) — 종전엔 이것만으로 풀 경로로 올렸다 ──
+export SPECOPS_UNIFIED_PATH=1
+_ct_repo() {  # <이름> [<요청>] → 계약 문서가 있는 저장소에서 시작까지 한 FID
+  local d; d=$(_repo "$1"); mkdir -p "$d/.specops/memory"
+  printf '# API\n<!-- foundation-baseline:start -->\n| GET | /health | 200 |\n<!-- foundation-baseline:end -->\n| GET | /items | 200 |\n' > "$d/.specops/memory/api-spec.md"
+  printf '# 데이터\n| items | id |\n' > "$d/.specops/memory/data-model.md"
+  _bp "$d" start "$FID" "${2:-목록에 빈 줄 제외 옵션 추가}" >/dev/null; _fill_spec "$d"; printf '%s' "$d"
+}
+_ct_sec() { awk '/^### 범위 밖/ { print "### 바뀌는 계약\n\n- GET /items: 200 → 200 + total 필드 · 기존 호출자는 그대로 읽는다\n" } { print }' "$1/.specops/$FID/spec.md" > "$1/s.new" && mv "$1/s.new" "$1/.specops/$FID/spec.md"; }
+_ct_api() { printf '| GET | /items/count | 200 |\n' >> "$1/.specops/memory/api-spec.md"; }
+_ct_ready() {  # <repo> — 봉인 직전까지(코드 · 리뷰 보고서 · 계획 채움)
+  local D="$1/.specops/$FID"; mkdir -p "$D/reviews" "$D/experts"
+  printf 'x\n' > "$1/scripts/count.sh"; printf '#!/usr/bin/env bash\nexit 0\n' > "$1/scripts/tests/test-count.sh"
+  printf '# B\n**판정**: PASS\n' > "$D/reviews/T1-B-report.md"; printf '# C\n**판정**: READY_TO_MERGE\n' > "$D/reviews/T1-C-report.md"
+  [ ! -f "$D/plan.md" ] || { sed 's/{{[^}]*}}/x/g' "$D/plan.md" > "$D/p.t" && mv "$D/p.t" "$D/plan.md"; }
+}
+_seal() { _bp "$1" seal "$FID" "bash scripts/tests/test-count.sh"; }
+
+c1=$(_ct_repo ct1)
+[ "$(_bp "$c1" contract "$FID")" = "CONTRACT: none" ] && ok "CT1 고치지 않았으면 CONTRACT: none" || no "CT1" "$(_bp "$c1" contract "$FID")"
+_ct_api "$c1"
+out=$(_bp "$c1" contract "$FID")
+[ "$out" = "CONTRACT: api-spec.md
++| GET | /items/count | 200 |" ] && ok "CT2 ★ .specops 를 무시하는 저장소에서도 바뀐 줄만 보인다" || no "CT2" "$out"
+out=$(_bp "$c1" approve "$FID"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '바뀌는 계약' && [ ! -e "$c1/.specops/$FID/acceptance-criteria.md" ] && ok "CT3 ★ spec 에 바뀌는 계약 절이 없으면 approve 거부" || no "CT3" "rc=$rc $out"
+_ct_sec "$c1"; out=$(_bp "$c1" approve "$FID"); rc=$?
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx 'EXPERTS: devfsd:api-designer-ko' && printf '%s\n' "$out" | grep -qx 'CONTRACT: approved api-spec.md' \
+  && ok "CT4 ★ 계약을 고쳐도 기본 경로에 남고 API 전문가가 켜진다" || no "CT4" "rc=$rc $out"
+_bp "$c1" plan "$FID" 1 >/dev/null; _ct_ready "$c1"
+out=$(_seal "$c1"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '전문가 보고서가 없다: experts/api.md' && ok "CT5 ★ 전문가 검토 없이는 봉인하지 않는다" || no "CT5" "rc=$rc $out"
+printf '# API\n## 반영\n- 반영\n' > "$c1/.specops/$FID/experts/api.md"
+out=$(_seal "$c1"); rc=$?
+[ "$rc" = 0 ] && ! grep -q '더 고쳤다' "$c1/.specops/$FID/dev-decisions.md" && ok "CT6 ★ 승인받은 계약 그대로면 봉인 · 추가 기록 없음" || no "CT6" "rc=$rc $out"
+sed 's#/items/count | 200 |#/items/count | 200 · 401 |#' "$c1/.specops/memory/api-spec.md" > "$c1/a.t" && mv "$c1/a.t" "$c1/.specops/memory/api-spec.md"; out=$(_seal "$c1"); rc=$?; _seal "$c1" >/dev/null
+[ "$rc" = 0 ] && [ "$(grep -c '\[assumed\] 승인 뒤 계약 문서를 더 고쳤다: api-spec.md' "$c1/.specops/$FID/dev-decisions.md")" = 1 ] \
+  && ok "CT7 ★ 승인 뒤 승인받은 줄을 다듬은 것은 막지 않고 1번만 기록한다(끝 보고·PR)" || no "CT7" "rc=$rc $out"
+cp "$c1/.specops/memory/api-spec.md" "$TMP/ct1.keep"
+printf '| DELETE | /items | 204 |\n' >> "$c1/.specops/memory/api-spec.md"; out=$(_seal "$c1"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '승인받지 않은 계약 변경이 있다(api-spec.md)' && ok "CT19 ★ 승인 뒤 새 엔드포인트를 더하면 봉인 거부" || no "CT19" "rc=$rc $out"
+sed 's#| GET | /items |#| DELETE | /items |#' "$TMP/ct1.keep" > "$c1/.specops/memory/api-spec.md"; out=$(_seal "$c1"); rc=$?
+[ "$rc" = 1 ] && ok "CT20 ★ 줄 수가 같아도 메서드를 바꾸면 봉인 거부" || no "CT20" "rc=$rc $out"
+_ct_api_cells() { printf '# API\n| GET | /a | %s | %s | %s |\n' "$1" "$2" "$3"; }
+( . "$PLUGIN/scripts/_internal/contract-docs.sh"
+  _ct_api_cells Bearer User '200 · 401' > "$TMP/k0"; _ct_api_cells none User '200 · 401' > "$TMP/k1"; _ct_api_cells Bearer User '200 · 401 · 404' > "$TMP/k2"
+  _ct_api_cells Bearer User '201 · 401' > "$TMP/k3"; printf '# D\n| 이름 | varchar(500) |\n| 최대 | 500 |\n' > "$TMP/k4"; printf '# D\n| 이름 | varchar(400) |\n| 최대 | 500 |\n' > "$TMP/k5"; printf '# D\n| 이름 | varchar(500) |\n| 최대 | 400 |\n' > "$TMP/k6"
+  printf 'filter:\n  type: object\nowner: x\n' > "$TMP/k7"; printf 'filter:\n  type: object\n  owner: x\n' > "$TMP/k8"
+  _cd_structural "$TMP/k7" "$TMP/k8" && _cd_structural "$TMP/k0" "$TMP/k1" && ! _cd_structural "$TMP/k0" "$TMP/k2" && _cd_structural "$TMP/k0" "$TMP/k3" && _cd_structural "$TMP/k4" "$TMP/k5" && _cd_structural "$TMP/k4" "$TMP/k6" ) \
+  && ok "CT29 ★ 오류 코드 보충만 다듬기다 — 인증·성공 코드·길이·숫자 값·YAML 들여쓰기 변경은 계약 변경" || no "CT29"
+_bp "$c1" approve "$FID" > "$TMP/ct1.out" 2>&1; _bp "$c1" plan "$FID" 1 >/dev/null; out=$(_seal "$c1"); rc=$?
+[ "$rc" = 1 ] && grep -q '^EXPERT-STALE: experts/api.md' "$TMP/ct1.out" && [ -f "$c1/.specops/$FID/experts/api.md.prev" ] && printf '%s' "$out" | grep -q '전문가 보고서가 없다: experts/api.md' \
+  && ok "CT21 ★ 다시 승인한 계약은 예전 전문가 보고서로 봉인되지 않는다" || no "CT21" "rc=$rc $out"
+printf '# API\n## 반영\n- 반영\n' > "$c1/.specops/$FID/experts/api.md"; _bp "$c1" approve "$FID" >/dev/null; _seal "$c1" >/dev/null; rc=$?
+[ "$rc" = 0 ] && ok "CT22 계약이 그대로면 다시 승인해도 전문가 보고서를 남긴다" || no "CT22" "rc=$rc"
+sed "s#| 200 · 401 |#| 200 · 401 · 404 |#" "$c1/.specops/memory/api-spec.md" > "$c1/a.t" && mv "$c1/a.t" "$c1/.specops/memory/api-spec.md"; out=$(_bp "$c1" "done" "$FID" s 2>&1); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '봉인 뒤 계약 문서가 바뀌었다(api-spec.md)' && ! grep -q '/lifecycle DONE' "$c1/.specops/session-progress.md" && ok "CT23 ★ 봉인 뒤 고친 계약은 done 이 받지 않는다" || no "CT23" "rc=$rc $out"
+
+# 구현 중에 처음 고친 계약 — 다시 승인받기 전에는 봉인하지 않고, 승인·계획을 다시 하면 기본 경로에서 끝난다
+c2=$(_ct_repo ct2); _bp "$c2" approve "$FID" >/dev/null; _bp "$c2" plan "$FID" 1 >/dev/null; _ct_ready "$c2"; _ct_api "$c2"
+out=$(_seal "$c2"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '승인받지 않은 계약 변경이 있다(api-spec.md)' && [ ! -e "$c2/.specops/$FID/tasks.md" ] && ok "CT8 ★ 승인 화면에 없던 계약 변경은 봉인 거부(풀 경로로 올리지 않는다)" || no "CT8" "rc=$rc $out"
+_ct_sec "$c2"; _bp "$c2" approve "$FID" >/dev/null; _bp "$c2" plan "$FID" 1 >/dev/null; _ct_ready "$c2"; printf '# API\n## 반영\n- 반영\n' > "$c2/.specops/$FID/experts/api.md"
+out=$(_seal "$c2"); rc=$?
+[ "$rc" = 0 ] && ok "CT9 ★ 다시 승인·계획·전문가를 거치면 봉인된다" || no "CT9" "rc=$rc $out"
+# 요청 낱말로 이미 API 신호가 있던 작업 — 신호가 새로 생기지 않아도 승인받지 않은 변경은 잡는다
+c3=$(_ct_repo ct3 "주문 조회 응답 형식을 바꾼다"); _fill_spec "$c3" "주문 조회 응답 형식을 바꾼다"; _bp "$c3" approve "$FID" >/dev/null; _bp "$c3" plan "$FID" 1 >/dev/null; _ct_ready "$c3"
+printf '# API\n## 반영\n- 반영\n' > "$c3/.specops/$FID/experts/api.md"; _ct_api "$c3"; out=$(_seal "$c3"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '승인받지 않은 계약 변경' && ok "CT10 ★ 이미 API 신호가 있던 작업도 승인받지 않은 계약 변경은 봉인 거부" || no "CT10" "rc=$rc $out"
+
+# 테이블 문서 — 데이터 보존 기준이 따라온다
+c4=$(_ct_repo ct4); printf '| items | total |\n' >> "$c4/.specops/memory/data-model.md"; _ct_sec "$c4"; out=$(_bp "$c4" approve "$FID"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'AC-R-2' && ok "CT11 ★ data-model 을 고치면 데이터 보존 수용 기준(AC-R-2)을 요구한다" || no "CT11" "rc=$rc $out"
+_r2 "$c4"; out=$(_bp "$c4" approve "$FID"); rc=$?
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx 'EXPERTS: devfsd:db-designer-ko' && ok "CT12 data-model → DB 전문가" || no "CT12" "rc=$rc $out"
+
+# 풀 경로로 가는 것 — 공통 계약 · 문서 삭제
+c5=$(_ct_repo ct5); _ct_sec "$c5"; sed 's#/health | 200#/health | 204#' "$c5/.specops/memory/api-spec.md" > "$c5/a.t" && mv "$c5/a.t" "$c5/.specops/memory/api-spec.md"
+out=$(_bp "$c5" approve "$FID"); rc=$?
+[ "$rc" = 3 ] && printf '%s' "$out" | grep -q 'shared_contract' && ok "CT13 ★ 공통 계약(foundation-baseline) 변경 → 풀 경로(rc 3)" || no "CT13" "rc=$rc $out"
+c6=$(_ct_repo ct6); _ct_sec "$c6"; rm "$c6/.specops/memory/data-model.md"; out=$(_bp "$c6" approve "$FID"); rc=$?
+[ "$rc" = 3 ] && ok "CT14 계약 문서를 지우면 풀 경로(rc 3)" || no "CT14" "rc=$rc $out"
+
+# 다시 시작해도 처음 사본을 지킨다 · 사본이 없는 이전 FID 는 종전대로 간다
+c7=$(_ct_repo ct7); _ct_api "$c7"; _bp "$c7" start "$FID" "목록에 빈 줄 제외 옵션 추가" >/dev/null
+_bp "$c7" contract "$FID" | grep -qx 'CONTRACT: api-spec.md' && ok "CT15 ★ start 를 다시 불러도 이미 고친 문서를 기준으로 삼지 않는다" || no "CT15"
+rm -rf "$c7/.specops/$FID/contract-base"; out=$(_bp "$c7" contract "$FID"); _bp "$c7" approve "$FID" >/dev/null; rc=$?
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^CONTRACT: unknown' && ok "CT16 사본이 없는 이전 FID → 막지 않고 모른다고 알린다" || no "CT16" "rc=$rc $out"
+_bp "$c7" start "$FID" "목록에 빈 줄 제외 옵션 추가" >/dev/null; _bp "$c7" contract "$FID" | grep -q '^CONTRACT: unknown.*풀 경로' && ok "CT24 ★ 이전 FID 를 다시 시작해도 이미 고친 문서를 사본으로 뜨지 않는다" || no "CT24"
+
+# 기본 브랜치를 합쳐 들어온 남의 계약 변경 — 이 작업의 변경이 아니다
+_ct_merge() {  # <이름> <main 에서 할 sed> [own] → 승인·계획·합치기까지. own 이면 이 작업도 계약을 고쳤다
+  local d="$TMP/$1"; mkdir -p "$d/.specops/memory" "$d/scripts/tests"
+  ( cd "$d" && git init -q -b main && git config user.name t && git config user.email t@e.com \
+    && printf '# API\n<!-- foundation-baseline:start -->\n| GET | /health | 200 |\n<!-- foundation-baseline:end -->\n\na\nb\nc\n\n| GET | /items | 200 |\n' > .specops/memory/api-spec.md \
+    && printf '[0-9]*-*/*\n' > .specops/.gitignore && printf 'x\n' > README.md && git add -A && git commit -qm init && git checkout -qb work ) >/dev/null
+  _bp "$d" start "$FID" "목록에 빈 줄 제외 옵션 추가" >/dev/null; _fill_spec "$d"
+  [ "${3:-}" != own ] || { _ct_api "$d"; _ct_sec "$d"; }
+  _bp "$d" approve "$FID" >/dev/null; _bp "$d" plan "$FID" 1 >/dev/null
+  ( cd "$d" && git add -A && git commit -qm wip; git checkout -q main && sed "$2" .specops/memory/api-spec.md > t && mv t .specops/memory/api-spec.md && git commit -qam other && git checkout -q work && git merge -q --no-edit main ) >/dev/null 2>&1
+  _ct_ready "$d"; printf '%s' "$d"
+}
+m1=$(_ct_merge ctm1 's#^b$#| GET | /other | 200 |#'); out=$(_bp "$m1" contract "$FID"); _seal "$m1" >/dev/null; rc=$?
+grep -q '/other' "$m1/.specops/memory/api-spec.md" && [ "$out" = "CONTRACT: none" ] && [ "$rc" = 0 ] && ok "CT25 ★ 기본 브랜치에서 온 엔드포인트는 이 작업의 변경이 아니다" || no "CT25" "rc=$rc $out"
+m2=$(_ct_merge ctm2 's#/health | 200#/health | 204#'); out=$(_seal "$m2"); rc=$?
+grep -q '/health | 204' "$m2/.specops/memory/api-spec.md" && [ "$rc" = 0 ] && ok "CT26 ★ 남이 고친 공통 계약으로 풀 경로에 올리지 않는다" || no "CT26" "rc=$rc $out"
+# 내 커밋이 다른 브랜치·로컬 기본 브랜치에 들어가도 내 변경은 남는다 (리뷰 재현 — 승인 우회)
+for w in develop main; do
+  m4="$TMP/ctown-$w"; cp -R "$m1" "$m4"
+  ( cd "$m4" && printf '| DELETE | /users | 204 |\n' >> .specops/memory/api-spec.md && git add -A && git commit -qm own && git branch -f "$w" HEAD ) >/dev/null 2>&1
+  _bp "$m4" contract "$FID" | grep -q 'DELETE | /users' && ! _seal "$m4" >/dev/null && ok "CT30 ★ 내 커밋을 담은 로컬 $w 가 있어도 승인받지 않은 변경은 봉인 거부" || no "CT30" "$w"
+done
+( cd "$m1" && git add -A && git commit -qm wip2; git branch -m main trunk && git update-ref refs/remotes/origin/trunk trunk && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk && git checkout -q trunk \
+  && sed 's#^c$#| GET | /third | 200 |#' .specops/memory/api-spec.md > t && mv t .specops/memory/api-spec.md && git commit -qam third && git update-ref refs/remotes/origin/trunk trunk && git checkout -q work && git merge -q --no-edit trunk ) >/dev/null 2>&1
+grep -q '/third' "$m1/.specops/memory/api-spec.md" && [ "$(_bp "$m1" contract "$FID")" = "CONTRACT: none" ] && ok "CT31 원격 기본 브랜치 이름이 trunk 여도 남의 변경을 가른다" || no "CT31" "$(_bp "$m1" contract "$FID")"
+m3=$(_ct_merge ctm3 's#/health | 200#/health | 204#' own); printf '# API\n## 반영\n- 반영\n' > "$m3/.specops/$FID/experts/api.md"; out=$(_bp "$m3" contract "$FID"); _seal "$m3" >/dev/null; rc=$?
+[ "$out" = "CONTRACT: api-spec.md
++| GET | /items/count | 200 |" ] && [ "$rc" = 0 ] && ! grep -q '더 고쳤다' "$m3/.specops/$FID/dev-decisions.md" && ok "CT27 ★ 합친 뒤에도 이 작업이 고친 줄과 그 승인은 남는다" || no "CT27" "rc=$rc $out"
+( cd "$m3" && git add -A && git commit -qm own ) >/dev/null; _bp "$m3" contract "$FID" | grep -q '/items/count' && ok "CT28 ★ 이 작업이 커밋한 계약 변경은 사라지지 않는다" || no "CT28"
+
+# 커밋 — 고친 계약 문서가 같은 커밋 목록에 든다(고치지 않은 문서는 들지 않는다)
+c8="$TMP/ct8"; mkdir -p "$c8/.specops/memory"
+( cd "$c8" && git init -q -b main && git config user.name t && git config user.email t@e.com && printf 'a\n' > .specops/memory/api-spec.md && printf 'd\n' > .specops/memory/data-model.md && git add -A && git commit -qm init ) >/dev/null
+_bp "$c8" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; printf 'b\n' >> "$c8/.specops/memory/api-spec.md"
+_bp "$c8" "done" "$FID" "요약" >/dev/null 2>&1; rc=$?
+[ "$rc" = 1 ] && ! grep -q '/lifecycle DONE' "$c8/.specops/session-progress.md" && ok "CT32 ★ 봉인을 건너뛰어도 승인받지 않은 계약은 done 이 받지 않는다" || no "CT32" "rc=$rc"
+_fill_spec "$c8" "빈 줄 제외 옵션 추가"; _ct_sec "$c8"; _bp "$c8" approve "$FID" >/dev/null
+stage=$(_bp "$c8" "done" "$FID" "요약" | sed -n 's/^STAGE: //p')
+case " $stage " in *" .specops/memory/data-model.md "*) no "CT17" "$stage" ;; *" .specops/memory/api-spec.md "*) ok "CT17 ★ done 의 STAGE 에 고친 계약 문서만 든다" ;; *) no "CT17" "$stage" ;; esac
+has "$C" '## 계약 문서를 고칠 때' '**문서를 먼저 고친다**' '### 바뀌는 계약' 'basic-path.sh contract <FID>' '**바뀌는 계약만** 다시 승인' 'foundation-baseline' \
+  && ! grep -qF '그 파일을 고치지 말고 풀 경로로 올린다' "$C" && ok "CT18 ★ basic.md — 계약 문서 절차가 스크립트와 같은 말을 한다" || no "CT18"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Added
+- **GitHub 에서 검사를 통과해야 머지되도록 켜는 것을 안내한다** — `/init-project` 와 `/start-all` 이 끝날 때 기본 브랜치에 필수 검사가 걸려 있는지 알려 준다(`scripts/merge-check.sh`). 켜는 것은 사용자가 답한 뒤에만 하고, 이미 있는 보호 규칙은 건드리지 않는다.
+
 ## [5.44.3] — 2026-12-24
 
 ### Changed

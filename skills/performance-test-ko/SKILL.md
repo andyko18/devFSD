@@ -312,7 +312,6 @@ gh pr create \
 
 ## Test plan
 - [ ] 프로젝트 테스트(`tasks.md` 의 test_command) 전 항목 PASS — 근거: `.specops/<FID>/evidence.md` `VERIFY: PASS`
-- [ ] security / integration / performance 게이트 결과: `.specops/<FID>/evidence.md`
 
 ## 데모
 <evidence.md `## /demo` 의 종류 · 보여 준 것 · 사용자 판정>
@@ -320,8 +319,9 @@ gh pr create \
 ## 이번에 고치지 않고 넘긴 것
 <`dev-decision.sh show <FID> --backlog` 출력 — 비면 "없음">
 
-🤖 Generated with devFSD Lifecycle (FID: $FID)
 EOF
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-skipped.sh "$FID"   # 필수
+printf '\n🤖 Generated with devFSD Lifecycle (FID: %s)\n' "$FID"
 )"
 ```
 

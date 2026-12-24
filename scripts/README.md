@@ -220,6 +220,15 @@ bash scripts/dev-decision.sh show <FID> [--backlog]                  # PR 게이
 
 개발 구간(구현 ~ PR 직전)은 사용자에게 묻지 않고 기본값으로 진행한다(`skills/implementing-ko/dev-autonomy.md`). 그 대가로 사용자가 대신 정해진 것을 보는 지점은 PR 게이트의 끝 보고 하나라, 기록을 `.specops/<FID>/dev-decisions.md` 에 1건 1줄로 고정한다(줄바꿈 입력은 한 줄로 접고, 심볼릭 링크·FID 디렉터리 부재는 거부). `show` 는 건수와 전 줄을 줄이지 않고 내며 0건도 명시한다. batch 는 `collect-assumptions.sh` 가 같은 줄을 FR 별로 모은다.
 
+## pr-skipped.sh — PR 본문의 「건너뛴 검사」 절
+
+```bash
+bash scripts/pr-skipped.sh <FID>                # 한 작업
+bash scripts/pr-skipped.sh --batch <BATCH_ID>   # 일괄 — queue.md 의 IMPL_DONE 기능을 모아 같은 내용은 한 줄로 묶는다
+```
+
+건너뛴 보안·통합·성능 게이트(마지막 판정), 브라우저 미실행, 개발 중 `skip` 결정, 커밋·PR 검사 우회 횟수와 사유를 기록에서 모은다(읽기 전용). PR 을 만드는 명령(`performance-test-ko` · `/start-all` · `/basic`)이 출력을 본문에 바로 넣는다. 우회한 명령 원문은 싣지 않고, 홈 경로·키 모양·`@` 호출은 가린다. 모으지 못하면 비우지 않고 "모으지 못했다" 를 적는다(종료 코드 1). 어느 작업인지 적히지 않은 우회는 세지 않는다.
+
 ## skip-tracker.sh — SKIP 비율 관측 (advisory)
 
 - `skip-tracker.sh` — integration/performance/security 게이트 SKIP 비율 관측 (읽기 전용, advisory). `.specops/*/evidence.md` 집계. 임계: `SKIP_TRACKER_THRESHOLD` (기본 70). 인자 없으면 **호출 위치 git 루트의 `.specops`**(git 밖이면 `./.specops`).

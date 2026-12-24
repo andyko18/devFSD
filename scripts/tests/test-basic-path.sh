@@ -453,7 +453,7 @@ has "$C" '### 켜지는 단계' 'basic-path.sh plan <FID> <태스크 수>' '`ANA
   && ok "D5b 통합 절차 — 켜지는 단계 표 · plan 하위 명령 · 분석·계획·전문가 · 끄는 스위치" || no "D5b"
 has "$C" '갈래를 바꾸지 않고 **설계 확인 범위만**' 'DESIGN: none' 'DESIGN: update' 'DESIGN: approve' \
   && ok "D6 화면 변경량은 설계 확인 범위만 정한다(3단계)" || no "D6"
-has "$C" '**모델이 갈래를 고르기**' '**표본 2건**' '아직 재지 않았다' '미실행 게이트' && ok "D7 모델이 갈래를 고르지 않는다 · 표본·미측정 고지 · 미실행 게이트 표기" || no "D7"
+has "$C" '**모델이 갈래를 고르기**' '**표본 2건**' '아직 재지 않았다' 'scripts/pr-skipped.sh <FID>' '줄이지 않고' && ok "D7 모델이 갈래를 고르지 않는다 · 표본·미측정 고지 · 돌리지 않은 게이트를 PR 에 싣는다" || no "D7"
 has "$C" 'basic-path.sh review <FID>' && grep -qF "cmds: ['/approve', BASIC_CMD]" "$PLUGIN/hooks/progress-pane.tsx" \
   && for c in /implement /review /verify /lifecycle; do grep -qF "cmds: ['$c']" "$PLUGIN/hooks/progress-pane.tsx" || exit 1; done \
   && ok "D10 리뷰 dispatch 전 review 기록 · 관제판 기본 경로 단계가 이 스크립트의 기록 이름을 읽는다" || no "D10"

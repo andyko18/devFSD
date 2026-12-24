@@ -142,6 +142,15 @@ check "T11.b 사본 패턴 없음" '! grep -q "^_WHITELIST_PAT=" "$PLUGIN/script
 # T12 /test 실행은 e2e 관찰 통계에 안 들어간다
 check "T12 관찰 기록 생략" '( SPECOPS="$WORK/sp" DEVFSD_E2E_NO_OBSERVE_LOG=1; . "$PLUGIN/scripts/_internal/e2e-mode.sh"; e2e_observe_record F run true x ); [ ! -e "$WORK/sp/e2e-observe.jsonl" ]'
 
+# T12z 되돌리기 안내 — 고치기 직전 상태로 돌아가고 사용자의 커밋 안 한 변경은 남는다 (20261224)
+Z=$(mktemp -d)
+( cd "$Z" && git init -q && git config user.email t@e.com && git config user.name t && printf 'a\n' > f && git add f && git commit -qm i \
+  && printf 'mine\n' >> f && bash "$PLUGIN/scripts/_internal/test-fix-guard.sh" snapshot && printf 'fix\n' >> f ) >/dev/null 2>&1
+UNDO=$(grep -F 'git restore --source=' "$PLUGIN/commands/test.md" | sed 's/^ *//; s/<파일>/f/')
+printf '%s\n' "$UNDO" > "$Z.undo.sh"; ( cd "$Z" && bash "$Z.undo.sh" ) >/dev/null 2>&1
+check "T12z 문서의 되돌리기 명령이 사용자의 변경을 남긴다" '[ -n "$UNDO" ] && [ "$(tr "\n" " " < "$Z/f")" = "a mine " ]'
+rm -rf "$Z" "$Z.undo.sh"
+
 # T13 명령 문서 — 슬래시 전용 · 실행기 호출 · "고쳐줘" 에서 /quick-fix 를 추론하지 않는다
 C="$PLUGIN/commands/test.md"
 check "T13.a commands/test.md" 'grep -q "^disable-model-invocation: true" "$C" && grep -q "scripts/test-run.sh" "$C" && grep -q "커밋 게이트 증거가 아니다" "$C"'

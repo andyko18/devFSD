@@ -315,6 +315,24 @@ v=$(_hook "$sb" "$MSG")
 [ "$rc" = 1 ] && [ ! -f "$sb/.specops/$F/receipts/T1.json" ] && printf '%s' "$v" | grep -q '^DENY' \
   && ok "S3.c 테스트 실패 → 봉인 실패(rc 1), 영수증 없음, 커밋 차단 (AC-4)" || nope "S3.c" "rc=$rc out=$out v=$(printf '%s' "$v" | head -1)"
 
+# ── M 시작 전부터 커밋하지 않은 변경 — 이번 커밋에 섞이면 알린다 (20261224) ──
+s=$(_mk); _SBS="$_SBS $s"
+( cd "$s" && printf 'echo mine\n' >> src/a.sh && printf 'x\n' > src/new.sh
+  bash "$PLUGIN/scripts/quick-fix.sh" start "$F" "설명" && printf 'echo v2\n' >> src/a.sh && git add src/a.sh ) >/dev/null 2>&1
+out=$(cd "$s" && bash "$PLUGIN/scripts/quick-fix.sh" precheck "$F" 2>&1); rc=$?
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^QUICK-FIX-MIXED: src/a.sh —' && printf '%s' "$out" | grep -q 'IN-SCOPE' \
+  && [ "$(sort "$s/.git/devfsd-quick-dirty-$F" | tr '\n' ' ')" = "src/a.sh src/new.sh " ] \
+  && ok "M1 원래 고치던 파일을 스테이징 → 알림" || nope "M1" "rc=$rc out=$out"
+s=$(_mk); _SBS="$_SBS $s"
+( cd "$s" && printf 'x\n' > src/new.sh; bash "$PLUGIN/scripts/quick-fix.sh" start "$F" "설명" && printf 'echo v2\n' > src/a.sh && git add src/a.sh ) >/dev/null 2>&1
+out=$(cd "$s" && bash "$PLUGIN/scripts/quick-fix.sh" precheck "$F" 2>&1); rc=$?
+[ "$rc" = 0 ] && ! printf '%s' "$out" | grep -q 'MIXED' && ok "M2 다른 파일만 고쳤으면 알리지 않는다" || nope "M2" "rc=$rc out=$out"
+
+s=$(_mk); _SBS="$_SBS $s"   # 가장 흔한 경우 — 깨끗한 트리에서 시작
+( cd "$s" && bash "$PLUGIN/scripts/quick-fix.sh" start "$F" "설명" && printf 'echo v2\n' > src/a.sh && git add src/a.sh ) >/dev/null 2>&1
+out=$(cd "$s" && bash "$PLUGIN/scripts/quick-fix.sh" precheck "$F" 2>&1); rc=$?
+[ "$rc" = 0 ] && [ -f "$s/.git/devfsd-quick-dirty-$F" ] && ! printf '%s' "$out" | grep -q 'MIXED' && ok "M3 깨끗한 트리에서 시작하면 알리지 않는다" || nope "M3" "rc=$rc out=$out"
+
 # ── D 진입·계약 — 리뷰어의 quick 입력 · 자연어 추론 금지 (AC-5) ─────────────
 CR="$PLUGIN/agents/code-reviewer-ko.md"; META="$PLUGIN/skills/using-specops-ko/SKILL.md"
 grep -qF 'quick 경로: yes' "$CR" && grep -qF '`quick 경로: yes` 표시가 있으면 SKIP 하지 않는다' "$CR" \
@@ -322,7 +340,7 @@ grep -qF 'quick 경로: yes' "$CR" && grep -qF '`quick 경로: yes` 표시가 �
   && ok "D2.a code-reviewer-ko — quick 표시를 받는 컨텍스트로 받고 SKIP 하지 않는다" || nope "D2.a" "계약에 quick 입력이 없다"
 grep -qF '경로도 병렬 표시도 없으면 SKIP 반환' "$CR" \
   && ok "D2.b 종전 자격 게이트(경로·병렬 표시 둘 다 없으면 SKIP)는 그대로다" || nope "D2.b" "SKIP 문구가 사라졌다"
-grep -qF '`/quick-fix`·`--full`·`--step` 은 슬래시 전용' "$META" && grep -qF '갈래를 **추론하지 않는다**' "$META" \
+grep -qF '`/quick-fix`·`--full` 은 슬래시 전용' "$META" && grep -qF '갈래를 **추론하지 않는다**' "$META" \
   && ok "D3.a 메타 스킬 — 자연어로 /quick-fix 를 추론하지 않는다(lite 와 같은 줄)" || nope "D3.a" "메타 스킬에 문구 없음"
 
 # ── D1 진입 커맨드 — 슬래시 전용 · 절차 · 상한 표 (AC-5) ────────────────────

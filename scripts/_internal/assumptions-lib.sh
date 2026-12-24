@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # assumptions-lib.sh — AI 가 정한 것과 사용자가 승인한 것을 기록에서 나눠 뽑는다 (20261224 · source 전용 · 읽기 전용)
-#   소비자: collect-assumptions.sh(batch 다이제스트) · pr-skipped.sh(PR 본문 「확인받지 않고 정한 것」) · dev-decision.sh show(전문가 질문 수)
+#   소비자: collect-assumptions.sh(batch 다이제스트) · pr-skipped.sh(PR 본문 「확인받지 않고 정한 것」·「리뷰에서 확인하지 못한 것」)
+#          · dev-decision.sh show(전문가 질문 수 · 리뷰에서 확인하지 못한 것)
 # 왜 나누나: 승인받은 batch 의 가정까지 "사용자 확인 없이" 로 적혀 누가 정했는지가 뒤바뀌었다(하류 6/6).
 # 승인 판정은 기록(dev-decision.sh 가 쓴 [approval] 줄)으로만 한다 — 기록이 없으면 확인받지 않은 쪽이다.
 # 한계: 승인 뒤 clarifications.md·spec.md 에 더 적은 가정은 가려내지 못한다 — 승인 뒤 정한 것은 `assumed` 종류로 적는다.
@@ -62,4 +63,22 @@ assum_open_questions() {  # <.specops> <FID> → 전문가가 `## 확인 필요`
     done
   fi
   printf '%s' "$q"
+}
+
+assum_has_reports() {  # <.specops> <FID> — 리뷰 보고서가 하나라도 있나
+  local f
+  for f in "$1/$2/reviews/"*-report.md; do [ -f "$f" ] && [ ! -L "$f" ] && return 0; done
+  return 1
+}
+
+assum_unverified() {  # <.specops> <FID> → 리뷰어가 `[검증 불가]` 로 적은 줄(표시·표 테두리는 뗀다 · 같은 줄은 한 번)
+  # 리뷰어는 확인하지 못한 것을 보고서에 적는데 보고서는 사용자가 보지 않는다(20261224 하류: 작업 258건 중 166건에 표시, 결정 기록까지 간 것 5건).
+  local f
+  for f in "$1/$2/reviews/"*-report.md; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    grep -F '[검증 불가]' "$f"
+  done | sed -E 's/^[[:space:]]*([-*] |[0-9]+\. |#+ )?//; s/^\| *//; s/ *\| *$//
+      s/^(\**)`?\[검증 불가\]`?(\**):? */\1\2/; s/^\*{4} *//; s/\| *`?\[검증 불가\]`? */| /; s/`?\[검증 불가\]`?/검증 불가/g; s/ *\| */ · /g' \
+    | grep -vE '^[ *:—-]*(항목 *)?(없음|0건|[0-9]+건 *\(위)' | awk 'NF && !s[$0]++'   # 문장 속 표시는 글로 남긴다(떼면 문장이 깨진다)
+  return 0
 }

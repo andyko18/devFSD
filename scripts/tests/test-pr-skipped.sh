@@ -170,11 +170,50 @@ printf -- '- 2026-12-24T00:00:00Z [approval] spec 1장 승인 · PR 생성 포�
 s=$(_ask "$(run "$U")")
 has "1줄은 승인 전에 적었는지" "$s" && ! has "<details>" "$s" && ! has "없음 —" "$s" && ok "A7 승인 기록이 있어도 본문의 (ASSUMED) 를 승인받은 것으로 적지 않는다" || nope "A7" "$s"
 
+# ── P: 일부만 돈 보안 검사 · E2E (20261224 — "모두 돌렸다" 로 적혔다)
+sec() {  # <FID> <근거 줄> — 보안 절의 근거를 바꾼 evidence
+  mk "$1"; gates "$1" PASS PASS PASS
+  awk -v l="$2" '!d && /^\*\*근거\*\*: 스캔/ { print l; d = 1; next } { print }' "$TD/.specops/$1/evidence.md" > "$TD/e.t" && mv "$TD/e.t" "$TD/.specops/$1/evidence.md"
+}
+S1=20261224-sec-lang; sec "$S1" 'SECURITY: crit=0 high=0 med=0 (룰셋: 로컬 bash-injection·python·js-ts) (semgrep 룰 없는 언어: kt·java)'
+out=$(run "$S1")
+has "- 보안 점검: 일부만 돌림 — semgrep 룰 없는 언어: kt·java" "$out" && ! has "없음 — 보안" "$out" && ok "P1 룰 없는 언어" || nope "P1" "$out"
+printf 'SECURITY: crit=0 high=0 med=0 (룰셋: 로컬 bash-injection)\n' >> "$TD/.specops/$S1/evidence.md.x"
+awk -v x="$(cat "$TD/.specops/$S1/evidence.md.x")" '{ print } /룰 없는 언어/ { print x }' "$TD/.specops/$S1/evidence.md" > "$TD/e.t" && mv "$TD/e.t" "$TD/.specops/$S1/evidence.md"
+has "일부만 돌림 — semgrep 룰 없는 언어: kt·java" "$(run "$S1")" && ok "P1b 같은 절의 다른 스캔이 앞의 표시를 지우지 않는다" || nope "P1b" "$(run "$S1")"
+S2=20261224-sec-nested; sec "$S2" '**근거**: security-scan.sh crit=0 high=0 (외부 SAST 미반영 — semgrep(실행실패 rc=2), 상한 180s) — a.sh'
+out=$(run "$S2")
+has "일부만 돌림 — 외부 SAST 미반영 — semgrep(실행실패 rc=2), 상한 180s" "$out" && ok "P2 괄호 속 괄호 · 기본 경로의 근거 줄" || nope "P2" "$out"
+printf '\n## /security-review — 재실행\n**결과**: PASS\nSECURITY: crit=0 high=0 med=0 (룰셋: 로컬 bash-injection)\n' >> "$TD/.specops/$S2/evidence.md"
+out=$(run "$S2")
+! has "일부만 돌림" "$out" && has "없음 — 보안" "$out" && ok "P3 다시 돌려 온전히 끝났으면 적지 않는다" || nope "P3" "$out"
+printf '\n**E2E**: 미실행(NO_DEVICE — 연결된 기기 없음)\n' >> "$TD/.specops/$S2/evidence.md"
+out=$(run "$S2")
+has "- E2E 시나리오: 돌리지 않음 — NO_DEVICE — 연결된 기기 없음" "$out" && ok "P4 돌리지 못한 E2E" || nope "P4" "$out"
+
+# ── V: 리뷰에서 확인하지 못한 것 (20261224)
+_unv() { printf '%s\n' "$1" | awk '/^## /{ f = ($0 == "## 리뷰에서 확인하지 못한 것") } f'; }
+V=20261224-unverified; mk "$V"; gates "$V" PASS PASS PASS
+has "알 수 없다" "$(_unv "$(run "$V")")" && ok "V1 보고서가 없으면 '없음' 이라 하지 않는다" || nope "V1" "$(run "$V")"
+mkdir -p "$TD/.specops/$V/reviews"; printf '# B\n- [검증 불가] 없음\n' > "$TD/.specops/$V/reviews/T1-B-report.md"
+has "없음 —" "$(_unv "$(run "$V")")" && ok "V2 표시가 없으면(또는 '없음') 없음" || nope "V2" "$(run "$V")"
+{ echo '| medium | `[검증 불가]` 아이폰에서 열어 보지 못했다 @abc | /Users/someone/x |'; echo '- [검증 불가] 같은 줄'; echo '- [검증 불가] 같은 줄'; echo '- 걸린 시간은 `[검증 불가]`다'; echo '- **[검증 불가]** 없음 (위 1건 제외)'; } > "$TD/.specops/$V/reviews/T1-C-report.md"
+printf -- '- [검증 불가] 옛 지적\n' > "$TD/.specops/$V/reviews/T1-C-feedback.md"
+s=$(_unv "$(run "$V")")
+has "것 3건" "$s" && has "- 걸린 시간은 검증 불가다" "$s" && has "- medium · 아이폰에서 열어 보지 못했다" "$s" && ! has "@abc" "$s" && ! has "/Users/" "$s" && ! has "옛 지적" "$s" \
+  && ok "V3 보고서의 표시를 모은다(같은 줄은 한 번 · 가림 · feedback 사본 제외)" || nope "V3" "$s"
+for i in $(seq 1 12); do echo "- [검증 불가] 항목 $i"; done > "$TD/.specops/$V/reviews/T1-C-report.md"
+s=$(_unv "$(run "$V")")
+has "것 12건" "$s" && has "항목 10" "$s" && ! has "항목 11" "$s" && has "그 밖에 2건" "$s" && ok "V4 10건까지 싣고 나머지는 건수로" || nope "V4" "$s"
+sed "s/| FR-7 | $C /| FR-7 | $V /" "$Q/queue.md" > "$Q/q.t" && mv "$Q/q.t" "$Q/queue.md"
+s=$(_unv "$(run --batch batch-20261224-0900)")
+has "항목 1 (FR-7)" "$s" && ok "V5 일괄은 기능 번호를 붙인다" || nope "V5" "$s"
+
 # ── X: 못 모으면 조용히 비우지 않는다 (본문에 바로 들어가므로 표준 출력에 남아야 한다)
 for a in "20261224-nowhere" "../etc" "" "--batch batch-none"; do
   # shellcheck disable=SC2086  # 옵션과 값을 나눠 넘긴다
   out=$(run $a); rc=$?
-  [ "$rc" != 0 ] && has "## 건너뛴 검사" "$out" && has "모으지 못했다" "$out" && has "모으지 못했다" "$(_ask "$out")" \
+  [ "$rc" != 0 ] && has "## 건너뛴 검사" "$out" && has "모으지 못했다" "$out" && has "모으지 못했다" "$(_ask "$out")" && has "모으지 못했다" "$(_unv "$out")" \
     && ok "X1 '$a' → 모으지 못했다고 적는다" || nope "X1 '$a'" "rc=$rc $out"
 done
 

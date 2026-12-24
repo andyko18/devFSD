@@ -84,6 +84,13 @@ out=$(run show "$FID3" 2>&1); rc=$?
 [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '개발 중 결정 0건' \
   && ok "T8 기록 없음 → '0건' 명시 · rc 0" || nope "T8" "rc=$rc out=$out"
 
+# T8b: 리뷰어가 확인하지 못했다고 적은 것은 결정 기록이 0건이어도 보인다(20261224)
+mkdir -p "$TD/.specops/$FID3/reviews"; printf -- '- `[검증 불가]` 실기기에서 못 봤다\n' > "$TD/.specops/$FID3/reviews/T1-C-report.md"
+out=$(run show "$FID3" 2>&1); rc=$?
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q '확인하지 못했다고 적은 것 1건' && printf '%s' "$out" | grep -q '실기기에서 못 봤다' \
+  && ! run show "$FID3" --backlog 2>&1 | grep -q '실기기' \
+  && ok "T8b 리뷰에서 확인하지 못한 것" || nope "T8b" "rc=$rc out=$out"
+
 # T10: 남는 인자·모르는 옵션은 조용히 무시하지 않는다
 o1=$(run show "$FID" --bogus 2>&1); r1=$?
 o2=$(run add "$FID" order 따옴표 없이 쓴 긴 결정 문장 2>&1); r2=$?

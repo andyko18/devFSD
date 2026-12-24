@@ -67,7 +67,7 @@ if [ "$MODE" = check ]; then
   echo "  대상 파일: $SETTINGS$([ -f "$SETTINGS" ] || echo ' (신규 생성)')"
   echo "  현재: ${cur:-(없음)}"
   echo "  변경: $want"
-  [ -n "$cur" ] && echo "  ※ 기존 값은 $SETTINGS.bak 으로 백업된다"
+  [ -n "$cur" ] && echo "  ※ 기존 값은 $SETTINGS.bak 으로 백업된다(이미 있는 백업은 덮지 않는다)"
   exit 1
 fi
 
@@ -75,8 +75,15 @@ mkdir -p "$DIR"
 
 if [ -f "$SETTINGS" ]; then
   if jq -e '.statusLine' "$SETTINGS" >/dev/null 2>&1; then
-    cp "$SETTINGS" "$SETTINGS.bak"
-    echo "기존 statusLine 백업: $SETTINGS.bak"
+    # 다시 설치할 때 devFSD 값으로 첫 백업(사용자의 원래 설정)을 덮지 않는다(20261224)
+    BAK="$SETTINGS.bak"
+    if [ ! -e "$BAK" ]; then :
+    elif jq -e '(.statusLine.command // "") | test("/scripts/statusline\\.sh$")' "$SETTINGS" >/dev/null 2>&1; then BAK=""
+    else BAK="$SETTINGS.bak.$(date +%Y%m%d%H%M%S)"; fi
+    if [ -n "$BAK" ]; then
+      cp "$SETTINGS" "$BAK" || { echo "error: 백업 실패 — 갱신 중단 ($BAK)" >&2; exit 1; }
+      echo "기존 statusLine 백업: $BAK"
+    else echo "기존 백업 유지: $SETTINGS.bak"; fi
   fi
   TMP=$(mktemp "${TMPDIR:-/tmp}/specops.XXXXXX")
   if ! jq --argjson sl "$NEW_SL" '.statusLine = $sl' "$SETTINGS" > "$TMP"; then

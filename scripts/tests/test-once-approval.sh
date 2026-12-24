@@ -79,7 +79,7 @@ _has "O6.pos.start step 줄은 args 맨 앞 (AC-1)" "$(_sec "$PLUGIN/commands/st
 for c in maintain; do
   _has "O6.pos.$c step 줄은 약속어 다음 (AC-1)" "$(_sec "$PLUGIN/commands/$c.md" '^## Process' '^## ')" '약속어 줄(`<!-- entry: … -->`) 바로 다음 줄에'
 done
-_has "O7.a using-specops-ko 기본 동작 안내 (AC-1)" "$(cat "$SK/using-specops-ko/SKILL.md")" '**기본 동작 `§일괄`**' '`--step` — 슬래시로만(자연어 추론 금지)'
+_has "O7.a using-specops-ko 기본 동작 안내 (AC-1)" "$(cat "$SK/using-specops-ko/SKILL.md")" '**기본 동작 `§일괄`**' '`--step` — 사용자가 직접 말해도 같다' '로는 추론하지 않는다'
 _has "O7.b README 진입로 --step (AC-1)" "$(_sec "$PLUGIN/README.md" '^## 진입로' '^## ')" '`--step`' '한 번에 승인'
 # ── /start-all §일괄 (20261023-speed-l1-batch) ──
 SA="$PLUGIN/commands/start-all.md"

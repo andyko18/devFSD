@@ -71,6 +71,20 @@ printf '{"statusLine":{"type":"command","command":"/old/x.sh"}}\n' > "$sb/.claud
   && ok "T6 기존 statusLine → .bak 백업" || nope "T6 백업" ".bak 미생성"
 rm -rf "$sb"
 
+# ── T6b: 다시 설치해도 처음 백업(사용자의 원래 설정)을 덮지 않는다 (20261224) ──
+sb=$(_sb); mkdir -p "$sb/.claude"
+printf '{"statusLine":{"type":"command","command":"/old/x.sh"}}\n' > "$sb/.claude/settings.json"
+( cd "$sb" && bash "$SH" && bash "$SH" ) >/dev/null 2>&1
+n1=$(ls "$sb/.claude" | grep -c 'bak')
+grep -q '/old/x.sh' "$sb/.claude/settings.json.bak" && [ "$n1" = 1 ] \
+  && ok "T6b 재설치 → 원래 백업 유지" || nope "T6b" "bak=$(cat "$sb/.claude/settings.json.bak") n=$n1"
+# 그 사이 사용자가 다른 값으로 바꿨으면 그것도 따로 남긴다
+printf '{"statusLine":{"type":"command","command":"/new/y.sh"}}\n' > "$sb/.claude/settings.json"
+( cd "$sb" && bash "$SH" ) >/dev/null 2>&1
+grep -q '/old/x.sh' "$sb/.claude/settings.json.bak" && cat "$sb/.claude"/settings.json.bak.* 2>/dev/null | grep -q '/new/y.sh' \
+  && ok "T6c 새 사용자 값은 다른 이름으로 백업" || nope "T6c" "$(ls "$sb/.claude")"
+rm -rf "$sb"
+
 # ── T7: --check 는 기존 키를 보존한다 (설정 오염 0) ──
 # 왜 별건인가: 미리보기가 다른 키를 건드리면 "안전한 확인" 이라는 말이 거짓이 된다.
 sb=$(_sb); mkdir -p "$sb/.claude"

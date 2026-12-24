@@ -59,7 +59,7 @@ specops-ko 한국어 자율 Lifecycle의 **단일 진입 슬래시**. 자연어 
 | `/start CSV 줄 수 세기 CLI` | 본 command 실행 — 갈래 고르기 → 기본 경로 또는 `devfsd:specifying-ko` | 명시적 진입 |
 | `"CSV 줄 수 세기 CLI 만들어줘"` (자연어) | 메타 skill이 신호 감지 → 같은 갈래 고르기 → 기본 경로 또는 `devfsd:specifying-ko` | 암묵적 진입 (SessionStart 메타 skill) |
 
-두 방식은 **기능적으로 동등**. `/start` 슬래시는 명시적 진입점이고, 자연어는 메타 skill이 같은 갈래 판정(`basic-path.sh route`)을 거쳐 연결한다. `--full`·`--step`·`--no-split` 은 슬래시로만 준다.
+두 방식은 **기능적으로 동등**. `/start` 슬래시는 명시적 진입점이고, 자연어는 메타 skill이 같은 갈래 판정(`basic-path.sh route`)을 거쳐 연결한다. `--full`·`--no-split` 은 슬래시로만 준다. `--step` 은 사용자가 단계마다 확인받겠다고 직접 말해도 켠다.
 
 ## 안티패턴
 

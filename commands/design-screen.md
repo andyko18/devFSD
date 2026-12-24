@@ -51,7 +51,7 @@ reference_upstream: specops-ko 독자 추가
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/design-screen.sh {name}
 ```
 
-- **파일이 이미 존재하면**: exit 1 + 안내 출력. 덮어쓰려면:
+- **파일이 이미 존재하면**: exit 1 + 안내 출력. 고치려는 것이면 스캐폴딩을 건너뛰고 있는 파일을 고친다(Step 2 부터 · 화면을 보며 고치려면 `--review`). `--force` 는 스펙(`.md`)과 미리보기(`.html`)를 **둘 다 템플릿으로 되돌린다** — 커밋하지 않은 내용은 되찾을 수 없으니, 그렇게 알리고 사용자가 새로 만들겠다고 답했을 때만 쓴다:
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/design-screen.sh {name} --force
   ```
@@ -122,8 +122,8 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/design-overview.sh
 
 /design-screen login  (기존 존재)
 → bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/design-screen.sh login
-  → Error: screens/login.md 이미 존재합니다. --force 사용.
-→ 사용자에게 안내 후 중단 또는 --force 재시도
+  → Error: screens/login.md 이미 존재합니다. …
+→ 있는 화면을 고칠지, 템플릿으로 되돌려 새로 만들지 묻는다 — 새로 만든다고 답했을 때만 --force
 ```
 
 ## 참조

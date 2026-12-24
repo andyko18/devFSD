@@ -234,13 +234,13 @@ footer 의 `재시도 누적: B=N/2 C=N/2 (cap=2)` 카운트도 시도마다 갱
 
 ## 구현자 상태 처리
 
-구현자 서브에이전트는 다섯 가지 상태 중 하나 보고(`agents/implementer-ko.md` 반환 상태와 1:1). 각각 적절히 처리:
+구현자 서브에이전트는 다섯 가지 상태 중 하나 보고(`agents/implementer-ko.md` 반환 상태와 1:1):
 
-**DONE**: 다음 태스크로(end-loaded 기본 — 리뷰는 전 태스크 뒤 1회). `review_mode: per-task` 면 스펙 준수 리뷰로 진행.
+**DONE**: `무관 발견:` 은 `backlog` 로 적고 다음 태스크로(end-loaded 기본 — 리뷰는 전 태스크 뒤 1회). `review_mode: per-task` 면 스펙 준수 리뷰로 진행.
 
-**DONE_WITH_CONCERNS**: 구현자가 작업은 완료했으나 의문을 표시. 리뷰 전 우려사항 읽기. 정확성·범위 관련이면 **리뷰 전 처리**. 관찰(예: "이 파일이 커지고 있음")이면 메모 후 리뷰 진행.
+**DONE_WITH_CONCERNS**: 작업은 완료했으나 의문을 표시. 리뷰 전 우려사항 읽기. 정확성·범위 관련이면 **리뷰 전 처리**. 관찰(예: "이 파일이 커지고 있음")이면 메모 후 리뷰 진행.
 
-**NEEDS_CONTEXT**: 구현자가 제공받지 못한 정보 필요. 누락된 컨텍스트 제공 후 재dispatch.
+**NEEDS_CONTEXT**: 제공받지 못한 정보 필요. 누락된 컨텍스트 제공 후 재dispatch.
 
 v0.4a W2 — leaf subagent 가 다음 6 트리거 중 하나라도 발견 시 즉시 NEEDS_CONTEXT 반환 (추측 금지):
 1. 5 컨텍스트(담당 AC / spec.md 섹션 / test 명령 / 수정 허용 파일 whitelist / worktree 경로) 중 1개 이상 누락

@@ -109,7 +109,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
      ```
      ## /security-review — <시각>
      **결과**: PASS        (Critical·High 가 남았으면 FAIL)
-     **근거**: security-scan.sh crit=<n> high=<n> — <검사한 파일>
+     **근거**: security-scan.sh crit=<n> high=<n> <출력 줄 끝의 괄호 표시 그대로 — 일부만 돌았다는 뜻이라 PR 에 실린다> — <검사한 파일>
      ```
    - 실패하면 고치고 다시 seal → 검증이다. 세 번 실패하면 `devfsd:systematic-debugging-ko`.
 8. **커밋 · PR** — 먼저 종결을 기록한다: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh done <FID> "<한 줄 요약>"`(커밋 뒤에 쓰면 진행 기록이 미커밋으로 남아 브랜치를 못 바꾼다). `STAGE:` 줄의 파일은 코드와 **같은 커밋**에 넣는다. 커밋이나 PR 이 끝내 막히면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /lifecycle BLOCK "<사유>"` 를 덧붙인다(남은 일이 있다는 표시). `git add <파일…>` 과 `git commit` 을 따로 실행한다. 커밋·PR 은 `/start` 와 같은 훅(R-1·R-2)이 본다 — 7번의 검증 실행 출력과 진행 기록이 있어야 열린다. 막히면 우회하지 않고 사유를 고친다. PR 은 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide <FID>` 의 답대로 한다 — `PR-GATE: auto` 는 **묻지 않고** 만들고(4번 승인에 들어 있다), `auto-draft` 는 초안(`--draft`)으로 만들고, `ask (<사유>)` 일 때만 묻는다(y/n). **머지는 자동으로 하지 않는다** — 만든 PR 의 주소와 "머지는 확인 뒤 직접 하거나 말씀해 주세요" 를 끝 보고에 적는다. 본문에는 요약 · 테스트 계획 · 리뷰어가 찾았지만 넘긴 것을 싣고, 끝에 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-skipped.sh <FID>` 의 출력(「건너뛴 검사」 — 돌리지 않은 게이트·브라우저 미실행·검사 우회 · 「확인받지 않고 정한 것」)을 **줄이지 않고** 넣는다. **본문을 만들기 전에** `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh show <FID>` 를 실행한다 — `전문가의 '확인 필요' 질문 N건` 줄이 나오면 `experts/*.md` 를 다시 보고 4-1 의 기준에 드는 것을 `assumed` 로 적은 뒤 다시 실행한다. 그 출력은 끝 보고에 그대로 싣는다(PR 을 만들지 않아도). 화면을 건드렸으면 7번의 `**브라우저**:` 줄을 그대로 옮긴다.
@@ -151,7 +151,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
 
 ## 안티패턴
 
-- **모델이 갈래를 고르기** — "가벼워 보인다"·"적당히 해줘" 로 고르지 않는다. `/start`·`/maintain`·자연어 진입의 갈래는 `basic-path.sh route` 의 답이고, 사용자가 뒤집는 방법은 `--full`(풀)과 `/basic`(기본) 둘뿐이다.
+- **모델이 갈래를 고르기** — "가벼워 보인다"·"적당히 해줘" 로 고르지 않는다. `/start`·`/maintain`·자연어 진입의 갈래는 `basic-path.sh route` 의 답이고, 사용자가 뒤집는 방법은 `--full`(풀)과 `/basic`(기본) 둘뿐이다(단계마다 확인받겠다고 직접 말하면 `--step` 으로 받아 풀 경로다).
 - **풀 신호를 피하려고 spec 문구를 바꾸기** — 신호 낱말을 지우는 것이 아니라 풀 경로로 간다.
 - **태스크 수를 줄여 세기** — 4개 이상이면 풀 경로다. 상한을 피하려고 묶어 세지 않는다(함께 변하는 파일 묶음이 1태스크다).
 - **구현을 서브에이전트에 맡기기** — 그러면 인계 문서가 필요해지고 이 경로의 이점이 사라진다.

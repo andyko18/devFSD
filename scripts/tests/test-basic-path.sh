@@ -464,8 +464,8 @@ has "$C" '**화면 점검**' 'ui-probe.cjs --out .specops/<FID>/ui' '.specops/me
 has "$C" '서버 시작 명령·포트·화면 경로' && ok "D13 화면 기록이 없으면 질문 묶음에서 한 번에 묻는다(승인 뒤 무질문 유지)" || no "D13"
 has "$C" 'basic-path.sh related' 'RELATED: none' '**프로젝트의 테스트 명령 전체**' '**전체 스위트는 여기서 돌리지 않는다**' 'push 전 게이트' \
   && ok "D9 검증 명령은 related 의 답 · 매핑 없으면 전체 명령 · 전체 스위트는 push 전 게이트와 CI" || no "D9"
-grep -qF '`/quick-fix`·`--full`·`--step` 은 슬래시 전용' "$PLUGIN/skills/using-specops-ko/SKILL.md" \
-  && ok "D8 메타 skill: /quick-fix·--full·--step 은 슬래시 전용" || no "D8"
+grep -qF '`/quick-fix`·`--full` 은 슬래시 전용' "$PLUGIN/skills/using-specops-ko/SKILL.md" \
+  && ok "D8 메타 skill: /quick-fix·--full 은 슬래시 전용" || no "D8"
 
 # ── K 판정 방향 잠금 (20261113 변이 실측에서 살아남은 4건 + 낱말 표) ──
 # K1 "범위 밖" 절은 **그 절만** 가린다 — 뒤따르는 같은 깊이의 절(화면 변경)에 든 위험 낱말은 신호다 (변이: lvl <= depth → <)

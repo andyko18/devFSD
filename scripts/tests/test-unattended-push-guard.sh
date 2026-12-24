@@ -53,7 +53,7 @@ _deny_case "U1.t GraphQL 변경(병합 등)" 'gh api graphql -f query="mutation 
 _deny_case "U1.u REST 로 브랜치 ref 변경" 'gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc'
 _deny_case "U1.v 릴리즈 발행" 'gh release create v1.0.0 --notes x'
 _hook 'git push origin main'
-grep -qF "rm .specops/$BID/ACTIVE" <<<"$OUT" && grep -qF "feat/$BID" <<<"$OUT" && ok "U1.k deny 사유에 해야 할 것·표시 지우는 법" || nope "U1.k" "$OUT"
+! grep -qF "rm .specops" <<<"$OUT" && grep -qF "스스로 지우지 마세요" <<<"$OUT" && grep -qF "사용자가 정합니다" <<<"$OUT" && grep -qF "feat/$BID" <<<"$OUT" && ok "U1.k deny 사유에 해야 할 것 · 차단을 푸는 명령은 주지 않는다" || nope "U1.k" "$OUT"
 git -C "$TD" checkout -q main
 _deny_case "U1.l 기본 브랜치에서 refspec 없는 push" 'git push'
 _deny_case "U1.m 기본 브랜치에서 원격만 준 push" 'git push origin'

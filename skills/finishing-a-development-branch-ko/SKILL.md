@@ -39,9 +39,10 @@ git branch --show-current
 # 미커밋 변경 확인
 git status --short
 
-# 미push 커밋 확인 (비어있어야 정상)
-git log origin/$(git branch --show-current)..HEAD --oneline 2>/dev/null \
-  | head -5
+# 미push 커밋 확인 (비어있어야 정상 — 원격 브랜치가 이미 지워졌으면 빈 출력이 "없음" 이 아니다)
+B=$(git branch --show-current)
+if git rev-parse --verify -q "origin/$B^{commit}" >/dev/null; then git log "origin/$B..HEAD" --oneline | head -5
+else echo "origin/$B 없음 — 미push 커밋은 Step 4 판정기가 PR 의 마지막 커밋과 대조한다"; fi
 ```
 
 **HARD GATE 1**: 미커밋 변경이 있으면 중단 — "미커밋 변경이 있습니다. 커밋·stash 후 재실행하세요."
@@ -125,7 +126,7 @@ git branch -d "$FEAT_BRANCH" 2>/dev/null || git branch -D "$FEAT_BRANCH"
 
 **HARD GATE 판정 SoT = `scripts/_internal/check-branch-deletable.sh`**.
 - 판정은 모델의 자기보고가 아니라 스크립트가 한다 — `git branch -D` 는 pretool 훅 관할 밖(R-1/R-2 는 commit·PR 만 본다)이라 미머지 브랜치를 지우면 **커밋이 소실**될 수 있다.
-- 판정 근거 2종: **① git 조상**(`merge-base --is-ancestor` — 일반 merge) **② gh PR `state=MERGED`**(squash/rebase merge 는 조상이 아니므로 이것만이 근거).
+- 판정 근거 2종: **① git 조상**(`merge-base --is-ancestor` — 일반 merge) **② gh PR `state=MERGED` + 로컬 커밋이 모두 그 PR 에 들어 있음**(squash/rebase merge 는 조상이 아니므로 이것만이 근거 — 병합 뒤 로컬에 더한 커밋이 있으면 금지).
 - **fail-CLOSED**: gh 미설치·PR 없음·조회 실패 등 판정 불가는 **금지**로 처리한다. 다른 게이트의 fail-open 과 반대인 이유는 결과가 **비가역 데이터 손실**이기 때문이다 — 안전한 쪽이 "안 지움" 이다. 의도적 폐기는 사용자가 수동 `git branch -D`.
 
 ### Step 5: Remote branch 삭제 (사용자 확인)

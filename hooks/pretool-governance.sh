@@ -68,7 +68,7 @@ if [ -d ".specops" ] && grep -Eq '(^|[^[:alnum:]_-])(push|merge|api|release)([^[
   if _ua_call=$(_unattended_push_call "$tool_cmd_scan" "$_ua_def" "$_ua_cur"); then
     _ua_reason="무인 실행 중(batch ${_ua_batch} · §auto)에는 \`${_ua_call}\` 을 하지 않습니다 — 기본 브랜치 push·강제 push·PR 병합은 사람이 합니다.
 무인 실행은 작업 브랜치 feat/${_ua_batch} 만 push 하고 PR 을 연 뒤 멈춥니다(commands/start-all-auto.md).
-무인 실행이 이미 끝났는데 이 안내가 나오면 남은 표시를 지우세요: rm .specops/${_ua_batch}/ACTIVE"
+이 차단을 풀려고 무인 표시(.specops/${_ua_batch}/ACTIVE)를 스스로 지우지 마세요. 무인 실행이 이미 끝났다고 보이면 그 사실을 사용자에게 알리세요 — 표시를 지울지는 사용자가 정합니다."
     jq -nc --arg r "$_ua_reason" \
       '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
     exit 0

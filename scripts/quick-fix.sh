@@ -21,6 +21,10 @@ PLUGIN=$(cd "$(dirname "$0")/.." && pwd)
 APPEND="$PLUGIN/scripts/session-progress-append.sh"
 
 _die() { echo "quick-fix: $1" >&2; exit "${2:-1}"; }
+_dirty() {  # 커밋하지 않은 파일(추적·새 파일) — .specops 는 뺀다
+  { git -c core.quotePath=false diff --name-only --no-renames HEAD; git -c core.quotePath=false ls-files --others --exclude-standard --full-name; } 2>/dev/null \
+    | grep -v '^\.specops/' | sort -u
+}
 _usage() { _die "usage: $0 {start <FID> \"<설명>\" | seal <FID> \"<test_command>\" | done <FID> \"<요약>\" | precheck <FID> | handoff <FID> \"<사유>\"}"; }
 
 [ "$ACTION" = precheck ] && [ -z "$ARG" ] && ARG="-"   # precheck 는 셋째 인자가 없다
@@ -33,9 +37,12 @@ case "$ARG" in *$'\n'*) _die "설명·명령은 한 줄이어야 한다" ;; esac
 # 명세가 있으면 정식 경로의 FID 다 — quick 이 덮어쓰지 않는다.
 [ ! -f "$SPECOPS/$FID/spec.md" ] || _die "$FID 에는 명세(spec.md)가 있다 — 정식 경로의 FID 는 quick-fix 로 다루지 않는다"
 
+DIRTYF="$(git rev-parse --absolute-git-dir 2>/dev/null || echo "$SPECOPS/$FID")/devfsd-quick-dirty-$FID"   # 작업 트리에 파일을 만들지 않는다
 case "$ACTION" in
   start)
     mkdir -p "$SPECOPS/$FID" || _die "FID 폴더를 만들 수 없다"
+    # 시작 전부터 있던 커밋 안 한 변경 — precheck 가 이번 커밋에 섞이는지 알린다(20261224). 다시 불러도 처음 목록을 지킨다.
+    [ -f "$DIRTYF" ] || _dirty > "$DIRTYF"
     # 기본 브랜치(main·master·origin/HEAD 가 가리키는 develop 등) 위거나 분리(detached) HEAD 면 작업 브랜치를 딴다(20261115 — base-branch.sh).
     # shellcheck source=/dev/null
     . "$PLUGIN/scripts/_internal/base-branch.sh" || _die "base-branch.sh 를 읽을 수 없다"
@@ -82,6 +89,7 @@ case "$ACTION" in
 
   done)
     [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
+    rm -f "$DIRTYF"
     bash "$APPEND" "$FID" /lifecycle DONE "quick-fix — $ARG" >/dev/null || _die "진행 기록을 남길 수 없다"
     files=$(jq -r '.outputs // [] | join(", ")' "$SPECOPS/$FID/receipts/T1.json" 2>/dev/null || true)
     log="$SPECOPS/freelog.md"; day=$(date +%Y%m%d)
@@ -97,13 +105,18 @@ case "$ACTION" in
     [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다 — 먼저 start 를 실행한다"
     out=$(bash "$PLUGIN/scripts/_internal/quick-scope.sh" "$FID" T1); qrc=$?
     case "$qrc" in
-      0|4) echo "QUICK-FIX: IN-SCOPE $FID — 코드 리뷰로 간다" ;;
+      0|4)
+        mixed=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null \
+          | grep -Fx -f "$DIRTYF" 2>/dev/null | paste -sd, - | sed 's/,/, /g')
+        [ -z "$mixed" ] || echo "QUICK-FIX-MIXED: $mixed — 시작 전부터 커밋하지 않은 변경이 있던 파일이다. 이번 커밋에 함께 넣을지 사용자에게 묻는다"
+        echo "QUICK-FIX: IN-SCOPE $FID — 코드 리뷰로 간다" ;;
       *) printf '%s\n' "$out"; echo "quick-fix: quick 범위 초과 — 리뷰하지 않는다. /maintain <설명> 으로 진행한다(고친 내용은 작업 트리에 남는다)" >&2; exit 3 ;;
     esac
     ;;
 
   handoff)
     [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
+    rm -f "$DIRTYF"
     # 봉인 뒤에도 닫을 수 있다(20261222 — 커밋 훅이 거부한 회차는 커밋도 handoff 도 못 해 FID 가 열린 채 남았다).
     #   영수증은 치워 둔다 — 넘긴 뒤 같은 영수증으로 커밋이 통과하지 않게.
     if [ -f "$SPECOPS/$FID/receipts/T1.json" ]; then

@@ -35,6 +35,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 
 2. **고친다** — 동작이 바뀌는 수정이면 **실패하는 테스트를 먼저** 쓰고 실패를 확인한 뒤 고친다(`devfsd:tdd-ko`). 문구·주석·오타처럼 동작이 바뀌지 않으면 테스트 추가는 생략한다. 결함이면 고치기 전에 그 꼴을 저장소 전체에서 `grep` 해 같은 결함의 다른 자리를 함께 고치거나(범위 안일 때) 남기는 자리를 보고에 적는다.
 3. **스테이징** — 이번 수정에 넣을 파일만 `git add <파일…>` (별도 호출). 스테이징된 것이 곧 이 수정의 범위다.
    이어서 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh precheck <FID>` — 종료 코드 **3** 이면 범위 초과다. 리뷰를 dispatch 하지 않고 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh handoff <FID> "범위 초과"` 로 이 FID 를 닫은 뒤(안 닫으면 미완 재개 알림에 걸린다) `/maintain <설명>` 을 안내한다(봉인의 범위 판정을 리뷰 전에 미리 본다).
+   precheck 가 `QUICK-FIX-MIXED: <파일>` 을 내면 그 파일에 시작 전부터 커밋하지 않은 변경이 있던 것이다 — 그대로 커밋하면 그 변경까지 들어간다. 리뷰 전에 파일 이름을 대고 "원래 고치던 내용도 이 커밋에 넣을까요?" 를 묻는다. 아니라고 하면 스테이징만 풀고(`git restore --staged <파일>`) 커밋하지 않은 채 handoff 로 닫는다.
 4. **코드 리뷰 1회** — `devfsd:code-reviewer-ko` 를 dispatch 한다. 프롬프트에 아래를 넣는다:
    - `quick 경로: yes` (명세가 없다 — 스펙 리뷰 보고서도 없다)
    - FID · task id `T1` · 고친 의도 한 줄 · 리뷰 대상은 `git diff --cached`

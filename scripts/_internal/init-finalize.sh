@@ -124,8 +124,9 @@ _approved_now() {
   at=$(sed -n 's/.* at=\([0-9]*\).*/\1/p' .specops/.init-preview 2>/dev/null | head -1)
   awk -F'\t' -v at="${at:-0}" '$2 == "approved" && $1 + 0 >= at + 0 { ok = 1 } END { exit !ok }' "$INIT_TIMING_FILE" 2>/dev/null
 }
+_approved=0; _approved_now && _approved=1
 if [ "$_PREVIEW" = "0" ] && [ -f "$_dl" ] && [ ! -L "$_dl" ] && grep -qE '^\|.*init Phase11 가정 \(승인 대기\)' "$_dl" \
-   && ! grep -qxF -- "$_dl" "$INIT_HOLD_FILE" 2>/dev/null && _approved_now; then
+   && ! grep -qxF -- "$_dl" "$INIT_HOLD_FILE" 2>/dev/null && [ "$_approved" = "1" ]; then
   if cp "$_dl" "$_led_bak" 2>/dev/null; then
     trap _ledger_restore EXIT
     sed '/^|/s/init Phase11 가정 (승인 대기)/init Phase11 가정 (일괄 승인)/g' "$_led_bak" > "$_dl"
@@ -338,6 +339,20 @@ _print_src() {
   grep -qE '^\|.*\|[[:space:]]*init Phase11 (가정|게이트)' "$dl" && return 0
   echo "$1: ⚠️ 가정 ${na}건이 있는데 결정 원장(${dl})에 가정 출처 행이 없습니다 — AI 가 정한 값이 사용자 결정처럼 읽힙니다. 가정에서 온 행의 출처를 \`init Phase11 가정 (승인 대기)\` 로 적으세요."
 }
+# 승인 화면 규칙을 승인 직전에 낸다 (20261224) — 대화가 압축되면 명령 문서의 뒷부분이 잘리는데 미리보기는 그때도 돌았다.
+#   실사용 1건: 규칙이 잘린 뒤 승인 화면에 가정 20건(★ 11) 중 6줄만 번호 없이 나왔다. 전문은 명령 문서가 정본이다.
+_print_gate() {
+  local h="init-finalize(미리보기)" na ns cmd
+  read -r na ns <<EOF
+$(awk '/^## .*보강 가정 다이제스트/ { f = 1; next } f && /^## / { exit }
+       f && /^[[:space:]]*(\|[[:space:]]*[A-Z]?[0-9]+|[0-9]+[.)][[:space:]]|-[[:space:]])/ { n++; if (index($0, "★")) s++ }
+       END { print n + 0, s + 0 }' PRD.md 2>/dev/null || echo 0 0)
+EOF
+  cmd="$(cd "$_DIR/../.." && pwd)/commands/init-project.md"
+  [ "${na:-0}" -eq 0 ] || echo "$h: 가정 ${na}건(★ ${ns}건) — PRD.md 「§보강 가정 다이제스트」"
+  echo "$h: [모델용] 승인 화면에 싣는다 — ① M1 설계 결과와 설계 리뷰 판정·남은 이슈 ② 통합 뷰 경로 ③ 가정 전건을 원래 번호로(★·미룬 결정에 걸린 것·업무 규칙의 빈틈·숫자 한도는 한 줄씩 · 관용 구성만 영역별로 묶고 접힌 건수를 적는다) ④ 위의 미룬 결정·미확정 줄 그대로. 문서를 고치면 미리보기부터 다시. 사용자가 승인한 뒤에만 --mark approved 다음 종결."
+  echo "$h: [모델용] 규칙 전문 「단일 승인 게이트」: ${cmd} — 이 대화가 압축됐으면 Read 로 다시 읽는다"
+}
 if [ "$_PREVIEW" = "1" ]; then
   _print_open "init-finalize(미리보기)"
   _print_src "init-finalize(미리보기)"
@@ -352,6 +367,7 @@ if [ "$_PREVIEW" = "1" ]; then
       [ "${_ck:-0}" -gt 0 ] && echo "init-finalize(미리보기): 헌법 원칙: 규칙·근거 자리표시자 ${_ck}건 — 사용자에게 받아 채우거나 미확정 마커로 적는다"
     fi
   fi
+  _print_gate
   echo "init-finalize(미리보기): 커밋하지 않았습니다 — 이 수는 지금 문서 기준입니다(승인 뒤 문서를 고치면 달라집니다)"
   # 게이트가 사용자에게 보인 수를 적어 둔다 — 종결이 이 수와 대조한다(`.init-*` 는 `.specops/.gitignore` 로 무시된다)
   printf 'df=%s un=%s at=%s\n' "${_n_df:-0}" "${_n_un:-0}" "$(date +%s)" > .specops/.init-preview 2>/dev/null || true
@@ -441,6 +457,10 @@ _tm=$(_init_timing_summary 2>/dev/null || true)
 # 미룬 결정·미확정 마커를 알린다 — 사용자가 어디를 더 정해야 하는지 본다(위 _print_open).
 _print_open "init-finalize"
 _print_src "init-finalize"
+# 승인 기록 없이 종결했다 — 막지 않는다(무인 실행은 승인이 없다). 표시 기록이 아예 없는 단독 호출은 조용하다.
+if [ "$_approved" = "0" ] && [ -f "$INIT_TIMING_FILE" ]; then
+  echo "init-finalize: ⚠️ 마지막 미리보기 뒤의 승인 기록(--mark approved)이 없이 커밋했습니다 — 무인 실행이 아니면 사용자가 승인했는지 확인하세요."
+fi
 _n_wait=$(grep -cE '^\|.*init Phase11 가정 \(승인 대기\)' "$_dl" 2>/dev/null || true)
 [ "${_n_wait:-0}" -eq 0 ] || echo "init-finalize: ⚠️ 결정 원장에 「승인 대기」 가정 ${_n_wait}건이 그대로입니다 — 마지막 미리보기 뒤의 승인 기록(--mark approved)이 없습니다. 사용자가 승인했는지 확인하세요."
 

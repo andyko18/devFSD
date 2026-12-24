@@ -27,6 +27,9 @@ if [ "$#" -eq 0 ]; then
     printf 'specops 미사용 프로젝트입니다 (%s 부재) — 조회할 FID 가 없습니다. 도입은 `/init-project`, 바로 시작은 `/start <기능 설명>`.\n' "$SPECOPS"
     exit 0
   fi
+  # 끝나지 않은 /init-project 를 먼저 알린다 (20261224)
+  _init=$(SPECOPS_ROOT="$SPECOPS" bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/init-resume-check.sh" 2>/dev/null || true)
+  [ -z "$_init" ] || printf '%s\n\n' "$_init"
   _cands=""
   if [ -f "$PROGRESS" ]; then
     _cands=$( { grep -m1 -oE '<!--[[:space:]]*active-fid:[[:space:]]*[0-9]{8}-[a-z0-9-]+' "$PROGRESS" | grep -oE '[0-9]{8}-[a-z0-9-]+$'

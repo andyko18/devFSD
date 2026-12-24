@@ -331,17 +331,21 @@ case "$ACTION" in
         *) why="위험 신호 판정 불가" ;;
       esac
     fi
+    # 끝나지 않은 /init-project 는 NOTICE 줄에 덧붙인다(20261224) — 갈래는 바꾸지 않는다.
+    ini=""
+    [ -z "$(SPECOPS_ROOT="$SPECOPS" bash "$BP_ROOT/scripts/_internal/init-resume-check.sh" 2>/dev/null)" ] \
+      || ini=" ⚠️ /init-project 가 끝나지 않았다 — 먼저 마치려면 \`/init-project --enrich\`."
     if [ -n "$why" ]; then
       echo "ROUTE: full — $why"
-      echo "NOTICE: 풀 경로로 진행 — $why."
+      echo "NOTICE: 풀 경로로 진행 — $why.$ini"
     else
       soft=$(printf '%s\n' "${out:-}" | sed -n 's/^SIGNALS: //p')
       if [ -n "$soft" ]; then
         echo "ROUTE: basic — 위험 신호($(_sig_ko "$soft")): 계획·전문가 검토를 켠다"
-        echo "NOTICE: 기본 경로로 진행 — 위험 신호($(_sig_ko "$soft"))가 있어 계획과 전문가 검토를 켠다. 풀 경로는 \`--full\`."
+        echo "NOTICE: 기본 경로로 진행 — 위험 신호($(_sig_ko "$soft"))가 있어 계획과 전문가 검토를 켠다. 풀 경로는 \`--full\`.$ini"
       else
         echo "ROUTE: basic — 위험 신호 없음"
-        echo "NOTICE: 기본 경로로 진행 — 위험 신호 없음. 풀 경로는 \`--full\`."
+        echo "NOTICE: 기본 경로로 진행 — 위험 신호 없음. 풀 경로는 \`--full\`.$ini"
       fi
       echo "KIND: $KIND"
       [ -z "$open" ] || echo "OPEN: $SPECOPS — 이 저장소에 아직 없다. 명시 진입이라 기본 경로가 관할을 연다(start 끝에 open 을 붙인다)"

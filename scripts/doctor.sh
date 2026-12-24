@@ -204,6 +204,11 @@ _chk_bootstrap() {
   fi
   n_staged=$(git diff --cached --name-only 2>/dev/null | grep -c . || true)
   [ -n "$n_staged" ] || n_staged=0
+  # 골격만 만들고 멈췄으면 종결이 아니라 보강을 권한다(20261224) — 종결 명령은 승인받지 않은 문서를 커밋한다.
+  local ini; ini=$(SPECOPS_ROOT="$SPECOPS" bash "$PLUGIN/scripts/_internal/init-resume-check.sh" 2>/dev/null || true)
+  if [ -n "$ini" ]; then
+    _add bootstrap warn "부트스트랩 미종결 — ${ini#INIT-UNFINISHED: }" "/init-project --enrich"; return
+  fi
   _add bootstrap warn "부트스트랩 미종결 (staged ${n_staged}파일 · init 커밋 0 — 플러그인 저장소 자체면 정상, 무시 가능)" \
     "bash '$PLUGIN'/scripts/_internal/init-finalize.sh"
 }

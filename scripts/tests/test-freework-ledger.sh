@@ -51,6 +51,20 @@ rec "app/a.kt" "같은 요청"; rec "app/a.kt" "같은 요청"
 printf 'not json' | (cd "$R" && bash "$SH" record); rc=$?
 [ "$rc" -eq 0 ] && ok "F2.c 깨진 입력은 rc 0(편집을 막지 않는다)" || nope "F2.c" "rc=$rc"
 
+# 끝나지 않은 /init-project 중의 문서 수정(20261224 실주행) — 인터뷰에 글로 답한 뒤 만든 화면 문서 3개가 자유작업으로 남아,
+#   초기화 직후 첫 /start 가 "devFSD 밖에서 고친 파일"을 따라잡으라고 했다. 그 문서들은 종결이 함께 커밋한다.
+I="$TD/init"; mkdir -p "$I/.specops/memory"; IL="$I/.specops/freework-ledger.jsonl"
+git -C "$I" init -q; git -C "$I" config user.email t@t; git -C "$I" config user.name t
+printf '# PRD\n' > "$I/PRD.md"; printf 'PRD.md\n' > "$I/.specops/.init-written"
+reci() { jq -cn --arg f "$1" '{file:$f, request:"2번은 평일만, 나머지는 추천대로", fid:""}' | (cd "$I" && bash "$SH" record); }
+reci "screens/room.md"; reci "PRD.md"; reci ".specops/memory/api-spec.md"; reci "README.md"
+[ ! -s "$IL" ] && ok "F2.d 끝나지 않은 init 의 문서 수정은 적지 않는다" || nope "F2.d" "$(cat "$IL")"
+reci "src/app.ts"
+[ "$(jq -r .file "$IL" 2>/dev/null)" = "src/app.ts" ] && ok "F2.e 그 사이의 코드 수정은 적는다" || nope "F2.e" "$(cat "$IL" 2>/dev/null)"
+git -C "$I" add PRD.md; git -C "$I" commit -q -m 'chore(init): x'
+reci "screens/room.md"
+[ "$(tail -n 1 "$IL" | jq -r .file)" = "screens/room.md" ] && ok "F2.f 커밋된 뒤의 문서 수정은 적는다(목록이 남아 있어도)" || nope "F2.f" "$(tail -n 1 "$IL")"
+
 # ── 3. 비밀 가리기 ──
 rec "app/b.kt" "api_key=sk-ant-abcdefghijklmnopqrstuvwxyz0123 로 바꿔"
 grep -q 'sk-ant-abcdefghij' "$L" && nope "F3.a 요청의 키가 그대로 저장됐다" || ok "F3.a 요청의 키는 가려서 저장"

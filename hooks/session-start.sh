@@ -82,7 +82,7 @@ _json_decoded_chars() {  # $1 = escape_for_json 규약의 문자열
 meta_escaped=$(escape_for_json "$meta_content")
 
 # --- 블록별 조립 (결합은 맨 아래 1회) -------------------------------------
-# 순서 계약: anchor → compact-skill-reminder(압축 직후만) → reconcile → batch-resume → meta 본문 → rehydrate.
+# 순서 계약: anchor → compact-skill-reminder(압축 직후만) → reconcile → batch-resume → init-unfinished(미완 init 만) → meta 본문 → rehydrate.
 #   (20261217: 자유작업 pending 블록은 걷어냈다 — 자유작업은 편집마다 기록되고 진입 명령이 따라잡기를 한다)
 #   harness 는 훅 출력이 UTF-16 단위 10,000 을 넘으면 파일로 밀어내고 선두 2KB 프리뷰만 인라인한다
 #   (위 CTX_BUDGET 주석 참조). 행동 지시 블록이 뒤에 있으면 모델에 도달하지 못한다
@@ -170,8 +170,22 @@ if [ -n "$_bres" ]; then
   batch_out="\n\n<batch-resume>\n$(escape_for_json "$_bres")\n</batch-resume>"
 fi
 
+# 끝나지 않은 /init-project (20261224) — 보강·승인 중에 멈추면 알리는 곳이 없었다. 출력이 있을 때만 주입한다(차단 아님).
+#   압축 직후에는 명령 문서의 절대 경로를 함께 준다 — 명령 본문도 앞 20,000자만 남아 승인 규칙이 잘린 실사용이 있다.
+#   위 compact-skill-reminder 문구는 실측한 것이라 고치지 않고 이 블록에 따로 싣는다(이 문구의 효과는 재지 않았다).
+init_out=""
+_ires=$(SPECOPS_ROOT="$(pwd)/.specops" bash "${PLUGIN_ROOT}/scripts/_internal/init-resume-check.sh" 2>/dev/null || true)
+if [ -n "$_ires" ]; then
+  if [ "$is_compact" = "1" ]; then
+    _inote="이 대화에서 /init-project 를 진행 중이었으면 다음 단계로 가기 전에 명령 문서를 Read 로 다시 읽어라(뒤쪽의 설계 리뷰·승인 규칙이 잘렸을 수 있다): ${PLUGIN_ROOT}/commands/init-project.md"
+  else
+    _inote="첫 답에서 사용자에게 1줄로 알리고 이어갈지 물어라. 묻지 않고 시작하거나 커밋하지 않는다. 다른 세션이 지금 진행 중일 수도 있다. 사용자가 다른 일을 요청했으면 그 일이 먼저다."
+  fi
+  init_out="\n\n<init-unfinished>\n$(escape_for_json "$_ires")\n$(escape_for_json "$_inote")\n</init-unfinished>"
+fi
+
 # 확정 순서로 1회 결합 (위 순서 계약 주석 참조) — rehydrate 는 예산 가드를 거쳐 맨 뒤에 붙는다
-head_context="${anchor_block}${compact_out}${reconcile_out}${batch_out}\n\n${meta_block}"
+head_context="${anchor_block}${compact_out}${reconcile_out}${batch_out}${init_out}\n\n${meta_block}"
 
 # rehydrate + 예산 가드. 넘치면 rehydrate 만 선두(= 최신, prepend 포맷)부터 남는 예산만큼 두고 생략 포인터를 붙인다.
 #   ① rehydrate 는 참조 데이터라 잘려도 손실이 가장 작고, 최후미라 앞 블록 문자열이 바뀌지 않는다.

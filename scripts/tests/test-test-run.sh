@@ -233,6 +233,15 @@ git checkout -q -- src; rm -f src/m7.py
 printf 'test:\n  commands:\n    - bash tools/run.sh\n' > .specops/config.yaml; bash "$G" snapshot >/dev/null; mkdir -p tools; printf 'echo\n' > tools/run.sh; gcheck
 check "T18.k config 가 부르는 래퍼 스크립트는 테스트다" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "테스트 파일·테스트 설정을 고쳤다(tools/run.sh)"'
 
+# T18.l 인덱스를 쓴 바로 그 초에 크기가 같은 수정 (20261224 CI 에서 T18.e 가 가끔 실패) — git 은 "파일 시각 >= 인덱스 시각"이면 내용을
+#   다시 읽는데, 판정기가 인덱스를 새 시각으로 복사해 그 보호가 꺼졌다. 시각을 고정해 늘 재현한다(ctime 은 못 고정하므로 비교에서 뺀다).
+mkrepo r18l; git config core.trustctime false
+printf '{"name":"x"}\n' > package.json; touch -t 202601010000.00 package.json
+git add -A; git commit -qm base; touch -t 202601010000.00 "$(git rev-parse --git-path index)"
+bash "$G" snapshot >/dev/null
+printf '{"name":"y"}\n' > package.json; touch -t 202601010000.00 package.json; gcheck
+check "T18.l 같은 초·같은 크기의 수정도 본다" '[ "$GRC" = 1 ] && printf "%s" "$GOUT" | grep -q "의존성·빌드 설정"'
+
 # T19 quick-fix handoff — FID 를 커밋 없이 닫는다 · 봉인된 FID 도 닫되 영수증을 치운다(20261222 — 커밋 훅이 거부한 회차)
 QF="$PLUGIN/scripts/quick-fix.sh"
 mkrepo r19; git checkout -qb work; Q=20261206-test-fix-x; mkdir -p ".specops/$Q"

@@ -39,7 +39,9 @@ _tree() {
   local idx ridx t
   idx=$(mktemp "${TMPDIR:-/tmp}/tfg-idx.XXXXXX") || return 1
   ridx=$(_git rev-parse --git-path index); case "$ridx" in /*) ;; *) ridx="$top/$ridx" ;; esac
-  if [ -f "$ridx" ]; then cp "$ridx" "$idx"; else rm -f "$idx"; fi   # 인덱스가 없으면(첫 커밋 전) 빈 인덱스에서 시작
+  # -p 로 시각을 지킨다 — git 은 파일 시각이 인덱스 시각보다 앞서면 내용을 다시 읽지 않는다. 새 시각으로 복사하면 커밋 직후 같은 초에
+  #   들어온 같은 크기의 수정을 놓친다(20261224).
+  if [ -f "$ridx" ]; then cp -p "$ridx" "$idx"; else rm -f "$idx"; fi   # 인덱스가 없으면(첫 커밋 전) 빈 인덱스에서 시작
   GIT_INDEX_FILE="$idx" _git add -A -- . ':(exclude).specops' >/dev/null 2>&1 || { rm -f "$idx"; return 1; }
   t=$(GIT_INDEX_FILE="$idx" _git write-tree 2>/dev/null); rm -f "$idx"
   [ -n "$t" ] || return 1

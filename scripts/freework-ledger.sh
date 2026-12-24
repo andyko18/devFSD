@@ -73,6 +73,11 @@ cmd_record() {
   esac
   layer=$(layer_of "$rel")
   [ -n "$layer" ] || exit 0
+  # 끝나지 않은 /init-project 의 문서는 종결이 함께 커밋한다 — 따라잡을 것이 아니다(20261224 실주행: 인터뷰에 글로 답하면 관제판이
+  #   수동 요청으로 읽어, 초기화 직후 첫 /start 가 화면 문서 3개를 따라잡으라고 했다). 코드 수정은 그대로 적는다.
+  case "$layer" in requirements|design|doc)
+    [ -z "$(SPECOPS_ROOT=.specops bash "$DIR/_internal/init-resume-check.sh" 2>/dev/null)" ] || exit 0 ;;
+  esac
   surface=""
   case "$layer" in source|test) surface=$(surface_of "$rel") ;; esac
   if [ -n "$request" ]; then

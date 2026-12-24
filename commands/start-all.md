@@ -475,7 +475,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/record-batch-gate.sh ".specops/$B
 
 **데모 (필수 — PR 직전, 11회차 F-1)** — per-FR 단계의 데모는 PR 이 없어 건너뛴다(`BATCH-DEMO-SKIP`). batch PR 은 사용자가 결과를 처음 보는 지점이라 여기서 한 번 보여 준다: `Skill: devfsd:demo-ko` 를 인자 `batch-final $BATCH_ID` 로 호출한다. 멈추지 않는다 — 확인 필요 종류면 아래 「batch PR 을 물을지」 판정이 초안 PR 로 돌리고, 보여 준 것을 끝 보고(묻는 경우엔 질문) 맨 앞에 다시 붙인다(20261109 · 20261117). 기록은 `.specops/$BATCH_ID/demo.md`.
 
-PR 직전 **자동 확정 항목을 집계기로 수집**해 PR 본문과 끝 보고(묻는 경우엔 질문)에 포함한다 — `/start-all` 도 Phase 2.5 에서 화면·인터페이스를 **대화 승인 없이** 반영하는 경로가 있고(§auto 여부와 무관하게 `**자동 결정 화면**`·`**자동 결정 인터페이스**` 가 남는다), 수기 집계는 과소보고를 막지 못한다:
+PR 직전 **자동 확정 항목을 집계기로 수집**해 끝 보고(묻는 경우엔 질문)에 싣는다(PR 본문에는 아래 `pr-skipped.sh` 가 넣는다). 사용자가 승인한 것과 확인 기록 없이 정한 것을 나눠 낸다 — 섞어 옮기지 않는다 — `/start-all` 도 Phase 2.5 에서 화면·인터페이스를 **대화 승인 없이** 반영하는 경로가 있고(§auto 여부와 무관하게 `**자동 결정 화면**`·`**자동 결정 인터페이스**` 가 남는다), 수기 집계는 과소보고를 막지 못한다:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/collect-assumptions.sh ".specops/$BATCH_ID"
@@ -530,7 +530,7 @@ printf '\n🤖 Generated with devFSD /start-all\n'
 )"
 ```
 
-`pr-skipped.sh` 줄은 그대로 둔다 — 기능별로 건너뛴 검사와 우회를 본문에 직접 넣는다(요약·삭제 금지).
+`pr-skipped.sh` 줄은 그대로 둔다 — 기능별로 건너뛴 검사와 우회, 확인받지 않고 정한 것과 승인받은 가정을 본문에 직접 넣는다(요약·삭제 금지).
 
 PR 생성이 **성공하면** 진행 표시를 지운다 — 이 batch 는 끝났고, 남겨두면 이후의 무관한 작업이
 끝난 batch 상태로 차단된다(false-block):

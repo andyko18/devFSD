@@ -61,6 +61,14 @@ out=$(cd "$TD" && bash "$COL" .specops/batch-20260806-0900 2>&1)
   && ok "T3 RESOLVED 제외" || nope "T3" "out=$out"
 rm -rf "$TD"
 
+# T3b: 제목에 ASSUMED 를 적는 꼴도 센다(하류 batch 하나에서 32건이 빠졌다) · 상태 줄이 RESOLVED 면 제목보다 우선한다
+TD=$(mktemp -d); _batch "$TD"
+printf '## Q1 · 제목표기 · BLOCKING · ASSUMED\n**가정 근거**: 관례\n\n## Q2 · 답바뀜 · BLOCKING · ASSUMED\nstatus: RESOLVED\n' > "$TD/.specops/20260806-fr-one/clarifications.md"
+out=$(cd "$TD" && bash "$COL" .specops/batch-20260806-0900 2>&1)
+printf '%s' "$out" | grep -q '제목표기' && ! printf '%s' "$out" | grep -q '답바뀜' \
+  && ok "T3b 제목의 ASSUMED 집계 · RESOLVED 우선" || nope "T3b" "out=$out"
+rm -rf "$TD"
+
 # T4: 자동 결정 화면·인터페이스도 집계 (spec.md §1 — 사용자 미확인 결정)
 TD=$(mktemp -d); _batch "$TD"
 printf '**§유형**: 신규\n**§auto**: true\n**자동 결정 화면**: login, dashboard\n**자동 결정 인터페이스**: POST /auth\n' \
@@ -142,6 +150,31 @@ out=$(cd "$TD" && bash "$PLUGIN/scripts/_internal/collect-assumptions.sh" .speco
 printf '%s' "$out" | grep -q '^## batch 대상에서 빠진 FR 행' && printf '%s' "$out" | grep -q 'FR 6' && printf '%s' "$out" | grep -q '\*\*1건\*\*' \
   && { PASS=$((PASS+1)); echo "PASS T-unp 해석하지 못한 FR 행 → 다이제스트 절 + 건수"; } \
   || { FAIL=$((FAIL+1)); echo "FAIL T-unp ($out)"; }
+rm -rf "$TD"
+
+# T-who: 사용자가 승인한 것과 AI 가 정한 것을 나눈다 (20261224)
+#   승인받은 batch 도 "/start-all-auto 무인 진행 중 사용자 확인 없이 확정" 으로 나왔다(하류 6/6).
+_sec() { printf '%s\n' "$1" | awk -v h="$2" '/^## /{ f = (index($0, "## " h) == 1) } f'; }
+TD=$(mktemp -d); _batch "$TD"; Q="$TD/.specops/batch-20260806-0900/queue.md"
+printf '## Q1 · 저장소 · BLOCKING\nstatus: ASSUMED\n**가정 근거**: 기본값\n' > "$TD/.specops/20260806-fr-one/clarifications.md"
+( cd "$TD" && bash "$PLUGIN/scripts/dev-decision.sh" add 20260806-fr-two assumed "운영 값은 개발과 같다고 봄" "운영 접근 없음" ) >/dev/null 2>&1
+out=$(cd "$TD" && bash "$COL" .specops/batch-20260806-0900 2>&1)
+_sec "$out" "사용자 확인 기록 없이 정한 것" | grep -q '저장소' && ! printf '%s' "$out" | grep -q '^## 사용자가 승인한 것' && printf '%s' "$out" | grep -q '\*\*2건\*\*' \
+  && ok "T-who.a 승인 기록이 없으면 모두 확인 기록 없이 정한 것" || nope "T-who.a" "$out"
+( cd "$TD" && bash "$PLUGIN/scripts/dev-decision.sh" add 20260806-fr-two approval "T4 외부 작업 승인" ) >/dev/null 2>&1
+printf '\n> mode: 일괄\n' >> "$Q"
+out=$(cd "$TD" && bash "$COL" .specops/batch-20260806-0900 2>&1)
+_sec "$out" "사용자 확인 기록 없이 정한 것" | grep -q '저장소' && _sec "$out" "사용자가 승인한 것" | grep -q 'T4 외부 작업' \
+  && ok "T-who.b 다른 작업의 승인은 가정 승인이 아니다" || nope "T-who.b" "$out"
+( cd "$TD" && bash "$PLUGIN/scripts/dev-decision.sh" add 20260806-fr-thr approval "batch 승인 묶음 승인 · PR 생성 포함" "사용자 y" ) >/dev/null 2>&1
+out=$(cd "$TD" && bash "$COL" .specops/batch-20260806-0900 2>&1)
+a=$(_sec "$out" "사용자 확인 기록 없이 정한 것"); b=$(_sec "$out" "사용자가 승인한 것")
+printf '%s' "$b" | grep -q '저장소' && ! printf '%s' "$a" | grep -q '저장소' && printf '%s' "$a" | grep -q '운영 값은 개발과 같다고 봄' \
+  && printf '%s' "$out" | grep -q '정한 항목 \*\*1건\*\*' && ! printf '%s' "$out" | grep -q 'start-all-auto' \
+  && ok "T-who.c 묶음 승인(미구현 FR 에 적혔어도) → 가정은 승인받은 것 · 승인 뒤 정한 것만 확인 기록 없음" || nope "T-who.c" "$out"
+sed 's/^> mode: 일괄/> mode: 무인/' "$Q" > "$Q.t" && mv "$Q.t" "$Q"
+out=$(cd "$TD" && bash "$COL" .specops/batch-20260806-0900 2>&1)
+_sec "$out" "사용자 확인 기록 없이 정한 것" | grep -q '저장소' && ok "T-who.d 일괄 모드가 아니면 묶음 승인으로 보지 않는다" || nope "T-who.d" "$out"
 rm -rf "$TD"
 
 finish

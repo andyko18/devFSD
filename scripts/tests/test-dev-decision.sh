@@ -32,12 +32,12 @@ run add "$FID" order "리뷰를 적재보다 먼저 진행" >/dev/null 2>&1
   && ok "T2 덧붙이기 · 근거 생략 · 머리말 1회" || nope "T2" "$(cat "$F")"
 
 # T3: 종류는 정해진 목록만
-for k in fixed backlog order retry skip approval; do
+for k in fixed backlog order retry skip approval assumed; do
   run add "$FID" "$k" "종류 $k" >/dev/null 2>&1 || { nope "T3 종류 $k" "거부됨"; }
 done
 out=$(run add "$FID" whatever "x" 2>&1); rc=$?
 [ "$rc" != 0 ] && ! grep -q '\[whatever\]' "$F" \
-  && ok "T3 허용 종류 6개 통과 · 그 밖은 거부" || nope "T3" "rc=$rc out=$out"
+  && ok "T3 허용 종류 7개 통과 · 그 밖은 거부" || nope "T3" "rc=$rc out=$out"
 
 # T4: 줄바꿈이 든 입력은 한 줄로 접는다(기록 1건 = 1줄 — 끝 보고의 건수가 틀어지지 않게)
 before=$(grep -c '^- ' "$F")
@@ -101,5 +101,22 @@ rm -rf "$G"
 out=$(run show "$FID" --backlog 2>&1)
 [ -n "$out" ] && ! printf '%s' "$out" | grep -q '\[order\]' && printf '%s' "$out" | grep -q '\[backlog\]' \
   && ok "T9 show --backlog → backlog 줄만" || nope "T9" "out=$out"
+
+# T12: 머리말이 승인 줄까지 "묻지 않고 정한 것" 이라고 하지 않는다 (20261224)
+head -5 "$F" | grep -q '\[approval\].*사용자가 승인' && ! head -5 "$F" | grep -q '구간에서 \*\*묻지 않고\*\* 정한 것\. PR' \
+  && ok "T12 머리말이 사용자 승인과 AI 결정을 나눈다" || nope "T12" "$(head -5 "$F")"
+
+# T13: 전문가가 남긴 '확인 필요' 질문이 있는데 알릴 것으로 적은 줄이 없으면 show 가 그 사실을 적는다 — 하류에서 답이 experts/ 에만 남았다
+FID4=20261224-dd-expert; E="$TD/.specops/$FID4/experts"; mkdir -p "$E"
+printf '# 보안\n## 확인 필요\n- 권한 회수가 언제 반영돼야 하는가?\n  - 이어지는 설명\n- 운영 값이 같은가?\n## 반영\n- 지적 1 — 반영(plan)\n' > "$E/security.md"
+printf '# DB\n## 확인 필요\n- 없음\n\n## 반영\n- 지적 없음\n' > "$E/db.md"
+out=$(run show "$FID4" 2>&1); rc=$?
+[ "$rc" = 0 ] && printf '%s' "$out" | grep -q "전문가의 '확인 필요' 질문 2건" && ok "T13a 질문 2건 · 기록 0건 → 알린다('없음'·들여쓴 줄은 세지 않는다)" || nope "T13a" "rc=$rc $out"
+run add "$FID4" assumed "권한 회수는 다음 로그인부터 적용" "세션을 끊는 방법을 확인하지 못했다" >/dev/null 2>&1
+out=$(run show "$FID4" 2>&1)
+printf '%s' "$out" | grep -q '\[assumed\] 권한 회수는' && ! printf '%s' "$out" | grep -q "'확인 필요' 질문" \
+  && ok "T13b 적었으면 줄을 보이고 알림은 없다" || nope "T13b" "$out"
+out=$(run show "$FID3" 2>&1)
+! printf '%s' "$out" | grep -q "'확인 필요' 질문" && ok "T13c 전문가 질문이 없으면 알림도 없다" || nope "T13c" "$out"
 
 finish

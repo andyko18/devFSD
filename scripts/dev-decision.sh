@@ -4,7 +4,8 @@
 #   dev-decision.sh add  <FID> <종류> "<결정>" ["<근거>"]
 #   dev-decision.sh show <FID> [--backlog]
 # 종류: fixed(리뷰 지적을 이번 FID 에서 고침) · backlog(다음 작업으로 넘김) · order(순서·진행 방식 선택)
-#       retry(한도 초과 뒤 자동 재시도) · skip(게이트·단계 건너뜀) · approval(사전 일괄 승인 받은 작업)
+#       retry(한도 초과 뒤 자동 재시도) · skip(게이트·단계 건너뜀) · approval(사용자가 승인한 것)
+#       assumed(승인 뒤 확인하지 못한 채 둔 전제 · 사용자가 겪을 동작을 바꾸는 선택 — PR 본문에도 실린다)
 # Exit: 0 = 기록·출력 완료(0건 포함) · 1 = 사용 오류·쓰기 거부
 #
 # 왜 스크립트인가: 개발 구간(구현 ~ PR 게이트 직전)에서는 사용자에게 묻지 않고 기본값으로 진행한다
@@ -13,8 +14,8 @@
 #   기록 형식(1건 = 1줄)과 출력(전 줄 + 건수)을 고정해 과소보고를 막는다.
 set -u
 
-KINDS="fixed backlog order retry skip approval"
-KIND_RE="fixed|backlog|order|retry|skip|approval"
+KINDS="fixed backlog order retry skip approval assumed"
+KIND_RE="fixed|backlog|order|retry|skip|approval|assumed"
 # worktree 에서 불러도 FID 기록이 메인에만 있으면 메인을 쓴다 (SPECOPS_ROOT 만 내보낸다 — 아래 세 갈래가 그대로 받는다)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/specops-root.sh" 2>/dev/null && specops_root_export "${2:-}"
 # 하위 디렉터리에서 불러도 repo 의 .specops 를 찾는다 (SPECOPS_ROOT 가 있으면 그것이 우선)
@@ -42,7 +43,7 @@ if [ "$cmd" = add ]; then
   case " $KINDS " in *" $kind "*) ;; *) die "종류는 다음 중 하나: $KINDS (받은 값: ${kind:-없음})" ;; esac
   [ -n "$decision" ] || die "결정 내용이 비어 있다"
   if [ ! -f "$file" ]; then
-    printf '# 개발 중 결정 — %s\n\n> 개발 구간에서 **묻지 않고** 정한 것. PR 게이트에서 사용자에게 보여 준다 (dev-decision.sh 가 기록 — 손으로 고치지 않는다).\n\n' "$fid" > "$file" \
+    printf '# 개발 중 결정 — %s\n\n> `[approval]` 은 사용자가 승인한 것이고, 나머지는 **묻지 않고** 정한 것이다. PR 게이트에서 사용자에게 보여 준다 (dev-decision.sh 가 기록 — 손으로 고치지 않는다).\n\n' "$fid" > "$file" \
       || die "쓰기 실패: $file"
   fi
   printf -- '- %s [%s] %s%s\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "$kind" "$decision" "${reason:+ — $reason}" >> "$file" \
@@ -62,6 +63,10 @@ if [ "${3:-}" = "--backlog" ]; then
 fi
 n=0; [ -n "$lines" ] && n=$(printf '%s\n' "$lines" | grep -c .)
 printf '## 개발 중 결정 %s건 — %s\n\n' "$n" "$fid"
+# 전문가 질문의 답이 experts/ 에만 남으면 사용자가 모른다(20261224 하류 실측) — assumed 기록이 하나도 없으면 질문 수를 알린다.
+q=0
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/assumptions-lib.sh" 2>/dev/null && q=$(assum_open_questions "$SPECOPS" "$fid")
+[ "$q" = 0 ] || printf "전문가의 '확인 필요' 질문 %s건 — 그중 확인하지 못한 채 진행한 것으로 적힌 것은 없다(assumed 0건).\n\n" "$q"
 if [ "$n" = 0 ]; then
   echo "(없음 — 개발 구간에서 묻지 않고 정한 것이 기록되지 않았다)"
   exit 0

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# pr-skipped.sh — PR 본문의 「건너뛴 검사」 절을 기록에서 만든다 (20261224 · 읽기 전용)
+# pr-skipped.sh — PR 본문의 「건너뛴 검사」·「확인받지 않고 정한 것」 절을 기록에서 만든다 (20261224 · 읽기 전용)
 # Usage:
 #   pr-skipped.sh <FID>
 #   pr-skipped.sh --batch <BATCH_ID>      queue.md 의 IMPL_DONE 기능을 모아 같은 내용은 한 줄로 묶는다
-# stdout: `## 건너뛴 검사` + 항목(없으면 '없음' 1줄) · Exit: 0 만듦 · 1 모으지 못함(그 사실도 stdout 에 적는다)
+# stdout: 절 둘 — 항목(없으면 '없음' 1줄) · Exit: 0 만듦 · 1 모으지 못함(그 사실도 stdout 에 적는다)
 #
 # 왜 스크립트인가: 건너뛴 게이트(evidence.md)·브라우저 미실행·개발 중 skip 결정(dev-decisions.md)·검사 우회(friction-log.jsonl)는
 #   로컬 기록에만 남고 PR 에는 모델이 옮겨 적은 것만 실렸다. 우회는 어느 양식에도 없었다. PR 명령이 이 출력을 본문에 바로 넣는다.
@@ -14,10 +14,13 @@ set -u
 
 # shellcheck source=/dev/null
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/specops-root.sh" 2>/dev/null || true
+# shellcheck source=/dev/null
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/assumptions-lib.sh"
+ASK_TITLE="## 확인받지 않고 정한 것"
 
 echo "## 건너뛴 검사"
 echo
-_fail() { printf -- '- 모으지 못했다 — %s\n' "$1"; exit 1; }
+_fail() { printf -- '- 모으지 못했다 — %s\n\n%s\n\n- 모으지 못했다 — %s\n' "$1" "$ASK_TITLE" "$1"; exit 1; }
 command -v jq >/dev/null 2>&1 || _fail "jq 가 없다"
 
 mode=fid; id="${1:-}"
@@ -33,13 +36,13 @@ elif [ -d .specops ]; then SPECOPS=".specops"
 else _top=$(git rev-parse --show-toplevel 2>/dev/null || true); SPECOPS="${_top:+$_top/}.specops"; fi
 [ -d "$SPECOPS/$id" ] || _fail "기록 폴더가 없다: .specops/$id"
 
-_clean() {  # 줄마다 — 가리고 160자(글자 단위)로 자른다
-  jq -Rr '
+_clean() {  # [글자 수] 줄마다 — 가리고 그 수(기본 160 · 글자 단위)로 자른다
+  jq -Rr --argjson max "${1:-160}" '
     gsub("/(Users|home)/[^/ \"\u0027]+"; "~")
     | gsub("(?i)(?<k>password|passwd|token|secret|api[_-]?key)(?<s> *[=:] *)[^ ,;]+"; "\(.k)\(.s)[가림]")
     | gsub("gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|xox[a-z]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{16,}[A-Za-z0-9_.-]*"; "[가림]")
     | gsub("@"; "@\u200b") | gsub("<"; "&lt;")
-    | if length > 160 then .[0:159] + "…" else . end'
+    | if length > $max then .[0:$max - 1] + "…" else . end'
 }
 
 _gate() {  # <evidence.md> <제목 토큰> → `<PASS|SKIP|FAIL>\t<근거>` · 여러 번 돌렸으면 마지막 판정 · 없으면 빈 출력
@@ -118,13 +121,30 @@ _items() {  # <FID> → 항목 줄들(가리기 전)
   _bypasses "$d/friction-log.jsonl"
 }
 
+_decided() {  # <FID> <승인됨 0|1> <꼬리표> → `A<탭>- 줄`(확인받지 않음) · `B`(승인 기록이 있는 작업의 가정) · `Q<탭>수`(전문가 질문) · `U<탭>수`(승인 전후 불명)
+  # 순서·재시도 같은 진행 결정은 싣지 않는다.
+  local docs inline tag=A q
+  [ "$2" = 1 ] && tag=B
+  docs=$(assum_doc_items "$SPECOPS" "$1"); inline=$(assum_inline_items "$SPECOPS" "$1")
+  if [ "$2" = 1 ]; then
+    [ -z "$inline" ] || printf 'U\t%s\n' "$(printf '%s\n' "$inline" | grep -c .)"
+  else docs=$(printf '%s\n%s\n' "$docs" "$inline" | grep .); fi
+  [ -z "$docs" ] || printf '%s\n' "$docs" | sed 's/^ASSUMED · //' | _clean 300 | awk -v t="$tag" -v s="$3" '{ print t "\t- " $0 s }'
+  assum_decisions "$SPECOPS" "$1" assumed | sed 's/^\[assumed\] //' | _clean 300 | awk -v s="$3" '{ print "A\t- " $0 s }'
+  q=$(assum_open_questions "$SPECOPS" "$1"); [ "$q" = 0 ] || printf 'Q\t%s\n' "$q"
+}
+
 if [ "$mode" = fid ]; then
+  ok=0; assum_fid_approved "$SPECOPS" "$id" && ok=1
+  dec=$(_decided "$id" "$ok" "")
   out=$(_items "$id" | _clean) || _fail "기록을 다듬지 못했다"
 else
   q="$SPECOPS/$id/queue.md"; [ -f "$q" ] || _fail "queue.md 가 없다"
   # 설명 칸에 `|` 가 들어갈 수 있어 앞 두 칸과 마지막 칸만 본다.
   fids=$(awk -F'|' '/^\| *FR-/ { s = $(NF - 1); f = $3; r = $2; gsub(/ /, "", s); gsub(/ /, "", f); gsub(/ /, "", r); if (s == "IMPL_DONE") print r "\t" f }' "$q")
   [ -n "$fids" ] || _fail "구현을 마친 기능이 없다"
+  ok=0; assum_batch_approved "$SPECOPS/$id" && ok=1
+  dec=$(while IFS=$'\t' read -r fr fid; do _decided "$fid" "$ok" " ($fr)"; done <<< "$fids")
   # 우회 사유(들여쓴 줄)는 윗줄과 떨어지면 뜻을 잃는다 — 한 항목으로 이어 붙여 묶고 펼친다.
   out=$(while IFS=$'\t' read -r fr fid; do
       _items "$fid" | _clean | awk -v fr="$fr" '
@@ -139,3 +159,15 @@ fi
 
 if [ -n "$out" ]; then printf '%s\n' "$out"
 else echo "없음 — 보안·통합·성능 검사를 모두 돌렸고 우회 기록이 없다."; fi
+
+printf '\n%s\n\n' "$ASK_TITLE"
+_pick() { printf '%s\n' "$dec" | awk -F'\t' -v t="$1" '$1 == t { sub(/^[A-Z]\t/, ""); print }'; }
+_sum() { _pick "$1" | awk '{ n += $1 } END { print n + 0 }'; }
+mine=$(_pick A); seen=$(_pick B); q=$(_sum Q); u=$(_sum U)
+[ -z "$mine" ] || printf '%s\n' "$mine"
+[ "$q" = 0 ] || echo "- 전문가 검토가 '확인 필요' 질문 ${q}건을 남겼는데, 확인하지 못한 채 진행한 것이 있는지 적은 기록이 없다."
+[ "$u" = 0 ] || echo "- 설계 문서 본문에 가정으로 적은 ${u}줄은 승인 전에 적었는지 가려내지 못했다."
+[ -n "$mine" ] || [ "$q" != 0 ] || [ "$u" != 0 ] || echo "없음 — AI 가 확인받지 않고 정했다고 적은 것이 없다."
+if [ -n "$seen" ]; then
+  printf '\n<details><summary>설계 승인 기록이 있는 작업의 가정 %s건 (승인 뒤 더한 것은 가려내지 못한다)</summary>\n\n%s\n\n</details>\n' "$(printf '%s\n' "$seen" | grep -c .)" "$seen"
+fi

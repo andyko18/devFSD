@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.44.0] — 2026-12-24
+
 ### Changed
 - **커밋·PR 검사를 건너뛸 때 사용자에게 먼저 묻고, 누가 정했는지 남긴다** — 차단 안내가 우회 명령을 바로 알려 주던 것을, 무엇을 왜 건너뛰는지 묻고 허락받은 뒤 쓰도록 바꿨다. 우회 명령에 `SPECOPS_BYPASS_BY=user`(사용자 허락) 또는 `agent`(물을 수 없는 무인 실행)를 적으면 기록에 남고 PR 본문의 「건너뛴 검사」가 결정자별로 센다. 적지 않아도 막지 않고 「기록 없음」으로 센다.
 - **커밋·PR 이 막히면 어느 파일 때문인지 알려 준다** — 차단 안내가 코드로 본 파일 이름을 5개까지 대고, 문서가 섞여 있으면 문서만 따로 커밋하는 법을 준다. 하류에서 22개 중 잠금 파일 1개 때문에 막혔는데 안내에 이름이 없어, 그 뒤 문서뿐인 커밋까지 막히기 전에 우회했다.
@@ -5055,7 +5057,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.43.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.0...HEAD
+[5.44.0]: https://github.com/andyko18/devFSD/compare/v5.43.0...v5.44.0
 [5.43.0]: https://github.com/andyko18/devFSD/compare/v5.42.5...v5.43.0
 [5.42.5]: https://github.com/andyko18/devFSD/compare/v5.42.4...v5.42.5
 [5.42.4]: https://github.com/andyko18/devFSD/compare/v5.42.3...v5.42.4

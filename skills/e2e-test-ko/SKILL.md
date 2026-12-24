@@ -616,7 +616,7 @@ lifecycle **꼬리부** 검증. `finishing-a-development-branch-ko` 는 `gh pr v
 >   1. 실행 전 `bash scripts/tests/run-all.sh` 로 실행 증거를 만든다 (권장 — 정직 경로), 또는
 >   2. **각 `git commit` 에 인라인**으로 우회를 붙인다. 별도 줄의 `export` 는 소용없다 —
 >      훅은 별도 프로세스라 셸 환경을 못 보고 명령 문자열만 읽는다:
->      `SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='e2e S7 격리 sandbox — throwaway repo 내부 커밋, 플러그인 repo 무접촉' git ... commit ...`
+>      `SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_BY=agent SPECOPS_BYPASS_REASON='e2e S7 throwaway sandbox — 플러그인 repo 무접촉' git ... commit ...`
 > S8 의 batch fixture 도 같은 조건이다.
 
 > **검증 경계 (한계 고백)**: dirty-tree gate·unpushed gate·worktree-absent skip·

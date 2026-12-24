@@ -74,6 +74,17 @@ has "- 커밋·PR 검사 우회 3회" "$out" && [ "$(printf '%s\n' "$out" | grep
   && has "세션 설정" "$out" && ! has "git commit" "$out" && ! has "무관" "$out" \
   && ok "S5 우회 횟수·사유(같은 사유는 묶고 명령은 싣지 않는다)" || nope "S5" "$out"
 
+G2=20261224-bypass-by; mk "$G2"; gates "$G2" PASS PASS PASS
+bypass "$G2" "cat=x | by=user | inline BYPASS reason=사용자가 허락 | cmd: a"
+bypass "$G2" "cat=x | by=agent | inline BYPASS reason=무인이라 정함 | cmd: b"
+bypass "$G2" "cat=x | by=unstated | inline BYPASS reason=안 적음 | cmd: c"
+bypass "$G2" "cat=x | inline BYPASS reason=옛 기록 by=user 언급 | cmd: d"
+bypass "$G2" "cat=unclassified | session-env SPECOPS_GOVERNANCE_BYPASS: e"
+out=$(run "$G2")
+has "- 커밋·PR 검사 우회 5회 — 결정(AI 가 적은 값): 사용자 1 · AI 1 · 기록 없음 2 · 세션 설정 1" "$out" \
+  && has "  - 사용자가 허락" "$out" && ! has "by=unstated" "$out" \
+  && ok "S5b 우회를 누가 정했는지 센다(옛 기록은 기록 없음)" || nope "S5b" "$out"
+
 H=20261224-decision; mk "$H"; gates "$H" PASS PASS PASS
 printf -- '# 개발 중 결정\n\n- 2026-12-24T00:00:00Z [skip] 계획 리뷰 3회차 생략 — Important 1건 반영\n- 2026-12-24T00:00:00Z [backlog] 넘긴 것\n' > "$TD/.specops/$H/dev-decisions.md"
 out=$(run "$H")

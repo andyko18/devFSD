@@ -85,6 +85,13 @@ has "- 커밋·PR 검사 우회 5회 — 결정(AI 가 적은 값): 사용자 1 
   && has "  - 사용자가 허락" "$out" && ! has "by=unstated" "$out" \
   && ok "S5b 우회를 누가 정했는지 센다(옛 기록은 기록 없음)" || nope "S5b" "$out"
 
+G3=20261224-unneeded; mk "$G3"; gates "$G3" PASS PASS PASS
+bypass "$G3" "cat=x | by=agent | unneeded | inline BYPASS reason=문서뿐 | cmd: a"
+bypass "$G3" "cat=x | by=user | inline BYPASS reason=unneeded 라는 낱말 | cmd: b"
+out=$(run "$G3")
+has "우회 2회 — 결정(AI 가 적은 값): 사용자 1 · AI 1" "$out" && has "  - 그중 1회는 필요 없던 우회" "$out" && has "  - 문서뿐" "$out" \
+  && ! has "필요 없던 우회" "$(run "$G2")" && ok "S5c 필요 없던 우회를 센다(없으면 적지 않는다)" || nope "S5c" "$out"
+
 H=20261224-decision; mk "$H"; gates "$H" PASS PASS PASS
 printf -- '# 개발 중 결정\n\n- 2026-12-24T00:00:00Z [skip] 계획 리뷰 3회차 생략 — Important 1건 반영\n- 2026-12-24T00:00:00Z [backlog] 넘긴 것\n' > "$TD/.specops/$H/dev-decisions.md"
 out=$(run "$H")

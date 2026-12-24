@@ -302,13 +302,18 @@ if _is_cmd_pos_env "$tool_cmd_scan" "SPECOPS_GOVERNANCE_BYPASS=1" \
       #   명령 원문은 그 뒤에 붙여 잘려도 사유는 항상 보존되게 한다.
       _bypass_reason=$(_extract_bypass_reason "$tool_cmd")
       _bypass_cat=$(_bypass_category "$_bypass_reason")
+      _bypass_need=""; _gov_bypass_unneeded "$tool_cmd_scan" "$tool_cmd" "$transcript" "$rules_path" && _bypass_need="unneeded | "
       log_friction "$_bypass_fid" "BYPASS-ENV" 1 \
-        "cat=${_bypass_cat} | by=$(_bypass_by "$tool_cmd_scan" "$tool_cmd") | inline BYPASS reason=${_bypass_reason:-(추출실패)} | cmd: ${tool_cmd:0:200}" 0 \
+        "cat=${_bypass_cat} | by=$(_bypass_by "$tool_cmd_scan" "$tool_cmd") | ${_bypass_need}inline BYPASS reason=${_bypass_reason:-(추출실패)} | cmd: ${tool_cmd:0:200}" 0 \
         "$(_commit_scope_class)" 2>/dev/null || true
       _record_bypass_metric "$_bypass_fid"
       # 모델이 고른 우회는 마찰 신호다 — 결함함으로 올린다(friction-report.sh · 뒤에서 돌고 훅을 기다리게 하지 않는다).
       #   세션 env 우회(위)는 사용자가 정한 것이라 올리지 않는다.
       ( bash "$plugin_root/scripts/friction-report.sh" bypass --cat "$_bypass_cat" >/dev/null 2>&1 & ) 2>/dev/null || true
+      if [ -n "$_bypass_need" ]; then
+        jq -nc --arg c "이 커밋·PR 은 우회하지 않아도 통과합니다(문서만 바꿨거나 이미 검증을 마쳤습니다). 필요 없던 우회로 기록했고 PR 본문에 실립니다. 다음부터는 우회 없이 먼저 실행하고, 막히면 안내에 적힌 파일을 보세요." \
+          '{ continue: true, hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: $c } }' && exit 0
+      fi
     fi
     allow
   fi
@@ -656,7 +661,7 @@ ${_BYPASS_HINT}${_compound_hint}"
   fi
   # 되풀이되는 차단은 마찰 신호다 — 원인 낱말만 넘긴다(friction-report.sh 가 횟수를 세고 3번째에 올린다).
   ( bash "$plugin_root/scripts/friction-report.sh" deny --rule "$violation" --exec "${_c_exec:-}" --anchor "${_c_anchor:-}" --receipt "${_c_receipt:-}" >/dev/null 2>&1 & ) 2>/dev/null || true
-  jq -nc --arg r "$reason$(_gov_target_note "$plugin_root" "${fid:-}")$(_gov_moved_note "$tool_cmd_scan")$(_gov_prelude_note "$tool_cmd_scan")" \
+  jq -nc --arg r "$reason$(_gov_code_files_note "$violation" "$tool_cmd_scan")$(_gov_target_note "$plugin_root" "${fid:-}")$(_gov_moved_note "$tool_cmd_scan")$(_gov_prelude_note "$tool_cmd_scan")" \
     '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
   exit 0
 fi

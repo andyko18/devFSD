@@ -81,10 +81,13 @@ _bypasses() {  # <friction-log.jsonl> → 항목 줄(없으면 빈 출력)
           elif test("^cat=[^|]*\\| by=agent \\| ") then "AI"
           elif test("^cat=[^|]*\\| session-env ") then "세션 설정"
           else "기록 없음" end)) as $who
+    | ($all | map(select(type == "object" and .rule_id == "BYPASS-ENV") | select((.evidence_snippet // "")
+        | test("^cat=[^|]*\\| by=[a-z]+ \\| unneeded \\| "))) | length) as $idle
     | ($all | map(select(. == "bad")) | length) as $bad
     | (if ($why | length) > 0 then
         "- 커밋·PR 검사 우회 \($why | length)회 — 결정(AI 가 적은 값): "
           + ([("사용자", "AI", "기록 없음", "세션 설정") as $k | ($who | map(select(. == $k)) | length) as $n | select($n > 0) | "\($k) \($n)"] | join(" · ")),
+        (if $idle > 0 then "  - 그중 \($idle)회는 필요 없던 우회 — 우회하지 않아도 통과할 변경이었다" else empty end),
         ($why | group_by(.) | sort_by(-length) | . as $g
           | ($g[0:5][] | "  - \(.[0])" + (if length > 1 then " (\(length)회)" else "" end)),
             (if ($g | length) > 5 then "  - 그 밖의 사유 \(($g | length) - 5)가지" else empty end))

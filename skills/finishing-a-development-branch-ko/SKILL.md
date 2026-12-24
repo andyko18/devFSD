@@ -77,15 +77,20 @@ fi
 
 ### Step 3: Worktree 정리
 
-> **Provenance (PRI-974)**: 아래 정리는 `.worktrees/` 내부 (플러그인 생성분) 만 대상. 그 외 위치 worktree 는 **사용자 소유 — 불가침** (목록에 보여도 제거 금지):
+> **Provenance (PRI-974)**: 아래 정리는 `.worktrees/` 내부 (플러그인 생성분) 중 **이번 작업의 것**만 대상. 그 외 위치 worktree 는 **사용자 소유 — 불가침** (목록에 보여도 제거 금지). 다른 작업의 worktree 는 변경이 없어 보여도 남기고 목록만 알린다 — 진행 중일 수 있다:
 
 ```bash
 # 전체 worktree 순회 — provenance 필터는 루프 내 case 1곳 (이중화 금지)
-git worktree list | awk '{print $(1)}' | while read wt_path; do
+FEAT_BRANCH=$(git branch --show-current); FID=${FEAT_BRANCH#feat/}
+git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r wt_path; do
   case "$wt_path" in
     */.worktrees/*) ;;  # 플러그인 생성분 — 정리 진행
     *) echo "사용자 소유 worktree ($wt_path) — 정리 대상 제외 (provenance)"; continue ;;
   esac
+  # 이번 작업의 것 = 이 브랜치를 쓰거나 이름이 <FID> · <FID>-<task-id>
+  wt_task=${wt_path##*/}; case "$wt_task" in "$FID"-*) wt_task=${wt_task#"$FID"-}; wt_task=${wt_task#T} ;; "$FID") wt_task=0 ;; *) wt_task=x ;; esac
+  case "$wt_task" in ''|*[!0-9]*) [ -n "$FEAT_BRANCH" ] && [ "$(git -C "$wt_path" branch --show-current)" = "$FEAT_BRANCH" ] || {
+    echo "다른 작업의 worktree ($wt_path) — 남겨 둠"; continue; } ;; esac
   if [ -n "$(git -C "$wt_path" status --short 2>/dev/null)" ]; then
     echo "HARD GATE: $wt_path 에 미커밋 변경 있음 — 수동 처리 후 재실행"
     exit 1

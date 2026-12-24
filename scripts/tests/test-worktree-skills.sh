@@ -127,6 +127,27 @@ else
   FAIL=$((FAIL+1)); echo "FAIL T2.e ($_t2e_bad)"
 fi
 
+# T3 문서의 코드블록을 뽑아 실제로 돌린다 (20261224) — 다른 작업의 worktree 를 남기고, .gitignore 를 건드리지 않는다
+_block() { awk -v s="$2" '/^```bash/ { on = 1; b = ""; next } /^```/ { if (on && index(b, s)) { printf "%s", b; exit } on = 0; next } on { b = b $0 "\n" }' "$1"; }
+_ck() { if [ "$2" = 1 ]; then PASS=$((PASS+1)); echo "PASS $1"; else FAIL=$((FAIL+1)); echo "FAIL $1 — $3"; fi; }
+_wd=$(mktemp -d); _r="$_wd/내 저장소"; mkdir -p "$_r"
+( cd "$_r" && git init -q -b main && git config user.email t@e.com && git config user.name t && git commit -q --allow-empty -m i && printf 'node_modules\n' > .gitignore && git add .gitignore && git commit -qm g ) >/dev/null 2>&1
+_block "$WT" 'info/exclude' > "$_wd/ex.sh"
+_o=$(cd "$_r" && LOCATION=.worktrees bash "$_wd/ex.sh" 2>&1); _ig=0; git -C "$_r" check-ignore -q .worktrees && _ig=1
+[ -s "$_wd/ex.sh" ] && [ "$_ig" = 1 ] && [ -z "$_o" ] && [ -z "$(git -C "$_r" status --short)" ] && [ "$(git -C "$_r" rev-list --count HEAD)" = 2 ] && _v=1 || _v=0
+_ck "T3.a ignore 추가 — .gitignore·커밋 없이 적용" "$_v" "$_o"
+_f=20261224-memo
+( cd "$_r" && git switch -qc "feat/$_f" && for w in "$_f-T1 t1" "$_f-2 t2" "$_f-search other1" "20261224-memo2-T1 other2" "20261001-old other3"; do git worktree add -q ".worktrees/${w% *}" -b "${w#* }"; done
+  git worktree add -q "$_wd/mine" -b mine; git worktree add -q ".worktrees/$_f" -b sub ) >/dev/null 2>&1
+_block "$FIN" 'git worktree remove' > "$_wd/rm.sh"
+_o=$(cd "$_r" && bash "$_wd/rm.sh" 2>&1); _l=$(cd "$_r/.worktrees" && printf '%s ' *)
+[ "$_l" = "20261001-old 20261224-memo-search 20261224-memo2-T1 " ] && [ -d "$_wd/mine" ] && [ "$(printf '%s\n' "$_o" | grep -c '다른 작업의 worktree')" = 3 ] && _v=1 || _v=0
+_ck "T3.b 정리 — 이번 작업의 것만 지우고 나머지는 알린다" "$_v" "남은 것=$_l / $_o"
+( cd "$_r" && git switch -q --detach ) >/dev/null 2>&1; _o=$(cd "$_r" && bash "$_wd/rm.sh" 2>&1)
+[ "$(cd "$_r/.worktrees" && printf '%s ' *)" = "$_l" ] && _v=1 || _v=0
+_ck "T3.c 브랜치를 모르면 아무것도 지우지 않는다" "$_v" "$_o"
+rm -rf "$_wd"
+
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"
 exit $FAIL

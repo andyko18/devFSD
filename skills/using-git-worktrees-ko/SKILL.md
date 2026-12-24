@@ -19,7 +19,7 @@ git worktree는 동일 저장소를 공유하는 격리 워크스페이스를 �
 
 **시작 시 선언**: "devfsd:using-git-worktrees-ko 스킬을 사용해 격리 워크스페이스를 설정합니다."
 
-**Provenance 규약 (v5.1.0 PRI-974)**: `.worktrees/` 내부 경로 = 플러그인 생성분 — finishing 의 정리 대상. 그 외 위치의 worktree = 사용자 소유 — **불가침** (정리·삭제 금지).
+**Provenance 규약 (v5.1.0 PRI-974)**: `.worktrees/` 내부 경로 = 플러그인 생성분 — finishing 의 정리 대상(그 작업의 것만). 그 외 위치의 worktree = 사용자 소유 — **불가침** (정리·삭제 금지).
 
 ## 디렉터리 선택 프로세스
 
@@ -81,10 +81,12 @@ git check-ignore -q "$LOCATION" 2>/dev/null
 
 > 두 이름을 `||` 로 묶어 보지 않는다 — `worktrees` 만 ignore 되고 고른 `.worktrees` 는 안 된 경우에도 통과해, worktree 내용이 커밋된다.
 
-**ignore 안 된 경우** ("깨진 것은 즉시 수정" 원칙):
-1. .gitignore에 적절한 라인 추가
-2. 변경 commit
-3. worktree 생성으로 진행
+**ignore 안 된 경우** — 이 컴퓨터에만 적용되는 제외 목록에 넣고 진행한다. 사용자의 `.gitignore` 는 고치지도 커밋하지도 않는다(팀이 함께 쓰는 파일이다 — 사용자가 원하면 그때 고친다):
+```bash
+EX="$(git rev-parse --git-common-dir)/info/exclude"; mkdir -p "${EX%/*}"
+printf '\n/%s\n' "$LOCATION" >> "$EX"
+git check-ignore -q "$LOCATION" || echo "아직 ignore 안 됨 — worktree 를 만들지 않고 사용자에게 알린다"
+```
 
 **왜 critical**: worktree 내용을 저장소에 실수로 commit하는 것 방지.
 
@@ -193,7 +195,7 @@ Worktree 준비됨: <full-path>
 | `worktrees/` 존재 | 사용 (ignore 검증) |
 | 둘 다 존재 | `.worktrees/` 우선 |
 | 둘 다 없음 | CLAUDE.md → 사용자 질문 |
-| 디렉터리 ignore 안 됨 | .gitignore 추가 + commit |
+| 디렉터리 ignore 안 됨 | `.git/info/exclude` 에 추가 (`.gitignore`·커밋 없음) |
 | baseline 테스트 실패 | 실패 보고 + 사용자 확인 |
 | package.json/Cargo.toml 없음 | 의존성 설치 생략 |
 | 중첩 감지 | git-dir ≠ git-common-dir 이면 생성 skip |
@@ -248,6 +250,7 @@ auth 기능 구현 준비 완료
 **금지**:
 - **`git worktree add` 직접 사용** — `EnterWorktree` 같은 native tool 이 있으면 반드시 사용. 이것이 #1 실수 (upstream v5.1.0)
 - 프로젝트 로컬 디렉터리에서 ignore 검증 없이 worktree 생성
+- 사용자 동의 없이 `.gitignore` 를 고치거나 커밋
 - baseline 테스트 검증 생략
 - 사용자 확인 없이 실패 테스트로 진행
 - 모호 시 디렉터리 위치 가정

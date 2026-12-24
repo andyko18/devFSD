@@ -8,6 +8,7 @@ PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 ST="$PLUGIN/scripts/stage-timing.sh"
 TT="$PLUGIN/scripts/_internal/transcript-turns.sh"
 BASH_BIN=$(command -v bash)
+. "$PLUGIN/scripts/tests/lib/cpu-time.sh"
 SB=$(mktemp -d)
 trap 'rm -rf "$SB"' EXIT
 mkdir -p "$SB/tmp"
@@ -572,8 +573,8 @@ awk 'BEGIN {
   printf "{\"type\":\"system\",\"subtype\":\"stop_hook_summary\",\"timestamp\":\"2026-10-01T11:00:00.000Z\"}\n"
 }' > "$SB/td11r/big.jsonl"
 TIMEFORMAT='%3U %3S'; { time TZ=UTC "$BASH_BIN" "$TT" "$SB/td11r/big.jsonl" > "$SB/td11r.out"; } 2>"$SB/cpu"; unset TIMEFORMAT
-_cl=$(tail -1 "$SB/cpu" | tr ',' '.'); CPU=$(printf '%s' "$_cl" | awk '{ printf "%.1f", $1 + $2 }')
-ck "T11.o A 6만 줄 + H·E 각 1줄(turn_duration 없음): CPU 6초 이내(cpu=${CPU}s) · 출력 정확히 3줄 H·A·E" "$(printf '%s' "$_cl" | grep -qE '^[0-9]+\.[0-9]{3} [0-9]+\.[0-9]{3}$' && awk -v c="$CPU" 'BEGIN{ print (c + 0 > 0 && c + 0 <= 6) ? 1 : 0 }' || echo bad)|$(wc -l < "$SB/td11r.out" | tr -d ' ')|$(cut -f2 "$SB/td11r.out" | tr '\n' ' ')" "1|3|H A E "
+cpu_read "$SB/cpu" 6
+ck "T11.o A 6만 줄 + H·E 각 1줄(turn_duration 없음): CPU 6초 이내(cpu=${CPU}s) · 출력 정확히 3줄 H·A·E" "$CPU_OK|$(wc -l < "$SB/td11r.out" | tr -d ' ')|$(cut -f2 "$SB/td11r.out" | tr '\n' ' ')" "1|3|H A E "
 
 # ══ AC-7: 읽기 전용 · 정적 규약 · 성능 ══
 BEFORE="$(cksum < "$SB/l3a/session-progress.md")|$(cat "$SB/td1/s1.jsonl" | cksum)|$(ls -A "$SB/tmp" | wc -l | tr -d ' ')"
@@ -581,6 +582,10 @@ runs l3a --split --transcript-dir "$SB/td1"
 AFTER="$(cksum < "$SB/l3a/session-progress.md")|$(cat "$SB/td1/s1.jsonl" | cksum)|$(ls -A "$SB/tmp" | wc -l | tr -d ' ')"
 ck "T7.a 실행 전후 원장·transcript 바이트 동일 · 임시 파일 잔존 0" "$AFTER" "$BEFORE"
 ck "T7.b mktime 호출·행 단위 read 루프 없음(헬퍼·stage-timing)" "$(cat "$ST" "$TT" | grep -cE 'mktime *\(|while +(IFS= +)?(-r +)?read')" "0"
+# CPU 판정 함수 자신: 이내·초과·쉼표 소수점·앞선 오류 줄·읽지 못한 값(원문을 보인다)
+cr() { printf "$1" > "$SB/cpu-self"; cpu_read "$SB/cpu-self" 20; printf '%s %s' "$CPU" "$CPU_OK"; }
+ck "T7.d CPU 판정: 이내 1 · 경계 1 · 초과 0 · 0초 0 · 쉼표·오류 줄 뒤도 읽음" "$(cr '9.650 0.058\n')|$(cr '19.900 0.100\n')|$(cr '19.900 0.101\n')|$(cr '0.000 0.000\n')|$(cr 'warn: x\n0,008 0,009\n')" "9.7 1|20.0 1|20.0 0|0.0 0|0.0 1"
+ck "T7.e 읽지 못하면 원문을 보인다(빈 파일·형식 밖)" "$(cr '9.7 0.05\n' | grep -c 'bad.*9\.7.*0\.05')|$(cr '' | cut -c1-6)" "1|? bad["
 # 합성 대형 입력: 3 파일 × 20,000 줄
 for i in 1 2 3; do awk -v f="$i" 'BEGIN { for (k = 0; k < 10000; k++) { t = 36000 + k * 7; printf "{\"type\":\"user\",\"timestamp\":\"2026-10-01T%02d:%02d:%02d.000Z\",\"isMeta\":false,\"origin\":{\"kind\":\"human\"},\"message\":{\"content\":\"x\"}}\n{\"type\":\"system\",\"subtype\":\"turn_duration\",\"timestamp\":\"2026-10-01T%02d:%02d:%02d.000Z\",\"durationMs\":3000}\n", int(t/3600)%24, int(t%3600/60), t%60, int((t+3)/3600)%24, int((t+3)%3600/60), (t+3)%60 } }' > "$SB/big$i.jsonl"; mktr "$SB/tdbig/b$i.jsonl" < "$SB/big$i.jsonl"; done
 ledger lbig <<'EOF'
@@ -591,8 +596,8 @@ ledger lbig <<'EOF'
 EOF
 # 벽시계가 아니라 CPU 시간(user+sys · 자식 포함)으로 잰다 — 병렬 run-all·리뷰 에이전트 경합에 흔들리지 않는다(20261024-flaky-suites-spa-false-ok · 실측 단독 수 초)
 TIMEFORMAT='%3U %3S'; { time runs lbig --split --transcript-dir "$SB/tdbig" --gap-cap-min 2000; } 2>"$SB/cpu"; unset TIMEFORMAT
-_cl=$(tail -1 "$SB/cpu" | tr ',' '.'); CPU=$(printf '%s' "$_cl" | awk '{ printf "%.1f", $1 + $2 }')
-ck "T7.c 합성 6만 줄 transcript 3개 --split rc=0 · CPU 20초 이내(실측 수 초 · cpu=${CPU}s)" "$RC|$(printf '%s' "$_cl" | grep -qE '^[0-9]+\.[0-9]{3} [0-9]+\.[0-9]{3}$' && awk -v c="$CPU" 'BEGIN{ print (c + 0 > 0 && c + 0 <= 20) ? 1 : 0 }' || echo bad)" "0|1"
+cpu_read "$SB/cpu" 20
+ck "T7.c 합성 6만 줄 transcript 3개 --split rc=0 · CPU 20초 이내(실측 수 초 · cpu=${CPU}s)" "$RC|$CPU_OK" "0|1"
 
 # ══ AC-9: 열 합 = wall 불변식(겹침 없는 행) · 이름 ══
 mktr "$SB/td9/s1.jsonl" <<'EOF'

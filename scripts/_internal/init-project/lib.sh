@@ -184,13 +184,36 @@ _replace_line_prefix() {
   ' "$file" > "${file}.tmp" && mv "${file}.tmp" "$file"
 }
 
+# 덮어쓸 기존 문서의 원본 보관 (20261224) — `conflict=overwrite` 가 커밋하지 않은 기획서를 백업도 안내도 없이 지웠다(재현).
+#   커밋된 파일도 가리지 않고 남긴다: 되찾는 방법이 한 가지여야 안내가 단순하다. `.init-*` 규칙으로 커밋되지 않고,
+#   종결도 지우지 않는다(사용자가 확인한 뒤 직접 지운다). 폴더는 실행마다 새로 만들어 앞선 백업을 덮지 않는다.
+INIT_BACKUP_ROOT=".specops/.init-backup"
+INIT_BACKUP_DIR="${INIT_BACKUP_ROOT}/$(date +%Y%m%d-%H%M%S)-$$"
+_init_backup() {
+  mkdir -p "$(dirname "$INIT_BACKUP_DIR/$1")" 2>/dev/null && cp -p "$1" "$INIT_BACKUP_DIR/$1" 2>/dev/null
+}
+
+# 덮어쓴 것이 있으면 원본 위치를 알린다(없으면 조용하다).
+_init_backup_notice() {
+  [ -d "$INIT_BACKUP_DIR" ] || return 0
+  local n; n=$(find "$INIT_BACKUP_DIR" -type f | grep -c . || true)
+  echo ""
+  echo "→ 덮어쓴 기존 문서 ${n}개의 원본: ${INIT_BACKUP_DIR} (커밋되지 않습니다 · 되찾으려면 그 폴더에서 복사하세요)"
+}
+
 # 충돌 시 보존 정책: 대상 파일 존재 + overwrite 가 아니면 true (보존)
 # 방어 깊이: 새 정책 추가 시에도 안전 디폴트 (overwrite 만 명시 통과)
 #   보존하지 않는다(=쓴다)로 판정하면 그 경로를 init 이 쓴 파일로 기록한다(`_init_mark_written`) —
 #   종결 커밋이 "init 이 쓴 것"과 "사용자가 두고 있던 것"을 가르는 근거다.
+#   덮어쓰기면 쓰기 **전에** 원본을 백업한다. 백업하지 못하면 쓰지 않고 멈춘다(rc 2).
 _should_skip() {
-  if [ -e "$1" ] && [ "$CONFLICT_POLICY" != "overwrite" ]; then
-    return 0
+  if [ -e "$1" ]; then
+    [ "$CONFLICT_POLICY" = "overwrite" ] || return 0
+    if ! _init_backup "$1"; then
+      echo "" >&2
+      echo "[init] 기존 $1 을(를) ${INIT_BACKUP_DIR} 에 백업하지 못해 덮어쓰지 않고 멈췄습니다 — 폴더 권한·용량을 확인하거나 conflict=skip 으로 보존하세요." >&2
+      exit 2
+    fi
   fi
   _init_mark_written "$1"
   return 1

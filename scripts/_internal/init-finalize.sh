@@ -106,6 +106,32 @@ EOF
   fi
 fi
 
+# ── 승인 대기 → 일괄 승인 (20261224) — stage 보다 앞: 바꾼 원장이 같은 커밋에 들어가야 한다 ──
+# 왜: 원장은 게이트 미리보기 **전에** 써야 하는데(그 뒤에 쓰면 사용자가 본 수와 갈린다), 그때는 아직 승인 전이다.
+#   그래서 모델은 `(승인 대기)` 로 적고, 승인 기록(`--mark approved`)이 있을 때 여기서만 `(일괄 승인)` 으로 바꾼다.
+#   마지막 미리보기보다 오래된 승인은 치지 않는다 — 문서를 고쳐 다시 보인 뒤의 승인이 아니다.
+#   커밋까지 가지 못하면(미채움 차단·커밋 실패) 원장과 인덱스를 되돌린다.
+#   한계: 승인 기록은 모델이 남긴다 — 사용자가 실제로 승인했는지는 여기서 증명하지 못한다.
+_dl=".specops/memory/decisions.md"
+_led_bak=".specops/.init-ledger-bak"
+_ledger_restore() {
+  [ -f "$_led_bak" ] || return 0
+  cat "$_led_bak" > "$_dl" && git add -- "$_dl" 2>/dev/null
+  rm -f "$_led_bak"
+}
+_approved_now() {
+  local at
+  at=$(sed -n 's/.* at=\([0-9]*\).*/\1/p' .specops/.init-preview 2>/dev/null | head -1)
+  awk -F'\t' -v at="${at:-0}" '$2 == "approved" && $1 + 0 >= at + 0 { ok = 1 } END { exit !ok }' "$INIT_TIMING_FILE" 2>/dev/null
+}
+if [ "$_PREVIEW" = "0" ] && [ -f "$_dl" ] && [ ! -L "$_dl" ] && grep -qE '^\|.*init Phase11 가정 \(승인 대기\)' "$_dl" \
+   && ! grep -qxF -- "$_dl" "$INIT_HOLD_FILE" 2>/dev/null && _approved_now; then
+  if cp "$_dl" "$_led_bak" 2>/dev/null; then
+    trap _ledger_restore EXIT
+    sed '/^|/s/init Phase11 가정 (승인 대기)/init Phase11 가정 (일괄 승인)/g' "$_led_bak" > "$_dl"
+  fi
+fi
+
 # 재-add — Phase 10 과 같은 범위(lib.sh `_init_stage_own`): enrich 가 고친 산출물을 다시 stage 한다.
 #   범위 밖(미리 stage 돼 있던 무관한 파일 · 화면 목록에 없는 screens/ 파일)과 보류 기록(.init-hold)의
 #   파일은 건드리지 않는다 — 아래 커밋도 경로를 지정하므로 인덱스의 나머지는 그대로 남는다.
@@ -170,7 +196,7 @@ EOF
     printf '%s' "$_blk" >&2
     echo "  줄 단위 목록: bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/_internal/scan-enrich-placeholders.sh <파일>" >&2
     echo "  Phase 11 보강으로 실제 값·\`가정:\`·미확정 마커 중 하나로 채우고 예시 블록은 마커째 지운 뒤 다시 실행하세요." >&2
-    echo "  골격 그대로 커밋하려면: SPECOPS_INIT_ALLOW_UNFILLED=1 bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/_internal/init-finalize.sh" >&2
+    echo "  골격 그대로 커밋할지는 사용자가 정한다 — 사용자가 그렇게 말했을 때만: SPECOPS_INIT_ALLOW_UNFILLED=1 bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/_internal/init-finalize.sh" >&2
     exit 1
   fi
 fi
@@ -301,8 +327,20 @@ _print_open() {
   fi
   return 0
 }
+# 가정의 출처 (20261224) — PRD 다이제스트에 가정이 있는데 결정 원장에 가정 출처 행이 하나도 없으면 알린다. 막지 않는다.
+#   하류 실측: AI 가 정한 가정 66행이 사용자 입력 단계(`init Phase0`)로 적혀, 뒤 단계가 사용자가 정한 값으로 읽었다.
+_print_src() {
+  local dl=".specops/memory/decisions.md" na
+  printf '%s\n' ${cpaths[@]+"${cpaths[@]}"} | grep -qxF -- "$dl" && [ -f PRD.md ] || return 0
+  na=$(awk '/^## .*보강 가정 다이제스트/ { f = 1; next } f && /^## / { exit }
+            f && /^[[:space:]]*(\|[[:space:]]*[A-Z]?[0-9]+|[0-9]+[.)][[:space:]]|-[[:space:]])/ { n++ } END { print n + 0 }' PRD.md)
+  [ "${na:-0}" -gt 0 ] || return 0
+  grep -qE '^\|.*\|[[:space:]]*init Phase11 (가정|게이트)' "$dl" && return 0
+  echo "$1: ⚠️ 가정 ${na}건이 있는데 결정 원장(${dl})에 가정 출처 행이 없습니다 — AI 가 정한 값이 사용자 결정처럼 읽힙니다. 가정에서 온 행의 출처를 \`init Phase11 가정 (승인 대기)\` 로 적으세요."
+}
 if [ "$_PREVIEW" = "1" ]; then
   _print_open "init-finalize(미리보기)"
+  _print_src "init-finalize(미리보기)"
   [ "${_n_df:-0}" -gt 0 ] || [ "$_n_un" -gt 0 ] || echo "init-finalize(미리보기): 미룬 결정 0개 · 미확정 마커 0건"
   # 헌법 — 원칙 이름이 자리표시자면 미작성, 이름은 있는데 규칙·근거 칸이 자리표시자면 그 건수(게이트가 사용자에게 보여야 한다)
   _csp=".specops/memory/constitution.md"
@@ -316,7 +354,7 @@ if [ "$_PREVIEW" = "1" ]; then
   fi
   echo "init-finalize(미리보기): 커밋하지 않았습니다 — 이 수는 지금 문서 기준입니다(승인 뒤 문서를 고치면 달라집니다)"
   # 게이트가 사용자에게 보인 수를 적어 둔다 — 종결이 이 수와 대조한다(`.init-*` 는 `.specops/.gitignore` 로 무시된다)
-  printf 'df=%s un=%s\n' "${_n_df:-0}" "${_n_un:-0}" > .specops/.init-preview 2>/dev/null || true
+  printf 'df=%s un=%s at=%s\n' "${_n_df:-0}" "${_n_un:-0}" "$(date +%s)" > .specops/.init-preview 2>/dev/null || true
   exit 0
 fi
 _un_sfx=""
@@ -375,6 +413,7 @@ if [ -f .specops/session-progress.md.bak ]; then
   rm -f .specops/session-progress.md.bak
 fi
 
+rm -f "$_led_bak"   # 커밋됐다 — 되돌리지 않는다
 sha=$(git rev-parse --short HEAD)
 echo "init-finalize: 커밋 완료 ${sha} (${n}파일)"
 
@@ -383,7 +422,6 @@ echo "init-finalize: 커밋 완료 ${sha} (${n}파일)"
 
 # 결정 원장에 템플릿의 예시 행이 남았으면 알린다 — 꺾쇠가 없어 미채움 스캔에 잡히지 않고, 예시 주제(`UI 유무`)가
 #   실제 결정처럼 읽힌다(실주행 20261203). 막지 않는다.
-_dl=".specops/memory/decisions.md"
 if printf '%s\n' "${cpaths[@]}" | grep -qxF -- "$_dl" && grep -qE '^\| *D-[0-9]+ *\| *\(예시\)' "$_dl" 2>/dev/null; then
   echo "init-finalize: 결정 원장(${_dl})에 예시 행이 남아 있습니다 — 실제 결정을 적었으면 예시 행을 지우세요."
 fi
@@ -402,6 +440,13 @@ _tm=$(_init_timing_summary 2>/dev/null || true)
 
 # 미룬 결정·미확정 마커를 알린다 — 사용자가 어디를 더 정해야 하는지 본다(위 _print_open).
 _print_open "init-finalize"
+_print_src "init-finalize"
+_n_wait=$(grep -cE '^\|.*init Phase11 가정 \(승인 대기\)' "$_dl" 2>/dev/null || true)
+[ "${_n_wait:-0}" -eq 0 ] || echo "init-finalize: ⚠️ 결정 원장에 「승인 대기」 가정 ${_n_wait}건이 그대로입니다 — 마지막 미리보기 뒤의 승인 기록(--mark approved)이 없습니다. 사용자가 승인했는지 확인하세요."
+
+# 덮어쓴 기존 문서의 원본(20261224) — 지우지 않고 위치만 알린다. 사용자가 확인한 뒤 직접 지운다.
+_bk=$(find .specops/.init-backup -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
+[ -z "$_bk" ] || echo "init-finalize: 덮어쓴 기존 문서의 원본이 ${_bk} 에 있습니다 (커밋하지 않았습니다 — 필요 없으면 직접 지우세요)"
 
 # 게이트가 보인 수(--preview)와 다르면 알린다 (20261204) — 실주행에서 승인 뒤 문서를 고쳐 마커가 84건에서 82건으로,
 #   미리보기가 `y` 뒤에 돌아 미룬 결정이 8개에서 9개로 달라졌다. 사용자가 승인한 수와 커밋한 수가 같아야 한다.

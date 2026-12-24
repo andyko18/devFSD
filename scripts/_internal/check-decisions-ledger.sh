@@ -25,10 +25,12 @@ set -u
 SPECOPS="${SPECOPS_ROOT:-.specops}"
 LEDGER="$SPECOPS/memory/decisions.md"
 
-_rows() {
+# 무인 수락·승인 대기 (20261224): 출처가 `… (무인 수락)` 이거나 `… (승인 대기)`(승인 전에 멈춘 init) 인 행은 사람이 승인하지 않은 값이다. 판정(확정)은 그대로 두고 알리기만 한다 —
+#   미확정으로 읽으면 무인 실행의 스택 관문이 막힌다. 알림은 판정 줄 뒤에, --list 에서는 표준 오류로 낸다.
+_rows() {   # $1=1 이면 사람이 승인하지 않은 행만
   # 표 본문만 — 헤더·구분선·fence 주석 제외
   [ -f "$LEDGER" ] || return 0
-  awk -F'|' '
+  awk -F'|' -v unatt="${1:-0}" '
     /^\|/ {
       # 헤더/구분선 제외
       if ($2 ~ /DECISION-ID/) next
@@ -47,19 +49,27 @@ _rows() {
       if (value == "") next
       if (value ~ /^<[^>]*>$/) next
       if (value ~ /^(TBD|tbd|N\/A|n\/a|-|—|\(미정\)|미정|미확정|해당없음|해당 없음|\?\?\?)$/) next
+      if (unatt == 1 && $5 !~ /무인 수락|승인 대기/) next
       print topic
     }
   ' "$LEDGER"
 }
 
+_note_unattended() {   # stdin=주제 목록
+  local t; t=$(awk 'NF { printf "%s%s", (n++ ? " · " : ""), $0 }')
+  [ -z "$t" ] || echo "DECISIONS-NOTE: 사람이 승인하지 않은 값(무인 수락·승인 대기) — ${t}. 사용자와 대화할 수 있고 답에 따라 설계가 달라지면 1회 확인하고 출처를 고친다."
+}
+
 if [ "${1:-}" = "--list" ]; then
   _rows
+  _rows 1 | _note_unattended >&2
   exit 0
 fi
 
 TOPIC="${1:?usage: $0 <주제 regex> | --list}"
 if _rows | grep -qE "$TOPIC"; then
   echo "DECISIONS: RESOLVED — $TOPIC"
+  _rows 1 | grep -E "$TOPIC" | _note_unattended
   exit 0
 fi
 echo "DECISIONS: UNRESOLVED — $TOPIC (확정 행 없음·예시 행·무정보 값)"

@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.43.0] — 2026-12-24
+
 ### Added
 - **PR 본문의 「건너뛴 검사」 절** — 건너뛴 보안·통합·성능 검사와 근거, 돌리지 않은 브라우저 점검, 개발 중 건너뛴 단계, 커밋·PR 검사를 우회한 횟수와 사유가 PR 에 자동으로 실린다. 지금까지 우회 사유는 로컬 기록에만 남아 PR 을 보는 사람이 알 수 없었다. 일괄 PR 은 같은 내용을 묶고 기능 번호를 붙인다. 우회한 명령 원문은 싣지 않고 홈 경로와 비밀 키 모양은 가린다(`scripts/pr-skipped.sh`).
 
@@ -5048,7 +5050,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.42.5...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.43.0...HEAD
+[5.43.0]: https://github.com/andyko18/devFSD/compare/v5.42.5...v5.43.0
 [5.42.5]: https://github.com/andyko18/devFSD/compare/v5.42.4...v5.42.5
 [5.42.4]: https://github.com/andyko18/devFSD/compare/v5.42.3...v5.42.4
 [5.42.3]: https://github.com/andyko18/devFSD/compare/v5.42.2...v5.42.3

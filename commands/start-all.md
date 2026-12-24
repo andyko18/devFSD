@@ -524,10 +524,13 @@ queue.md 상태 전이 요약 (PENDING→PLAN_DONE→IMPL_DONE) 직접 기재
 - [ ] batch 레벨 performance-test PASS 또는 SKIP 확인
 - [ ] validate-structure.sh 전 항목 ✅
 
-🤖 Generated with devFSD /start-all
 EOF
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-skipped.sh --batch "$BATCH_ID"
+printf '\n🤖 Generated with devFSD /start-all\n'
 )"
 ```
+
+`pr-skipped.sh` 줄은 그대로 둔다 — 기능별로 건너뛴 검사와 우회를 본문에 직접 넣는다(요약·삭제 금지).
 
 PR 생성이 **성공하면** 진행 표시를 지운다 — 이 batch 는 끝났고, 남겨두면 이후의 무관한 작업이
 끝난 batch 상태로 차단된다(false-block):

@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# pr-skipped.sh — PR 본문의 「건너뛴 검사」 절 (20261224)
+#   건너뛴 게이트·돌리지 않은 브라우저 점검·검사 우회는 로컬 기록에만 남아 PR 을 보는 사람은 몰랐다.
+#   이 스위트는 빠뜨리지 않는 것(S)과 돌린 검사를 건너뛰었다고 적지 않는 것(N), 새면 안 되는 글자(M)를 잠근다.
+set -u
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES   # 훅 환경 격리 — 직접 실행돼도 픽스처가 실저장소를 건드리지 않게 (test-git-hooks GH-env.4 가 잠근다)
+unset SPECOPS_ROOT
+PASS=0; FAIL=0
+PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+source "$PLUGIN/scripts/tests/harness.sh"
+command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
+
+PS="$PLUGIN/scripts/pr-skipped.sh"
+[ -f "$PS" ] || { nope "T0 스크립트 존재" "부재: $PS"; finish; }
+ok "T0 스크립트 존재"
+
+TD=$(mktemp -d); trap 'rm -rf "$TD"' EXIT
+run() { ( cd "$TD" && bash "$PS" "$@" 2>/dev/null ); }
+mk() {  # <FID> [spec 추가 줄]
+  mkdir -p "$TD/.specops/$1"
+  printf '# spec\n%s\n' "${2:-}" > "$TD/.specops/$1/spec.md"
+}
+gates() {  # <FID> <보안> <통합> <성능> — PASS 로 채운 evidence
+  printf '## /security-review — t\n**결과**: %s\n**근거**: 스캔\n\n## /integration-test — t\n**결과**: %s\n**근거**: 통합 근거 L1\n\n## /performance-test — t\n**결과**: %s\n**근거**: PERFORMANCE: SKIP — §5 NFR L84-92 — 성능 임계값 없음 (gate-preflight.sh 사전 판정)\n' \
+    "$2" "$3" "$4" > "$TD/.specops/$1/evidence.md"
+}
+bypass() {  # <FID> <snippet>
+  jq -nc --arg f "$1" --arg s "$2" '{ts:"2026-12-24T00:00:00Z",fid:$f,rule_id:"BYPASS-ENV",evidence_snippet:$s}' >> "$TD/.specops/$1/friction-log.jsonl"
+}
+has() { case "$2" in *"$1"*) return 0 ;; *) return 1 ;; esac; }
+
+# ── N: 돌린 검사는 적지 않는다
+A=20261224-all-pass; mk "$A"; gates "$A" PASS PASS PASS
+out=$(run "$A"); rc=$?
+[ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | head -1)" = "## 건너뛴 검사" ] && has "없음" "$out" && ! has "- " "$out" \
+  && ok "N1 모두 돌렸으면 '없음'" || nope "N1" "rc=$rc $out"
+
+B=20261224-rerun; mk "$B"; gates "$B" PASS SKIP PASS
+printf '\n## /integration-test — 재실행 (위 SKIP 무효)\n**결과**: PASS\n**근거**: 3건 통과\n' >> "$TD/.specops/$B/evidence.md"
+out=$(run "$B")
+! has "통합 테스트" "$out" && has "없음" "$out" && ok "N2 다시 돌려 통과했으면 앞선 SKIP 은 적지 않는다" || nope "N2" "$out"
+
+# ── S: 빠뜨리지 않는다
+C=20261224-perf-skip; mk "$C"; gates "$C" PASS PASS SKIP
+out=$(run "$C")
+printf '%s\n' "$out" | grep -qxF -- '- 성능 테스트: 건너뜀 — §5 NFR L84-92 — 성능 임계값 없음' \
+  && ok "S1 건너뛴 게이트 + 근거(기계 접두·접미 제거)" || nope "S1" "$out"
+
+D=20261224-header-skip; mk "$D"; gates "$D" PASS PASS PASS
+printf '\n## /performance-test SKIP\n근거: 수치 기준이 없다 L12\n' >> "$TD/.specops/$D/evidence.md"
+out=$(run "$D")
+has "- 성능 테스트: 건너뜀 — 수치 기준이 없다 L12" "$out" && ok "S2 판정이 제목에만 있는 형식" || nope "S2" "$out"
+
+E=20261224-basic; mk "$E" '**§기본**: true'
+printf '## /security-review — t\n**결과**: PASS\n**근거**: 스캔\n\n**브라우저**: 미실행(NO_ENV — 네이티브 앱)\n' > "$TD/.specops/$E/evidence.md"
+printf 'security=APPLY\nintegration=APPLY\nperformance=APPLY\n' > "$TD/.specops/$E/gate-preflight.txt"
+out=$(run "$E")
+has "- 통합 테스트: 돌리지 않음" "$out" && has "- 성능 테스트: 돌리지 않음" "$out" && has "기본 경로" "$out" \
+  && ! has "보안" "$out" && has "- 브라우저 점검: 돌리지 않음 — NO_ENV — 네이티브 앱" "$out" \
+  && ok "S3 기본 경로가 하지 않는 게이트 · 브라우저 미실행" || nope "S3" "$out"
+
+F=20261224-no-evidence; mk "$F"
+out=$(run "$F")
+[ "$(printf '%s\n' "$out" | grep -c '돌린 기록이 없음')" = 3 ] && ! has "없음 —" "$out" \
+  && ok "S4 검사 기록이 없으면 '없음' 이 아니라 기록이 없다고 적는다" || nope "S4" "$out"
+
+G=20261224-bypass; mk "$G"; gates "$G" PASS PASS PASS
+bypass "$G" "cat=unclassified | inline BYPASS reason=문서만 고침 | cmd: git commit -m a"
+bypass "$G" "cat=unclassified | inline BYPASS reason=문서만 고침 | cmd: git commit -m b"
+bypass "$G" "cat=unclassified | session-env SPECOPS_GOVERNANCE_BYPASS: git commit -m c"
+printf '{"rule_id":"R-1","evidence_snippet":"무관"}\n' >> "$TD/.specops/$G/friction-log.jsonl"
+out=$(run "$G")
+has "- 커밋·PR 검사 우회 3회" "$out" && [ "$(printf '%s\n' "$out" | grep -c '문서만 고침')" = 1 ] && has "문서만 고침 (2회)" "$out" \
+  && has "세션 설정" "$out" && ! has "git commit" "$out" && ! has "무관" "$out" \
+  && ok "S5 우회 횟수·사유(같은 사유는 묶고 명령은 싣지 않는다)" || nope "S5" "$out"
+
+H=20261224-decision; mk "$H"; gates "$H" PASS PASS PASS
+printf -- '# 개발 중 결정\n\n- 2026-12-24T00:00:00Z [skip] 계획 리뷰 3회차 생략 — Important 1건 반영\n- 2026-12-24T00:00:00Z [backlog] 넘긴 것\n' > "$TD/.specops/$H/dev-decisions.md"
+out=$(run "$H")
+has "- 개발 중 건너뜀: 계획 리뷰 3회차 생략 — Important 1건 반영" "$out" && ! has "넘긴 것" "$out" \
+  && ok "S6 개발 중 결정의 skip 만" || nope "S6" "$out"
+
+I=20261224-broken; mk "$I"; gates "$I" PASS PASS PASS
+printf '{"rule_id":"BYPASS-ENV", 깨진 줄\n' > "$TD/.specops/$I/friction-log.jsonl"
+bypass "$I" "cat=x | inline BYPASS reason=온전한 줄 | cmd: x"
+out=$(run "$I")
+has "온전한 줄" "$out" && has "읽지 못한 우회 기록 1줄" "$out" && ok "S7 깨진 기록은 건너뛰되 그 사실을 적는다" || nope "S7" "$out"
+
+J=20261224-fail; mk "$J"; gates "$J" PASS FAIL PASS
+out=$(run "$J")
+has "- 통합 테스트: 실패로 남음" "$out" && ok "S8 실패한 채 남은 검사" || nope "S8" "$out"
+
+# ── M: PR 은 밖으로 나가는 글이다
+K=20261224-mask; mk "$K"; gates "$K" PASS PASS PASS
+# 가짜 키는 실행 때 이어 붙인다 — 온전한 꼴로 적으면 이 저장소의 보안 스캔이 진짜 키로 센다
+fk="abcd1234"; fk="${fk}efgh"; gk="ghp"; gk="${gk}_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+bypass "$K" "cat=x | inline BYPASS reason=/Users/someone/work/a.sh 와 /home/other/b 는 @reviewer 확인, token=$fk $gk <!-- x | cmd: y"
+out=$(run "$K")
+! has "someone" "$out" && ! has "/home/other" "$out" && has '~'/work/a.sh "$out" && ! has "@reviewer" "$out" \
+  && ! has "$fk" "$out" && ! has "ghp_ABC" "$out" && ! has "<!--" "$out" \
+  && ok "M1 홈 경로·호출 표시·키 모양·HTML 주석을 그대로 싣지 않는다" || nope "M1" "$out"
+
+L=20261224-long; mk "$L"; gates "$L" PASS PASS PASS
+long=$(printf '가%.0s' $(seq 1 400))
+printf -- '- 2026-12-24T00:00:00Z [skip] %s\n' "$long" > "$TD/.specops/$L/dev-decisions.md"
+out=$(run "$L")
+has "…" "$out" && [ "$(printf '%s' "$out" | wc -c | tr -d ' ')" -lt 900 ] && printf '%s' "$out" | jq -Rs . >/dev/null 2>&1 \
+  && ok "M2 긴 사유는 글자 단위로 자른다" || nope "M2" "$out"
+
+M=20261224-cut; mk "$M"; gates "$M" PASS PASS PASS
+printf '{"rule_id":"BYPASS-ENV","evidence_snippet":"cat=x | inline BYPASS reason=끊긴 사\xec\x9c"}\n' > "$TD/.specops/$M/friction-log.jsonl"
+out=$(run "$M")
+has "  - 끊긴 사…" "$out" && ok "M3 기록에서 잘린 사유는 깨진 글자 없이 … 로 끝낸다" || nope "M3" "$out"
+
+# ── B: 일괄
+Q="$TD/.specops/batch-20261224-0900"; mkdir -p "$Q"
+printf '| FR-ID | FID | FR 설명(1줄) | Status |\n|---|---|---|---|\n| FR-1 | — | 시드 | SKIP |\n| FR-7 | %s | 가 a \\| b | IMPL_DONE |\n| FR-8 | %s | 나 | IMPL_DONE |\n| FR-9 | %s | 다 | PLAN_DONE |\n' "$C" "$D" "$G" > "$Q/queue.md"
+out=$(run --batch batch-20261224-0900)
+has "성능 테스트: 건너뜀 — §5 NFR L84-92 — 성능 임계값 없음 (FR-7)" "$out" && has "수치 기준이 없다 L12 (FR-8)" "$out" && ! has "우회" "$out" \
+  && ok "B1 구현한 기능만 모으고 기능 번호를 붙인다" || nope "B1" "$out"
+cp "$TD/.specops/$C/evidence.md" "$TD/.specops/$D/evidence.md"
+out=$(run --batch batch-20261224-0900)
+[ "$(printf '%s\n' "$out" | grep -c '성능 테스트')" = 1 ] && has "(FR-7, FR-8)" "$out" \
+  && ok "B2 같은 내용은 한 줄로 묶는다" || nope "B2" "$out"
+
+# ── X: 못 모으면 조용히 비우지 않는다 (본문에 바로 들어가므로 표준 출력에 남아야 한다)
+for a in "20261224-nowhere" "../etc" "" "--batch batch-none"; do
+  # shellcheck disable=SC2086  # 옵션과 값을 나눠 넘긴다
+  out=$(run $a); rc=$?
+  [ "$rc" != 0 ] && has "## 건너뛴 검사" "$out" && has "모으지 못했다" "$out" \
+    && ok "X1 '$a' → 모으지 못했다고 적는다" || nope "X1 '$a'" "rc=$rc $out"
+done
+
+# ── D: PR 을 만드는 문서가 이 스크립트를 본문에 넣는다
+for f in skills/performance-test-ko/SKILL.md commands/start-all.md commands/basic.md; do
+  grep -qF 'scripts/pr-skipped.sh' "$PLUGIN/$f" && ok "D1 $f" || nope "D1 $f" "pr-skipped.sh 언급 없음"
+done
+
+finish

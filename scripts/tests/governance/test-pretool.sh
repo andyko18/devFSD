@@ -213,6 +213,10 @@ out=$(mkstdin "FOO=bar git commit -m x" "$FIX/pretool-no-verify.jsonl" | CLAUDE_
 check "T21 bare VAR=val prefix commit 우회 → deny" '"permissionDecision":"deny"' "$out"
 out=$(mkstdin "GH_TOKEN=t gh pr create --fill" "$FIX/pretool-no-verify.jsonl" | CLAUDE_PROJECT_DIR="$codesandbox" bash "$HOOK" 2>/dev/null)
 check "T22 bare VAR=val prefix gh pr create 우회 → deny" '"permissionDecision":"deny"' "$out"
+# T22s PR 양식(heredoc 뒤에 pr-skipped.sh 를 불러 본문에 붙이는 꼴 — 20261224)도 종전과 같이 막힌다
+_prform=$(printf 'BASE=main\ngh pr create \\\n  --base "$BASE" \\\n  --body "$(cat <<\047EOF\047\n## Summary\n- a\n\nEOF\nbash "/p"/scripts/pr-skipped.sh "$FID"\nprintf \047\\n(FID: %%s)\\n\047 "$FID"\n)"')
+out=$(mkstdin "$_prform" "$FIX/pretool-no-verify.jsonl" | CLAUDE_PROJECT_DIR="$codesandbox" bash "$HOOK" 2>/dev/null)
+check "T22s PR 양식(본문 끝 pr-skipped.sh) → deny" '"permissionDecision":"deny"' "$out"
 # T21b~T22b 인용 공백값 prefix 우회 차단 (20260716-batch-dogfood widening — `FOO='a b'` 가 prefix 체인을
 #   끊어 트리거를 통째로 비껴갔다. rules.jsonl R-1/R-2 도 동기 수정)
 out=$(mkstdin "FOO='a b' git commit -m x" "$FIX/pretool-no-verify.jsonl" | CLAUDE_PROJECT_DIR="$codesandbox" bash "$HOOK" 2>/dev/null)

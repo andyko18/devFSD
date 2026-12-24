@@ -93,7 +93,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
      - **접근성 기준선 첫 실행**: 기준선 파일이 없던 저장소는 지금 위반을 기록만 하고 막지 않는다(`기준선 기록:` 줄 — 아래에 요소가 붙는다). 그 줄에 **이번에 만들거나 고친 화면**이 있으면 고치고 기준선 파일을 지운 뒤 다시 돌린다 — 방금 만든 위반을 기준선에 넣지 않는다. 남긴 `기준선 기록:` 줄은 `evidence.md` 에 그대로 옮긴다. `배치 경고`(`L-CLIP-X`·`L-OVERLAP`)는 판정을 바꾸지 않지만 이번 변경이 만든 것이면 고친다.
      - 찍힌 `<화면>@<폭>.png` 를 Read 로 열어 본다 — 목업(`.mock.png`)이 있으면 폭마다 나란히 보고, 눈에 띄는 차이(브라우저 기본 모양의 입력·버튼, 빠진 상태 표시)는 고친다.
      - `MOCK-CSS: WARN` → 빠진 클래스를 5번의 이식으로 돌아가 채운다. `SKIP`·`OK` 는 그대로 적는다.
-     - `UI-PROBE: SKIP (…)` 이거나 서버를 띄울 수 없으면 멈추지 않는다 — **PASS 로 적지 않는다**. 미실행으로 적고 PR 본문 "미실행 게이트" 에 싣는다.
+     - `UI-PROBE: SKIP (…)` 이거나 서버를 띄울 수 없으면 멈추지 않는다 — **PASS 로 적지 않는다**. 미실행으로 적는다(PR 본문 「건너뛴 검사」 에 실린다).
      - 검증이 끝난 뒤 `evidence.md` 에 한 줄을 남긴다(풀 경로 통합 테스트의 브라우저 줄에 `MOCK-CSS:` 를 더한 형식 — 이 경로는 사용자에게 묻지 않으므로 `USER_SKIP` 은 없다):
        ```
        **브라우저**: 실행(<N>화면·<M>폭 · UI-PROBE: PASS|FAIL · 배치 경고 <N> · 계측 못 함 <M> · 속도 초과 <N> · 속도 못 잼 <M> · MOCK-CSS: <OK|WARN|SKIP …> · .specops/<FID>/ui/)
@@ -112,7 +112,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
      **근거**: security-scan.sh crit=<n> high=<n> — <검사한 파일>
      ```
    - 실패하면 고치고 다시 seal → 검증이다. 세 번 실패하면 `devfsd:systematic-debugging-ko`.
-8. **커밋 · PR** — 먼저 종결을 기록한다: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh done <FID> "<한 줄 요약>"`(커밋 뒤에 쓰면 진행 기록이 미커밋으로 남아 브랜치를 못 바꾼다). `STAGE:` 줄의 파일은 코드와 **같은 커밋**에 넣는다. 커밋이나 PR 이 끝내 막히면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /lifecycle BLOCK "<사유>"` 를 덧붙인다(남은 일이 있다는 표시). `git add <파일…>` 과 `git commit` 을 따로 실행한다. 커밋·PR 은 `/start` 와 같은 훅(R-1·R-2)이 본다 — 7번의 검증 실행 출력과 진행 기록이 있어야 열린다. 막히면 우회하지 않고 사유를 고친다. PR 은 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide <FID>` 의 답대로 한다 — `PR-GATE: auto` 는 **묻지 않고** 만들고(4번 승인에 들어 있다), `auto-draft` 는 초안(`--draft`)으로 만들고, `ask (<사유>)` 일 때만 묻는다(y/n). **머지는 자동으로 하지 않는다** — 만든 PR 의 주소와 "머지는 확인 뒤 직접 하거나 말씀해 주세요" 를 끝 보고에 적는다. 본문에는 요약 · 테스트 계획 · 리뷰어가 찾았지만 넘긴 것 · **돌리지 않은 게이트**(아래)를 싣는다. 화면을 건드렸으면 7번의 `**브라우저**:` 줄을 그대로 옮긴다.
+8. **커밋 · PR** — 먼저 종결을 기록한다: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/basic-path.sh done <FID> "<한 줄 요약>"`(커밋 뒤에 쓰면 진행 기록이 미커밋으로 남아 브랜치를 못 바꾼다). `STAGE:` 줄의 파일은 코드와 **같은 커밋**에 넣는다. 커밋이나 PR 이 끝내 막히면 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /lifecycle BLOCK "<사유>"` 를 덧붙인다(남은 일이 있다는 표시). `git add <파일…>` 과 `git commit` 을 따로 실행한다. 커밋·PR 은 `/start` 와 같은 훅(R-1·R-2)이 본다 — 7번의 검증 실행 출력과 진행 기록이 있어야 열린다. 막히면 우회하지 않고 사유를 고친다. PR 은 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide <FID>` 의 답대로 한다 — `PR-GATE: auto` 는 **묻지 않고** 만들고(4번 승인에 들어 있다), `auto-draft` 는 초안(`--draft`)으로 만들고, `ask (<사유>)` 일 때만 묻는다(y/n). **머지는 자동으로 하지 않는다** — 만든 PR 의 주소와 "머지는 확인 뒤 직접 하거나 말씀해 주세요" 를 끝 보고에 적는다. 본문에는 요약 · 테스트 계획 · 리뷰어가 찾았지만 넘긴 것을 싣고, 끝에 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-skipped.sh <FID>` 의 출력(「건너뛴 검사」 — 돌리지 않은 게이트·브라우저 미실행·검사 우회)을 **줄이지 않고** 넣는다. 화면을 건드렸으면 7번의 `**브라우저**:` 줄을 그대로 옮긴다.
 9. **마무리** — 이 작업에서 devFSD 자체가 잘못 동작했으면(게이트 오판 · 스크립트 오류 · 절차가 막힘) 먼저 건마다 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/defect-report.sh add --component <scripts/…·hooks/…·commands/… 경로> --symptom "<무엇이 어떻게 틀렸나 한 줄 — 프로젝트 이름·코드 없이>"` 로 남긴다(이 컴퓨터에만 저장 · 묻지 않는다 · 없으면 건너뛴다). 그다음 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/split-session.sh finish-note` 를 1회 실행한다(종결 기록은 8번에서 했다). `SESSION-NEXT:` 줄이 나오면 끝 보고의 마지막 줄로 그대로 싣는다(다음 작업은 새 세션에서 — 고지만 하고 묻지 않는다 · 출력이 없으면 아무 말도 하지 않는다).
 
 ## 풀 경로로 올리기 (승격)
@@ -132,7 +132,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
 
 ## 이 경로가 하지 않는 것
 
-- **통합·성능 게이트** — 돌리지 않는다(화면을 건드린 작업의 브라우저 점검만 7번에서 1회 돈다 — 하류 E2E·API 통합 테스트는 여전히 없다). `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/gate-preflight.sh <FID>` 가 `GATE integration APPLY` 나 `GATE performance APPLY` 를 내면 PR 본문에 "미실행 게이트" 로 적는다(성능 임계값이 수용 기준이면 풀 경로가 맞다).
+- **통합·성능 게이트** — 돌리지 않는다(화면을 건드린 작업의 브라우저 점검만 7번에서 1회 돈다 — 하류 E2E·API 통합 테스트는 여전히 없다). `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/gate-preflight.sh <FID>` 가 `GATE integration APPLY` 나 `GATE performance APPLY` 를 내도 돌리지 않으며, 그 사실은 PR 본문 「건너뛴 검사」 에 실린다(성능 임계값이 수용 기준이면 풀 경로가 맞다).
 - **plan 리뷰 · 이해 검사 · 테스트 설계 전문가** — 없다. 걸린 신호의 전문가 1종만 돈다(4-1번). 그 이상의 검토가 필요한 작업(태스크 4개 이상 · 무거운 신호)이 풀 경로의 대상이다.
 - **재리뷰** — 리뷰는 한 번이다. 고친 것은 관련 테스트와 검증 러너가 본다.
 - **검증 단계의 전체 스위트** — 관련 스위트 명령(`RELATED: <명령>`)으로 검증한 작업은 커밋 시점에 전체 스위트가 돌지 않은 상태다. 전체는 PR 의 CI 가 돌린다(작업 브랜치의 push 전 게이트는 관련 스위트만 본다) — 거기서 떨어지면 고치고 다시 seal → 검증이다.

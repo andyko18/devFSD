@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.44.3] — 2026-12-24
+
 ### Changed
 - **시간 측정 테스트가 값을 읽지 못하면 측정한 원문을 보여 준다** — 전에는 `bad` 만 남아 CI 에서 한 번 떨어진 원인을 알 수 없었다. 테스트만 바뀌었고 플러그인 동작은 그대로다.
 
@@ -5084,7 +5086,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.3...HEAD
+[5.44.3]: https://github.com/andyko18/devFSD/compare/v5.44.2...v5.44.3
 [5.44.2]: https://github.com/andyko18/devFSD/compare/v5.44.1...v5.44.2
 [5.44.1]: https://github.com/andyko18/devFSD/compare/v5.44.0...v5.44.1
 [5.44.0]: https://github.com/andyko18/devFSD/compare/v5.43.0...v5.44.0

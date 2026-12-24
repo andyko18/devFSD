@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.44.2] — 2026-12-24
+
 ### Fixed
 - **브랜치를 정리할 때 다른 작업의 worktree 까지 지울 수 있던 것** — `.worktrees/` 안이면 어느 작업의 것이든 변경이 없으면 지웠다. 이번 작업의 것만 지우고, 다른 작업의 것은 남긴 채 목록을 알린다.
 - **worktree 를 만들기 전에 사용자의 `.gitignore` 를 고쳐 커밋하라고 하던 것** — 이 컴퓨터에만 적용되는 `.git/info/exclude` 에 넣는다. 사용자의 파일을 고치지도 커밋하지도 않는다.
@@ -5079,7 +5081,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.2...HEAD
+[5.44.2]: https://github.com/andyko18/devFSD/compare/v5.44.1...v5.44.2
 [5.44.1]: https://github.com/andyko18/devFSD/compare/v5.44.0...v5.44.1
 [5.44.0]: https://github.com/andyko18/devFSD/compare/v5.43.0...v5.44.0
 [5.43.0]: https://github.com/andyko18/devFSD/compare/v5.42.5...v5.43.0

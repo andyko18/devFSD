@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.44.1] — 2026-12-24
+
 ### Fixed
 - **승인 뒤 AI 가 정한 것이 끝 보고와 PR 에서 빠지던 것** — 구현 전 전문가 검토가 남긴 질문의 답이 내부 보고서에만 남았다(하류 4건 중 2건은 사용자에게 알린 글이 없었다). 확인하지 못한 전제와 사용자가 겪을 동작을 바꾸는 선택을 `assumed` 로 적고, 끝 보고와 PR 본문의 「확인받지 않고 정한 것」 에 싣는다. 적은 것이 없으면 전문가 질문이 몇 건 있었는지 알린다.
 - **`/start-all` 이 사용자가 승인한 가정을 "사용자 확인 없이" 정했다고 적던 것** — 승인 기록이 있으면 승인받은 것과 확인 기록 없이 정한 것을 나눠 적는다. PR 본문에도 싣는다(승인받은 가정은 접어서). 제목에 `ASSUMED` 를 적은 가정이 집계에서 빠지던 것도 고쳤다(하류 batch 하나에서 32건).
@@ -5068,7 +5070,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.1...HEAD
+[5.44.1]: https://github.com/andyko18/devFSD/compare/v5.44.0...v5.44.1
 [5.44.0]: https://github.com/andyko18/devFSD/compare/v5.43.0...v5.44.0
 [5.43.0]: https://github.com/andyko18/devFSD/compare/v5.42.5...v5.43.0
 [5.42.5]: https://github.com/andyko18/devFSD/compare/v5.42.4...v5.42.5

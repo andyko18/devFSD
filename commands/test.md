@@ -5,7 +5,7 @@ description: "[실행·수정] 프로젝트 테스트를 돌리고 실패하면 
 triggers:
   - "/test"
 mode: ask
-specops_version: 5.42.1
+specops_version: 5.44.1
 specops_layer: Lifecycle-Tool
 reference_upstream: specops-ko 독자 추가
 ---

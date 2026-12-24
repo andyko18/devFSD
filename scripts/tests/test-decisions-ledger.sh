@@ -197,4 +197,17 @@ grep -qF '새 칸은 끝에만' "$PLUGIN/scripts/_internal/check-decisions-ledge
   && grep -qF '새 칸은 끝에만' "$PLUGIN/scripts/_internal/foundation-kind.sh" \
   && ok "T16 판독기 칸 계약 주석" || nope "T16" "판독기 주석 부재"
 
+# T17: 무인 수락한 가정 — 판정(rc 0)은 그대로 두고, 사람이 승인하지 않은 값이라고 알린다 (20261224)
+TD=$(mktemp -d)
+_ledger "$TD" <<'EOF'
+| D-002 | 배포 | Fly.io | init Phase11 가정 (무인 수락) | 2026-12-24 |
+| D-003 | 인증 | 세션 쿠키 | init Phase11 가정 (일괄 승인) | 2026-12-24 |
+EOF
+a=$(cd "$TD" && bash "$CHK" '배포' 2>&1); ra=$?; b=$(cd "$TD" && bash "$CHK" '인증' 2>&1); rb=$?
+l=$(cd "$TD" && bash "$CHK" --list 2>/dev/null | tr '\n' ','); le=$(cd "$TD" && bash "$CHK" --list 2>&1 >/dev/null)
+{ [ "$ra$rb" = 00 ] && printf '%s' "$a" | grep -q '승인하지 않은 값.*배포' && ! printf '%s' "$b" | grep -q '승인하지 않은' \
+  && [ "$l" = '배포,인증,' ] && printf '%s' "$le" | grep -q '배포' && ! printf '%s' "$le" | grep -q '인증'; } \
+  && ok "T17 무인 수락 → 확정(rc 0) + 고지 · 일괄 승인은 조용 · --list 표준 출력 불변" || nope "T17" "ra=$ra rb=$rb a=[$a] l=[$l] le=[$le]"
+rm -rf "$TD"
+
 finish

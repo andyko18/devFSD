@@ -80,12 +80,11 @@ BLOCKING 항목을 **best-guess 자동 응답**으로 처리한다:
 
 ## 결정 원장 소비 (HARD — 재질문 금지)
 
-`.specops/memory/decisions.md` 가 존재하고 결정 표에 **확정값**이 있는 주제(스택·인증·배포·데이터 경계·UI 유무 등)는:
+`.specops/memory/decisions.md` 결정 표에 **확정값**이 있는 주제(스택·인증·배포·데이터 경계·UI 유무 등)는:
 
-- BLOCKING 재질문 **금지**
-- §열린질문으로 동일 주제를 다시 올리는 것 **금지**
-- `status: ASSUMED` 우회 재질문 **금지** (이미 확정된 값을 가정으로 덮지 않음)
-- **예외**: 현재 spec과 표의 확정값이 **충돌**할 때만 1회 재확인 → RESOLVED 후 표 행 upsert(`출처=clarify <FID>`)
+- BLOCKING 재질문 **금지** · §열린질문에 다시 올리기 **금지**
+- `status: ASSUMED` 우회 재질문 **금지** (확정값을 가정으로 덮지 않음)
+- **예외**: spec과 확정값이 **충돌**하거나 `DECISIONS-NOTE`(무인 수락) 값이 설계를 가를 때만 1회 재확인 → RESOLVED 후 표 행 upsert(`출처=clarify <FID>`)
 
 `.specops/memory/project-context.md` §2 스택·제약은 위 표의 요약이다 — 표에 행이 있으면 컨텍스트만으로 재묻지 않는다.
 

@@ -397,6 +397,9 @@ if [ "$rc" -eq 1 ] && [ "$(git rev-list --count HEAD 2>/dev/null || echo 0)" = "
 else
   nope "F25" "rc=$rc commits=$(git rev-list --count HEAD 2>/dev/null) out=$(printf '%s' "$out" | tr '\n' '|' | cut -c1-240)"
 fi
+# F25a — 우회 안내는 "사용자가 정한다"는 조건과 함께 나온다 (20261224 — 조건이 명령 문서에만 있고 막힌 화면에는 없었다)
+printf '%s\n' "$out" | grep 'SPECOPS_INIT_ALLOW_UNFILLED=1' | grep -q '사용자가.*말했을 때만' \
+  && ok "F25a 우회 안내 줄에 사용자 결정 조건" || nope "F25a" "$(printf '%s\n' "$out" | grep ALLOW_UNFILLED)"
 # F25b — 같은 상태에서 SPECOPS_INIT_ALLOW_UNFILLED=1 → 종전대로 커밋하고 제목이 건수를 말한다
 out=$(SPECOPS_INIT_ALLOW_UNFILLED=1 bash "$FIN" 2>&1); rc=$?
 subj=$(git log -1 --format=%s 2>/dev/null)
@@ -800,5 +803,37 @@ if [ -z "$_miss" ] && ! grep -q '확인하기 전이라' "$RM"; then
 else
   nope "F-doc3" "누락:${_miss:- 없음} · '확인하기 전이라' 잔존=$(grep -c '확인하기 전이라' "$RM")"
 fi
+
+# ── F-src — 가정의 출처 (20261224): 다이제스트에 가정이 있는데 결정 원장에 가정 출처 행이 없으면 알린다 ──
+#   하류 실측: AI 가 정한 가정 66행이 사용자 입력 단계(`init Phase0`)로 적혀, 뒤 단계가 사용자 결정으로 읽고 다시 묻지 않았다.
+_srcrow() {  # $1 = 출처 칸 → 미리보기와 종결 출력
+  R="$TMP/fsrc$2"; _mkstaged "$R"
+  printf '# PRD\n\n## §보강 가정 다이제스트\n\n| 번호 | 가정 |\n|---|---|\n| A1 ★ | 상한 30분 |\n' > PRD.md
+  printf '| DECISION-ID | 주제 | 확정값 | 출처 | 갱신일 |\n|---|---|---|---|---|\n| D-002 | 상한 | 30분 (A1) | %s | 2026-12-24 |\n' "$1" > .specops/memory/decisions.md
+  git add -A
+  bash "$FIN" --preview 2>&1; echo '=='; bash "$FIN" 2>&1
+}
+_a=$(_srcrow 'init Phase0' 1); _b=$(_srcrow 'init Phase11 가정 (일괄 승인)' 2)
+{ [ "$(printf '%s\n' "$_a" | grep -c '가정 출처')" = 2 ] && printf '%s' "$_a" | grep -q '커밋 완료' && [ "$(printf '%s\n' "$_b" | grep -c '가정 출처')" = 0 ] && printf '%s' "$_b" | grep -q '커밋 완료'; } \
+  && ok "F-src 가정이 사용자 결정으로 적힘 → 미리보기·종결 고지(차단 아님) · 가정 출처면 조용" \
+  || nope "F-src" "a=$(printf '%s' "$_a" | tr '\n' '|' | cut -c1-300) b=$(printf '%s' "$_b" | tr '\n' '|' | cut -c1-200)"
+# F-src2 — 다이제스트가 없거나 가정 0건이면 조용하다
+R="$TMP/fsrc3"; _mkstaged "$R"
+printf '# PRD\n\n## §보강 가정 다이제스트\n\n가정 없음\n\n## 다음\n\n- 항목\n' > PRD.md
+printf '| D-002 | 상한 | 30분 | init Phase0 | 2026-12-24 |\n' > .specops/memory/decisions.md; git add -A
+bash "$FIN" --preview 2>&1 | grep -q '가정 출처' && nope "F-src2" "오발" || ok "F-src2 가정 0건 → 조용"
+# F-src3 — 명령 문서와 원장 템플릿이 같은 출처 이름을 쓴다
+_m=""
+for _k in 'init Phase11 가정 (일괄 승인)' 'init Phase11 가정 (무인 수락)' 'init Phase11 게이트'; do
+  for _d in commands/init-project.md templates/decisions.md; do grep -qF "$_k" "$PLUGIN/$_d" || _m="$_m $_d:$_k"; done
+done
+[ -z "$_m" ] && ok "F-src3 출처 이름 3종 — 명령 문서·템플릿 일치" || nope "F-src3" "없음:$_m"
+
+# F-bk — 덮어쓴 원본 백업이 있으면 종결이 위치를 알리고 지우지 않는다
+R="$TMP/fbk"; _mkstaged "$R"
+mkdir -p .specops/.init-backup/20261224-1; printf 'orig\n' > .specops/.init-backup/20261224-1/PRD.md
+_o=$(bash "$FIN" 2>&1)
+{ printf '%s' "$_o" | grep -qF '.specops/.init-backup/20261224-1' && [ -f .specops/.init-backup/20261224-1/PRD.md ]; } \
+  && ok "F-bk 종결 → 백업 위치 안내 · 보존" || nope "F-bk" "$(printf '%s' "$_o" | tr '\n' '|' | cut -c1-240)"
 
 finish

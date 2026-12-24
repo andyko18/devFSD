@@ -170,7 +170,7 @@ EOF
     printf '%s' "$_blk" >&2
     echo "  줄 단위 목록: bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/_internal/scan-enrich-placeholders.sh <파일>" >&2
     echo "  Phase 11 보강으로 실제 값·\`가정:\`·미확정 마커 중 하나로 채우고 예시 블록은 마커째 지운 뒤 다시 실행하세요." >&2
-    echo "  골격 그대로 커밋하려면: SPECOPS_INIT_ALLOW_UNFILLED=1 bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/_internal/init-finalize.sh" >&2
+    echo "  골격 그대로 커밋할지는 사용자가 정한다 — 사용자가 그렇게 말했을 때만: SPECOPS_INIT_ALLOW_UNFILLED=1 bash \"\${CLAUDE_PLUGIN_ROOT}\"/scripts/_internal/init-finalize.sh" >&2
     exit 1
   fi
 fi
@@ -301,8 +301,20 @@ _print_open() {
   fi
   return 0
 }
+# 가정의 출처 (20261224) — PRD 다이제스트에 가정이 있는데 결정 원장에 가정 출처 행이 하나도 없으면 알린다. 막지 않는다.
+#   하류 실측: AI 가 정한 가정 66행이 사용자 입력 단계(`init Phase0`)로 적혀, 뒤 단계가 사용자가 정한 값으로 읽었다.
+_print_src() {
+  local dl=".specops/memory/decisions.md" na
+  printf '%s\n' ${cpaths[@]+"${cpaths[@]}"} | grep -qxF -- "$dl" && [ -f PRD.md ] || return 0
+  na=$(awk '/^## .*보강 가정 다이제스트/ { f = 1; next } f && /^## / { exit }
+            f && /^[[:space:]]*(\|[[:space:]]*[A-Z]?[0-9]+|[0-9]+[.)][[:space:]]|-[[:space:]])/ { n++ } END { print n + 0 }' PRD.md)
+  [ "${na:-0}" -gt 0 ] || return 0
+  grep -qE '^\|.*\|[[:space:]]*init Phase11 (가정|게이트)' "$dl" && return 0
+  echo "$1: ⚠️ 가정 ${na}건이 있는데 결정 원장(${dl})에 가정 출처 행이 없습니다 — AI 가 정한 값이 사용자 결정처럼 읽힙니다. 가정에서 온 행의 출처를 \`init Phase11 가정 (일괄 승인)\` 으로 적으세요."
+}
 if [ "$_PREVIEW" = "1" ]; then
   _print_open "init-finalize(미리보기)"
+  _print_src "init-finalize(미리보기)"
   [ "${_n_df:-0}" -gt 0 ] || [ "$_n_un" -gt 0 ] || echo "init-finalize(미리보기): 미룬 결정 0개 · 미확정 마커 0건"
   # 헌법 — 원칙 이름이 자리표시자면 미작성, 이름은 있는데 규칙·근거 칸이 자리표시자면 그 건수(게이트가 사용자에게 보여야 한다)
   _csp=".specops/memory/constitution.md"
@@ -402,6 +414,11 @@ _tm=$(_init_timing_summary 2>/dev/null || true)
 
 # 미룬 결정·미확정 마커를 알린다 — 사용자가 어디를 더 정해야 하는지 본다(위 _print_open).
 _print_open "init-finalize"
+_print_src "init-finalize"
+
+# 덮어쓴 기존 문서의 원본(20261224) — 지우지 않고 위치만 알린다. 사용자가 확인한 뒤 직접 지운다.
+_bk=$(find .specops/.init-backup -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
+[ -z "$_bk" ] || echo "init-finalize: 덮어쓴 기존 문서의 원본이 ${_bk} 에 있습니다 (커밋하지 않았습니다 — 필요 없으면 직접 지우세요)"
 
 # 게이트가 보인 수(--preview)와 다르면 알린다 (20261204) — 실주행에서 승인 뒤 문서를 고쳐 마커가 84건에서 82건으로,
 #   미리보기가 `y` 뒤에 돌아 미룬 결정이 8개에서 9개로 달라졌다. 사용자가 승인한 수와 커밋한 수가 같아야 한다.

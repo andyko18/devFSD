@@ -128,6 +128,7 @@ main() {
   phase_7_screens
   phase_8_artifacts
   phase_9_readme
+  _init_backup_notice
   phase_10_commit
   _init_mark_time bash-end
 }

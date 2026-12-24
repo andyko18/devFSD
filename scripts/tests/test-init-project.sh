@@ -939,6 +939,44 @@ else
 fi
 teardown_fixture
 
+# T31.i~k 덮어쓰기는 원본을 남긴다 (20261224) — 커밋하지 않은 기획서가 백업도 안내도 없이 사라졌다(재현).
+# T31.i 덮어쓴 파일 전부(루트 · memory)의 원본이 백업에 그대로 있고, 안내가 폴더를 말하고, 커밋 대상이 아니다
+setup_fixture
+printf '# 내 기획서\nUNIQ-PRD\n' > PRD.md; printf 'UNIQ-README\n' > README.md
+mkdir -p .specops/memory; printf 'UNIQ-REQ\n' > .specops/memory/requirements.md
+printf 'scope=cli\nprinciples=skip\nconflict=overwrite\nrebootstrap=y\nprd.oneline=메모\nprd.persona=dev\nprd.values=a, b, c\nprd.m1=x\nprd.m2=y\nprd.m3=z\ndb=n\n' > ans.txt
+_o=$(bash "$SCRIPT" --answers ans.txt demo 2>&1); _rc=$?
+_bk=$(find .specops/.init-backup -mindepth 1 -maxdepth 1 -type d 2>/dev/null)
+if [ "$_rc" -eq 0 ] && [ -n "$_bk" ] && ! grep -q UNIQ PRD.md README.md .specops/memory/requirements.md \
+   && [ "$(cat "$_bk/PRD.md" 2>/dev/null)" = "$(printf '# 내 기획서\nUNIQ-PRD')" ] && grep -qx UNIQ-README "$_bk/README.md" \
+   && grep -qx UNIQ-REQ "$_bk/.specops/memory/requirements.md" \
+   && [ "$(find "$_bk" -type f | wc -l | tr -d ' ')" = 3 ] \
+   && printf '%s' "$_o" | grep -qF "덮어쓴 기존 문서 3개의 원본: $_bk" \
+   && ! git status --porcelain -uall | grep -q init-backup; then
+  ok "T31.i overwrite → 덮어쓴 파일 전부의 원본 백업 · 안내 · 커밋 대상 아님"
+else
+  nope "T31.i" "rc=$_rc bk=[$_bk] files=[$(find .specops/.init-backup -type f 2>/dev/null | tr '\n' ' ')] out=$(printf '%s' "$_o" | tail -5 | tr '\n' '|')"
+fi
+teardown_fixture
+
+# T31.j 백업하지 못하면 덮어쓰지 않고 멈춘다
+setup_fixture
+printf 'UNIQ-PRD\n' > PRD.md; mkdir -p .specops; printf 'x\n' > .specops/.init-backup     # 폴더 자리에 파일 — 만들 수 없다
+printf 'scope=cli\nprinciples=skip\nconflict=overwrite\nprd.oneline=메모\nprd.persona=dev\nprd.values=a, b, c\nprd.m1=x\nprd.m2=y\nprd.m3=z\ndb=n\n' > ans.txt
+_o=$(bash "$SCRIPT" --answers ans.txt demo 2>&1); _rc=$?
+{ [ "$_rc" -eq 2 ] && [ "$(cat PRD.md)" = "UNIQ-PRD" ] && printf '%s' "$_o" | grep -q '백업하지 못해'; } \
+  && ok "T31.j 백업 실패 → rc 2 · 원본 그대로" || nope "T31.j" "rc=$_rc prd=[$(head -1 PRD.md)]"
+teardown_fixture
+
+# T31.k 보존(skip)이면 백업을 만들지 않는다
+setup_fixture
+printf 'UNIQ-PRD\n' > PRD.md
+printf 'scope=cli\nprinciples=skip\nconflict=skip\nprd.oneline=메모\nprd.persona=dev\nprd.values=a, b, c\nprd.m1=x\nprd.m2=y\nprd.m3=z\ndb=n\n' > ans.txt
+_o=$(bash "$SCRIPT" --answers ans.txt demo 2>&1); _rc=$?
+{ [ "$_rc" -eq 0 ] && [ "$(cat PRD.md)" = "UNIQ-PRD" ] && [ ! -e .specops/.init-backup ] && ! printf '%s' "$_o" | grep -q '덮어쓴 기존'; } \
+  && ok "T31.k skip → 백업 없음" || nope "T31.k" "rc=$_rc"
+teardown_fixture
+
 # T31.d 즉시 커밋 경로도 init 의 파일만 담는다
 setup_fixture
 printf 'API_KEY=sk-test-000\n' > notes.env; git add notes.env

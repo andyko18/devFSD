@@ -692,7 +692,11 @@ const settle = async () => {
 const edit = ($: Parameters<Parameters<typeof test>[1]>[0], id: string) =>
   $.tool.call({ tool: 'Edit', tool_use_id: id, file_path: '/repo/a.txt', old_string: 'a', new_string: 'b' } as never)
 
-test('work recorded before this session shows as recent until its record changes', async ($, on) => {
+/** 이 세션이 devFSD 스크립트로 단계를 남긴다 — 같은 폴더의 다른 세션이 남긴 기록과 이것으로 가른다. */
+const recordStage = ($: Parameters<Parameters<typeof test>[1]>[0], id: string) =>
+  $.tool.call({ tool: 'Bash', tool_use_id: id, command: 'bash /p/scripts/session-progress-append.sh 20261127-x /implement 진행 "x"' } as never)
+
+test('work recorded before this session shows as recent until this session records a stage', async ($, on) => {
   const file = withRecord(on)
   await $.session.start({ cwd: '/repo', ...START })
   await settle()
@@ -702,6 +706,9 @@ test('work recorded before this session shows as recent until its record changes
 
   file.text = OLD_RECORD.replace('- 2026-10-26 11:19', '- 2026-11-27 09:00 /demo DONE (x)\n- 2026-10-26 11:19')
   await edit($, 'toolu_e2')
+  await settle()
+  expect(await bandText($)).toMatch(/최근 old/) // 기록만 바뀌었다 — 다른 세션이 남겼을 수 있다
+  await recordStage($, 'toolu_r2')
   await settle()
   expect(await bandText($)).not.toMatch(/최근/)
   expect(await bandText($)).toMatch(/old/)
@@ -722,14 +729,14 @@ test('a work started in this session is live from its first record', async ($, o
   await $.session.start({ cwd: '/repo', ...START })
   await settle()
   file.text = '# s\n\n## 20261127-new · 설명\n\n- 2026-11-27 09:00 /specify 완료 (x)\n\n' + OLD_RECORD.slice(4)
-  await edit($, 'toolu_e1')
+  await recordStage($, 'toolu_e1')
   await settle()
   const text = await bandText($)
   expect(text).toMatch(/new/)
   expect(text).not.toMatch(/최근/)
 })
 
-test('unfinished work from yesterday is not the current work of an unrelated session until its record moves', async ($, on) => {
+test('unfinished work from yesterday is not the current work of an unrelated session until this session records a stage', async ($, on) => {
   const file = withRecord(on, OLD_RECORD.replace(/2026-10-26/g, '2026-11-26'))
   await $.session.start({ cwd: '/repo', ...START })
   await settle()
@@ -740,7 +747,7 @@ test('unfinished work from yesterday is not the current work of an unrelated ses
   await settle()
   expect(await bandText($)).toMatch(/대기 · 최근 old/)
   file.text = file.text.replace('- 2026-11-26 11:19', '- 2026-11-27 09:00 /demo DONE (x)\n- 2026-11-26 11:19')
-  await edit($, 'toolu_e2')
+  await recordStage($, 'toolu_e2')
   await settle()
   expect(await bandText($)).not.toMatch(/최근/)
 })
@@ -809,7 +816,7 @@ test('stale verify: the desktop gauge warns and the console shows it too', async
   await $.session.start({ cwd: '/repo', ...START })
   await settle()
   file.text = file.text.replace('- 2026-11-27 09:30', '- 2026-11-27 09:40 /implement 진행 (x)\n- 2026-11-27 09:30') // 이 세션이 움직인 작업
-  await edit($, 'toolu_e1')
+  await recordStage($, 'toolu_e1')
   await settle()
 
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' })

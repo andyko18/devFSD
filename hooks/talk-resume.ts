@@ -17,16 +17,42 @@ export const CLOSING_STAGES: readonly string[] = ['demo', 'pr']
 const DOC_DIR_RE = /(?:^|\/)(?:\.specops|screens)\//
 const DOC_EXT_RE = /\.(?:md|txt|rst)$/i
 
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 /** 코드 파일인가 — 작업 문서(`.specops/`)·화면 설계(`screens/`)·문서 확장자는 devFSD 단계도 고친다. */
 export function isCodeFile(file: string): boolean {
   return !DOC_DIR_RE.test(file) && !DOC_EXT_RE.test(file)
+}
+
+/** 이 저장소의 코드 파일인가 — 저장소 밖의 임시 스크립트를 쓴 것은 다른 일을 했다는 증거가 아니다(하류 실측 20261224). */
+export function isOwnCode(file: string, dirs: readonly string[]): boolean {
+  return isCodeFile(file) && (!file.startsWith('/') || dirs.some(dir => file.startsWith(`${dir}/`)))
+}
+
+/** 기본 경로의 계획 단계인가 — 기본 경로는 `/plan 진행` 기록 하나로 계획과 구현을 함께 지나간다(다음 기록은 리뷰 직전에 남는다). */
+export function isBasicPlan(b: Board): boolean {
+  return b.lane?.startsWith('기본 경로') === true && b.stages?.find(s => s.isCurrent)?.key === 'plan'
 }
 
 /** 지금 단계가 주 세션이 코드를 고치지 않는 단계인가 — 지금 단계를 모르면 false(턴 끝으로 미룬다). */
 export function isNoCodeStage(b: Board): boolean {
   const cur = b.stages?.find(s => s.isCurrent)?.key
 
-  return cur !== undefined && NO_CODE_STAGES.includes(cur)
+  return cur !== undefined && NO_CODE_STAGES.includes(cur) && !isBasicPlan(b)
+}
+
+/**
+ * 고친 파일이 작업 문서(태스크·계획·명세)에 적혀 있는가 — 적혀 있으면 기록 없이 끝난 턴이어도 그 작업을 한 것이다.
+ * 문서에 적힌 경로가 이 파일의 경로와 같거나 그 끝(두 마디 이상)일 때만 맞다 — `src/index.ts` 가 적혔으면 `a/src/index.ts` 는 맞고, 이름만 적힌
+ * `index.ts` 는 저장소 맨 위의 파일만 맞다.
+ */
+export function isPlannedFile(file: string, root: string, docs: string): boolean {
+  const own = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file.replace(/^\/+/, '')
+  const parts = own.split('/')
+  // 문서에 적혔을 수 있는 꼴 — 전체 경로와, 앞 폴더를 뺀 두 마디 이상의 끝부분. 바로 앞에 다른 폴더가 붙어 있으면 다른 파일이다.
+  const forms = [own, ...parts.slice(1, -1).map((_, i) => parts.slice(i + 1).join('/'))].filter(f => f !== '' && docs.includes(f))
+
+  return forms.some(f => new RegExp(`(?:^|[^\\w./@$+-])(?:\\./|@/|${literal(root)}/)?${literal(f)}(?![\\w-]|\\.\\w)`, 'm').test(docs))
 }
 
 /** 이어 가는 말로 읽은 턴의 메모 — 그때의 기록 서명과, 신호 없이 주 세션이 고친 코드 파일. */

@@ -180,10 +180,17 @@ export type Board = {
   working?: boolean // 메인 턴이 열려 있는 동안 true (시계가 계속 돌게)
   /** devFSD: 세션을 열 때 이미 오래돼 있던 활성 작업의 기록 서명 — 서명이 그대로면 지난 작업이다. 빈 문자열은 "지금 작업". */
   baseline?: string
-  /** devFSD: 이 세션이 처음 읽은 활성 작업의 기록 서명. 빈 문자열은 "움직였거나 기록 없음", undefined 는 아직 못 잡음. */
+  /** devFSD: 이 세션이 처음 읽은 활성 작업의 기록 서명(`-` 는 그때 작업 없음). 빈 문자열은 "이 세션이 devFSD 작업을 했다", undefined 는 아직 못 잡음. */
   opened?: string
-  /** devFSD: 기록이 `opened` 그대로다 — 계기판은 자율주행·내 차례로 말하지 않는다. */
+  /** devFSD: 이 세션은 아직 devFSD 작업을 하지 않았다(기록이 바뀌었어도 같은 폴더의 다른 세션이 남긴 것) — 계기판은 자율주행·내 차례로 말하지 않는다. */
   isUntouched?: boolean
+  /**
+   * devFSD: 작업을 시작했을 때의 흐름 서명(`sig`) — 지금 서명이 같으면 아직 첫 기록 전이라, 글로 한 답변도 그 작업에 하는 말이다.
+   * 그렇게 읽어 줄 답변은 `left` 번까지다 — 시작만 하고 그만둔 세션이 계속 자율주행으로 보이지 않게 한다.
+   */
+  starting?: { sig: string; left: number }
+  /** devFSD: 기본 경로의 계획 기록 아래에서 코드를 고치기 시작한 작업(FID) — 두 화면이 그 작업을 구현 단계로 보인다. */
+  codingFid?: string
   /**
    * devFSD: 이번 대화 턴이 어느 쪽인가 — true 는 사용자가 새로 일을 시켰고 devFSD skill 을 아직 부르지 않았다(수동 작업),
    * false 는 devFSD skill 을 불렀거나 멈춰 있던 devFSD 작업을 이어 간다(자율주행). 없으면 종전 판정(작업 기록만 본다).

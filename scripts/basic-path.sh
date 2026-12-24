@@ -8,6 +8,7 @@
 #   basic-path.sh start <FID> "<요청 한 줄>" [maintain] [open]   갈래 판정 → FID 폴더·진행 기록·spec 골격(기본 브랜치 위면 브랜치도) · maintain = 유지보수 골격(현재 동작 절 · AC-R-1)
 #                                                        open = route 가 `OPEN:` 을 냈을 때만 — .specops 가 없으면 만든다(관할을 연다)
 #   basic-path.sh approve <FID>                 사용자 승인 뒤: spec 절 확인 → 갈래 재판정 → acceptance-criteria.md 도출 · `SIGNALS:`·`EXPERTS:` 줄(켤 단계)
+#   basic-path.sh contract <FID>                계약 문서(memory/api-spec.md·data-model.md)에서 시작 뒤 바뀐 줄 — `CONTRACT: <문서>` + 변경 줄 또는 `CONTRACT: none`(쓰지 않는다)
 #   basic-path.sh plan <FID> <태스크 수>        승인 뒤·구현 전: 켤 단계 판정 — `PLAN: yes <경로>|skip` · `EXPERTS: <에이전트…>|none` · 태스크 수가 상한 이상이면 rc 3(풀 경로로)
 #   basic-path.sh review <FID>                  구현 뒤·리뷰 dispatch 직전: 진행 기록만 남긴다(구현 완료 · 리뷰 진행 — 관제판 단계 표시)
 #   basic-path.sh related                       검증에 쓸 test_command 제안 — `RELATED: <명령>` 또는 `RELATED: none — <사유>`(쓰지 않는다)
@@ -32,7 +33,8 @@ set -u
 BASIC_FULL_TASK_MIN=4         # 태스크가 이 수 이상이면 풀 경로로 넘긴다(계획 리뷰·태스크별 구현자가 거기 있다 — 근거 얇은 초기값 · 여기 한 곳)
 # 통합 절차에서도 항상 풀 경로인 신호 — 되돌리기 어려운 것. destructive_fs(rm -rf · irreversible: true)·infra(deploy · 워크플로)도 여기다
 #   (한글 "운영 배포" 가 irreversible_ext 로 풀인데 영문 deploy 만 가벼우면 어긋난다 — 코드 리뷰 실측).
-BASIC_HARD_SIGNALS="data_move irreversible_ext payment_pii destructive_fs infra"
+#   shared_contract = 여러 기능이 함께 쓰는 계약(foundation-baseline 구간)을 바꿨다 — contract-docs.sh 가 낸다(20261224).
+BASIC_HARD_SIGNALS="data_move irreversible_ext payment_pii destructive_fs infra shared_contract"
 BASIC_SCREEN_APPROVAL_MIN=3   # 이 수 이상의 화면을 고치면 화면 스펙·목업을 먼저 만들고 승인받는다(근거 얇은 기본값 — 여기 한 곳에서 고친다)
 
 ACTION="${1:-}"
@@ -43,6 +45,8 @@ BP_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 . "$BP_ROOT/scripts/_internal/specops-root.sh" 2>/dev/null && { specops_top_enter || true; }
 SPECOPS="${SPECOPS_ROOT:-.specops}"
 BP_SPECOPS="$SPECOPS"
+# shellcheck source=/dev/null
+. "$BP_ROOT/scripts/_internal/contract-docs.sh" 2>/dev/null || true   # 읽지 못하면 _signals 가 rc 1 — 갈래 판정 불가(무거운 쪽)다
 APPEND="$BP_ROOT/scripts/session-progress-append.sh"
 
 _die() { echo "basic-path: $1" >&2; exit "${2:-1}"; }
@@ -183,11 +187,13 @@ _signals() {  # <요청 문장> [<FID>] [<변경 파일 목록>]
   local text="$1" fid="${2:-}" files="${3:-}" corpus sig
   # shellcheck source=/dev/null
   . "$BP_ROOT/scripts/_internal/risk-profile.sh" 2>/dev/null || return 1
+  command -v cd_signals >/dev/null 2>&1 || return 1
   SPECOPS="$BP_SPECOPS"
   corpus="$text"
   [ -n "$fid" ] && corpus="$corpus
 $(_spec_corpus "$SPECOPS/$fid/spec.md")"
   sig="$(rp::detect_strict_signals "$corpus" "$files") $(_ko_signals "$corpus") $(_path_signals "$files")"
+  [ -z "$fid" ] || sig="$sig $(cd_signals "$BP_SPECOPS" "$fid")"   # 계약 문서는 변경 파일 목록(.specops 제외)에 없다
   printf '%s' "$sig" | xargs -n1 2>/dev/null | sort -u | xargs
 }
 # 갈래 판정 — stdout `LANE: basic`(+ 통합 절차에서 가벼운 신호가 있으면 `SIGNALS: <신호…>` 1줄) 또는 `LANE: full <신호…>`
@@ -217,7 +223,7 @@ _sig_ko() {  # <신호…>
     case "$w" in
       auth) w="인증·권한" ;; db_schema|db_migration) w="DB 스키마" ;; data_move) w="데이터 삭제·이관" ;;
       api_shape|public_api) w="API 계약" ;; irreversible_ext) w="되돌릴 수 없는 외부 작업" ;; destructive_fs) w="파일 삭제" ;;
-      payment_pii) w="결제·개인정보" ;; infra) w="배포·인프라" ;; external_exec) w="외부 명령 실행" ;; cross_service) w="서비스 간 연동" ;;
+      payment_pii) w="결제·개인정보" ;; infra) w="배포·인프라" ;; external_exec) w="외부 명령 실행" ;; cross_service) w="서비스 간 연동" ;; shared_contract) w="공통 계약" ;;
     esac
     case ", $out, " in *", $w, "*) ;; *) out="${out:+$out, }$w" ;; esac
   done
@@ -284,6 +290,11 @@ _related_suites() {
   [ -n "$out" ] || { echo "고른 스위트가 없다"; return 3; }
   printf '%s\n' "$out"
 }
+
+# 기본 브랜치를 합쳐 들어온 남의 계약 변경을 먼저 걷어 낸다(이 작업의 변경만 판정한다)
+case "$ACTION" in approve|contract|plan|seal|done)
+  case "${2:-}" in ''|*/*|*..*|-*) ;; *) ! command -v cd_sync >/dev/null 2>&1 || cd_sync "$BP_SPECOPS" "$2" ;; esac ;;
+esac
 
 case "$ACTION" in
   related)
@@ -404,6 +415,8 @@ case "$ACTION" in
     if specops_on_default_branch; then
       bash "$BP_ROOT/scripts/git-branch-create.sh" "$FID" || _die "브랜치를 만들 수 없다"
     fi
+    # 이미 spec 이 있는데 사본이 없는 FID(이 기능 이전에 시작) — 지금 뜨면 이미 고친 문서가 기준이 된다. 모른다고 둔다(CONTRACT: unknown).
+    [ -f "$SPECOPS/$FID/spec.md" ] || cd_snapshot "$SPECOPS" "$FID" || _die "계약 문서 사본을 만들 수 없다"
     if [ ! -f "$SPECOPS/$FID/spec.md" ]; then
       sed "s|{{FID}}|$FID|g" "$BP_ROOT/templates/spec-basic.md" > "$SPECOPS/$FID/spec.md" || _die "spec 골격을 쓸 수 없다"
       if [ "$MODE" = maintain ]; then
@@ -483,6 +496,9 @@ case "$ACTION" in
     case " $soft " in *" db_schema "*|*" db_migration "*)
       grep -qE '^### AC-R-2' "$SPEC" || _die "DB 스키마 신호가 있는데 데이터 보존 수용 기준(### AC-R-2)이 없다 — spec 의 수용 기준 절에 '### AC-R-2: 데이터 보존 — <지켜야 할 기존 데이터>' 블록(우선순위 must · Given 변경 전 데이터 상태 · When 스키마 변경 적용 · Then 기존 데이터가 그대로 읽히고 되돌리는 방법이 있다 · 검증 방법)을 더한다(기존 데이터가 없으면 Given 에 그 근거를 적는다)" ;;
     esac
+    # 계약 문서를 고쳤으면 무엇이 어떻게 바뀌는지가 승인받는 문서(spec)에 있어야 한다 — memory 만 고치면 사용자가 못 본다.
+    ct=$(cd_changed "$SPECOPS" "$FID")
+    [ -z "$ct" ] || grep -qE '^### .*바뀌는 계약' "$SPEC" || _die "계약 문서($ct)를 고쳤는데 spec 의 범위 절에 '### 바뀌는 계약' 이 없다 — 바꾼 엔드포인트·테이블과 지금 쓰는 호출자·기존 데이터에 주는 영향을 적고, basic-path.sh contract $FID 의 출력과 함께 승인받은 뒤 다시 실행한다"
     # 수용 기준 절을 acceptance-criteria.md 로 옮긴다 — 검증 러너와 스펙 리뷰어가 읽는 계약 파일이다(사용자가 보는 것은 spec 1장).
     {
       printf '# 수용 기준 — %s\n\n> `/basic` 경로: spec.md 의 수용 기준 절에서 도출했다(basic-path.sh approve). 고칠 때는 spec.md 를 고치고 approve 를 다시 실행한다.\n\n' "$FID"
@@ -494,6 +510,9 @@ case "$ACTION" in
     out=$(SPECOPS_ROOT="$SPECOPS" bash "$BP_ROOT/scripts/_internal/check-regression-ac.sh" "$FID" 2>&1); rc=$?
     [ "$rc" = 0 ] || { printf '%s\n' "$out" >&2; rm -f "$SPECOPS/$FID/acceptance-criteria.md"; _die "기존 동작 유지 수용 기준(AC-R-1)이 채워지지 않았다 — spec.md 를 고친 뒤 다시 실행한다"; }
     [ ! -f "$SPECOPS/$FID/analysis.md" ] || bash "$APPEND" "$FID" /analyze 완료 "analysis.md (/basic)" >/dev/null || _die "진행 기록을 남길 수 없다"
+    cd_retire_reports "$SPECOPS" "$FID" || _die "옛 전문가 보고서를 옮길 수 없다"
+    cd_keep "$SPECOPS" "$FID" approved || _die "계약 승인 기록을 쓸 수 없다"
+    [ -z "$ct" ] || echo "CONTRACT: approved $ct"
     bash "$APPEND" "$FID" /approve 완료 "spec 1장 승인 (/basic)" >/dev/null || _die "진행 기록을 남길 수 없다"
     # 승인에 PR 생성까지가 들어 있다(commands/basic.md 4번 문구) — PR 단계의 판정기(scripts/pr-gate.sh)가 이 줄을 읽어 다시 묻지 않는다.
     #   다시 실행해도(spec 수정 뒤 재승인) 한 줄만 둔다.
@@ -503,6 +522,14 @@ case "$ACTION" in
     ex=$(_experts_of "$soft")
     echo "EXPERTS: ${ex:-none}"
     echo "BASIC: APPROVED $FID — 다음: basic-path.sh plan $FID <태스크 수>"
+    ;;
+
+  contract)
+    FID="${2:-}"; [ -n "$FID" ] || _die "usage: $0 contract <FID>"; _fid_ok "$FID"
+    [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
+    if [ ! -f "$SPECOPS/$FID/contract-base/.taken" ]; then echo "CONTRACT: unknown — 시작할 때 뜬 사본이 없어 바뀐 것을 알 수 없다. 계약 문서를 고쳐야 하면 promote 로 풀 경로에 올린다"
+    elif [ -z "$(cd_changed "$SPECOPS" "$FID")" ]; then echo "CONTRACT: none"
+    else cd_show "$SPECOPS" "$FID"; fi
     ;;
 
   plan)
@@ -603,6 +630,14 @@ case "$ACTION" in
       # 통합 절차의 안전망 둘 — ① 계획 때 없던 위험 신호가 바뀐 파일에서 나왔으면 그 신호의 전문가 검토 없이 구현된 것이다 → 풀 경로로.
       #   ② 켜기로 한 전문가의 보고서가 없으면 그 단계를 건너뛴 것이다 → 받지 않는다.
       [ -f "$D/steps.txt" ] || _die "판정 기록(steps.txt)이 없다 — 승인 뒤 basic-path.sh plan $FID <태스크 수> 를 실행하지 않았다"
+      # 승인 화면에 없던 계약 변경은 받지 않는다. 승인받은 계약을 전문가 지적으로 더 고친 것은 막지 않고 기록한다(끝 보고·PR 에 실린다).
+      ct=$(cd_unapproved "$SPECOPS" "$FID")
+      [ -z "$ct" ] || _die "승인받지 않은 계약 변경이 있다(${ct% }) — spec 의 '### 바뀌는 계약' 을 고치고 basic-path.sh contract $FID 의 출력을 보여 승인받은 뒤 approve → plan 을 다시 실행한다(commands/basic.md 「계약 문서를 고칠 때」)"
+      ct=$(cd_revised "$SPECOPS" "$FID"); ct="${ct% }"
+      if [ -n "$ct" ] && ! grep -qF "승인 뒤 계약 문서를 더 고쳤다: $ct" "$D/dev-decisions.md" 2>/dev/null; then
+        SPECOPS_ROOT="$SPECOPS" bash "$BP_ROOT/scripts/dev-decision.sh" add "$FID" assumed "승인 뒤 계약 문서를 더 고쳤다: $ct" "승인 화면에서 본 계약과 다르다 — basic-path.sh contract $FID 로 지금 내용을 본다" >/dev/null || _die "계약 변경 기록을 남길 수 없다"
+        echo "CONTRACT: revised $ct — 끝 보고와 PR 에 싣는다"
+      fi
       seen=$(sed -n 's/^signals=//p' "$D/steps.txt" | head -1)
       _new_signals() { local w out=""; for w in $(printf '%s\n' "$lo" | sed -n 's/^SIGNALS: //p'); do case " $seen " in *" $w "*) ;; *) out="${out:+$out }$w" ;; esac; done; printf '%s' "$out"; }
       new=$(_new_signals)
@@ -690,6 +725,7 @@ case "$ACTION" in
       } >> "$LOG"
     fi
     bash "$APPEND" "$FID" /review 완료 "리뷰 반영·봉인 (/basic)" >/dev/null || _die "진행 기록을 남길 수 없다"
+    cd_keep "$SPECOPS" "$FID" sealed || _die "계약 봉인 기록을 쓸 수 없다"
     echo "BASIC: SEALED $FID — 이제 run-verification.sh $FID 를 실행한다(봉인 뒤 코드를 고치면 다시 seal)"
     ;;
 
@@ -742,10 +778,16 @@ case "$ACTION" in
     [ -n "$FID" ] && [ -n "$ARG" ] || _die "usage: $0 done <FID> \"<한 줄 요약>\""
     _fid_ok "$FID"
     [ -d "$SPECOPS/$FID" ] || _die "$FID 폴더가 없다"
+    ct=$(cd_unapproved "$SPECOPS" "$FID")
+    [ -z "$ct" ] || _die "승인받지 않은 계약 변경이 있다(${ct% }) — 승인(approve)·봉인(seal)을 거친 뒤 마무리한다"
+    ct=$(cd_after_seal "$SPECOPS" "$FID")
+    [ -z "$ct" ] || _die "봉인 뒤 계약 문서가 바뀌었다(${ct% }) — seal 과 run-verification.sh 를 다시 실행한 뒤 마무리한다"
     bash "$APPEND" "$FID" /lifecycle DONE "/basic — $ARG" >/dev/null || _die "진행 기록을 남길 수 없다"
     echo "BASIC: DONE $FID"
-    bash "$BP_ROOT/scripts/_internal/progress-stage.sh"
+    # 이 작업이 고친 계약 문서도 같은 커밋에 넣는다 — 코드만 커밋하면 설계서가 뒤처진다.
+    set --; for f in $(cd_changed "$SPECOPS" "$FID"); do set -- "$@" "memory/$f"; done
+    bash "$BP_ROOT/scripts/_internal/progress-stage.sh" "$@"
     ;;
 
-  *) _die "usage: $0 {route <start|maintain> \"<인자>\" | promote <FID> \"<사유>\" | related | lane \"<요청>\" [<FID>] | start <FID> \"<요청>\" | approve <FID> | plan <FID> <태스크 수> | review <FID> | seal <FID> \"<test_command>\" | design-scope <화면 수> [new|flow] | done <FID> \"<요약>\"}" ;;
+  *) _die "usage: $0 {route <start|maintain> \"<인자>\" | promote <FID> \"<사유>\" | related | lane \"<요청>\" [<FID>] | start <FID> \"<요청>\" | approve <FID> | contract <FID> | plan <FID> <태스크 수> | review <FID> | seal <FID> \"<test_command>\" | design-scope <화면 수> [new|flow] | done <FID> \"<요약>\"}" ;;
 esac

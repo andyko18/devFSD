@@ -61,7 +61,7 @@ has "- 통합 테스트: 돌리지 않음" "$out" && has "- 성능 테스트: �
 
 F=20261224-no-evidence; mk "$F"
 out=$(run "$F")
-[ "$(printf '%s\n' "$out" | grep -c '돌린 기록이 없음')" = 3 ] && ! has "없음 —" "$out" \
+[ "$(printf '%s\n' "$out" | grep -c '돌린 기록이 없음')" = 3 ] && ! has "없음 —" "${out%%## 확인받지*}" \
   && ok "S4 검사 기록이 없으면 '없음' 이 아니라 기록이 없다고 적는다" || nope "S4" "$out"
 
 G=20261224-bypass; mk "$G"; gates "$G" PASS PASS PASS
@@ -141,11 +141,40 @@ out=$(run --batch batch-20261224-0900)
 [ "$(printf '%s\n' "$out" | grep -c '성능 테스트')" = 1 ] && has "(FR-7, FR-8)" "$out" \
   && ok "B2 같은 내용은 한 줄로 묶는다" || nope "B2" "$out"
 
+# ── A: 확인받지 않고 정한 것 (20261224)
+_ask() { printf '%s\n' "$1" | awk '/^## /{ f = ($0 == "## 확인받지 않고 정한 것") } f'; }
+P=20261224-assumed; mk "$P"; gates "$P" PASS PASS PASS
+out=$(run "$P"); has "없음" "$(_ask "$out")" && ok "A1 정한 것이 없으면 '없음' 절" || nope "A1" "$out"
+printf -- '- 2026-12-24T00:00:00Z [assumed] 회수는 다음 로그인부터 — /Users/someone/x 확인 못 함 @abc\n- 2026-12-24T00:00:00Z [order] 순서만 바꿈\n- 2026-12-24T00:00:00Z [approval] 승인 묶음 승인 · PR 생성 포함\n' > "$TD/.specops/$P/dev-decisions.md"
+printf '## Q1 · 저장 기간 · BLOCKING\nstatus: ASSUMED\n**가정 근거**: 관례\n' > "$TD/.specops/$P/clarifications.md"
+s=$(_ask "$(run "$P")")
+has "회수는 다음 로그인부터" "$s" && ! has "/Users/" "$s" && ! has "@abc" "$s" && ! has "순서만" "$s" \
+  && has "<details>" "$s" && has "저장 기간" "${s#*<details>}" && ! has "저장 기간" "${s%%<details>*}" \
+  && ok "A2 승인 뒤 정한 것은 드러내고 승인받은 가정은 접어 싣는다 · 가림 적용" || nope "A2" "$s"
+printf '**§auto**: true\n' >> "$TD/.specops/$P/spec.md"; rm -f "$TD/.specops/$P/dev-decisions.md"
+s=$(_ask "$(run "$P")")
+has "저장 기간" "$s" && ! has "<details>" "$s" && ok "A3 승인 기록이 없으면 가정도 드러낸다" || nope "A3" "$s"
+sed "s/| FR-8 | $D /| FR-8 | $P /" "$Q/queue.md" > "$Q/q.t" && mv "$Q/q.t" "$Q/queue.md"
+s=$(_ask "$(run --batch batch-20261224-0900)")
+has "저장 기간" "$s" && has "(FR-8)" "$s" && ok "A4 일괄은 기능 번호를 붙인다" || nope "A4" "$s"
+
+R2=20261224-asked; mk "$R2"; gates "$R2" PASS PASS PASS; mkdir -p "$TD/.specops/$R2/experts"
+printf '## 확인 필요\n- 회수가 언제 반영되나?\n' > "$TD/.specops/$R2/experts/security.md"
+printf '## 확인 필요\n- 승인 때 물은 것\n' > "$TD/.specops/$R2/experts/req.md"
+s=$(_ask "$(run "$R2")")
+has "질문 1건" "$s" && ! has "없음 —" "$s" && ok "A5 전문가 질문이 남았는데 기록이 없으면 '없음' 이라 하지 않는다(승인 전 전문가는 세지 않는다)" || nope "A5" "$s"
+U=20261224-inline; mk "$U" '- 보관 기간은 30일 (ASSUMED)'; gates "$U" PASS PASS PASS
+s=$(_ask "$(run "$U")")
+has "보관 기간은 30일" "$s" && ! has "없음 —" "$s" && ok "A6 본문의 (ASSUMED) 도 승인 기록이 없으면 드러낸다" || nope "A6" "$s"
+printf -- '- 2026-12-24T00:00:00Z [approval] spec 1장 승인 · PR 생성 포함\n' > "$TD/.specops/$U/dev-decisions.md"
+s=$(_ask "$(run "$U")")
+has "1줄은 승인 전에 적었는지" "$s" && ! has "<details>" "$s" && ! has "없음 —" "$s" && ok "A7 승인 기록이 있어도 본문의 (ASSUMED) 를 승인받은 것으로 적지 않는다" || nope "A7" "$s"
+
 # ── X: 못 모으면 조용히 비우지 않는다 (본문에 바로 들어가므로 표준 출력에 남아야 한다)
 for a in "20261224-nowhere" "../etc" "" "--batch batch-none"; do
   # shellcheck disable=SC2086  # 옵션과 값을 나눠 넘긴다
   out=$(run $a); rc=$?
-  [ "$rc" != 0 ] && has "## 건너뛴 검사" "$out" && has "모으지 못했다" "$out" \
+  [ "$rc" != 0 ] && has "## 건너뛴 검사" "$out" && has "모으지 못했다" "$out" && has "모으지 못했다" "$(_ask "$out")" \
     && ok "X1 '$a' → 모으지 못했다고 적는다" || nope "X1 '$a'" "rc=$rc $out"
 done
 

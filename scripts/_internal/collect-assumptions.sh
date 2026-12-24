@@ -16,6 +16,7 @@
 #   ② spec.md §1 의 `**자동 결정 화면**` · `**자동 결정 인터페이스**` · `**자동 결정 intent**` (사용자 미확인 결정)
 #   ③ dev-decisions.md 의 기록 줄 — 개발 구간에서 묻지 않고 정한 것(20261008 · dev-decision.sh 가 쓴 형식만)
 #   ④ queue.md 머리말의 `해석하지 못한 FR 행` 줄 — batch 대상에서 빠진 FR 행(20261009 · init-batch-queue.sh 가 쓴다)
+# 승인 묶음(Phase 2.5-E)의 기록이 있는 batch 는 ①② 를 「사용자가 승인한 것」 으로 싣는다(20261224 — 판정은 assumptions-lib.sh).
 # 가정 0건도 **명시 보고**한다 — "0건" 과 "집계 안 함" 은 다르다.
 set -u
 
@@ -25,6 +26,7 @@ QUEUE="$BATCH_DIR/queue.md"
 
 SPECOPS=$(dirname "$BATCH_DIR")
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/queue-lib.sh"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/assumptions-lib.sh"
 
 # Status 정규화 (20260828-queue-label-drift) — 모델이 `**IMPL_DONE**` 로 손편집하면
 #   종전 `|IMPL_DONE|` 리터럴 매칭이 전건 불일치해 **대상 0건**이 됐다.
@@ -37,7 +39,7 @@ fids=$(awk -F'|' "$QUEUE_AWK_QNORM"'
 
 echo "# 가정 다이제스트 — $(basename "$BATCH_DIR")"
 echo ""
-echo '> `/start-all-auto` 무인 진행 중 **사용자 확인 없이** 확정된 항목 전체.'   # 작은따옴표 — 큰따옴표 안의 백틱은 명령으로 실행됐다(20261115)
+echo '> 묻지 않고 정한 것과 사용자가 승인한 것을 승인 기록([approval])으로 나눈다.'
 echo "> 집계기: collect-assumptions.sh (수기 집계 금지 — 과소보고 차단)"
 echo ""
 
@@ -54,65 +56,48 @@ if [ -n "$unp_line" ]; then
   total=$((total + 1))
 fi
 
+batch_ok=0; assum_batch_approved "$BATCH_DIR" && batch_ok=1
+open_sec=""; ok_sec=""; ok_total=0; unsure=0
+_add() {  # <open|ok> <FID> <줄들> — 해당 절에 FID 묶음으로 붙이고 센다
+  local n body
+  [ -n "$3" ] || return 0
+  n=$(printf '%s\n' "$3" | grep -c .)
+  body="### $2"$'\n'"$(printf '%s\n' "$3" | sed 's/^/- /')"$'\n\n'
+  if [ "$1" = ok ]; then ok_sec="$ok_sec$body"; ok_total=$((ok_total + n))
+  else open_sec="$open_sec$body"; total=$((total + n)); fi
+}
 for fid in $fids; do
-  section=""
-
-  clar="$SPECOPS/$fid/clarifications.md"
-  if [ -f "$clar" ]; then
-    # `## Q...` 블록 중 status: ASSUMED 인 것만
-    blocks=$(awk '
-      /^##[[:space:]]/ { if (hdr != "" && asm) print hdr "\t" reason; hdr=$0; asm=0; reason=""; next }
-      /^[[:space:]]*status:[[:space:]]*ASSUMED/ { asm=1 }
-      /^\*\*가정 근거\*\*:/ { r=$0; sub(/^\*\*가정 근거\*\*:[[:space:]]*/, "", r); reason=r }
-      END { if (hdr != "" && asm) print hdr "\t" reason }
-    ' "$clar")
-    while IFS=$'\t' read -r h r; do
-      [ -n "$h" ] || continue
-      hh=$(printf '%s' "$h" | sed 's/^##[[:space:]]*//')
-      section="${section}- ASSUMED · ${hh}${r:+ — 근거: $r}"$'\n'
-      total=$((total + 1))
-    done <<EOF
-$blocks
-EOF
-  fi
-
-  spec="$SPECOPS/$fid/spec.md"
-  if [ -f "$spec" ]; then
-    while IFS= read -r line; do
-      [ -n "$line" ] || continue
-      section="${section}- ASSUMED · ${line}"$'\n'
-      total=$((total + 1))
-    done <<EOF
-$(grep -E '^\*\*자동 결정 (화면|인터페이스|intent)\*\*:' "$spec" 2>/dev/null | sed 's/^\*\*//; s/\*\*//' || true)
-EOF
-  fi
-
-  dd="$SPECOPS/$fid/dev-decisions.md"
-  if [ -f "$dd" ] && [ ! -L "$dd" ]; then
-    while IFS= read -r line; do
-      [ -n "$line" ] || continue
-      section="${section}- 개발 중 결정 · ${line}"$'\n'
-      total=$((total + 1))
-    done <<EOF
-$(grep -E '^- [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z \[(fixed|backlog|order|retry|skip|approval)\] ' "$dd" 2>/dev/null | sed -E 's/^- [^ ]+ //' || true)
-EOF
-  fi
-
-  if [ -n "$section" ]; then
-    echo "## $fid"
-    printf '%s' "$section"
-    echo ""
+  docs=$(assum_doc_items "$SPECOPS" "$fid")
+  inline=$(assum_inline_items "$SPECOPS" "$fid")
+  mine=$(assum_decisions "$SPECOPS" "$fid" 'fixed|backlog|order|retry|skip|assumed' | sed 's/^/개발 중 결정 · /')
+  yes=$(assum_decisions "$SPECOPS" "$fid" 'approval' | sed 's/^/승인 기록 · /')
+  if [ "$batch_ok" = 1 ]; then
+    _add open "$fid" "$mine"
+    [ -z "$inline" ] || unsure=$((unsure + $(printf '%s\n' "$inline" | grep -c .)))
+    _add ok "$fid" "$(printf '%s\n%s\n' "$docs" "$yes" | grep . || true)"
+  else
+    _add open "$fid" "$(printf '%s\n%s\n%s\n' "$docs" "$inline" "$mine" | grep . || true)"
+    _add ok "$fid" "$yes"
   fi
 done
 
+if [ -n "$open_sec" ]; then
+  printf '## 사용자 확인 기록 없이 정한 것\n\n%s' "$open_sec"
+fi
+if [ -n "$ok_sec" ]; then
+  printf '## 사용자가 승인한 것\n\n'
+  [ "$batch_ok" = 1 ] && printf '> 설계 승인 묶음의 승인 기록이 있어 그때 싣는 가정을 여기 적는다(승인 뒤 문서에 더 적은 가정은 가려내지 못한다).\n\n'
+  printf '%s' "$ok_sec"
+fi
+
+echo "## 집계 결과"
+echo ""
 if [ "$total" -eq 0 ]; then
-  echo "## 집계 결과"
-  echo ""
-  echo "자동 확정 항목 **0건** — 사용자 확인 없이 결정된 사항이 없습니다."
+  echo "사용자 확인 기록 없이 정한 항목 **0건**."
   echo "(0건과 '집계 안 함' 은 다르다 — 본 줄이 있으면 집계가 수행된 것이다.)"
 else
-  echo "## 집계 결과"
-  echo ""
-  echo "자동 확정 항목 **${total}건** — 위 내용을 확인한 뒤 batch PR 을 승인하세요."
+  echo "사용자 확인 기록 없이 정한 항목 **${total}건** — batch PR 을 받기 전에 확인하세요."
 fi
+[ "$ok_total" -eq 0 ] || echo "사용자가 승인한 항목 ${ok_total}건."
+[ "$unsure" -eq 0 ] || echo "spec·intent 본문에 (ASSUMED) 로 적은 ${unsure}줄은 승인 전에 적었는지 가려내지 못했다."
 exit 0

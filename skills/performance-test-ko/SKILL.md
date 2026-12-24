@@ -266,7 +266,7 @@ fi
 
 ### 2. 끝 보고 + 사용자 확인
 
-개발 구간에서는 묻지 않고 진행했으므로(`skills/implementing-ko/dev-autonomy.md`) 여기가 사용자가 **대신 정해진 것**을 보는 지점이다. 먼저 아래 출력을 **줄이지 않고 그대로** 보여 준다(0건이어도 그 줄을 보여 준다):
+개발 구간에서는 묻지 않고 진행했으므로(`skills/implementing-ko/dev-autonomy.md`) 여기가 사용자가 **대신 정해진 것**을 보는 지점이다. 먼저 아래 출력을 **줄이지 않고 그대로** 보여 준다(0건이어도 그 줄을 보여 준다 · `확인 필요` 질문 줄이 나오면 `experts/*.md` 에서 확인하지 못한 채 진행한 것을 `add <FID> assumed` 로 적고 다시 실행한다):
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh show <FID>

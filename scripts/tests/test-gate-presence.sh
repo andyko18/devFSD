@@ -398,7 +398,13 @@ if has "$P" 'dev-decision\.sh show <FID>' '줄이지 않고 그대로' 'show <FI
 else
   nope "PR 게이트 끝 보고 소실" "묻지 않고 정한 것을 사용자가 볼 지점이 없다"
 fi
-if has scripts/_internal/collect-assumptions.sh 'dev-decisions\.md' '개발 중 결정 · '; then
+if has commands/basic.md 'dev-decision\.sh add <FID> assumed' 'dev-decision\.sh show <FID>' && has skills/planning-ko/expert-passes.md 'dev-decision\.sh add <FID> assumed' \
+   && has "$A" 'assumed'; then
+  ok "승인 뒤 전문가 질문을 AI 가 정하면 assumed 로 남기고 끝 보고에 보인다(기본·풀)"
+else
+  nope "승인 뒤 정한 것의 보고 소실" "사용자가 모르는 채 PR 을 받는다"
+fi
+if has scripts/_internal/collect-assumptions.sh 'assum_decisions' '개발 중 결정 · ' && has scripts/_internal/assumptions-lib.sh 'dev-decisions\.md'; then
   ok "collect-assumptions: batch 다이제스트가 개발 중 결정을 모은다"
 else
   nope "batch 다이제스트의 개발 중 결정 집계 소실" "/start-all 은 FR 별 PR 게이트가 없어 이 집계가 유일한 보고 지점이다"

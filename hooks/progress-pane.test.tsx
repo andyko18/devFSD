@@ -3,9 +3,9 @@ import { expect, mock, test as engineTest } from 'claude-code/testing'
 import type { Board } from '../types'
 
 import { BATCH_GRACE_MS, BATCH_SEEN, batchAtNow, isBatchCommand, isBatchDoc } from './batch-flow'
-import { isWorkCommand, personText, requestOf } from './session-request'
+import { isLifecycleCommand, isWorkCommand, personText, requestOf } from './session-request'
 import { scriptFaultOf } from './defect-watch'
-import { isCodeFile, isNoCodeStage } from './talk-resume'
+import { isCodeFile, isNoCodeStage, isOwnCode, isPlannedFile } from './talk-resume'
 import {
   activeFid,
   batchOf,
@@ -685,6 +685,7 @@ const verifyWorld = (on: PaneOn, hasOwnClock = false) => {
     now: 1_000,
     commitAt: '', // `git log` 의 답(초) — 비어 있으면 커밋 없음
     spec: undefined as string | undefined, // 그 FID 의 spec.md 본문 — 없으면 ENOENT(일괄 판정이 돌지 않는다)
+    tasks: undefined as string | undefined, // 그 FID 의 tasks.md 본문
     batch: { exitCode: 0, stdout: '', stderr: '' },
     mode: { exitCode: 0, stdout: '', stderr: '' }, // board-mode.sh 의 답 — 비어 있으면 명령별 구성이 없다(종전 표시)
     isBatchActive: false, // `.specops/batch-*/ACTIVE` 가 있는가
@@ -702,6 +703,7 @@ const verifyWorld = (on: PaneOn, hasOwnClock = false) => {
     if (e.path === w.progressPath) w.reads += 1
     if (w.readable && e.path === w.progressPath) return { value: w.progress }
     if (w.spec !== undefined && e.path.endsWith('/spec.md')) return { value: w.spec }
+    if (w.tasks !== undefined && e.path.endsWith('/tasks.md')) return { value: w.tasks }
     throw new Error('ENOENT')
   })
   on('fs.exists', (_, e) => ({
@@ -1795,6 +1797,7 @@ test('devFSD: the console says the task stalled after a commit and drops the cur
   const w = verifyWorld(on)
   w.now = Date.parse('2026-11-04T12:09')
   w.commitAt = `${Date.parse('2026-11-04T11:09') / 1000}\n`
+  w.progress = PROG.replace('/implement 진행 (T1)', '/implement DONE (T1)') // 구현을 끝내고 검증 없이 커밋했다
   await begin($, w)
   const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
   expect((await ui.find({ type: 'Text', text: /devFSD · / }))?.text).toContain('devFSD · 최근 20261104-b · 중단')
@@ -2281,4 +2284,298 @@ test('devFSD: flowSignature ignores verify and freework records; code files excl
   for (const k of ['analyze', 'specify', 'clarify', 'plan', 'tasks', 'demo', 'pr']) expect(isNoCodeStage(at(k))).toBe(true)
   for (const k of ['implement', 'verify', 'security', 'integration', 'performance']) expect(isNoCodeStage(at(k))).toBe(false)
   expect(isNoCodeStage({ running: [], recent: [] })).toBe(false) // 지금 단계를 모르면 턴 끝으로 미룬다
+})
+
+// ── 계기판 동기화 2차 (20261224) — 말·커밋으로 짐작하지 않고 이 세션이 실제로 부른 devFSD 신호를 믿는다 ─────────────────
+const FULL_IMPL = ['- 2026-12-15 10:53 /implement 진행 (T3 완료)', '- 2026-12-15 10:20 /tasks 완료 (x)', '- 2026-12-15 09:22 /specify 완료 (x)']
+const GATES_DONE = ['- 2026-12-15 11:55 /performance-test DONE (x)', '- 2026-12-15 11:55 /integration-test DONE (x)', '- 2026-12-15 11:55 /security-review DONE (x)', '- 2026-12-15 11:06 /verify PASS (x)', '- 2026-12-15 10:55 /implement DONE (x)', ...FULL_IMPL]
+/** 턴·요청 이벤트까지 받는 세계 — 세션을 열기 전이다. */
+const talkWorld = (on: PaneOn) => {
+  const w = verifyWorld(on)
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }) as never)
+  on('session.append', (_$, e, next) => next(e))
+  on('ui.status', () => ({ value: undefined }))
+
+  return w
+}
+
+test('devFSD: commits before the full-path implementation is over are normal, not a stalled task', () => {
+  const stalled = (lines: string[]) => isStalledRecord(STALL_PROG(lines), '20261215-x', AT + 20 * 60_000, AT + 90 * 60_000)
+  expect(stalled(FULL_IMPL)).toBe(false) // 태스크마다 커밋한다
+  expect(stalled(['- 2026-12-15 10:53 /clarify 완료 (승인 대기)', '- 2026-12-15 10:50 /specify 완료 (x)'])).toBe(false) // 설계 문서 커밋
+  expect(stalled(['- 2026-12-15 10:53 /implement DONE (x)', ...FULL_IMPL.slice(1)])).toBe(true) // 구현이 끝났는데 검증 없이 커밋
+  expect(stalled(['- 2026-12-15 10:53 /implement 완료 (x)', '- 2026-12-15 09:22 /basic 시작 (x)'])).toBe(true)
+  expect(stalled(['- 2026-12-15 10:53 /plan 진행 (x)', '- 2026-12-15 10:50 /approve 완료 (x)', '- 2026-12-15 09:22 /basic 시작 (x)'])).toBe(true) // 기본 경로는 끝에 한 번 커밋한다
+})
+
+test('devFSD: a re-verification after the gates does not move the stage back to security', () => {
+  const at = (lines: string[]) => currentStageKey(STALL_PROG(lines), '20261215-x')
+  expect(at(['- 2026-12-15 12:01 /verify PASS (x)', ...GATES_DONE])).toBe('demo')
+  expect(at(['- 2026-12-15 12:01 /verify PASS (x)', '- 2026-12-15 11:58 /demo DONE (x)', ...GATES_DONE])).toBe('pr')
+  expect(at(['- 2026-12-15 12:01 /verify PASS (x)', '- 2026-12-15 11:58 /implement 완료 (수정)', ...GATES_DONE])).toBe('security') // 코드가 다시 바뀌었으면 게이트도 다시다
+  expect(at(['- 2026-12-15 12:01 /verify PASS (x)', '- 2026-12-15 11:55 /security-review FAIL (x)', ...GATES_DONE.slice(4)])).toBe('security')
+  expect(at(['- 2026-12-15 11:58 /implement 완료 (수정)', ...GATES_DONE])).toBe('verify')
+  expect(at(['- 2026-12-15 12:01 /security-review DONE (x)', ...GATES_DONE])).toBe('integration') // 게이트를 다시 돌리는 중이면 다음 게이트로 간다
+})
+
+test('devFSD: CI notices, shell lines the person ran, and screen commands are not requests', () => {
+  expect(requestOf('prompt', '<ci-monitor-event>"Auto-fix pull requests" is watching</ci-monitor-event>')).toBeUndefined()
+  expect(requestOf('prompt', '<bash-input>ls</bash-input><bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>')).toBeUndefined()
+  expect(requestOf('prompt', '<ci-monitor-event pr="1">x</ci-monitor-event>')).toBeUndefined()
+  expect(requestOf('prompt', '<ci-monitor-event>x</ci-monitor-event>\n이것도 고쳐줘')).toBe('other')
+  for (const name of ['reload-plugins', 'model', 'devfsd-gauge']) expect(requestOf('command', `<command-name>/${name}</command-name>`)).toBeUndefined()
+  expect(requestOf('command', '<command-name>/code-review</command-name>')).toBe('other')
+})
+
+test('devFSD: the scripts that record a stage are a devFSD signal; reading them or recording a verify is not', () => {
+  const at = '/p/scripts'
+  for (const c of [`bash '${at}/session-progress-append.sh' 20261104-b /implement 완료 "T2"`, `bash "${at}/session-progress-append.sh" "$FID" "/security-review" DONE`, `cd /r && bash ${at}/_internal/record-task-done.sh 20261104-b T1 "x"`, `bash ${at}/split-session.sh run 20261104-b --from plan`, `bash ${at}/basic-path.sh review 20261104-b`]) expect(isLifecycleCommand(c)).toBe(true)
+  for (const c of [`bash ${at}/session-progress-append.sh 20261104-b /verify PASS "x"`, `bash ${at}/session-progress-append.sh 20261104-b /freework 완료`, `cat ${at}/session-progress-append.sh | head`, `sed -n 1,9p ${at}/_internal/record-task-done.sh | cat`, `bash ${at}/split-session.sh decide 20261104-b`, `bash ${at}/basic-path.sh route start "x"`,
+    `cat ${at}/_internal/record-task-done.sh 2>/dev/null`, `wc -l ${at}/_internal/record-task-done.sh ${at}/a.sh`, `git diff -- ${at}/_internal/record-task-done.sh hooks/x.ts`, `grep -rn "${at}/session-progress-append.sh \\"$FID\\" /implement" skills`]) expect(isLifecycleCommand(c)).toBe(false)
+})
+
+test('devFSD: an answer typed after /start and before its first record stays devFSD work', async ($, on) => {
+  const w = talkWorld(on)
+  w.progress = PROG_DONE // 활성 작업은 앞서 끝난 작업이다
+  await begin($, w)
+  await say($, 'u1', 'command', `<command-name>/${['devfsd', 'start'].join(':')}</command-name>`)
+  await $.turn.start({ text: 'go', turnId: 'W1' })
+  await drain()
+  await ends($, 'W1')
+  await asks($, 'u2', 'W2', '두 번째 안으로')
+  expect(boardNow().isManual).toBe(false)
+  await ends($, 'W2')
+
+  await asks($, 'u3', 'W3', '그건 됐고 헤더 색 바꿔줘') // 그 턴이 코드만 고쳤으면 시작을 거둔 것이다
+  await $.tool.call(editCall('toolu_s1', { file_path: '/repo/src/header.css' }))
+  await ends($, 'W3')
+  expect(boardNow().isManual).toBe(true)
+  await asks($, 'u4', 'W4', '여백도')
+  expect(boardNow().isManual).toBe(true)
+})
+
+test('devFSD: without a start, a request over a finished task is still manual work', async ($, on) => {
+  const w = talkWorld(on)
+  w.progress = PROG_DONE
+  await begin($, w)
+  await asks($, 'u1', 'W1', '헤더 색 바꿔줘')
+  expect(boardNow().isManual).toBe(true)
+})
+
+test('devFSD: recording a stage from this session returns manual work to devFSD work', async ($, on) => {
+  const w = talkWorld(on)
+  await begin($, w)
+  await asks($, 'u1', 'W1', '진행해') // 앱을 다시 켠 세션 — 아직 신호가 없다
+  expect(boardNow().isManual).toBe(true)
+  await $.tool.call(fgBash('toolu_v1', { command: 'bash /p/scripts/session-progress-append.sh 20261104-b /verify PASS "x"' }))
+  await drain()
+  expect(boardNow().isManual).toBe(true)
+  await $.tool.call(fgBash('toolu_v2', { command: 'bash /p/scripts/_internal/record-task-done.sh 20261104-b T2 "x"' }))
+  await drain()
+  expect(boardNow().isManual).toBe(false)
+  expect(boardNow().isUntouched).toBe(false)
+})
+
+test('devFSD: a turn that edited a file the task documents name is that task, even without a record', async ($, on) => {
+  const w = await pausedWorld($, on)
+  w.spec = '- 파일: `src/header.css`'
+  await asks($, 'u1', 'W1', '진행해')
+  await $.tool.call(editCall('toolu_e1', { file_path: '/repo/src/header.css' }))
+  await ends($, 'W1')
+  expect(boardNow().isManual).toBe(false)
+  expect(ledgerRuns(w).length).toBe(0)
+
+  await asks($, 'u2', 'W2', '로고 바꿔줘')
+  await $.tool.call(editCall('toolu_e2', { file_path: '/repo/src/logo.css' }))
+  await ends($, 'W2')
+  expect(boardNow().isManual).toBe(true) // 문서에 없는 파일만 고쳤다
+  const before = ledgerRuns(w).length
+
+  await asks($, 'u3', 'W3', '헤더 마저 해줘')
+  expect(boardNow().isManual).toBe(true)
+  await $.tool.call(editCall('toolu_e3', { file_path: '/repo/src/header.css' }))
+  await drain()
+  expect(boardNow().isManual).toBe(false) // 계획된 파일로 돌아왔다
+  expect(ledgerRuns(w).length).toBe(before)
+})
+
+test('devFSD: a scratch script written outside the repository does not turn devFSD work into manual work', async ($, on) => {
+  const w = await pausedWorld($, on, AT_PLAN)
+  await asks($, 'u1', 'W1', '건수를 확인해줘')
+  await $.tool.call(editCall('toolu_o1', { file_path: '/private/tmp/scratchpad/counts.py' }))
+  await ends($, 'W1')
+  expect(boardNow().isManual).toBe(false)
+  expect(ledgerRuns(w).length).toBe(0)
+  expect(isOwnCode('/repo2/src/a.ts', ['/repo'])).toBe(false)
+  expect(isOwnCode('/repo/src/a.ts', ['/repo'])).toBe(true)
+  expect(isOwnCode('src/a.ts', ['/repo'])).toBe(true)
+  expect(isOwnCode('/repo/README.md', ['/repo'])).toBe(false)
+})
+
+test('devFSD: a planned file is matched by its last two path parts', () => {
+  const docs = '- 만들기: `frontend/src/a/index.ts`\n- package.json'
+  expect(isPlannedFile('/repo/frontend/src/a/index.ts', '/repo', docs)).toBe(true)
+  expect(isPlannedFile('/repo/frontend/src/b/index.ts', '/repo', docs)).toBe(false)
+  expect(isPlannedFile('/repo/frontend/src/a/index.tsx', '/repo', docs)).toBe(false)
+  expect(isPlannedFile('/repo/package.json', '/repo', docs)).toBe(true)
+  expect(isPlannedFile('/repo/x/aXts', '/repo', 'x/a.ts')).toBe(false)
+  expect(isPlannedFile('/repo/backend/src/a/index.ts', '/repo', docs)).toBe(false) // 앞 폴더가 다르다
+  expect(isPlannedFile('/repo/index.ts', '/repo', docs)).toBe(false)
+  expect(isPlannedFile('/repo/web/src/a.ts', '/repo', '만들기: src/a.ts.')).toBe(true)
+  // 태스크 목록(templates/tasks.md)과 문서에 실제로 적는 꼴
+  for (const written of ['outputs: [src/a.ts, tests/a.test.ts]', 'outputs: [src/a.ts]', '(src/a.ts)', '[a](src/a.ts)', '/repo/src/a.ts', './src/a.ts', '| src/a.ts:12 |', '**src/a.ts**', 'src/a.ts를 고친다']) expect(isPlannedFile('/repo/src/a.ts', '/repo', written)).toBe(true)
+  for (const written of ['src/a.ts.bak', 'other/src/a.ts', 'src/a.tsx', 'my-src/a.ts']) expect(isPlannedFile('/repo/src/a.ts', '/repo', written)).toBe(false)
+  expect(isPlannedFile('/repo/src/components/b.tsx', '/repo', '@/components/b.tsx')).toBe(true)
+  expect(isPlannedFile('/repo/src/routes/+page.svelte', '/repo', 'x: src/routes/+page.svelte')).toBe(true)
+  expect(isPlannedFile('/repo/src/[id]/화면.tsx', '/repo', '`src/[id]/화면.tsx`')).toBe(true)
+  expect(isPlannedFile('/repo/Dockerfile', '/repo', 'outputs: [Dockerfile]')).toBe(true)
+})
+
+const BASIC_PLANNED = '# p\n\n## 20261104-b · x\n\n- 2026-11-04 10:09 /plan 진행 (계획 2태스크 (/basic))\n- 2026-11-04 10:09 /approve 완료 (spec 1장 승인 (/basic))\n- 2026-11-04 10:00 /basic 시작 (x)\n'
+test('devFSD: the basic path implements under its plan record — a question midway keeps it, and the stage reads 구현', async ($, on) => {
+  const w = await pausedWorld($, on, BASIC_PLANNED)
+  w.spec = '`src/a.py`'
+  const current = () => boardNow().stages?.find(s => s.isCurrent)?.label
+  await $.tool.call(editCall('toolu_e0', { file_path: '/repo/.specops/20261104-b/plan.md' }))
+  await drain()
+  expect(current()).toBe('계획')
+  await asks($, 'u1', 'W1', '이거 무엇을 만드는 거야?')
+  await $.tool.call(editCall('toolu_e1', { file_path: '/repo/src/a.py' }))
+  await drain()
+  expect(boardNow().isManual).toBe(false)
+  expect(current()).toBe('구현')
+  await ends($, 'W1')
+  expect(boardNow().isManual).toBe(false)
+  expect(ledgerRuns(w).length).toBe(0)
+})
+
+test('devFSD: a record another session in the same folder wrote is not this session\'s work', async ($, on) => {
+  const w = talkWorld(on)
+  await begin($, w)
+  w.progress = TOUCHED
+  await $.tool.call(fgBash('toolu_l1'))
+  await drain()
+  expect(boardNow().isUntouched).toBe(true)
+  await asks($, 'u1', 'W1', '이 변수 이름 바꿔줘')
+  expect(boardNow().isManual).toBe(true)
+})
+
+test('devFSD: a first record made by another session is not this session\'s work either', async ($, on) => {
+  const w = talkWorld(on)
+  w.progress = '# p\n'
+  await begin($, w)
+  w.progress = TOUCHED
+  await $.tool.call(fgBash('toolu_l1'))
+  await drain()
+  expect(boardNow().isUntouched).toBe(true)
+})
+
+/** `/start` 를 치고 그 턴이 질문으로 끝났다. */
+const startsAndAsks = async ($: Pane$) => {
+  await say($, 'u0', 'command', `<command-name>/${['devfsd', 'start'].join(':')}</command-name>`)
+  await $.turn.start({ text: 'go', turnId: 'W0' })
+  await drain()
+  await ends($, 'W0')
+}
+
+test('devFSD: a start that was dropped in a project with no records becomes manual after code edits', async ($, on) => {
+  const w = talkWorld(on)
+  w.readable = false
+  await begin($, w)
+  await startsAndAsks($)
+  await asks($, 'u1', 'W1', '그건 됐고 헤더 색 바꿔줘')
+  expect(boardNow().isManual).toBe(false)
+  await $.tool.call(editCall('toolu_n1', { file_path: '/repo/src/header.css' }))
+  await ends($, 'W1')
+  expect(boardNow().isManual).toBe(true)
+  await asks($, 'u2', 'W2', '여백도')
+  expect(boardNow().isManual).toBe(true)
+})
+
+test('devFSD: answers before the first record are counted — a dropped start does not stay devFSD work forever', async ($, on) => {
+  const w = talkWorld(on)
+  w.progress = PROG_DONE
+  await begin($, w)
+  await startsAndAsks($)
+  for (const n of [1, 2, 3]) {
+    await asks($, `u${n}`, `W${n}`, '로그 좀 봐줘')
+    expect(boardNow().isManual).toBe(false)
+    await ends($, `W${n}`)
+  }
+  await asks($, 'u4', 'W4', '로그 좀 봐줘')
+  expect(boardNow().isManual).toBe(true)
+})
+
+test('devFSD: a start by natural language (the skill comes first) keeps the answer; a finished record ends it', async ($, on) => {
+  const w = talkWorld(on)
+  w.progress = PROG_DONE
+  await begin($, w)
+  await $.tool.call({ tool: 'Skill', tool_use_id: 'toolu_k1', skill: 'devfsd:specifying-ko' } as never)
+  await drain()
+  await asks($, 'u1', 'W1', '두 번째 안으로')
+  expect(boardNow().isManual).toBe(false)
+  await ends($, 'W1')
+  w.progress = PROG_DONE.replace('20261104-b', '20261104-c') // 새 작업이 기록을 남기고 끝났다
+  await $.tool.call(fgBash('toolu_k2'))
+  await drain()
+  await asks($, 'u2', 'W2', '이 변수 이름 바꿔줘')
+  expect(boardNow().isManual).toBe(true)
+})
+
+test('devFSD: a basic task promoted to the full path shows its design stages, not 구현', async ($, on) => {
+  const w = await pausedWorld($, on, BASIC_PLANNED)
+  const current = () => boardNow().stages?.find(s => s.isCurrent)?.label
+  await $.tool.call(editCall('toolu_p1', { file_path: '/repo/src/a.py' }))
+  await drain()
+  expect(current()).toBe('구현')
+  w.progress = BASIC_PLANNED.replace('- 2026-11-04 10:09 /plan 진행', '- 2026-11-04 10:12 /clarify 완료 (x)\n- 2026-11-04 10:11 /specify 완료 (x)\n- 2026-11-04 10:10 /full 승격 (x)\n- 2026-11-04 10:09 /plan 진행')
+  await $.tool.call(fgBash('toolu_p2'))
+  await drain()
+  expect(current()).not.toBe('구현')
+})
+
+test('devFSD: manual edits under a basic plan do not show the task as implementing', async ($, on) => {
+  const w = talkWorld(on)
+  w.progress = BASIC_PLANNED
+  await begin($, w)
+  await asks($, 'u1', 'W1', '헤더 색 바꿔줘')
+  expect(boardNow().isManual).toBe(true)
+  await $.tool.call(editCall('toolu_m1', { file_path: '/repo/src/header.css' }))
+  await drain()
+  expect(boardNow().codingFid).toBeUndefined()
+})
+
+test('devFSD: a turn that mixed planned and other files keeps the task and records only the other files', async ($, on) => {
+  const w = await pausedWorld($, on)
+  w.spec = '`src/header.css`'
+  await asks($, 'u1', 'W1', '진행해')
+  await $.tool.call(editCall('toolu_x1', { file_path: '/repo/src/header.css' }))
+  await $.tool.call(editCall('toolu_x2', { file_path: '/repo/src/logo.css' }))
+  await ends($, 'W1')
+  expect(boardNow().isManual).toBe(false)
+  const runs = ledgerRuns(w).map(r => String(r.init?.stdin))
+  expect(runs.length).toBe(1)
+  expect(runs[0]).toContain('/repo/src/logo.css')
+})
+
+test('devFSD: files named only in the task list count, and a finished task\'s documents do not', async ($, on) => {
+  const w = talkWorld(on)
+  w.tasks = '- `src/header.css`'
+  await begin($, w)
+  await $.tool.call({ tool: 'Skill', tool_use_id: 'toolu_t0', skill: 'devfsd:implementing-ko' } as never)
+  await drain()
+  await asks($, 'u1', 'W1', '진행해')
+  await $.tool.call(editCall('toolu_t1', { file_path: '/repo/src/header.css' }))
+  await ends($, 'W1')
+  expect(boardNow().isManual).toBe(false)
+
+  await startsAndAsks($)
+  w.progress = PROG_DONE
+  await $.tool.call(fgBash('toolu_t2'))
+  await drain()
+  await asks($, 'u2', 'W2', '헤더 색 바꿔줘')
+  await $.tool.call(editCall('toolu_t3', { file_path: '/repo/src/header.css' }))
+  await ends($, 'W2')
+  expect(boardNow().isManual).toBe(true)
 })

@@ -7,6 +7,7 @@
 #
 # 왜 스크립트인가: 건너뛴 게이트(evidence.md)·브라우저 미실행·개발 중 skip 결정(dev-decisions.md)·검사 우회(friction-log.jsonl)는
 #   로컬 기록에만 남고 PR 에는 모델이 옮겨 적은 것만 실렸다. 우회는 어느 양식에도 없었다. PR 명령이 이 출력을 본문에 바로 넣는다.
+# 우회를 누가 정했는지(20261224)는 모델이 우회 명령에 적은 값(SPECOPS_BYPASS_BY)이다 — 대화와 대조한 것이 아니라 그렇게 적는다.
 # 담지 않는 것: 우회한 명령 원문. PR 은 밖으로 나가는 글이라 홈 경로·키 모양·@호출·HTML 은 가린다(_clean).
 # 한계: 어느 작업인지 적히지 않은 우회(.specops/friction-log.jsonl)는 다른 작업의 것일 수 있어 세지 않는다.
 set -u
@@ -75,9 +76,15 @@ _bypasses() {  # <friction-log.jsonl> → 항목 줄(없으면 빈 출력)
               | gsub("\\s+"; " "))
           elif test("session-env") then "세션 설정으로 우회 — 사유 기록 없음"
           else "사유 기록 없음" end)) as $why
+    | ($all | map(select(type == "object" and .rule_id == "BYPASS-ENV") | (.evidence_snippet // "")
+        | if test("^cat=[^|]*\\| by=user \\| ") then "사용자"
+          elif test("^cat=[^|]*\\| by=agent \\| ") then "AI"
+          elif test("^cat=[^|]*\\| session-env ") then "세션 설정"
+          else "기록 없음" end)) as $who
     | ($all | map(select(. == "bad")) | length) as $bad
     | (if ($why | length) > 0 then
-        "- 커밋·PR 검사 우회 \($why | length)회",
+        "- 커밋·PR 검사 우회 \($why | length)회 — 결정(AI 가 적은 값): "
+          + ([("사용자", "AI", "기록 없음", "세션 설정") as $k | ($who | map(select(. == $k)) | length) as $n | select($n > 0) | "\($k) \($n)"] | join(" · ")),
         ($why | group_by(.) | sort_by(-length) | . as $g
           | ($g[0:5][] | "  - \(.[0])" + (if length > 1 then " (\(length)회)" else "" end)),
             (if ($g | length) > 5 then "  - 그 밖의 사유 \(($g | length) - 5)가지" else empty end))

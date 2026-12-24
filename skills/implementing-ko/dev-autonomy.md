@@ -59,6 +59,7 @@ wave loop 전에 아래 태스크를 모은다:
 | 리뷰어 판정 `NEEDS_DISCUSSION` | 선택지를 그대로 제시하고 판단을 기다린다(`§auto` 도 자동 선택 금지). 답을 받으면 dispatch-log 에 `\| - \| <ISO-8601> \| DISCUSSION:<tid> \| 사용자 \| DECIDED \| <고른 선택지> \|` 행을 남기고 고른 대로 진행한다 — 이 행이 없으면 `check-review-audit.sh` 가 `VERIFY: PASS` 를 막는다(C 보고서의 `판정: NEEDS_DISCUSSION` 줄로 판정) |
 | 보안 스캔 Critical/High 가 수정 루프 뒤에도 남음 | `security-review-ko` 의 chain 차단 그대로 |
 | 표면은 있는데 **실행 환경이 없어** 통합·성능·보안 게이트를 돌릴 수 없다 | 각 게이트 skill 의 질문 그대로(환경 설정 후 재실행 / skip) — 조용히 SKIP 하면 검증되지 않은 채 PR 로 간다 |
+| 커밋·PR 검사가 막았고 정직한 해법으로 안 풀려 **우회**해야 한다 | 무엇을 왜 건너뛰는지 묻는다 — 스스로 우회하지 않는다. 허락받으면 `SPECOPS_BYPASS_BY=user` 로 적는다. 물을 수 없는 무인(`§auto`)만 `agent` 로 적고 끝 보고에 싣는다 |
 | 플랜 자체가 틀렸다(BLOCKED 4) · verify fix_loop 상한 초과 · `systematic-debugging-ko` 의 3회 이상 픽스 실패 | 종전 에스컬레이션 |
 
 멈출 때는 한 번에 묻는다 — 같은 시점에 걸린 결정을 모아 질문 1회로 낸다.

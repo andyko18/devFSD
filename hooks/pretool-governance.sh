@@ -221,6 +221,38 @@ _bypass_binds_trigger() {  # <걷어 낸 명령> → 0 = 표식 조각 가운데
   return 1
 }
 
+# 우회를 **누가 정했나** (20261224) → user | agent | unstated. 하류 기록에서 사유만으로는 사용자가 허락한 우회와 모델이
+#   스스로 고른 우회를 가를 수 없었다. 기록만 한다 — 안 적었거나 모르는 값이어도 열고 unstated 로 남긴다(형식 함정 false-deny 금지).
+#   모델이 적는 값이라 대화와 대조하지 않는다. 우회 표식과 같은 조각의 **env 접두 자리**만 읽는다(메시지·사유·인자 속 언급은 아니다).
+_bypass_by() {  # <걷어 낸 명령> <명령 원문>
+  local seg w words by="" quoted seen
+  while IFS= read -r seg; do
+    case "$seg" in *SPECOPS_GOVERNANCE_BYPASS=1*) ;; *) continue ;; esac
+    seen=0; read -ra words <<< "$seg"
+    for w in ${words[@]+"${words[@]}"}; do
+      w=${w##*[\(\{\`]}
+      case "$w" in
+        SPECOPS_BYPASS_BY=*) seen=1; by=${w#*=} ;;
+        SPECOPS_*=*) seen=1 ;;
+        [A-Za-z_]*=*) ;;
+        *) [ "$seen" -eq 0 ] || break ;;
+      esac
+    done
+    break
+  done < <(_cmd_segments "$1")
+  # 따옴표로 감싼 값은 걷혀서 빈 따옴표만 남는다 — 원문에서 찾되 값이 하나로 정해질 때만 믿는다.
+  case "$by" in "''"|'""')
+    quoted=$(grep -oE "SPECOPS_BYPASS_BY=[\"'][a-z]+[\"']" <<< "$2" | tr -d "\"'" | sort -u)
+    by=${quoted#*=} ;;   # 두 값이면 개행이 섞여 아래에서 unstated 가 된다
+  esac
+  case "$by" in user|agent) printf '%s' "$by" ;; *) printf 'unstated' ;; esac
+}
+
+# 우회 안내 — 모든 차단 문안이 이 한 곳을 쓴다. 종전엔 우회 명령을 바로 줘서 모델이 묻지 않고 썼다(20261224).
+_BYPASS_HINT="그래도 건너뛰어야 하면 먼저 사용자에게 무엇을 왜 건너뛰는지 알리고 허락을 받으세요 — 이 커밋·PR 에 대한 답이어야 합니다(\"진행해\" 같은 일반적인 답은 허락이 아닙니다).
+허락받은 뒤: SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_BY=user SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>
+물을 수 없는 무인 실행만 SPECOPS_BYPASS_BY=agent 로 적습니다. 서브에이전트는 우회하지 말고 부모에게 보고하세요. 누가 정했는지와 사유는 PR 본문에 실립니다."
+
 # 인라인 BYPASS 는 사유(SPECOPS_BYPASS_REASON) 병기 필수 (20260716-batch-dogfood: 첫 deny 후 모델이
 #   무사유 BYPASS 를 커밋 3회+PR 생성에 관성 사용 — 사유 없는 friction-log 는 우회 횟수만 남는 무정보 감사
 #   기록이 된다. 사유는 명령 원문째 friction-log evidence_snippet 에 남는다). 세션 env(위 줄)는 사용자 전용
@@ -233,13 +265,13 @@ _reason_val="('[^']*'|\"[^\"]*\"|[^[:space:]]+)"
 #   heredoc 본문·여러 줄 커밋 메시지 안의 한 줄(우회 기능을 설명하는 메시지)로 게이트가 열리고 가짜 우회 기록이 쌓였다.
 #   사유 값의 따옴표 본문은 걷히고 따옴표만 남으므로(REASON=\047\047) 사유의 유무는 원문에서 따로 본다.
 if _is_cmd_pos_env "$tool_cmd_scan" "SPECOPS_GOVERNANCE_BYPASS=1" \
-     "(SPECOPS_BYPASS_REASON=${_reason_val}[[:space:]]+)?"; then
+     "(SPECOPS_BYPASS_(REASON|BY)=${_reason_val}[[:space:]]+)*"; then
   # 표식이 다른 명령에 붙었다(`BYPASS=1 REASON=… cd x && git commit`) — 조용히 일반 판정으로 넘기지 않고 고칠 꼴을 알려 준다.
   #   말없이 막히면 "우회가 안 먹는다" 로 읽혀 세션 전체 해제로 간다.
   #   관할 밖(.specops 없음)에서는 묻지 않는다 — 그 저장소의 커밋은 어차피 판정하지 않는다.
   if [ -d ".specops" ] && ! _bypass_binds_trigger "$tool_cmd_scan"; then
     reason="우회 표식이 git commit·gh pr create 가 아닌 다른 명령에 붙어 있습니다 — 표식은 커밋·PR 생성 명령에 붙어 있어야 열립니다.
-표식을 커밋(또는 PR 생성) 명령 바로 앞으로 옮기세요: cd <폴더> && SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' git commit …"
+표식을 커밋(또는 PR 생성) 명령 바로 앞으로 옮기세요: cd <폴더> && SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_BY=user SPECOPS_BYPASS_REASON='<한 줄 사유>' git commit …"
     jq -nc --arg r "$reason$(_gov_target_note "$plugin_root" "${fid:-}")" \
       '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
     exit 0
@@ -271,7 +303,7 @@ if _is_cmd_pos_env "$tool_cmd_scan" "SPECOPS_GOVERNANCE_BYPASS=1" \
       _bypass_reason=$(_extract_bypass_reason "$tool_cmd")
       _bypass_cat=$(_bypass_category "$_bypass_reason")
       log_friction "$_bypass_fid" "BYPASS-ENV" 1 \
-        "cat=${_bypass_cat} | inline BYPASS reason=${_bypass_reason:-(추출실패)} | cmd: ${tool_cmd:0:200}" 0 \
+        "cat=${_bypass_cat} | by=$(_bypass_by "$tool_cmd_scan" "$tool_cmd") | inline BYPASS reason=${_bypass_reason:-(추출실패)} | cmd: ${tool_cmd:0:200}" 0 \
         "$(_commit_scope_class)" 2>/dev/null || true
       _record_bypass_metric "$_bypass_fid"
       # 모델이 고른 우회는 마찰 신호다 — 결함함으로 올린다(friction-report.sh · 뒤에서 돌고 훅을 기다리게 하지 않는다).
@@ -281,8 +313,8 @@ if _is_cmd_pos_env "$tool_cmd_scan" "SPECOPS_GOVERNANCE_BYPASS=1" \
     allow
   fi
   reason="SPECOPS_GOVERNANCE_BYPASS 인라인 우회에는 사유 병기가 필수입니다 (friction-log 감사 기록에 명령 원문째 남습니다).
-형식: SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>
-우회 전 정직한 해법 우선: bash '${plugin_root}'/scripts/_internal/run-verification.sh <FID> 를 이 세션에서 실행하면 우회 없이 열립니다."
+우회 전 정직한 해법 우선: bash '${plugin_root}'/scripts/_internal/run-verification.sh <FID> 를 이 세션에서 실행하면 우회 없이 열립니다.
+${_BYPASS_HINT}"
   jq -nc --arg r "$reason$(_gov_target_note "$plugin_root" "${fid:-}")" \
     '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'
   exit 0
@@ -588,7 +620,7 @@ $_anchor_hint
 $_receipt_hint
 
 ①은 필요조건입니다 — ② 만으로는 열리지 않습니다(모델 자기보고라 위조 가능). 둘 다 갖춰야 통과합니다.
-우회(사유 병기 필수): SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>${_compound_hint}"
+${_BYPASS_HINT}${_compound_hint}"
   # quick 사유(범위 초과 · 리뷰 미충족 · 커밋 범위)면 위 ①② 안내를 쓰지 않는다 — quick 구조의 FID 는 검증 러너를
   #   통과시켜도 열리지 않으므로, 그 안내는 닫힌 길을 가리킨다(거짓 안내 → BYPASS). 다른 사유의 문안은 그대로다.
   case "$_cause_ok:${_c_receipt:-}" in
@@ -597,7 +629,7 @@ $_receipt_hint
 $_receipt_hint
 
 이 FID 는 명세 없이 태스크 문서만 있는 quick 경로입니다 — 검증 러너(run-verification.sh) 통과로는 열리지 않습니다.
-우회(사유 병기 필수): SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>${_compound_hint}" ;;
+${_BYPASS_HINT}${_compound_hint}" ;;
   esac
   # lifecycle 밖 코드 커밋 (11회차 온보딩 · 20261109-deny-no-lifecycle): FID 가 없거나 그 FID 에 태스크 문서가 없으면
   #   위 ①② 안내는 막다른 길이다 — run-verification.sh 는 tasks.md 가 없으면 실패한다(도입 직후 /init-project 가 남긴 FID 가
@@ -620,7 +652,7 @@ $_receipt_hint
    · 신규 기능 → /start <기능>
    (둘 다 위험 신호가 없으면 가벼운 기본 경로를 자동으로 고릅니다)
    문서만 바꾸는 커밋(*.md 등)은 검증 없이 통과합니다.${_nolc_plugin}
-우회(사유 병기 필수): SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>${_compound_hint}"
+${_BYPASS_HINT}${_compound_hint}"
   fi
   # 되풀이되는 차단은 마찰 신호다 — 원인 낱말만 넘긴다(friction-report.sh 가 횟수를 세고 3번째에 올린다).
   ( bash "$plugin_root/scripts/friction-report.sh" deny --rule "$violation" --exec "${_c_exec:-}" --anchor "${_c_anchor:-}" --receipt "${_c_receipt:-}" >/dev/null 2>&1 & ) 2>/dev/null || true
@@ -706,7 +738,7 @@ $out"
 $agg
 
 해법: 해당 FID에서 verify·review·security/integration/performance·reconcile 축을 충족한 뒤 재시도하세요.
-우회(사유 병기 필수): SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<한 줄 사유>' <명령>"
+${_BYPASS_HINT}"
     log_friction_sev "${_rr_fid:-$f}" "RELEASE_READY" 1 "$(printf '%s' "$agg" | tr '\n' ' ' | cut -c1-200)" 0 block 2>/dev/null || true
     jq -nc --arg r "$reason$(_gov_target_note "$plugin_root" "${fid:-}")" \
       '{ hookSpecificOutput: { hookEventName:"PreToolUse", permissionDecision:"deny", permissionDecisionReason:$r }, decision:"block", reason:$r }'

@@ -270,7 +270,7 @@ FID 포맷은 `YYYYMMDD-kebab-slug`.
 | 중간에 창을 닫았다 | 같은 폴더에서 다시 열고 `/status` — 파일을 읽고 이어 간다 |
 | 생각보다 오래 걸린다 | 무거운 작업은 단계가 많다. 몇 줄 수정이면 `/quick-fix` 를 쓴다 |
 | `/` 메뉴에 명령이 없다 | 일부 기능은 말로 요청한다 — [말로 요청하는 기능](#말로-요청하는-기능--메뉴에-없음) |
-| commit 이 verify 누락으로 deny | 정상(R-1). verify 실행 후 재시도. 불가피하면 `SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_REASON='<사유>'` |
+| commit 이 verify 누락으로 deny | 정상(R-1). verify 실행 후 재시도. 불가피하면 `SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_BY=user SPECOPS_BYPASS_REASON='<사유>'` |
 | `file_counts FAIL` | `validate-structure.sh --update-baseline` |
 | `version_sync` · `readme_counts FAIL` | README 헤더/footer 버전, 자산 구조 카운트가 실측과 불일치 |
 | `chain_consistency FAIL` | `chain.yaml` · SKILL.md `## 다음 skill` · 메타 스킬 목록 세 곳 동기 수정 |
@@ -412,7 +412,7 @@ flowchart LR
 
 **실행-근거 gate** — verify 면제는 자기보고만으로 열리지 않는다. transcript 의 `tool_use ↔ tool_result` 를 join 해 러너가 실제로 `VERIFY: PASS` 를 출력했는지 확인한다.
 
-**면제 4종** — `SPECOPS_GOVERNANCE_BYPASS=1`(+`SPECOPS_BYPASS_REASON` 필수) · docs/design-only 변경 · `.specops/` 부재(미사용 repo) · 판정 불가(fail-open).
+**면제 4종** — `SPECOPS_GOVERNANCE_BYPASS=1`(+`SPECOPS_BYPASS_REASON` 필수 · 누가 정했는지는 `SPECOPS_BYPASS_BY=user|agent`) · docs/design-only 변경 · `.specops/` 부재(미사용 repo) · 판정 불가(fail-open).
 
 ---
 

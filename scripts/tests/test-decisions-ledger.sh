@@ -197,6 +197,13 @@ grep -qF '새 칸은 끝에만' "$PLUGIN/scripts/_internal/check-decisions-ledge
   && grep -qF '새 칸은 끝에만' "$PLUGIN/scripts/_internal/foundation-kind.sh" \
   && ok "T16 판독기 칸 계약 주석" || nope "T16" "판독기 주석 부재"
 
+# T18: 승인 대기 가정(중단된 init) — 무인 수락과 같이 확정으로 읽되 알린다 (20261224)
+TD=$(mktemp -d)
+printf '| D-002 | 배포 | Fly.io | init Phase11 가정 (승인 대기) | 2026-12-24 |\n' | _ledger "$TD"
+a=$(cd "$TD" && bash "$CHK" '배포' 2>&1); ra=$?
+{ [ "$ra" = 0 ] && printf '%s' "$a" | grep -q '승인하지 않은 값.*배포'; } && ok "T18 승인 대기 → 확정 + 고지" || nope "T18" "ra=$ra a=[$a]"
+rm -rf "$TD"
+
 # T17: 무인 수락한 가정 — 판정(rc 0)은 그대로 두고, 사람이 승인하지 않은 값이라고 알린다 (20261224)
 TD=$(mktemp -d)
 _ledger "$TD" <<'EOF'

@@ -824,10 +824,35 @@ printf '| D-002 | 상한 | 30분 | init Phase0 | 2026-12-24 |\n' > .specops/memo
 bash "$FIN" --preview 2>&1 | grep -q '가정 출처' && nope "F-src2" "오발" || ok "F-src2 가정 0건 → 조용"
 # F-src3 — 명령 문서와 원장 템플릿이 같은 출처 이름을 쓴다
 _m=""
-for _k in 'init Phase11 가정 (일괄 승인)' 'init Phase11 가정 (무인 수락)' 'init Phase11 게이트'; do
+for _k in 'init Phase11 가정 (승인 대기)' 'init Phase11 가정 (일괄 승인)' 'init Phase11 가정 (무인 수락)' 'init Phase11 게이트'; do
   for _d in commands/init-project.md templates/decisions.md; do grep -qF "$_k" "$PLUGIN/$_d" || _m="$_m $_d:$_k"; done
 done
-[ -z "$_m" ] && ok "F-src3 출처 이름 3종 — 명령 문서·템플릿 일치" || nope "F-src3" "없음:$_m"
+[ -z "$_m" ] && ok "F-src3 출처 이름 4종 — 명령 문서·템플릿 일치" || nope "F-src3" "없음:$_m"
+
+# ── F-wait — 가정은 「승인 대기」로 적고 종결이 승인 기록을 보고 「일괄 승인」으로 바꾼다 (20261224) ──
+#   명령 문서가 원장 기록 시점을 승인 전·후 둘 다로 적어 실사용 4건이 갈렸다 — 승인 전에 「일괄 승인」이 적힐 수 있었다.
+_IP="$PLUGIN/scripts/_internal/init-project.sh"; _WAIT='init Phase11 가정 (승인 대기)'; _OK='init Phase11 가정 (일괄 승인)'
+_waitrepo() {
+  R="$TMP/$1"; _mkstaged "$R"
+  printf '# PRD\n\n## §보강 가정 다이제스트\n\n1. 상한 30분\n' > PRD.md
+  printf '| DECISION-ID | 주제 | 확정값 | 출처 | 갱신일 |\n|---|---|---|---|---|\n| D-002 | 상한 | 30분 | %s | 2026-12-24 |\n| D-003 | 인증 | 쿠키 | init Phase11.5 | 2026-12-24 |\n' "$_WAIT" > .specops/memory/decisions.md
+  printf '.init-*\n*.bak\n' > .specops/.gitignore; git add -A
+}
+_led=.specops/memory/decisions.md
+_waitrepo fwait1; _p=$(bash "$FIN" --preview 2>&1); _pw=$(grep -cF "$_WAIT" "$_led"); bash "$_IP" --mark approved; _o=$(bash "$FIN" 2>&1)
+{ [ "$_pw" = 1 ] && ! printf '%s' "$_p" | grep -q '가정 출처' && git show "HEAD:$_led" | grep -qF "$_OK" && ! git show "HEAD:$_led" | grep -qF "$_WAIT" \
+  && git show "HEAD:$_led" | grep -q 'init Phase11.5' && ! printf '%s' "$_o" | grep -q '승인 대기' && [ -z "$(git status --porcelain)" ]; } \
+  && ok "F-wait1 승인 기록 있음 → 커밋된 원장은 일괄 승인 · 미리보기는 안 바꿈 · 트리 깨끗" || nope "F-wait1" "pw=$_pw st=$(git status --porcelain | tr '\n' ' ') o=$(printf '%s' "$_o" | tr '\n' '|' | cut -c1-240)"
+_waitrepo fwait2; bash "$FIN" --preview >/dev/null 2>&1; _o=$(bash "$FIN" 2>&1)
+{ git show "HEAD:$_led" | grep -qF "$_WAIT" && printf '%s' "$_o" | grep -q '승인 대기.*1건'; } \
+  && ok "F-wait2 승인 기록 없음 → 승인 대기 유지 · 고지" || nope "F-wait2" "$(printf '%s' "$_o" | tr '\n' '|' | cut -c1-240)"
+_waitrepo fwait3; printf '1000\tapproved\n' > .specops/.init-timing; bash "$FIN" --preview >/dev/null 2>&1; bash "$FIN" >/dev/null 2>&1
+git show "HEAD:$_led" | grep -qF "$_WAIT" && ok "F-wait3 마지막 미리보기보다 오래된 승인 → 승인으로 치지 않는다" || nope "F-wait3" "낡은 승인으로 바뀜"
+_waitrepo fwait4; bash "$FIN" --preview >/dev/null 2>&1; bash "$_IP" --mark approved
+printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit; bash "$FIN" >/dev/null 2>&1; _r1=$?
+_w=$(grep -cF "$_WAIT" "$_led"); _x=$(git show ":$_led" | grep -cF "$_WAIT"); rm -f .git/hooks/pre-commit; bash "$FIN" >/dev/null 2>&1; _r2=$?
+{ [ "$_r1$_w$_x$_r2" = 1110 ] && git show "HEAD:$_led" | grep -qF "$_OK"; } \
+  && ok "F-wait4 커밋 실패 → 원장·인덱스 되돌림 · 재시도는 일괄 승인" || nope "F-wait4" "r1=$_r1 w=$_w x=$_x r2=$_r2"
 
 # F-bk — 덮어쓴 원본 백업이 있으면 종결이 위치를 알리고 지우지 않는다
 R="$TMP/fbk"; _mkstaged "$R"

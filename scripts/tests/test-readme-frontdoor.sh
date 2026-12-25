@@ -46,6 +46,7 @@ frontdoor_check() {
     fi
     python3 -I - "$f" 2>/dev/null <<'PY' || echo "F7-broken-link"
 import os, re, sys
+from urllib.parse import unquote
 path = sys.argv[1]
 base = os.path.dirname(path)
 text = open(path, encoding="utf-8").read()
@@ -54,7 +55,7 @@ targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r"(?:src|srcset)=\"(
 bad = [t for t in targets
        if not re.match(r"^(https?:|mailto:|#)", t)
        and t.split("#", 1)[0]
-       and not os.path.exists(os.path.join(base, t.split("#", 1)[0]))]
+       and not os.path.exists(os.path.join(base, unquote(t.split("#", 1)[0])))]   # 빈칸은 %20 으로 적는다
 if bad:
     print("\n".join(bad), file=sys.stderr)
     sys.exit(1)
@@ -105,6 +106,7 @@ fresh; edit "$T/docs/assets/hero.svg" -e '/<\/svg>/d';                          
 fresh; edit "$T/docs/assets/hero.svg" -e 's#</svg>#<image href="https://example.com/x.png"/></svg>#'; inject "F5-svg-external" "SVG 외부 이미지 삽입"
 fresh; edit "$T/docs/assets/hero.svg" -e 's/prefers-color-scheme: dark/prefers-color-scheme: light/'; inject "F6-svg-theme" "SVG 다크 규칙 제거"
 fresh; printf '\n[x](docs/nope.md)\n' >> "$T/README.md";                              inject "F7-broken-link" "깨진 링크 추가"
+fresh; printf '\n[x](docs/nope%%20file.md)\n' >> "$T/README.md";                       inject "F7-broken-link" "빈칸 표기가 든 깨진 링크 추가"
 fresh; rm -f "$T/docs/adoption-notes.md";                                            inject "F8-notes-missing" "adoption-notes 삭제"
 fresh; edit "$T/docs/adoption-notes.md" -e '/^### 끄는 법/d';                         inject "F8-notes-heading" "9절 헤딩 하나 삭제"
 fresh; edit "$T/README.md" -e 's/^```mermaid/```text/';                              inject "F9-mermaid" "Mermaid 블록 해제"

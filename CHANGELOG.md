@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.46.3] — 2026-12-26
+
 ### Changed
 - **`/start-all` 막바지에 같은 테스트를 되풀이하던 것** — PR 직전 재검증을 기능마다 따로 돌리지 않고 `run-verification.sh --batch <배치 폴더>` 한 번으로 끝낸다. 최신인 기능은 건너뛰고, 같은 코드에 같은 테스트 명령은 1회만 실행한다. 통과를 나눠 쓰는 것은 그 실행 안에서뿐이고, 증거와 판정은 기능마다 따로 남는다. PR 이 막힐 때도 이 명령을 안내한다.
 
@@ -1165,7 +1167,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.3...HEAD
+[5.46.3]: https://github.com/andyko18/devFSD/compare/v5.46.2...v5.46.3
 [5.46.2]: https://github.com/andyko18/devFSD/compare/v5.46.1...v5.46.2
 [5.46.1]: https://github.com/andyko18/devFSD/compare/v5.46.0...v5.46.1
 [5.46.0]: https://github.com/andyko18/devFSD/compare/v5.45.0...v5.46.0

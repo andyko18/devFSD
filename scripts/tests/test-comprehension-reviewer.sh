@@ -41,7 +41,7 @@ has "$A" '코드·`\.specops/memory/\*`·`intent\.md`·다른 FID·README 포함
 
 # ══ README 개수·모델 표 (AC-6 일부) ══
 grep -qE 'agents/ .*← 16건' README.md && grep -qE '^│ +design-reviewer · comprehension-reviewer' README.md && ok "R.a README agents 16건 + 이름(다음 줄 이어짐)" || nope "R.a" "README agents 줄"
-grep -qE '^\| comprehension-reviewer-ko .*\| sonnet · high \|' README.md && ok "R.b README 모델 표 행(sonnet · high)" || nope "R.b" "README 모델 표 행 없음"
+grep -qE '^\| comprehension-reviewer-ko .*\| sonnet · high \|' docs/agents.md && ok "R.b docs/agents.md 모델 표 행(sonnet · high)" || nope "R.b" "docs/agents.md 모델 표 행 없음"
 
 # ══ AC-3·AC-5: planning-ko 합류·제외·기록·반영 규칙 ══
 P=skills/planning-ko/SKILL.md

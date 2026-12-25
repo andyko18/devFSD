@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # README 대문 불변식 (FID 20261012-readme-redesign)
 #   히어로·배지·카드·정직한 박스가 `## 설치` 보다 앞 · 정적 버전 배지 금지 · 히어로 SVG 의 well-formed·외부 참조 0·라이트/다크 규칙 ·
-#   README 와 docs/adoption-notes.md 의 로컬 링크 해석 · 이동한 9절 존재 · Mermaid 블록 존재.
+#   README 와 docs/adoption-notes.md·agents.md·gauge.md 의 로컬 링크 해석 · 이동한 9절 존재 · Mermaid 블록 존재.
 #   각 검사는 사본 트리에 위반을 하나씩 주입해 그 코드가 정확히 나오는지 본다(변이 주입) — 항상 통과하는 검사를 막는다.
 #   F10 은 `validate-structure` version_sync 가 버전 줄이 없으면 조용히 OK 를 내는 틈을 막는다(조립 중 푸터가 사라진 실측 20261012).
 #   F7 은 인라인 링크 `](경로)` 와 src/srcset 의 로컬 경로만 본다 — 참조형 링크·공백/괄호가 든 경로·#앵커 유효성은 보지 못한다.
@@ -39,7 +39,7 @@ frontdoor_check() {
   else
     echo "F4-svg-missing"
   fi
-  for f in "$rd" "$notes"; do
+  for f in "$rd" "$notes" "$root/docs/agents.md" "$root/docs/gauge.md"; do
     if [ ! -f "$f" ]; then
       [ "$f" = "$notes" ] && echo "F8-notes-missing"
       continue
@@ -80,7 +80,7 @@ trap 'rm -rf "$SB"' EXIT
 T="$SB/t"
 fresh() {
   rm -rf "$T"; mkdir -p "$T"
-  cp "$PLUGIN/README.md" "$PLUGIN/CLAUDE.md" "$PLUGIN/LICENSE" "$T/" 2>/dev/null
+  cp "$PLUGIN/README.md" "$PLUGIN/CLAUDE.md" "$PLUGIN/LICENSE" "$PLUGIN/CHANGELOG.md" "$T/" 2>/dev/null
   cp -R "$PLUGIN/docs" "$T/docs"
   # README 가 가리키는 하위 CLAUDE.md(20261112 분리) — 없으면 기준선이 F7-broken-link 로 깨진다
   for _sub in hooks skills scripts/tests; do mkdir -p "$T/$_sub" && cp "$PLUGIN/$_sub/CLAUDE.md" "$T/$_sub/" 2>/dev/null; done
@@ -106,6 +106,7 @@ fresh; edit "$T/docs/assets/hero.svg" -e '/<\/svg>/d';                          
 fresh; edit "$T/docs/assets/hero.svg" -e 's#</svg>#<image href="https://example.com/x.png"/></svg>#'; inject "F5-svg-external" "SVG 외부 이미지 삽입"
 fresh; edit "$T/docs/assets/hero.svg" -e 's/prefers-color-scheme: dark/prefers-color-scheme: light/'; inject "F6-svg-theme" "SVG 다크 규칙 제거"
 fresh; printf '\n[x](docs/nope.md)\n' >> "$T/README.md";                              inject "F7-broken-link" "깨진 링크 추가"
+fresh; printf '\n[x](nope.md)\n' >> "$T/docs/gauge.md";                              inject "F7-broken-link" "계기판 문서에 깨진 링크 추가"
 fresh; printf '\n[x](docs/nope%%20file.md)\n' >> "$T/README.md";                       inject "F7-broken-link" "빈칸 표기가 든 깨진 링크 추가"
 fresh; rm -f "$T/docs/adoption-notes.md";                                            inject "F8-notes-missing" "adoption-notes 삭제"
 fresh; edit "$T/docs/adoption-notes.md" -e '/^### 끄는 법/d';                         inject "F8-notes-heading" "9절 헤딩 하나 삭제"

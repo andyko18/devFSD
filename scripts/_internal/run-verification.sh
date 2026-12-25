@@ -482,6 +482,20 @@ $secd_out}" ;;
   esac
 fi
 
+# 사람(모델) 몫으로 남은 점검 알림 (20261225) — 알림 전용: 판정·종료 코드에 넣지 않는다.
+#   절차 문서에만 적혀 있던 설계 동기화 점검을, 문서를 일부만 읽은 검증이 말없이 건너뛴 실주행이 있다.
+_left_docs=""
+for _ld in .specops/memory/api-spec.md .specops/memory/api-spec-consumer.md .specops/memory/data-model.md; do
+  [ -f "$_ld" ] && _left_docs="${_left_docs:+$_left_docs · }$_ld"
+done
+[ -d screens ] && _left_docs="${_left_docs:+$_left_docs · }screens/"
+if [ -n "$_left_docs" ]; then
+  echo "TODO: 설계 동기화 점검이 남았다 — 있는 설계: ${_left_docs}. ${PLUGIN}/skills/verifying-evidence-ko/sync-check.md 를 Read 해 따르고 evidence.md 에 결과를 적는다(괴리가 없으면 '괴리 없음' 1줄)" >&2
+fi
+if [ -f ".specops/$FID/intent.md" ]; then
+  echo "TODO: .specops/$FID/intent.md 의 기대 결과가 실제로 관찰됐는지 evidence.md 에 1줄 적는다" >&2
+fi
+
 if [ "$skipped" -gt 0 ]; then
   _record_result PARTIAL
   echo "VERIFY: PARTIAL — ${skipped}개 명령 whitelist 미통과, 수동 검증 필요 (executed=${executed} skipped=${skipped})"

@@ -124,7 +124,19 @@ meta_block="<EXTREMELY_IMPORTANT>\ndevFSD 자율 Lifecycle 플러그인이 활�
 compact_out=""
 if [ "$is_compact" = "1" ]; then
   skills_dir_json=$(escape_for_json "${PLUGIN_ROOT}/skills")
-  compact_out="\n\n<compact-skill-reminder>\n방금 컨텍스트가 압축됐다. 이 세션에서 호출했던 skill 의 본문은 앞 20,000자만 남았거나 통째로 빠졌을 수 있다(요약문은 규칙을 다 담지 못한다). 진행 중인 skill 의 규칙을 적용하거나 다음 단계로 넘어가기 전에 그 skill 의 SKILL.md 를 Read 로 다시 읽어라 — 경로: ${skills_dir_json}/<skill 이름>/SKILL.md ('devfsd:' 접두는 뺀 이름)\n</compact-skill-reminder>"
+  # 본문을 procedure.md 로 옮긴 skill (20261225) — 되붙는 SKILL.md 는 안내뿐이라 위 문장만으로는 절차를 다시 읽지 않는다
+  #   (풀 경로 실주행: 자동 압축 뒤 이어진 작업 10번 중 전체 재읽기 1 · 일부 2 · 없음 7, 일부만 읽은 검증이 설계 동기화 점검을 건너뜀).
+  #   대화 기록에서 마지막으로 부른 devfsd skill 을 찾아 그 절차 파일을 콕 집는다. 못 찾으면 위 일반 안내만 싣는다(fail-open).
+  thin_note=""
+  _tp=$(jq -r '.transcript_path // empty' <<< "$hook_input" 2>/dev/null || true)
+  if [ -n "$_tp" ] && [ -f "$_tp" ]; then
+    _last=$( { tail -c 60000000 "$_tp" | LC_ALL=C grep -oE '"name":"Skill","input":\{"skill":"devfsd:[a-z0-9-]+"' | tail -1; } 2>/dev/null || true)
+    _last=${_last##*devfsd:}; _last=${_last%\"}
+    if [ -n "$_last" ] && [ -f "${PLUGIN_ROOT}/skills/$_last/procedure.md" ]; then
+      thin_note="\n마지막으로 부른 skill 은 ${_last} 이고 그 절차 본문(procedure.md)은 지금 대화에 없다. 그 단계가 아직 끝나지 않았으면 **다음 도구 호출은 이 파일의 Read 다**(offset·limit 없이 전체 — sed·grep 으로 일부만 보면 뒤쪽 점검을 놓친다): ${skills_dir_json}/${_last}/procedure.md"
+    fi
+  fi
+  compact_out="\n\n<compact-skill-reminder>\n방금 컨텍스트가 압축됐다. 이 세션에서 호출했던 skill 의 본문은 앞 20,000자만 남았거나 통째로 빠졌을 수 있다(요약문은 규칙을 다 담지 못한다). 진행 중인 skill 의 규칙을 적용하거나 다음 단계로 넘어가기 전에 그 skill 의 SKILL.md 를 Read 로 다시 읽어라 — 경로: ${skills_dir_json}/<skill 이름>/SKILL.md ('devfsd:' 접두는 뺀 이름)${thin_note}\n</compact-skill-reminder>"
 fi
 
 rehydrate_out=""

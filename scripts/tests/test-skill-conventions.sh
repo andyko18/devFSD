@@ -410,12 +410,19 @@ for _p in "$PLUGIN"/skills/*/procedure.md; do
   _len=$(perl -CSD -0777 -ne 'print length($_)' "$_s")
   _plen=$(perl -CSD -0777 -ne 'print length($_)' "$_p")
   { [ "$_len" -le 5000 ] && [ "${_plen:-99999}" -le 19500 ] && grep -qF "\${CLAUDE_PLUGIN_ROOT}/skills/$_n/procedure.md" "$_s" && grep -qF '대화가 압축된 뒤' "$_s" \
-    && grep -qF '다시 Read 한다' "$_s" && grep -q '^## 다음 skill' "$_s" && grep -qF '플러그인 루트 절대경로' "$_p"; } || _thin_bad="$_thin_bad $_n"
+    && grep -qF '다시 Read 한다' "$_s" && grep -qF '일부만 보지 않는다' "$_s" && grep -q '^## 다음 skill' "$_s" && grep -qF '플러그인 루트 절대경로' "$_p"; } || _thin_bad="$_thin_bad $_n"
 done
 if [ -z "$_thin_bad" ] && [ "$_thin_n" -ge 1 ]; then
   PASS=$((PASS+1)); echo "PASS: T14.d 본문을 옮긴 skill ${_thin_n}개 — 얇은 안내·절대 경로·압축 뒤 다시 읽기·다음 skill"
 else
   FAIL=$((FAIL+1)); echo "FAIL: T14.d 본문을 옮긴 skill(${_thin_n}개) 규칙 위반:${_thin_bad:- 대상 없음}"
+fi
+
+# T14.e: 구현 절차가 부모 커밋 메시지의 `Task:` 줄을 지시한다 (20261225 — 실주행 4번 중 2번, 이 줄이 없어 훅이 커밋을 막았다)
+if grep -F '커밋 분리' "$PLUGIN/skills/implementing-ko/procedure.md" | grep -qF 'Task: <task-id>'; then
+  PASS=$((PASS+1)); echo "PASS: T14.e 구현 절차에 커밋 메시지 Task 줄 지시"
+else
+  FAIL=$((FAIL+1)); echo "FAIL: T14.e 구현 절차에 커밋 메시지 Task 줄 지시가 없다"
 fi
 
 # T15: 추적 파일에 개인 절대 경로가 없다 (20261123 — 공개 저장소에 작업자 홈 경로 4곳이 들어가 있었다).

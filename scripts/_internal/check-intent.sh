@@ -37,8 +37,25 @@ EOF
   exit 1
 fi
 
+# 요청 원문에 사용자가 쓴 꺾쇠 표기(`reserve <품목> <수량>`)는 미채움이 아니다 (20261225) — 이를 막자 모델이 검사를
+#   지나려고 원문의 꺾쇠를 다른 글자로 바꿨다(실주행). 「요청 원문」 인용 줄에 있는 토큰만 지우고 다시 본다.
+#   템플릿의 자리표시자와 원문에 없는 토큰(`<나중에 정함>`)은 종전대로 막고, 템플릿을 못 읽으면 아무것도 봐주지 않는다(검출 우세).
+#   rc 0 = 막을 줄이 남음. 받은 줄이 비었으면(스캐너 이상) 종전대로 막는다.
+_unfilled_lines() {
+  local left=$1 tpl toks t
+  [ -n "$left" ] || return 0
+  tpl=$(grep -oE '<[^<>]+>' "$PLUGIN/templates/intent.md" 2>/dev/null)
+  if [ -n "$tpl" ]; then
+    toks=$(awk '/^>/ { if ($0 ~ /요청 원문/) q = 1; if (q) print; next } { q = 0 }' "$INTENT" | grep -oE '<[^<>]+>' | grep -vxF -e "$tpl")
+    while IFS= read -r t; do
+      [ -n "$t" ] && left=${left//"$t"/}
+    done <<< "$toks"
+  fi
+  printf '%s\n' "$left" | grep -E '<[^<>]+>|\[example-block\]'
+}
+
 if [ -f "$SCAN" ]; then
-  if ! scan_out=$(bash "$SCAN" "$INTENT" 2>/dev/null); then
+  if ! scan_out=$(bash "$SCAN" "$INTENT" 2>/dev/null) && scan_out=$(_unfilled_lines "$scan_out"); then
     echo "INTENT: FAIL — intent 미채움(템플릿 placeholder 잔존)"
     printf '%s\n' "$scan_out" | sed 's/^/  /'
     exit 1

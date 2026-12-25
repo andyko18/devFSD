@@ -20,11 +20,11 @@ user-invocable: false
 
 ## 먼저 읽기 (건너뛰지 않는다)
 
-이 파일은 안내와 관문만 담는다. FID 를 만들거나 질문하기 전에 같은 디렉터리 `procedure.md` 를 Read 로 끝까지 읽고 그 절차를 따른다:
+이 파일은 안내와 관문만 담는다. FID 를 만들거나 질문하기 전에 같은 디렉터리 `procedure.md` 를 Read 로 끝까지 읽고(`offset`·`limit` 없이 — `sed`·`grep` 으로 일부만 보지 않는다) 그 절차를 따른다:
 
 `${CLAUDE_PLUGIN_ROOT}/skills/specifying-ko/procedure.md`
 
-**대화가 압축된 뒤 specifying 이 아직 끝나지 않았으면** 그 본문은 대화에 없다. 이어 가기 전에 위 파일을 다시 Read 한다 — 요약에 남은 기억으로 진행하지 않는다. 이미 `clarifying-ko` 이후로 넘어갔으면 읽지 않는다.
+**대화가 압축된 뒤 specifying 이 아직 끝나지 않았으면** 그 본문은 대화에 없다. 작업 도중 저절로 압축됐어도 **다음 도구 호출로** 위 파일 전체를 다시 Read 한다 — 요약에 남은 기억으로 진행하지 않는다. 이미 `clarifying-ko` 이후로 넘어갔으면 읽지 않는다.
 
 ## 순서와 관문
 

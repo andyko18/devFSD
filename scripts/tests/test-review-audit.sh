@@ -220,6 +220,52 @@ else
 fi
 rm -rf "$TMPDIR"
 
+# ── T3.d 기록 검사가 테스트보다 먼저다 (20261226) — 기록만 고쳐도 되는 실패에 테스트 전체를 두 번 돌렸다 ─────
+TMPDIR=$(mktemp -d) || exit 1
+_mkfid "$TMPDIR" F1
+echo '- [ ] **스텝 4**: 실행: `bash scripts/tests/test-ok.sh`' > "$TMPDIR/.specops/F1/tasks.md"
+mkdir -p "$TMPDIR/scripts/tests"
+printf '#!/usr/bin/env bash\necho ran >> ran.txt\n' > "$TMPDIR/scripts/tests/test-ok.sh"
+echo "# T10 Phase B" > "$TMPDIR/.specops/F1/reviews/T10-B-report.md"
+echo "| 1 | ts | B:T1 | spec-reviewer-ko | PASS | - |" > "$TMPDIR/.specops/F1/dispatch-log.md"
+out=$(cd "$TMPDIR" && bash "$PLUGIN/scripts/_internal/run-verification.sh" F1 2>&1); ec=$?
+if [ "$ec" -eq 1 ] && [ ! -e "$TMPDIR/ran.txt" ] && echo "$out" | grep -q 'VERIFY: FAIL review-audit' \
+   && echo "$out" | grep -q '테스트 명령은 돌리지 않았다' && ! echo "$out" | grep -q 'VERIFY: PASS' \
+   && grep -q 'RUN-VERIFICATION-RESULT: FAIL' "$TMPDIR/.specops/F1/evidence.md"; then
+  ok "T3.d ★ 기록 검사 실패 → 테스트를 돌리기 전에 FAIL 로 끝난다"
+else
+  nope "T3.d" "ec=$ec ran=$(cat "$TMPDIR/ran.txt" 2>/dev/null) out='$out'"
+fi
+echo "| 2 | ts | B:T10 | spec-reviewer-ko | PASS | - |" >> "$TMPDIR/.specops/F1/dispatch-log.md"
+out=$(cd "$TMPDIR" && bash "$PLUGIN/scripts/_internal/run-verification.sh" F1 2>&1); ec=$?
+if [ "$ec" -eq 0 ] && [ "$(wc -l < "$TMPDIR/ran.txt" | tr -d ' ')" = 1 ] && echo "$out" | grep -q '^VERIFY: PASS'; then
+  ok "T3.d2 기록을 고치면 테스트를 1회 돌리고 PASS"
+else
+  nope "T3.d2" "ec=$ec out='$out'"
+fi
+printf '#!/usr/bin/env bash\nexit 1\n' > "$TMPDIR/scripts/tests/test-ok.sh"
+out=$(cd "$TMPDIR" && bash "$PLUGIN/scripts/_internal/run-verification.sh" F1 2>&1); ec=$?
+{ [ "$ec" -eq 1 ] && ! echo "$out" | grep -q '^VERIFY: PASS'; } \
+  && ok "T3.d3 ★ 기록이 맞아도 테스트가 실패하면 FAIL" || nope "T3.d3" "ec=$ec out='$out'"
+rm -rf "$TMPDIR"
+
+# ── T3.d4 AC 파일이 없어 막힐 때도 테스트를 돌리지 않고, 돌리지 않았다고 말한다 ─────
+TMPDIR=$(mktemp -d) || exit 1
+_mkfid "$TMPDIR" F1
+echo '- [ ] **스텝 4**: 실행: `bash scripts/tests/test-ok.sh`' > "$TMPDIR/.specops/F1/tasks.md"
+printf '# spec\n\n**§유형**: 신규\n' > "$TMPDIR/.specops/F1/spec.md"
+rm -f "$TMPDIR/.specops/F1/acceptance-criteria.md"
+mkdir -p "$TMPDIR/scripts/tests"
+printf '#!/usr/bin/env bash\necho ran >> ran.txt\n' > "$TMPDIR/scripts/tests/test-ok.sh"
+out=$(cd "$TMPDIR" && bash "$PLUGIN/scripts/_internal/run-verification.sh" F1 2>&1); ec=$?
+if [ "$ec" -eq 1 ] && [ ! -e "$TMPDIR/ran.txt" ] && echo "$out" | grep -q 'VERIFY: FAIL ac-format' \
+   && echo "$out" | grep -q '테스트 명령은 돌리지 않았다'; then
+  ok "T3.d4 AC 부재 → 테스트 전에 막고 그 사실을 알린다"
+else
+  nope "T3.d4" "ec=$ec out='$out'"
+fi
+rm -rf "$TMPDIR"
+
 # ── T3.c 테스트 명령 0건 FID 도 감사 대상 (NO COMMANDS 우회 구멍 봉합) ─────
 TMPDIR=$(mktemp -d) || exit 1
 _mkfid "$TMPDIR" F1

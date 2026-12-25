@@ -276,6 +276,50 @@ for _c in 'echo bash "/a b/scripts/_internal/run-verification.sh" 20261221-x' \
   _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
   _verify_exec_evidence "$_tx"; ck "T64w2 공백 경로를 핑계로 한 위장은 불인정: $_c" 1 $?
 done
+# T64x — `bash` 없이 경로로 바로 실행한 러너도 실행이다 (20261226). 실물: 17분·6분 걸린 검증이 통과했는데 증거로 안 쳐져
+#   "그 뒤 코드가 수정됐다"는 틀린 사유로 커밋이 막히고 검증을 통째로 다시 돌렸다.
+for _c in '/opt/p/scripts/_internal/run-verification.sh 20261221-x' \
+          "'/opt/app/Library/Application Support/p'/scripts/_internal/run-verification.sh 20261221-x 2>&1 | tail -15" \
+          '"/opt/app/Library/Application Support/p/scripts/_internal/run-verification.sh" 20261221-x' \
+          '/opt/Application\ Support/p/scripts/_internal/run-verification.sh 20261221-x' \
+          'cd /repo && ./scripts/_internal/run-verification.sh 20261221-x' \
+          '"$P"/scripts/_internal/run-verification.sh 20261221-x' \
+          '/p/scripts/_internal/run-verification.sh "$FID"' \
+          'LC_ALL="ko KR" rtk proxy scripts/tests/run-all.sh' \
+          'scripts/tests/run-related.sh scripts/tests/test-x.sh'; do
+  _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
+  _verify_exec_evidence "$_tx"; ck "T64x ★ 경로로 바로 실행한 러너 인정: $_c" 0 $?
+done
+# T64y — 러너 경로가 **적혀 있을 뿐** 실행이 아닌 명령은 불인정(출력에 옛 VERIFY: PASS 가 섞여도)
+for _c in 'echo /p/scripts/_internal/run-verification.sh 20261221-x' \
+          'cat /p/scripts/_internal/run-verification.sh' \
+          'P=/p/scripts/_internal/run-verification.sh; cat old.txt' \
+          "P='/a b/scripts/_internal/run-verification.sh'; cat old.txt" \
+          "P='/a b/scripts/_internal/run-verification.sh' cat old.txt" \
+          'P="/a b"/scripts/_internal/run-verification.sh; cat old.txt' \
+          'F=(/p/scripts/_internal/run-verification.sh); cat old.txt' \
+          '# /p/scripts/_internal/run-verification.sh 20261221-x' \
+          'echo "/p/scripts/_internal/run-verification.sh 20261221-x"' \
+          '/p/scripts/_internal/run-verification.sh.bak 20261221-x' \
+          '/p/scripts/_internal/my-run-verification.sh 20261221-x' \
+          '/p/other/run-all.sh' \
+          'grep -nE "test_command|tasks\.md" "$P/scripts/_internal/run-verification.sh" | head -50' \
+          'grep -n "a\|npm" $P/scripts/_internal/run-verification.sh 2>/dev/null | head -8' \
+          'grep -nE "a|b" "$P/scripts/_internal/run-verification.sh" "$F"' \
+          'grep -nE "a|b" "$P/scripts/tests/run-all.sh" | head' \
+          '/p/scripts/_internal/run-verification.sh' \
+          $'grep -n PASS \\\n/p/scripts/_internal/run-verification.sh'; do
+  _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
+  _verify_exec_evidence "$_tx"; ck "T64y 실행이 아닌 언급은 불인정: ${_c%%$'\n'*}" 1 $?
+done
+_tx=$(_mk_run_tx '/p/scripts/_internal/run-verification.sh 20261221-x' "VERIFY: FAIL x (exit=1)")
+_verify_exec_evidence "$_tx"; ck "T64y2 ★ 바로 실행했어도 FAIL 이면 불인정" 1 $?
+_tx=$(_mk_run_tx '/p/scripts/_internal/run-verification.sh 20261221-x' "VERIFY: PASS")
+jq -nc --arg p "$PLUGIN/hooks/governance-lib.sh" '{type:"assistant",message:{content:[{type:"tool_use",id:"e1",name:"Edit",input:{file_path:$p}}]}}' >> "$_tx"
+_verify_exec_evidence "$_tx"; ck "T64y3 ★ 바로 실행한 통과 뒤 코드 편집이 있으면 불인정(신선도)" 1 $?
+mkdir -p "$_t64d/20261221-y"
+_tx=$(_mk_run_tx '/p/scripts/_internal/run-verification.sh 20261221-x' "VERIFY: PASS")
+_verify_exec_evidence "$_tx" "$_t64d/20261221-y"; ck "T64y4 ★ 바로 실행해도 다른 FID 의 통과는 불인정" 1 $?
 # T64q — 관련 스위트 러너(tests/run-related.sh)도 러너다 (20261113-commit-gate-related-evidence).
 #   러너는 변경이 닿는 스위트를 전부 덮었을 때만 VERIFY: PASS 를 낸다 — 훅은 그 줄을 run-all.sh 와 같은 술어로 읽는다.
 _rsum="==== run-related: suites PASS=1 FAIL=0 (total=1) — 관련 스위트만 돌렸다(전체 스위트 아님) ===="

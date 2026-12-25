@@ -182,7 +182,7 @@ mk_grep_fail "$ROOT/grepoe" -oE
   && ok "R3.g 선언의 근거 토큰을 뽑지 못하면(grep rc 2) 토큰 없음으로 읽어 0/3 으로 쓰지 않는다 — not_measured·null·사유" || nope "R3.g" "$(J "$R" '.reuse')"
 
 # ── R3.h·R3.i: 백틱 없는 선언 · 파이썬 import (FID 20261017-reuse-metrics-accuracy) ──
-#   하류(Argus) 실구조: manifest 모듈 칸이 백틱으로 감싼 경로이고, tasks.md 선언은 백틱 없이 경로만 적는다.
+#   하류 실구조: manifest 모듈 칸이 백틱으로 감싼 경로이고, tasks.md 선언은 백틱 없이 경로만 적는다.
 mk_py_manifest() {
   mkdir -p "$1/.specops/memory"
   printf '# Foundation Manifest\n\n| 모듈 | 역할 | 재사용 방법 |\n|---|---|---|\n| `app/services/krx.py` | 시세 | `KrxProvider` |\n| `app/core/db.py` | DB | `session_scope` |\n| `app/core/clock.py` | 시각 | `clock.now()` |\n| `app/models/base.py` | ORM | `upsert` |\n| `app/jobs/pipeline.py` | 파이프라인 | `run_confirm_pipeline` |\n' > "$1/.specops/memory/foundation-manifest.md"

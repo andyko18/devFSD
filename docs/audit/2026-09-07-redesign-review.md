@@ -39,7 +39,7 @@
 | performance 게이트 판정 | 24 | **24%** |
 
 **절벽이 딱 한 군데다 — verify 직후.** 79% → 24%. 그리고 그 24건은 세 repo에 몰려 있다
-(gobiseo 8/8 · Bolgflow 7/7 · Argus 8/44). 즉 **"어떤 repo는 끝까지 돌고 어떤 repo는 verify에서 멈춘다"** —
+(하류 B 8/8 · 하류 E 7/7 · 하류 A 8/44). 즉 **"어떤 repo는 끝까지 돌고 어떤 repo는 verify에서 멈춘다"** —
 FID 하나하나가 랜덤하게 중단되는 게 아니다.
 
 > 6회차 처방 1번은 이 데이터를 "완주 계수기가 관대하다"로 읽었다. 그 진단은 **계수기에 대해서는 옳다.**
@@ -84,7 +84,7 @@ FID 하나하나가 랜덤하게 중단되는 게 아니다.
 
 **R-1 한 규칙이 마찰의 71%다.**
 
-> **정정**: 6회차가 전 repo `BYPASS-ENV`를 **72**로 셌다. 같은 항목을 `0.Claude`·`0.Cursor`·`KOLON`
+> **정정**: 6회차가 전 repo `BYPASS-ENV`를 **72**로 셌다. 같은 항목을 작업 폴더
 > 세 트리 전체(15 repo)로 다시 세면 **134**다. 6회차 스코프가 좁았거나 그 뒤 늘었다 — 어느 쪽인지는
 > 가르지 않았다. 아래 분류는 **134 전수** 기준이다.
 
@@ -117,7 +117,7 @@ FID 하나하나가 랜덤하게 중단되는 게 아니다.
 > 안전 클래스로 설명되는 것은 **46건 / 134 = 34%**. BYPASS 결과형 31건을 모집단에서 빼면 **46 / 98 = 47%**.
 > **이번 조치가 회수하는 규모는 34%(조정 시 47%)다.**
 
-> 한 FID(`auto-company/20260904-foundation-core`)가 **73건(54%)**을 차지한다. 표본이 한 세션에 쏠려 있으므로
+> 한 FID(`하류 D/20260904-foundation-core`)가 **73건(54%)**을 차지한다. 표본이 한 세션에 쏠려 있으므로
 > 비율은 "사용자 전체의 습관"이 아니라 **"막히는 세션에서 무슨 일이 일어나는가"**로 읽어야 한다.
 > 그 한 세션에서 73번 우회했다는 사실 자체가 결함의 크기다.
 
@@ -159,10 +159,10 @@ PR #26(`377e3be`, 09-03)은 "false-block 10호"를 고치며 커밋 메시지에
 | **`pnpm --filter web test`** | **미인식 → deny** |
 | `uv run pytest` · `npx vitest run` · `jest` · `make test` | **미인식 → deny** |
 
-**14종 중 8종 미인식.** 그리고 미인식되는 쪽이 하필 하류 실사용의 주류다 — Argus·gobiseo는 poetry,
-Argus 프론트·ssl-portal은 pnpm 워크스페이스다.
+**14종 중 8종 미인식.** 그리고 미인식되는 쪽이 하필 하류 실사용의 주류다 — 하류 A·하류 B는 poetry,
+하류 A 프론트·하류 C는 pnpm 워크스페이스다.
 
-**귀결이 BYPASS 로그에 그대로 적혀 있다.** Argus `20260902-us-universe-sync` 한 FID에서 6건:
+**귀결이 BYPASS 로그에 그대로 적혀 있다.** 하류 A `20260902-us-universe-sync` 한 FID에서 6건:
 
 > *"implement 중간 커밋 — T3 receipt PASS(fresh) · staged 는 T3 outputs · 925 passed.
 > **FID 러너는 T5·T6 미착수라 지금 FAIL 하며 그것이 R-1 이 존재하는 이유다**"*
@@ -206,8 +206,8 @@ BYPASS 표본 30건 중 다수가 사유란에 **"코드 변경 0"**이라 적�
 | **`MSG=…` ⏎ `cat > "$MSG" <<EOF` ⏎ `git commit -F "$MSG"`** | **보수 = working-tree 전체 판정** |
 | `git add -A && git commit` · `git commit -am` | 보수 (의도된 차단 — 정당) |
 
-**아래 세 형태가 BYPASS 로그에 실제로 나오는 커밋 형태의 대다수다.** Argus·gobiseo·auto-company 로그를
-그대로 인용하면 `cd /home/dev/project/Argus` ⏎ `git commit -q -F - <<'EOF'`,
+**아래 세 형태가 BYPASS 로그에 실제로 나오는 커밋 형태의 대다수다.** 하류 A·하류 B·하류 D 로그를
+그대로 인용하면 `cd /home/dev/project/<하류 A>` ⏎ `git commit -q -F - <<'EOF'`,
 `git add .specops/memory/decisions.md && … git commit`, `MSG=/private/tmp/…` ⏎ `cat > "$MSG"` ⏎
 `git commit -q -F "$MSG"` — **셋 다 보수 판정으로 떨어진다.**
 

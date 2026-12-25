@@ -3,7 +3,7 @@
 #
 # 결함: init 가 FR-1~3 을 M1~M3 시드로 채운 뒤 세부 FR-4+ 를 붙이면,
 #   check-fr-table 이 시드도 실 FR 로 세어 /start-all queue PENDING 에 넣고 이중 구현한다.
-#   Argus 는 queue 헤더에서 수동 SKIP — 본 가드가 그 절차를 기계화한다.
+#   하류 저장소는 queue 헤더에서 수동 SKIP — 본 가드가 그 절차를 기계화한다.
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES   # 훅 환경 격리 — 직접 실행돼도 픽스처가 실저장소를 건드리지 않게 (test-git-hooks GH-env.4 가 잠근다)
 PASS=0; FAIL=0
@@ -14,7 +14,7 @@ CHK="$PLUGIN/scripts/_internal/check-fr-table.sh"
 
 _req() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
 
-# T-s1: attendance형 — 마커 + FR-1(M1) + FR-4(M1) → FR-1 seed-decomposed, FR-4 ELIGIBLE
+# T-s1: 시드 분해형 — 마커 + FR-1(M1) + FR-4(M1) → FR-1 seed-decomposed, FR-4 ELIGIBLE
 TD=$(mktemp -d)
 _req "$TD/.specops/memory/requirements.md" <<'EOF'
 > **FR-1~3 은 PRD 마일스톤 시드** — 세부 FR 로 분해하세요.
@@ -31,7 +31,7 @@ printf '%s' "$out" | grep -qE '^SKIP\|FR-1\|seed-decomposed\|M1$' \
   && printf '%s' "$out" | grep -qE '^ELIGIBLE\|FR-4\|' \
   && printf '%s' "$out" | grep -qE '^SUMMARY\|real=3\|eligible=2\|seed_skip=1\|' \
   && [ "$rc" -eq 0 ] \
-  && ok "T-s1 attendance형 → FR-1 seed-decomposed, FR-4 ELIGIBLE" \
+  && ok "T-s1 시드 분해형 → FR-1 seed-decomposed, FR-4 ELIGIBLE" \
   || nope "T-s1" "rc=$rc out=$out"
 rm -rf "$TD"
 
@@ -121,7 +121,7 @@ else
 fi
 rm -rf "$TD" "$MUT"
 
-# T-s8: 한글 fallback 마커만 (HTML 주석 없음 — attendance 소급)
+# T-s8: 한글 fallback 마커만 (HTML 주석 없음 — 하류 소급)
 TD=$(mktemp -d)
 _req "$TD/.specops/memory/requirements.md" <<'EOF'
 > 아래 FR-1~3 은 PRD 마일스톤 시드 — 세부 FR 로 분해하세요.

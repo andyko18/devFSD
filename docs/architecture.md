@@ -288,7 +288,7 @@ PPT·엑셀·기획서처럼 **테스트할 코드가 없는** 작업은 chain �
 | [CLAUDE.md](../CLAUDE.md) | 내부 규약 — chain SoT · 분기 마커 (상세: `hooks/CLAUDE.md` 거버넌스 · `skills/CLAUDE.md` frontmatter 필수 필드 · `scripts/tests/CLAUDE.md` 테스트 명령) |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 기여 절차 · PR 전 필수 체크 |
 | [CHANGELOG.md](../CHANGELOG.md) | 릴리즈 이력 — 5.0.0 부터. 옛 버전은 [2.0.0 ~ 4.x](CHANGELOG-v2-v4.md) · [1.x](CHANGELOG-v1.md) |
-| [case-studies/](case-studies/) | 실사용 분석 3건 — [규칙 오탐](case-studies/2026-04-26-slug-cli-dogfood-friction-analysis.md) · [병렬 dispatch 실증](case-studies/2026-06-01-parallel-dispatch-dogfood.md) · [batch 멈춤](case-studies/2026-08-27-argus-batch-stall.md) |
+| [case-studies/](case-studies/) | 실사용 분석 3건 — [규칙 오탐](case-studies/2026-04-26-slug-cli-dogfood-friction-analysis.md) · [병렬 dispatch 실증](case-studies/2026-06-01-parallel-dispatch-dogfood.md) · [batch 멈춤](case-studies/2026-08-27-batch-stall.md) |
 | [planning-rationale.md](planning-rationale.md) | 계획 단계 규칙의 근거와 되돌리는 방법 |
 | [audit/](audit/README.md) | 자기 평가와 실측 기록 |
 | `hooks/governance-lib.sh` | 실행-근거 게이트 구현 + 우회 시도 기록 |

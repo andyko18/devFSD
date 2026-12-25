@@ -107,7 +107,7 @@ _record_result() { # <verdict>
 #   clarify·plan·decompose 를 건너뛰면 emit-context 가 돌 기회 자체가 없어 AC 파일 부재가
 #   아무 데서도 안 걸린다. specifying-ko 는 "emit-context 가 acceptance-criteria.md 실재를
 #   요구한다" 를 승인 우회 차단 근거로 선언하는데, 그 전제가 깨진다.
-#   실측(argus batch-20260729): AC 가 아예 없는 FID 3건이 verify·리뷰를 통과했다.
+#   실측(하류 batch-20260729): AC 가 아예 없는 FID 3건이 verify·리뷰를 통과했다.
 #
 #   AC 는 **스프린트 계약**이다 — 없으면 Phase B 가 대조할 기준이 없다. 그래서 차단이다.
 #   단 freework mini-FID 는 면제한다: templates/freework.md 가 "spec.md 없는 경량 트랙" 이라고

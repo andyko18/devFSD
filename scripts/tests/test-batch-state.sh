@@ -648,7 +648,7 @@ else
 fi
 
 # ── T-norm: 라벨 장식 정규화 (FID 20260828-queue-label-drift) ──
-#   계기: argus batch-20260729 실측 — 모델이 Status 를 `**IMPL_DONE**`(굵게)로 손편집했고
+#   계기: 하류 batch-20260729 실측 — 모델이 Status 를 `**IMPL_DONE**`(굵게)로 손편집했고
 #   소비자 3곳이 전부 `^IMPL_DONE` 앵커라 불일치했다. 그 결과 산출물·review-skip 검사가
 #   **대상 0건으로 조용히 통과**했다(FR 31건 무검증). 쓰는 쪽은 모델이라 강제가 불가능하므로
 #   읽는 쪽에서 흡수한다.
@@ -717,7 +717,7 @@ fi
 #   실측: 전건 MERGED queue 는 산출물 검사 대상이 0건인데(MERGED 는 teeth 제외),
 #   FID 디렉터리가 **하나도 없어도** `산출물·진행기록 완비` + rc=0 을 냈다.
 #   0건 자체는 정상이다(갓 시작한 batch·전건 MERGED). 문제는 **아무것도 확인하지 않고
-#   완비를 주장**하는 것이다 — argus 가 그 상태로 31건을 통과시켰다.
+#   완비를 주장**하는 것이다 — 하류 저장소가 그 상태로 31건을 통과시켰다.
 rm -rf "$TMP/v1"; mkdir -p "$TMP/v1/.specops/batch-m"
 cat > "$TMP/v1/.specops/batch-m/queue.md" <<'EOF'
 | FR-ID | FID | 설명 | Status |

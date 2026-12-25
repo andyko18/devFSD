@@ -2143,7 +2143,7 @@ _vs_stale_blocks() {
 # ── 판정 git 대상 (20261016-hook-worktree-target) ─────────────────────────────
 # 훅은 프로젝트 폴더(CLAUDE_PROJECT_DIR)로 이동해 .specops·관할·FID 를 읽는다. 그런데 세션 셸이 같은 저장소의
 #   다른 작업 트리(.worktrees/<FID>)에 있으면 커밋·PR 의 대상은 그 worktree 다 — 메인 트리의 staged·지문으로
-#   판정하면 유효 receipt 가 "무효" 로 막힌다(Argus 실기록: 우회 51건).
+#   판정하면 유효 receipt 가 "무효" 로 막힌다(하류 실기록: 우회 51건).
 # 왜 cd 가 아니라 env 인가: worktree 에는 .specops 가 없을 수 있다(gitignore). 판정 위치를 옮기면 관할 밖 allow 가
 #   된다(실측). 그래서 .specops 는 프로젝트 폴더에 두고 git 조회만 GIT_DIR·GIT_WORK_TREE 로 돌린다 — export 는
 #   훅 프로세스와 그 자식 판정 스크립트 안에서만 산다.

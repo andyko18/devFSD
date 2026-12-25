@@ -1,6 +1,6 @@
-# 사례 연구 — argus batch 정체 분석 (2026-08-27)
+# 사례 연구 — 하류 A batch 정체 분석 (2026-08-27)
 
-> **대상**: `Argus` 프로젝트, FID 36건 (§batch 25건)
+> **대상**: `하류 A` 프로젝트, FID 36건 (§batch 25건)
 > **관측 시점**: 2026-08-27 (queue 마지막 갱신 2026-08-26 08:24)
 > **분석자**: specops-ko v1.80.0
 > **성격**: 실사용 데이터 기반 사후 분석. 본문 수치는 전부 실측이다.
@@ -113,7 +113,7 @@ BATCH-GATE: BLOCK — per-FR 산출물·진행기록·라벨 결함 (위 목록 
 ### 4-4. A 와 B 의 관계 — 분리해서 청구한다
 
 - **A 가 실제로 작업을 멈췄다.** 31 FR 이 IMPL_DONE 에서 정지, 8/26 이후 진전 없음.
-- **B 는 PR 을 시도했다면 막았을 함정이다.** argus 는 Phase 3 완료에 도달한 적이 없어 아직 B 를 만나지 않았다.
+- **B 는 PR 을 시도했다면 막았을 함정이다.** 하류 A 는 Phase 3 완료에 도달한 적이 없어 아직 B 를 만나지 않았다.
 
 둘은 독립된 결함이며, "A 가 멈췄고 B 가 다음에 멈췄을 것" 이 정확한 서술이다.
 
@@ -297,7 +297,7 @@ scripts/_internal/queue-set-status.sh <queue> <FR-ID> IMPL_DONE
 
 같은 날(2026-08-27) 고친 `20260827-mutation-conf-stale` 과 **정확히 같은 병**이다:
 
-| | mutation conf | argus queue |
+| | mutation conf | 하류 A queue |
 |---|---|---|
 | 기계가 쓴 키 | 줄 번호 | 상태 라벨 |
 | 사람/모델이 이어 씀 | 예외 목록 18행 | Status 컬럼 31행 |
@@ -312,7 +312,7 @@ scripts/_internal/queue-set-status.sh <queue> <FR-ID> IMPL_DONE
 ## 9. 재현 방법
 
 ```bash
-cd <argus>
+cd <대상 저장소>
 PLUGIN=~/.claude/plugins/cache/specops-ko/specops-ko/1.80.0
 
 # 현재 상태 — 산출물·skip 검사가 무발화

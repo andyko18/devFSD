@@ -26,18 +26,18 @@
 **재현** (1줄):
 ```bash
 bash scripts/_internal/extract-test-commands.sh \
-  /home/dev/project/Argus/.specops/20260826-argus-chart/tasks.md
+  /home/dev/project/<하류 A>/.specops/20260826-chart/tasks.md
 # → WARN: ... YAML missing test_command — falling back to Step 4 line grep
 # → extract-test-commands: 명령 0건
 # 그런데 그 파일 44·48행에 test_command 가 실재한다.
 ```
 
 **원인** (`scripts/dag/parse-dag.sh:43-49`): `dag::extract_yaml` 의 awk 가
-**`^## 의존 그래프` 헤더를 만난 뒤의 ```yaml 펜스만** 읽는다. Argus 는 같은 YAML 을
+**`^## 의존 그래프` 헤더를 만난 뒤의 ```yaml 펜스만** 읽는다. 하류 A 는 같은 YAML 을
 `## 진행: 2/2` 아래에 뒀다. 헤더 문자열 하나가 어긋나면 DAG 전체가 존재하지 않는 것이 된다.
 
 **범위** (전 디스크 실측): `yaml + test_command` 를 가진 tasks.md **158개 중 10개**가 헤더 부재.
-그중 **9개가 Argus**(최대 외부 repo)이고 08-25~08-26 한 주에 몰려 있다 — 한 번의 lifecycle 런이
+그중 **9개가 하류 A**(최대 외부 repo)이고 08-25~08-26 한 주에 몰려 있다 — 한 번의 lifecycle 런이
 9 FID 의 DAG 를 통째로 비가시로 만들었다.
 
 **귀결 (추적한 사실만)**:
@@ -71,9 +71,9 @@ bash scripts/_internal/extract-test-commands.sh \
 
 | 형태 | 관측 건수 | 소속 |
 |---|---|---|
-| `pnpm --dir <dir> test <name>` | 10 | Argus |
-| `pnpm --filter <pkg> test <name>` | 6 | ssl-portal |
-| `poetry run pytest <file> -q` | 6 | Argus |
+| `pnpm --dir <dir> test <name>` | 10 | 하류 A |
+| `pnpm --filter <pkg> test <name>` | 6 | 하류 C |
+| `poetry run pytest <file> -q` | 6 | 하류 A |
 | `npm run test:unit` 계열(콜론 스크립트명) | **관측 0** | 정규식 판정으로만 차단 확인 — 실사용 관측 없음 |
 
 > 분모 주의: 추출기가 산문 줄(`- [ ] Step 4b: …` 등 `test_command` 를 **언급**만 한 줄) 약 12건을

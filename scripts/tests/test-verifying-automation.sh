@@ -574,7 +574,7 @@ _wl_chk() {  # <cmd> <기대 PASS|BLOCK> <id>
 }
 # AC-1 관측 3계열
 _wl_chk 'pnpm --dir frontend test chart-wiring'                  PASS  T-wl.a
-_wl_chk 'pnpm --filter @ssl-portal/web test'                     PASS  T-wl.b
+_wl_chk 'pnpm --filter @my-app/web test'                     PASS  T-wl.b
 _wl_chk 'poetry run pytest tests/unit/test_scheduler.py -q'      PASS  T-wl.c
 # AC-2 미관측 3형태
 _wl_chk 'uv run pytest tests/unit -q'                            PASS  T-wl.d

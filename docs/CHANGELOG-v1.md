@@ -260,7 +260,7 @@ batch 레벨에서 게이트(security·integration·performance)를 실제로 �
 - **진행 중 batch 는 대상 제외** — Phase 3 이전엔 전파 0건이 정상이라 오경보가 매 세션 반복된다
 - 테스트 **9 → 14** (`test-batch-resume-check.sh` T10~T14). 판별력은 되돌려-관찰로 실증 — MUT1·MUT2 를 구현자와 리뷰어가 **각각 독립 재현**했다(치환을 `diff` 로 먼저 확인한 뒤 T11·T12 격추)
 
-**argus 소급 전파 1회**(하류 repo): security·integration 을 31 FID 에 전파. **performance 는 전파하지
+**하류 A 소급 전파 1회**(하류 repo): security·integration 을 31 FID 에 전파. **performance 는 전파하지
 않았다** — `COMPLETED.md` 가 "통과했다고 적지 않는다" 로 남긴 의도적 미측정을 보존한다.
 
 | 축 | 전 | 후 |
@@ -278,11 +278,11 @@ AC-4 가 이 상황을 미리 계약으로 박아 두었고 결과를 좋게 해
 14/0 이 통과한다(픽스처 evidence 가 빈 파일·헤더뿐이라 산문 언급과 구별할 하중이 없다). 실 영향은 축이
 **조용히 사라져 누락이 전파로 둔갑**하는 것 — 구현은 정상이고 스위트의 갭이다 ② 안내 문구가
 `[SKIP 근거]` 인자를 빠뜨려 bare SKIP 전파 여지(`batch-resume-check.sh:107`) ③ 판독기는 실행 여부를
-강제할 수 없다(`record-batch-gate.sh` 가 자기보고 기록기) ④ argus 는 `ACTIVE` 가 이미 제거돼 **live 에서
+강제할 수 없다(`record-batch-gate.sh` 가 자기보고 기록기) ④ 하류 A 는 `ACTIVE` 가 이미 제거돼 **live 에서
 전파 줄 출력은 미관측**(픽스처로만 검증) ⑤ semgrep 미실행(환경 TLS) — secret 축만 통과
 
 > 이 변경은 6회차 평가 처방 2("batch stall 봉합")를 실측으로 **재정의**한 결과다. 사례연구 §7 개선안 6건 중
-> 5건은 이미 출하돼 있었고, argus batch 는 2026-09-02 에 근거와 함께 닫혔으며(그 봉합을 이끈 것이
+> 5건은 이미 출하돼 있었고, 하류 A batch 는 2026-09-02 에 근거와 함께 닫혔으며(그 봉합을 이끈 것이
 > `batch-resume-check.sh` 의 매 세션 경고다), 6회차가 재현 사례로 지목한 09-03 FID 는 batch 가 아니고
 > 게이트도 기록돼 있었다. 남은 결함은 "관문에 도달하지 못한다" 가 아니라 **"통과한 사실이 기계에 보이지 않는다"** 였다.
 
@@ -790,7 +790,7 @@ harness 600s 상한을 넘겨 포그라운드 완주가 불가능했고, 백그�
 ### IF·테이블은 실설계로 채우는데 화면만 그 층에 없었다 — 프로세스는 산출물조차 없었다 (#41)
 
 `/init-project` Phase 11 Light enrich 는 `api-spec.md`·`data-model.md` 를 **PRD 기반 실설계**로 채운다
-(하류 실측: auto-company 첫 커밋에 HTTP 12 엔드포인트 · Postgres RPC 2건 · 5테이블 ERD).
+(하류 실측: 하류 D 첫 커밋에 HTTP 12 엔드포인트 · Postgres RPC 2건 · 5테이블 ERD).
 **화면은 Phase 7 이 이름 목록만 남기고 본설계를 `/start-all` Phase 2.5 로 미뤘고, 업무 프로세스는
 `templates/` 34종 중 관련 0건 · 13종 매트릭스에도 없었다.** 세 설계축 중 둘만 서 있었다.
 
@@ -881,7 +881,7 @@ whitelist 에 poetry·워크스페이스를 넣고 **서로 맞추지 않았다.
 
 실측: 12종 중 **6종이 `whitelist 허용 ∧ 앵커 불인정`** — `poetry run pytest` · `uv run pytest` ·
 `pnpm --dir … test` · `pnpm --filter … test` · `npx vitest run` · `pnpm exec vitest`.
-하류 4 repo 의 `test_command` 에 이 형태가 **306건**(auto-company 189 · Argus 57 · gobiseo 32 · ssl-portal 28)
+하류 4 repo 의 `test_command` 에 이 형태가 **306건**(하류 D 189 · 하류 A 57 · 하류 B 32 · 하류 C 28)
 있었고, 전부 **정직하게 테스트를 돌려도 커밋이 막히는** 상태였다. #26 커밋 메시지가 스스로 경고한
 *"실행은 되는데 커밋이 막힌다"* 가 문자 그대로 성립했다.
 
@@ -1009,12 +1009,12 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - **`/doctor` 의 `git_hooks` 가 하류 repo 에 죽은 명령을 처방했다 (#30, FID `20260904-doctor-githooks-scope`)** — 하류(specops 사용) repo 에서 `bash scripts/_internal/install-git-hooks.sh` 를 조치로 냈는데 **그 경로가 하류에 없다**(`No such file or directory`). 실측: 하류 4 repo 중 3곳이 게이트 미설치였고 그중 하나는 `0.Cursor/` 아래다 — CLAUDE.md 자신이 "PreToolUse 훅은 타 도구 커밋에 발화하지 않으므로 도구 무관 게이트는 git hook 층뿐"이라 적어둔 그 상황이다.
   - **이중 결함이었다**: 절대경로로 설치에 성공하더라도 두 훅 본문이 하류에서 자기면제(`pre-commit` 의 `[ -f "$VS" ] && [ -f "$CP" ] || exit 0` · `pre-push` 의 `[ -f "$RUN_ALL" ] || exit 0`)라 **아무것도 검사하지 않는 no-op 훅**이 걸리고, 종전 판정은 그것을 **`✅`** 로 보고했다. **처방이 거짓 초록을 직접 만드는 경로**였다.
   - 판정 축을 **"처방하려는 대상이 이 repo 에 실제로 있는가"**(`scripts/_internal/install-git-hooks.sh` **AND** `.githooks/`)로 도입했다. 하류는 `status=warn` + **빈 `fix`** — 하류용 도구 무관 게이트 본문을 아직 제공하지 않으므로, **없는 걸 만들어 넣지 않고** 구멍은 `⚠️` 로 보이게 뒀다(별건 backlog).
-  - ★ **통합 검증이 2차 결함을 잡았다**: 픽스처는 71/0 이었는데 **실 repo 6곳 교차 실행**에서 `Argus`(자체 `pre-push` 게이트 보유)에 *"도구 무관 게이트 없음"* 이라는 **거짓 서술**이 드러났다. 원 결함과 대칭이다 — 죽은 처방을 없앴더니 사용자 repo 상태에 대한 틀린 단언을 만들었다. 문면을 검사 범위로 좁혀 해소(`specops 2단 게이트 미설치 — 이 repo 는 플러그인 관할 밖`). 이 게이트를 "표면 없음"으로 SKIP 했으면 못 잡았다.
+  - ★ **통합 검증이 2차 결함을 잡았다**: 픽스처는 71/0 이었는데 **실 repo 6곳 교차 실행**에서 `하류 A`(자체 `pre-push` 게이트 보유)에 *"도구 무관 게이트 없음"* 이라는 **거짓 서술**이 드러났다. 원 결함과 대칭이다 — 죽은 처방을 없앴더니 사용자 repo 상태에 대한 틀린 단언을 만들었다. 문면을 검사 범위로 좁혀 해소(`specops 2단 게이트 미설치 — 이 repo 는 플러그인 관할 밖`). 이 게이트를 "표면 없음"으로 SKIP 했으면 못 잡았다.
   - `test-doctor` 67 → **72**(`T-ds.a`~`T-ds.e`). 되돌려-관찰 2회 — 판정 블록 사망 시 `FAIL=3`, Phase C 가 적발한 **생존 변이**(OR 의 `.githooks` 피연산자)를 `T-ds.e` 로 죽였다.
 
 - **design-* command 의 `description` 이 관할을 밝히지 않았다 (#31, FID `20260904-design-cmd-scope-desc`)** — 항상 보이는 한 줄에 범위 한정이 없어, lifecycle 밖에서 물으면 `/design-screen` 이 **화면 설계 일반의 담당자**로 읽혔다. 실제 오답 이력이 있다(하류 repo, 2026-07). 시점을 대조하면 **당시엔 그 답이 틀리지 않았다** — `/design-screen` 과 specifying Step 5.5 는 2026-04-27 **같은 날** 생겼는데 분업 표는 `b572569`(08-04)에야 추가됐고, 그 사이가 정확히 그 작업 구간이다.
   - `[lifecycle 밖]` 접두 + **lifecycle 안 담당자 지목**(화면 `Step 5.5`·`Phase 2.5-A` / IF `Step 5.6`·`Phase 2.5-B`). 관할만 밝히면 "그럼 안에서는?"이 남아 라우팅이 절반만 해결된다.
-  - **동작 변경 0** — `/start-all` Phase 2.5-A/B 와 Step 5.5/5.6 은 이미 전 FR 화면·IF 를 처리한다(Argus 실측: spec 참조 5개 ↔ 실재 5쌍 1:1). 고친 것은 안내뿐이다.
+  - **동작 변경 0** — `/start-all` Phase 2.5-A/B 와 Step 5.5/5.6 은 이미 전 FR 화면·IF 를 처리한다(하류 A 실측: spec 참조 5개 ↔ 실재 5쌍 1:1). 고친 것은 안내뿐이다.
   - 분석 중 더 넓은 결함이 드러났다 — **복수 2개**(`design-screens`·`design-interfaces`)는 **본문에도** 분업이 없었고(`Step 5.5|5.6` 0건), 기존 `test-screen-routing-doc` AC-3 이 *cross-ref 문자열 존재*만 요구해 §참조 링크 하나로 통과하고 있었다. 본문 1줄 추가(표 복제 아님 — 단수가 SoT).
   - `commands/maintain.md` 에 모드 라벨 접두 `[유지보수·대화형]` — 형제 8건 관행 정합(`maintain-lite` 만 갖고 있던 비대칭 해소).
   - **신규 스위트** `scripts/tests/test-command-desc-labels.sh` — `CDL-1`(모드 라벨 접두) · `CDL-2`(**대괄호 접두 description 따옴표 필수**). 따옴표가 없으면 YAML 이 `[` 를 flow-sequence 로 읽어 **ParserError** 가 나고 frontmatter 전체가 파싱 실패한다(커맨드 미로드). 다음 command 추가 시 같은 함정을 잡는다.
@@ -1077,7 +1077,7 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
   - ★ **되돌려-관찰 5종 격추**(Phase C 지적 I-1 반영): 1단 무력화(`if false`) → **T1.g·T1.i FAIL** · `X` sentinel 을 처방 코드(`printf '%s\n' "$out"`)로 되돌림 → **T1.i FAIL**(37B vs 39B) · WARN 2회(별도 2줄/한 줄 2회 **양쪽**) → **T1.e FAIL** · WARN 조건 `-gt 1`→`-gt 0` → **T1.c FAIL** · `^tasks:` 앵커 제거 → **T1.d FAIL**. 직전 스위트는 이 5종이 **전부 생존**했다 — AC-2(헤더 우선·바이트 동일)를 아무도 잠그지 않았다는 뜻이라, 헤더 앞에 별개 `tasks:` 펜스를 둔 fixture 와 펜스 끝 빈 줄을 담은 골든 파일(`cmp` 39B)을 신설했다.
   - **`grep -c` 가 아니라 등장 횟수로 센다** — WARN 을 한 줄에 두 번 출력하는 변이는 줄 수 세기로는 잡히지 않는다.
 
-- **러너 whitelist 가 워크스페이스·의존성관리자 접두를 인식한다 (false-block 10호 · FID 20260903-runner-whitelist-prefix, PR #26)** — 하류 실제 `test_command` **22종**이 차단되고 있었다: `pnpm --dir <d> test`(Argus 10) · `pnpm --filter <pkg> test`(ssl-portal 6) · `poetry run pytest`(Argus 6). 차단되면 `VERIFY: PARTIAL` → 실행-근거 게이트 불인정 → **정직한 사용자가 BYPASS 로 몰린다**(4회차 평가가 실증한 경로 — false-block 9호가 외부 완주 1건에서 BYPASS 9회 유발).
+- **러너 whitelist 가 워크스페이스·의존성관리자 접두를 인식한다 (false-block 10호 · FID 20260903-runner-whitelist-prefix, PR #26)** — 하류 실제 `test_command` **22종**이 차단되고 있었다: `pnpm --dir <d> test`(하류 A 10) · `pnpm --filter <pkg> test`(하류 C 6) · `poetry run pytest`(하류 A 6). 차단되면 `VERIFY: PARTIAL` → 실행-근거 게이트 불인정 → **정직한 사용자가 BYPASS 로 몰린다**(4회차 평가가 실증한 경로 — false-block 9호가 외부 완주 1건에서 BYPASS 9회 유발).
   - 정규식 확장 2지점: `(cd … && )?` 뒤에 `((poetry|uv|pdm|rye) run )?` 접두 그룹 + npm/pnpm/yarn 브랜치에 `((--dir|--filter|-C|workspace) SAFE )*` 반복군 및 콜론 스크립트명 `test(:[…])?`. `SAFE` 선두 클래스가 `-`·`/` 를 배제해 **옵션·절대경로 주입을 막는다**.
   - **3사본 동시 수정** (`run-verification.sh` · `record-task-receipt.sh` · `governance-lib.sh`) — 부분 수정 시 "실행은 되는데 커밋이 막힌다"는 무음 비대칭이 난다. `_extract_declared_cmds` 가 사본을 재사용하므로 **whitelist 확장만으로 R-1 선언경로 앵커도 함께 넓어진다**(회귀 T26·T28 이 보증). 내장 러너 앵커(`governance-lib.sh:258·276·418`)는 **건드리지 않았다** — 거기 넣으면 선언되지 않은 명령으로도 R-1 이 열린다.
   - **`-w` 는 의도적 제외** — npm `-w <pkg>` 는 값을 받지만 pnpm `-w` 는 boolean 이라 `pnpm -w test` 가 BLOCK 된다. 지원한다고 광고하면 pnpm 사용자가 **다시 false-block 을 학습**한다.
@@ -1223,11 +1223,11 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 
 ### Added
 
-- **정체 batch 를 `/doctor` 가 본다 (FID 20260829-batch-stall-visibility)** — argus 실측에서 FR **31건이 `IMPL_DONE` 에 멈춘 채 방치**됐고, 그 사실을 아무도 묻지 않았다. v1.81.0 의 `batch-resume-check` 가 SessionStart 에 표면화했지만 **두 구멍**이 남아 있었다:
+- **정체 batch 를 `/doctor` 가 본다 (FID 20260829-batch-stall-visibility)** — 하류 A 실측에서 FR **31건이 `IMPL_DONE` 에 멈춘 채 방치**됐고, 그 사실을 아무도 묻지 않았다. v1.81.0 의 `batch-resume-check` 가 SessionStart 에 표면화했지만 **두 구멍**이 남아 있었다:
   - ① **나이가 없다** — `미완 batch — batch-X: 31/34 완료` 가 매 세션 똑같이 나온다. 2주면 벽지가 된다. 이 repo 가 `skip-tracker` advisory 에서 이미 겪은 형태이고, 이번 릴리즈에서 두 번 더 진단한 것과 같은 병이다.
   - ② **`ACTIVE` 마커에만 의존한다** — 마커 없이 방치된 미완 queue 는 **아예 안 보인다**. 마커 제거는 Step D 성공 경로라, 그 전에 버려진 batch 는 탐지 밖이었다.
   - `doctor` 의 `stale` 축(적체·정체·우회)에 얹었다 — 이미 일수 임계로 "가만히 앉아 있는 것" 을 모으는 자리다. 새 `_chk_batch` 를 만들지 않았고, 라벨 정규화는 `queue-lib.sh` 를 재사용한다(자체 정규식을 쓰면 `20260828-queue-label-drift` 가 고친 드리프트를 소비자 하나에 되살린다).
-  - 판정: `SKIP` 을 분모에서 뺀 완료율 미달 = 미완. **전 FR 완료 + `ACTIVE` 잔존 = Phase 3 미실행**(argus 가 정확히 이 상태였다)도 미완으로 본다. 전 FR 완료 + 마커 없음 = Step D 정상 종결이라 보고하지 않는다. 임계 기본 14일(`DOCTOR_BATCH_STALE_DAYS`).
+  - 판정: `SKIP` 을 분모에서 뺀 완료율 미달 = 미완. **전 FR 완료 + `ACTIVE` 잔존 = Phase 3 미실행**(하류 A 가 정확히 이 상태였다)도 미완으로 본다. 전 FR 완료 + 마커 없음 = Step D 정상 종결이라 보고하지 않는다. 임계 기본 14일(`DOCTOR_BATCH_STALE_DAYS`).
   - doctor 계약 유지 실측: **0.55초** · 네트워크 0 · 파일시스템만(per-FID spawn 없음) · read-only.
   - 어서션 5건. `T-bs.d`·`T-bs.e` 가 되돌려-관찰 — 1일된 batch(진행 중)와 종결 batch 를 정체로 부르지 않는다(오탐 차단).
   - ★ **한계 고백 — 문제 A 는 도구로 닫히지 않는다**: 사례 연구의 일반화가 *"세션이 끝나면 이어받을 주체가 없다"* 인데, 그건 **모델이 들고 있는 오케스트레이션 루프의 성질**이다. `/start-all` 은 산문이고 batch 를 재개시킬 프로세스가 없다. 도구가 살 수 있는 것은 **탐지와 재개성**뿐이며, 이 변경은 그중 탐지를 나이·마커 무관으로 넓힌 것이다. 정체 클래스가 제거됐다고 읽으면 안 된다.
@@ -1349,7 +1349,7 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 
 ## [1.81.0] — 2026-08-28
 
-> **주제: "조용히 잘못되는" 구조를 없앤다.** 이번 릴리즈의 6건은 전부 같은 병을 고친다 — 게이트가 잡아야 할 것을 놓치면서 **놓쳤다는 사실조차 알리지 않는** 구조다. 계기는 `llm-smoke` mutation job 의 무음 red 였고, 그 조사가 downstream 프로젝트(`Argus`) 실사용 데이터 분석으로 이어져 같은 클래스 결함 3종을 더 찾았다.
+> **주제: "조용히 잘못되는" 구조를 없앤다.** 이번 릴리즈의 6건은 전부 같은 병을 고친다 — 게이트가 잡아야 할 것을 놓치면서 **놓쳤다는 사실조차 알리지 않는** 구조다. 계기는 `llm-smoke` mutation job 의 무음 red 였고, 그 조사가 downstream 프로젝트(`하류 A`) 실사용 데이터 분석으로 이어져 같은 클래스 결함 3종을 더 찾았다.
 
 ### Fixed
 
@@ -1361,7 +1361,7 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
   - **한계**: 줄 번호 키는 여전히 취약하다. 함수명+순번 재설계는 검증 왕복이 18분이라 기각했고, 대신 **drift 가 조용하지 않게** 만들었다.
 
 - **queue.md 라벨 표기 드리프트가 하류 teeth 를 무음 해제하던 것 차단 (FID 20260828-queue-label-drift, #13)** — 생성기 `init-batch-queue.sh:107` 은 Status 를 맨 문자열(`PENDING`)로 쓰는데, 이후 갱신은 `start-all.md` **산문 지시**를 받은 **모델 손편집**뿐이었다. 모델이 `**IMPL_DONE**`(굵게)로 적자 소비자 3곳이 전건 불일치했다.
-  - **결과는 오탐이 아니라 무음 통과다.** 산출물·review-skip 검사가 `IMPL_DONE` 행만 수집하므로 **대상 0건 → 조용히 pass**. downstream 실측(`Argus batch-20260729`)에서 FR **31건**이 무검증으로 남았는데 아무도 red 를 보지 못했다.
+  - **결과는 오탐이 아니라 무음 통과다.** 산출물·review-skip 검사가 `IMPL_DONE` 행만 수집하므로 **대상 0건 → 조용히 pass**. downstream 실측(`하류 A batch-20260729`)에서 FR **31건**이 무검증으로 남았는데 아무도 red 를 보지 못했다.
   - 소비자 3곳이 전부 깨졌다 — `batch-state.sh:92`(31건 "미완" 오판) · `collect-assumptions.sh:26`(대상 0건) · `record-batch-gate.sh:49`(`IMPL_DONE FID 0건` exit 1 → **Step A/B/C 를 정상 수행해도 verdict 전파 실패로 batch PR 이 막힌다**).
   - **`scripts/_internal/queue-lib.sh` 신설(단일 출처)** — 쓰는 쪽(모델 손편집)은 강제할 수단이 없고 소비자는 셋인데 **정규화 지점은 하나로 수렴**하므로 읽는 쪽에서 흡수한다. **흡수 범위는 표기 장식만**(굵게·백틱·기울임·공백·CRLF)이고 **라벨 내용은 바꾸지 않는다** — `DONE`·`PLAN_DONE` 은 그대로. 정규화가 과하면 **미완을 완료로 만들어 원 결함보다 나쁘다**.
   - **라벨 오염 검사를 기본 모드로 승격** — 종전 `--gate` 전용이라 하류 teeth 가 꺼진 사실을 **PR 시도 전까지 아무도 몰랐다**. `batch-state.sh` **주석 L45 가 이 위험을 이미 경고**하고 있었는데, 그 경고를 실행하는 검사가 조용한 구간에서 안 돌았다.
@@ -1389,7 +1389,7 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 ### Docs
 
 - **도입 검토자용 상세 분석 `docs/architecture.md` 신설 (#11)** — `DESIGN.md` 는 색상·타이포그래피 UI 디자인 시스템이고 `CONTRIBUTING.md` 는 기여 절차, `CLAUDE.md` 는 Claude 용 내부 규약이라 **"이게 어떻게 동작하고 왜 무너지지 않는가"를 설명하는 문서가 없었다**. 장치 4종(훅·실행-근거 게이트·Generator↔Evaluator 분리·파일 기반 상태) · 실행-근거 게이트가 뚫린 4가지 시도와 대응(잘못 고친 2회 포함) · 규모 실측(102 릴리즈·테스트:코드 2.6:1) · **§6 한계 6종**(의도 위조 미차단·기록 진실성 미검사·토큰 비용·큰 FID 정체·repo 밖 산출물 부적합·Claude Code 전용). README 는 카운트·버전이 이미 정확해 통째로 갈지 않고 진입 링크 2곳 + 자기검증 수치 1줄만 더했다.
-- **사례 연구 `docs/case-studies/2026-08-27-argus-batch-stall.md` (#12)** — downstream 실사용 데이터(FID 36건·§batch 25건) 사후 분석. 단일 모드 체인은 정상이고 batch 층이 마지막 관문 직전에서 죽는다는 것, 그 사실이 라벨 드리프트로 감춰졌다는 것, 건너뛴 리뷰가 숨기고 있던 결함(Critical 2·Important 12)을 실측으로 규명. **대조군이 결정적이다** — 같은 배치·같은 날·같은 코드베이스에서 리뷰가 실제로 돈 화면만 PASS 였다. 개선안 7종을 도출했고 **이번 릴리즈가 전부 구현한다**.
+- **사례 연구 `docs/case-studies/2026-08-27-batch-stall.md` (#12)** — downstream 실사용 데이터(FID 36건·§batch 25건) 사후 분석. 단일 모드 체인은 정상이고 batch 층이 마지막 관문 직전에서 죽는다는 것, 그 사실이 라벨 드리프트로 감춰졌다는 것, 건너뛴 리뷰가 숨기고 있던 결함(Critical 2·Important 12)을 실측으로 규명. **대조군이 결정적이다** — 같은 배치·같은 날·같은 코드베이스에서 리뷰가 실제로 돈 화면만 PASS 였다. 개선안 7종을 도출했고 **이번 릴리즈가 전부 구현한다**.
 
 
 ## [1.80.0] — 2026-08-21
@@ -1570,9 +1570,9 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - **UI 공통 vs 화면 순서 — foundation Step 5.5 셸 전용 (20260812)** — foundation 이 화면을 전면 SKIP 해 AppShell·토큰이 추측 구현되던 구멍(P0-4). allowlist(`app-shell`·`layout`·`login`) + `<!-- foundation-shell -->` 만 foundation 5.5 허용 · Phase 2.5-A `check-foundation-shell-baseline.sh` snapshot→verify · design-reviewer Critical · `test-foundation-shell-baseline.sh` · propagation `foundation-shell-baseline`.
 - **IF 이중 소유 — foundation-baseline 마커 불변 (20260812)** — foundation Step 5.6 이 채운 공통 api-spec/data-model 을 Phase 2.5-B 가 “행 갱신”으로 재작성하던 구멍. `<!-- foundation-baseline -->` 마커 + `check-foundation-if-baseline.sh` snapshot→verify · start-all 2.5-B 배선 · specifying-ko 생산 의무 · design-reviewer Critical · `test-foundation-if-baseline.sh` · propagation `foundation-if-baseline`.
 - **`/start-all` Phase 0 foundation 브랜치 머지 게이트 (20260812)** — present 는 manifest 문서만 본다. `§유형=foundation` FID 의 `feat/<FID>` 가 main 미머지(조상 아님 ∧ gh MERGED 아님)여도 batch 가 들어가면 공통 코드가 base 에 없다. 신규 `check-foundation-merged.sh`(KIND는 `foundation-kind.sh` 공유) · present 직후 배선 · `test-foundation-merged.sh` · propagation `foundation-merged-before-batch`.
-- **공통부 vs 기능 FR 경계 / hybrid 금지 (20260812)** — `[공통]` 또는 `<!-- foundation-fr: … -->` FR 은 `check-fr-table --classify` 가 `SKIP|…|foundation-scope` 로 내고 `/start-all` queue 에서 **항상 SKIP**(선택 A). `§유형=foundation`∧`§batch` hybrid 는 `check-spec-label-compat.sh` 가 emit-context·verify 에서 HARD FAIL(Argus FR-28 실측). init Phase 11·requirements 템플릿에 표기 규약 · `test-fr-foundation-scope.sh` · propagation `foundation-fr-boundary`.
-- **`/start-all` Phase 0 foundation-manifest 선행 게이트 — 없으면 재사용 SKIP 침묵 통과 (20260812)** — `check-foundation-reuse` 는 manifest 부재 시 SKIP 한다. Phase 0 이 requirements만 보면 init 직후 batch 가 공통 재구현을 허용한다(attendance 직전). 신규 `check-foundation-present.sh`: UI/BE/풀스택/모바일 신호(FE·BE arch · decisions · project-context)면 HARD FAIL, CLI 등 비필수는 WARN+rc=0, 파일이 있으면 채움 필수(raw 템플릿 FAIL). `start-all`/`start-all-auto` 배선 · propagation `foundation-before-batch` · `test-foundation-present.sh`.
-- **`/start-all` 시드 FR 이중 구현 — 마일스톤 시드(FR-1~3)가 세부 FR 분해 후에도 batch PENDING 에 남던 문제 (20260812)** — init 가 PRD M1~M3 를 FR-1~3 시드로 넣고 Phase 11 이 FR-4+ 를 붙이면, `check-fr-table` 은 시드도 “실 FR”로 세어 queue 에 넣었다(attendance: FR-1+FR-4~9 / Argus 는 수동 `FR-1·2·3 = SKIP`). `check-fr-table.sh --classify` 가 시드 마커(`<!-- seed-fr: FR-1,FR-2,FR-3 -->` 또는 `마일스톤 시드` 문구) ∧ 같은 마일스톤 비시드 실 FR(≥FR-4) 조건으로 `SKIP|…|seed-decomposed` 를 내고, `start-all` Phase 0 이 ELIGIBLE→PENDING · seed-decomposed→SKIP 으로 배선한다. 미분해 시드·마커 없는 구 프로젝트는 SKIP 0(오탐 방지). 테스트 `test-fr-seed-skip.sh` + mutation.
+- **공통부 vs 기능 FR 경계 / hybrid 금지 (20260812)** — `[공통]` 또는 `<!-- foundation-fr: … -->` FR 은 `check-fr-table --classify` 가 `SKIP|…|foundation-scope` 로 내고 `/start-all` queue 에서 **항상 SKIP**(선택 A). `§유형=foundation`∧`§batch` hybrid 는 `check-spec-label-compat.sh` 가 emit-context·verify 에서 HARD FAIL(하류 A FR-28 실측). init Phase 11·requirements 템플릿에 표기 규약 · `test-fr-foundation-scope.sh` · propagation `foundation-fr-boundary`.
+- **`/start-all` Phase 0 foundation-manifest 선행 게이트 — 없으면 재사용 SKIP 침묵 통과 (20260812)** — `check-foundation-reuse` 는 manifest 부재 시 SKIP 한다. Phase 0 이 requirements만 보면 init 직후 batch 가 공통 재구현을 허용한다(하류 K 직전). 신규 `check-foundation-present.sh`: UI/BE/풀스택/모바일 신호(FE·BE arch · decisions · project-context)면 HARD FAIL, CLI 등 비필수는 WARN+rc=0, 파일이 있으면 채움 필수(raw 템플릿 FAIL). `start-all`/`start-all-auto` 배선 · propagation `foundation-before-batch` · `test-foundation-present.sh`.
+- **`/start-all` 시드 FR 이중 구현 — 마일스톤 시드(FR-1~3)가 세부 FR 분해 후에도 batch PENDING 에 남던 문제 (20260812)** — init 가 PRD M1~M3 를 FR-1~3 시드로 넣고 Phase 11 이 FR-4+ 를 붙이면, `check-fr-table` 은 시드도 “실 FR”로 세어 queue 에 넣었다(하류 K: FR-1+FR-4~9 / 하류 A 는 수동 `FR-1·2·3 = SKIP`). `check-fr-table.sh --classify` 가 시드 마커(`<!-- seed-fr: FR-1,FR-2,FR-3 -->` 또는 `마일스톤 시드` 문구) ∧ 같은 마일스톤 비시드 실 FR(≥FR-4) 조건으로 `SKIP|…|seed-decomposed` 를 내고, `start-all` Phase 0 이 ELIGIBLE→PENDING · seed-decomposed→SKIP 으로 배선한다. 미분해 시드·마커 없는 구 프로젝트는 SKIP 0(오탐 방지). 테스트 `test-fr-seed-skip.sh` + mutation.
 - **CI `test-uiux-assets` U20b 가 Actions 에서만 FAIL 하던 문제** — 검사가 gitignore 된 `.specops/<FID>/acceptance-criteria.md` 를 읽어 로컬(파일 있음)은 PASS·CI clone 은 FAIL 이었다. SoT 를 tracked `CHANGELOG.md` 의 `AC-9 범위 부기` 문구로 옮김.
 
 ## [1.71.0] — 2026-08-11
@@ -1583,7 +1583,7 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 ## [1.70.0] — 2026-08-11
 
 ### Fixed
-- **`/init-project` 종결 커밋이 실행되지 않던 문제 — 목록 소유권을 bash 로 (FID 20260810-init-commit-teeth, #258)** — 부트스트랩이 산출물 18개를 staged 로 남기고 **커밋 없이 끝났다**. 실사용 실측(attendance): `git log` = `does not have any commits yet` · reflog 0 · `.git/COMMIT_EDITMSG` 부재 · friction-log 부재 → **커밋 시도조차 없었다**(거버넌스 차단이 아니다).
+- **`/init-project` 종결 커밋이 실행되지 않던 문제 — 목록 소유권을 bash 로 (FID 20260810-init-commit-teeth, #258)** — 부트스트랩이 산출물 18개를 staged 로 남기고 **커밋 없이 끝났다**. 실사용 실측(하류 K): `git log` = `does not have any commits yet` · reflog 0 · `.git/COMMIT_EDITMSG` 부재 · friction-log 부재 → **커밋 시도조차 없었다**(거버넌스 차단이 아니다).
   - **근원은 플레이스홀더였다** — `commands/init-project.md:109` 산문이 add 대상을 꺾쇠 플레이스홀더로 두어 **모델에게 목록 재구성을 시켰다**. 그런데 bash 는 `ARTIFACTS_ROOT[@]`·`ARTIFACTS_MEMORY[@]` 로 **정본 목록을 이미 소유**한다(`phases-artifacts.sh:216`). 신규 `scripts/_internal/init-finalize.sh` 가 그 소유권을 되찾는다 — 정본 배열 재-add → 진행기록 append → **단일 커밋** → SHA·파일수 출력. 산문은 **호출 1줄**로 축약됐다(`git add`·`git commit` 리터럴 0건).
   - **`/doctor` 5번째 항목 `bootstrap` 신설**(4→5) — `chore(init):` 커밋 부재로 미종결을 사후 검출한다. `exit 0`·read-only·`--json` 행수 계약 불변. **판정식은 subject 한정**(`--format=%s | grep -c '^chore(init): '`)이다 — `git log --grep` 은 커밋 메시지를 **행 단위**로 매칭해 `^` 앵커가 **본문 줄머리**를 잡는다(실측: 실 repo 3건 매치가 **전부 오탐**, subject 한정 후 0건).
   - **`hooks/hooks.json:45` 하드코딩 인자 제거** — 리터럴 `specops-ko` 를 `ensure-session-progress.sh` 에 넘겨 **downstream 5/5 프로젝트**의 `session-progress.md` 제목이 전부 오염돼 있었다(downstream-dogfood·downstream-company=`specops-ko` · downstream-project·downstream-portal·specops-test2=`specops-auto-ko`). 스크립트 기본값 `basename $(pwd)` 는 원래 정상이었다. 기존 오염분은 **소급 정정하지 않는다**(사용자 repo 파일 — 5원칙 4).
@@ -1976,7 +1976,7 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - **batch Phase 3 per-FR verify·code-review 뭉개짐 3층 해소 (개별 산출물 강제)** — `/start-all` Phase 3 는 FR 마다 verify·code-review 를 돌리지만 **개별 산출물이 뭉개졌다**. 3층 원인: **(1) 지시** — Phase 3 스텝 2~4 에 "(FID 기준)" 명시가 없어, 바로 아래 Step A/B/C 의 "batch 전체 대표 FID 로 **1회** 통합" 패턴을 verify·review 에까지 일반화(테스트는 suite-global 하게 느껴져 특히 유혹)하기 쉬웠다. **(2) 내용** — `requesting-code-review-ko` 의 `BASE_SHA=git log|grep "Task 1"|head -1` 이 공유 `feat/<BATCH_ID>` 브랜치에서 **가장 오래된** Task 1 커밋을 잡아, FR-2 의 `review.diff` 가 FR-1 변경까지 포함 → **이름만 per-FID, 내용은 blended**. **(3) teeth 부재** — `batch-state.sh` 가 queue Status parity(IMPL_DONE 토큰)만 검사하고 per-FID `evidence.md`·`review-request.md` **존재는 미검증** → 뭉개진 채 batch PR 통과. 해소: `start-all.md` Phase 3 에 **per-FR≠batch-level 경계 박스** + 스텝 1a(`git rev-parse HEAD > .specops/<FID>/review-base.sha` — 각 FR 구현 직전 base 고정) + 스텝 2~4 **(FID 기준)** 명시 + 스텝 6 산출물 존재 확인 후 IMPL_DONE. `requesting-code-review-ko` 에 **§batch base 격리 분기**(review.diff base = `review-base.sha`, 부재 시 `HEAD~1` fallback). **teeth(3층 대칭)**: `batch-state.sh` 가 IMPL_DONE FID 마다 `review-base.sha`(layer 2 내용 격리) **AND** `evidence.md` **AND** `review-request.md`(layer 3 존재) **3종** 존재를 하드 요구, 부재 시 `[산출물 누락]` + exit 1 로 batch PR 차단. ★ **layer 2 대칭화**(adversarial 적발): review-base.sha 를 teeth 에 안 걸면 step 1a 누락 시 `HEAD~1` silent fallback 인데 review-request.md 는 생성되니 존재-teeth 통과 → **내용 뭉개짐이 조용히 재발**. IMPL_DONE 한정(MERGED=타 사이클 shipped, batch 전용 review-base.sha 미보유 → legacy false-block 방지). 전파: `e2e-test-ko` V24·`test-batch-orchestration` T5 에 3종 시뮬 seed. 회귀: `test-batch-state.sh` T2.b(review-request 부재 차단·완전 FID 미보고)·T2.c(FID 디렉토리 부재)·**T2.d(review-base.sha 만 부재로 차단 — layer 2)**·**T2.e(§batch spec+review-base.sha → 문서화 BASE_SHA 스니펫이 파일 내용으로 resolve, HEAD~1 미사용 실행검증)** 신설. GNU/BSD(gawk·mawk·ggrep) 이식성 확인.
 
 ### Added
-- **신규 trivial 단축 경로 — 소작업 탈출구 신설 (완주율 레버)** — 2026-07-14 평가(6.7/10)가 지목한 **완주율 14%의 지배 원인**: `trivial` 축약이 유지보수 분기 전용이라, 1파일 소규모 **신규** 작업도 spec→clarify→plan→decompose→implement→verify 6단계 의식을 강제당했다(실측 이탈: CouponWake 1라인 픽스가 6분 의식 후 수동 커밋 · IKEN spec 15초 후 마찰 맞고 Excel 이탈). 이제 `specifying-ko` 가 신규 분기에서 설계 승인 직후 예상 산출이 **단일 파일·소규모**면 사용자에게 축약을 **명시 제안**하고, **사용자 승인 시에만** `§유형: trivial` 부여 → **clarify·plan ceremony 만** 건너뛰고 `decomposing-ko` 직행한다. `decomposing-ko` 는 `plan.md` 부재를 trivial 로 감지해 spec+AC 로 **단일 태스크 tasks.md** 를 경량 합성(implementing 무변경 — DAG 계약 유지). ★ **teeth 불변**: decompose·implement·**verify 실행-근거 게이트·TDD·security 는 정상과 동일** — 사용자가 규모를 오판해도 검증 teeth 가 안전망이다. 축약되는 것은 오직 설계 ceremony 뿐. **경제성-안전 설계**: 새 훅·게이트·chain edge·사용자 개념 0개 신설 — `specifying`/`decomposing` body 조건 분기 + 기존 R-5 trivial-skip·AC-R 면제 **재사용**(primary edge 불변이라 chain.yaml·메타목록 무변경). SKIP 은 session-progress 에 `완료` 위장 없이 정직 기록. 회귀: `test-trivial-new-shortcut.sh` 14건 — form 검사 + **실행 어서션 3건**(실제 파이프라인에서 clarify·plan provably SKIP · ceremony 산출물 실제 부재 · R-5 거버넌스 미발화). FID 20260714-trivial-new-shortcut
+- **신규 trivial 단축 경로 — 소작업 탈출구 신설 (완주율 레버)** — 2026-07-14 평가(6.7/10)가 지목한 **완주율 14%의 지배 원인**: `trivial` 축약이 유지보수 분기 전용이라, 1파일 소규모 **신규** 작업도 spec→clarify→plan→decompose→implement→verify 6단계 의식을 강제당했다(실측 이탈: 하류 L 1라인 픽스가 6분 의식 후 수동 커밋 · IKEN spec 15초 후 마찰 맞고 Excel 이탈). 이제 `specifying-ko` 가 신규 분기에서 설계 승인 직후 예상 산출이 **단일 파일·소규모**면 사용자에게 축약을 **명시 제안**하고, **사용자 승인 시에만** `§유형: trivial` 부여 → **clarify·plan ceremony 만** 건너뛰고 `decomposing-ko` 직행한다. `decomposing-ko` 는 `plan.md` 부재를 trivial 로 감지해 spec+AC 로 **단일 태스크 tasks.md** 를 경량 합성(implementing 무변경 — DAG 계약 유지). ★ **teeth 불변**: decompose·implement·**verify 실행-근거 게이트·TDD·security 는 정상과 동일** — 사용자가 규모를 오판해도 검증 teeth 가 안전망이다. 축약되는 것은 오직 설계 ceremony 뿐. **경제성-안전 설계**: 새 훅·게이트·chain edge·사용자 개념 0개 신설 — `specifying`/`decomposing` body 조건 분기 + 기존 R-5 trivial-skip·AC-R 면제 **재사용**(primary edge 불변이라 chain.yaml·메타목록 무변경). SKIP 은 session-progress 에 `완료` 위장 없이 정직 기록. 회귀: `test-trivial-new-shortcut.sh` 14건 — form 검사 + **실행 어서션 3건**(실제 파이프라인에서 clarify·plan provably SKIP · ceremony 산출물 실제 부재 · R-5 거버넌스 미발화). FID 20260714-trivial-new-shortcut
 
 ## [1.46.0] — 2026-07-14
 

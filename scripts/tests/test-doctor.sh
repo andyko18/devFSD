@@ -687,7 +687,7 @@ fi
 rm -rf "$SB_M"; SB_M=""
 
 # ── T-bs.a~e: 정체 batch 를 stale 축이 본다 (FID 20260829-batch-stall-visibility) ──
-# 왜: argus 실측에서 FR 31건이 IMPL_DONE 에 멈춘 채 ~30일 방치됐다. v1.81.0 의
+# 왜: 하류 실측에서 FR 31건이 IMPL_DONE 에 멈춘 채 ~30일 방치됐다. v1.81.0 의
 #   batch-resume-check 가 SessionStart 에 표면화하지만 **두 구멍**이 남았다:
 #     ① 나이가 없다 — 매 세션 같은 줄이 나와 2주면 벽지가 된다(이 repo 가 skip-tracker
 #        advisory 에서 이미 겪은 형태다).

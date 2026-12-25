@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-queue-set-status.sh — queue.md Status 기계 갱신 검증 (FID 20260828-queue-label-drift)
 #
-# 계기: argus batch-20260729 실측. 종전 갱신 경로는 start-all.md 산문 지시를 받은
+# 계기: 하류 batch-20260729 실측. 종전 갱신 경로는 start-all.md 산문 지시를 받은
 #   **모델 손편집**뿐이었고, 모델이 `**IMPL_DONE**` 로 적자 소비자 3곳이 전건 불일치해
 #   산출물·review-skip 검사가 **대상 0건으로 조용히 통과**했다(FR 31건 무검증).
 #   읽는 쪽 정규화(queue-lib)가 사후 방어라면, 이 스크립트는 유입 자체를 끊는다.

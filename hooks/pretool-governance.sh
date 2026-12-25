@@ -737,12 +737,17 @@ $out"
   [ "$any_not_ready" -eq 1 ] || return 0
 
   if [ "$hard" -eq 1 ]; then
-    local reason
+    local reason vb_hint=""
+    # 뒤 기능의 커밋이 앞 기능의 검증을 낡게 만든다 — 기능마다 따로 돌리면 같은 전체 테스트가 기능 수만큼 되풀이된다(20261226)
+    if [ -n "${qdir:-}" ] && grep -Eq '^  verify=(STALE|FAIL|PARTIAL|NOT_RUN)$' <<< "$agg"; then
+      vb_hint="
+verify 축은 기능마다 따로 돌리지 말고 한 번에: bash '${plugin_root}'/scripts/_internal/run-verification.sh --batch '${qdir}' (같은 코드·같은 명령은 1회만 · 10분을 넘을 수 있어 백그라운드로 돌리고 끝나면 출력 파일을 Read 로 읽는다)"
+    fi
     reason="RELEASE_READY 차단 — PR 품질 축 미충족 (${hard_why}).
 
 $agg
 
-해법: 해당 FID에서 verify·review·security/integration/performance·reconcile 축을 충족한 뒤 재시도하세요.
+해법: 해당 FID에서 verify·review·security/integration/performance·reconcile 축을 충족한 뒤 재시도하세요.${vb_hint}
 ${_BYPASS_HINT}"
     log_friction_sev "${_rr_fid:-$f}" "RELEASE_READY" 1 "$(printf '%s' "$agg" | tr '\n' ' ' | cut -c1-200)" 0 block 2>/dev/null || true
     jq -nc --arg r "$reason$(_gov_target_note "$plugin_root" "${fid:-}")" \

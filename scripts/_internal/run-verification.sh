@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 추출된 검증 명령을 순차 실행 + evidence.md append + exit code 집계
 # Usage: run-verification.sh <FID>
+#        run-verification.sh --batch <배치 폴더>   # 배치 막바지 재검증 — 같은 코드·같은 명령은 1회만(verify-batch.sh)
 #
 # 동작:
 #   1. extract-test-commands.sh <FID 의 tasks.md> 로 명령 목록 추출
@@ -12,7 +13,8 @@
 # "요약 금지" 5원칙 1 투명성을 스크립트가 강제 (출력 전문 기록).
 set -u
 
-FID="${1:?usage: $0 <FID>}"
+[ "${1:-}" != "--batch" ] || exec bash "$(cd "$(dirname "$0")" && pwd)/verify-batch.sh" "${2:-}"
+FID="${1:?usage: $0 <FID> | --batch <배치 폴더>}"
 # worktree 에서 불려도 메인 worktree 의 .specops 를 쓴다 — 테스트·구조 규칙 명령은 원래 폴더로 (20261016-hook-worktree-target)
 #   자기 경로는 이동 전에 절대경로로 잡는다 — 아래 PLUGIN 이 이것을 쓴다.
 _RV_SELF=$(cd "$(dirname "$0")" && pwd)
@@ -20,6 +22,10 @@ _RV_SELF=$(cd "$(dirname "$0")" && pwd)
 . "$_RV_SELF/specops-root.sh" 2>/dev/null || true
 command -v _sr_leave >/dev/null 2>&1 || _sr_leave() { :; }
 specops_root_enter "$FID" 2>/dev/null || true
+# 배치 재검증이 연 실행이면 같은 코드·같은 명령의 통과를 나눠 쓴다. 도우미가 없으면 매번 돌린다.
+# shellcheck source=/dev/null
+[ ! -f "$_RV_SELF/verify-batch.sh" ] || . "$_RV_SELF/verify-batch.sh"
+if command -v vb_adopt >/dev/null 2>&1; then vb_adopt; else vb_fp() { :; }; vb_lookup() { return 1; }; vb_store() { :; }; vb_failed() { :; }; fi
 TASKS=".specops/$FID/tasks.md"
 EVIDENCE=".specops/$FID/evidence.md"
 START_SECONDS=$(date +%s)
@@ -61,6 +67,7 @@ _mat_reason() { # <tag> [<검사 출력>] — 출력 줄은 attempt-fp 의 실�
 
 all_pass=1
 executed=0
+reused=0
 skipped=0
 failed=0
 
@@ -331,6 +338,17 @@ while IFS= read -r cmd; do
     skipped=$((skipped + 1))
     continue
   fi
+  _fp_before=$(vb_fp)
+  if _from=$(vb_lookup "$cmd" "$_fp_before"); then
+    {
+      echo "### \`$cmd\`"
+      echo "> 재사용 — 이번에 돌리지 않았다. 같은 배치 재검증에서 코드가 같은 채로 ${_from} 가 이 명령을 통과했다. 출력 전문은 그 기능의 evidence.md 에 있다."
+      echo ""
+    } >> "$EVIDENCE"
+    echo "REUSE: $cmd — $_from" >&2
+    reused=$((reused + 1))
+    continue
+  fi
   {
     echo "### \`$cmd\`"
     echo '```'
@@ -365,6 +383,9 @@ while IFS= read -r cmd; do
     failed=$((failed + 1))
     echo "VERIFY: FAIL $cmd (exit=$ec)" >&2
     _mat_cmd "$cmd" "$ec" "$out"
+    vb_failed
+  else
+    vb_store "$cmd" "$_fp_before" "$FID"
   fi
 done <<< "$commands"
 
@@ -513,7 +534,7 @@ if [ "$skipped" -gt 0 ]; then
   echo "VERIFY: PARTIAL — ${skipped}개 명령 whitelist 미통과, 수동 검증 필요 (executed=${executed} skipped=${skipped})"
   exit 1
 fi
-if [ "$executed" -eq 0 ]; then
+if [ $((executed + reused)) -eq 0 ]; then
   _record_result NOT_RUN
   echo "VERIFY: NOT_RUN — 실행된 명령 0건" >&2
   exit 1

@@ -671,6 +671,12 @@ PYEOF
 out=$(mkstdin "gh pr create --fill" "$(_tr_for "$_rr" "$FIX/pretool-with-verify-exec.jsonl")" | CLAUDE_PROJECT_DIR="$_rr" bash "$HOOK" 2>/dev/null)
 check "T-mut.c ★ NOT_READY + hard 분기 → deny (차단 판정 본체)" '"permissionDecision":"deny"' "$out"
 check "T-mut.c2 사유가 RELEASE_READY 경로임을 명시 (batch 게이트 오통과 아님)" 'RELEASE_READY' "$out"
+case "$out" in *"--batch"*) _rrh=yes ;; *) _rrh=no ;; esac
+check "T-mut.c3 검증 축이 멀쩡하면 배치 재검증을 안내하지 않는다" '^no$' "$_rrh"
+# 검증 축이 모자란 batch — 기능마다 따로 돌리지 않도록 한 번에 끝내는 명령을 준다(20261226)
+sed -i.bak 's/^RUN-VERIFICATION-RESULT: PASS/RUN-VERIFICATION-RESULT: FAIL/' "$_rr"/.specops/*/evidence.md
+out=$(mkstdin "gh pr create --fill" "$(_tr_for "$_rr" "$FIX/pretool-with-verify-exec.jsonl")" | CLAUDE_PROJECT_DIR="$_rr" bash "$HOOK" 2>/dev/null)
+check "T-mut.c4 ★ 검증 축 미충족 batch PR → 배치 재검증 명령을 폴더까지 안내" "run-verification.sh --batch '.specops/batch-" "$out"
 rm -rf "$_rr"
 
 # ── T-batch.c ★ 인라인 BYPASS 로는 못 뚫는다 (비가역 불변식) ──

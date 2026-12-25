@@ -538,6 +538,8 @@ PR 생성이 **성공하면** 진행 표시를 지운다 — 이 batch 는 끝�
 rm -f ".specops/$BATCH_ID/ACTIVE"
 ```
 
+**머지 전 필수 검사 안내** (차단 아님 · `/start-all-auto` 도 같다): PR 을 만든 뒤 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/merge-check.sh status` 를 1회 실행한다. `OPEN` 이면 끝 보고에 걸 수 있는 검사를 적고(`NOTE:` 줄이 있으면 함께) "GitHub 에서 이 검사들을 통과해야 머지되도록 켤까요? 관리자는 그대로 지나갈 수 있고, 다른 사람이 기본 브랜치에 바로 push 하는 것은 막힐 수 있습니다" 를 **따로** 묻는다. `APPLY:` 줄의 명령은 **사용자가 켜라고 답한 뒤에만** 실행한다 — 저장소 설정을 바꾸는 일이라, 설계 승인이나 PR 생성의 `y` 는 이 답이 아니다. `OK`·`LATER` 면 말하지 않고, `MANUAL`·`SKIP` 이면 사유 1줄만 전한다(`SKIP` 을 "걸려 있다" 로 말하지 않는다).
+
 ## 안티패턴
 
 - **requirements.md FR 표 없이 실행** — `/init-project` 먼저 실행해 `requirements.md`에 FR 표 작성 후 `/start-all` 진입

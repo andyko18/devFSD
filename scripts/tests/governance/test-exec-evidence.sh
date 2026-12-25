@@ -285,11 +285,21 @@ for _c in '/opt/p/scripts/_internal/run-verification.sh 20261221-x' \
           'cd /repo && ./scripts/_internal/run-verification.sh 20261221-x' \
           '"$P"/scripts/_internal/run-verification.sh 20261221-x' \
           '/p/scripts/_internal/run-verification.sh "$FID"' \
+          '/p/scripts/_internal/run-verification.sh --batch .specops/batch-20261226-0900' \
+          'bash "/p/x"/scripts/_internal/run-verification.sh --batch ".specops/$BATCH_ID"' \
           'LC_ALL="ko KR" rtk proxy scripts/tests/run-all.sh' \
           'scripts/tests/run-related.sh scripts/tests/test-x.sh'; do
   _tx=$(_mk_run_tx "$_c" "VERIFY: PASS")
   _verify_exec_evidence "$_tx"; ck "T64x ★ 경로로 바로 실행한 러너 인정: $_c" 0 $?
 done
+# T64z — 배치 재검증(--batch)은 FID 가 글자로 없어 이 FID 의 것인지 판단하지 않는다(run-all 과 같다). 막힌 기능이 하나라도 있으면 증거가 아니다.
+_t64z='bash /p/scripts/_internal/run-verification.sh --batch .specops/batch-20261226-0900'
+_tx=$(_mk_run_tx "$_t64z" "BATCH-VERIFY: 끝난 기능 2개 모두 최신 PASS VERIFY: PASS")
+_verify_exec_evidence "$_tx" ".specops/20261221-x"; ck "T64z.a ★ 배치 재검증 통과는 활성 FID 의 실행 증거" 0 $?
+_tx=$(_mk_run_tx "$_t64z" "BATCH-VERIFY: 20261221-x 통과 — 3초 VERIFY: FAIL batch — 막힌 기능: 20261221-y")
+_verify_exec_evidence "$_tx" ".specops/20261221-x"; ck "T64z.b ★ 한 기능이라도 막힌 배치 재검증은 불인정" 1 $?
+_tx=$(_mk_run_tx "$_t64z" "BATCH-VERIFY: 20261221-x 통과 — 3초")
+_verify_exec_evidence "$_tx" ".specops/20261221-x"; ck "T64z.c ★ 도중에 끊긴 배치 재검증은 불인정" 1 $?
 # T64y — 러너 경로가 **적혀 있을 뿐** 실행이 아닌 명령은 불인정(출력에 옛 VERIFY: PASS 가 섞여도)
 for _c in 'echo /p/scripts/_internal/run-verification.sh 20261221-x' \
           'cat /p/scripts/_internal/run-verification.sh' \

@@ -363,7 +363,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-phase1-mode.sh .specops/$BA
 
 ### Phase 3 — per FR 순차 구현 (무중단)
 
-> **[per-FR ≠ batch-level — 뭉개짐 방지 경계]** 아래 스텝 1~6 은 **FR 마다 개별** 실행이다 — verify·code-review 는 FID 당 **각각 1개**의 산출물(`evidence.md` · `review-request.md`)을 남긴다. **한 번에 뭉쳐 돌리지 않는다.** (대조: 아래 "Phase 3 완료" 의 Step A/B/C security·integration·performance 는 batch 전체를 대표 FID 로 **1회** 통합 실행 — 성격이 반대다. 이 문서 후반부의 batch-level 패턴을 verify·review 에 일반화하지 말 것.) verify 는 `run-verification.sh <FID>` 로 그 FR 의 tasks.md 명령만 뽑아 자연히 격리되지만, review.diff 는 공유 batch 브랜치에서 **base 를 명시 기록**하지 않으면 직전 FR 변경까지 끌어들여 내용이 뭉개진다(스텝 1a).
+> **[per-FR ≠ batch-level — 뭉개짐 방지 경계]** 아래 스텝 1~6 은 **FR 마다 개별** 실행이다 — verify·code-review 는 FID 당 **각각 1개**의 산출물(`evidence.md` · `review-request.md`)을 남긴다. **한 번에 뭉쳐 돌리지 않는다.** (막바지 재검증 `run-verification.sh --batch` 는 예외가 아니다 — 증거와 판정은 그대로 FID 마다 남고, 같은 코드에 같은 명령을 두 번 돌리지 않을 뿐이다.) (대조: 아래 "Phase 3 완료" 의 Step A/B/C security·integration·performance 는 batch 전체를 대표 FID 로 **1회** 통합 실행 — 성격이 반대다. 이 문서 후반부의 batch-level 패턴을 verify·review 에 일반화하지 말 것.) verify 는 `run-verification.sh <FID>` 로 그 FR 의 tasks.md 명령만 뽑아 자연히 격리되지만, review.diff 는 공유 batch 브랜치에서 **base 를 명시 기록**하지 않으면 직전 FR 변경까지 끌어들여 내용이 뭉개진다(스텝 1a).
 
 **시간 신호** — Phase 3 에 들어갈 때(재진입 포함) 1회, 그리고 아래 스텝 6 에서 FR 하나를 끝낼 때마다(IMPL_DONE 이든 HELD 든) 실행하고, 출력 `BATCH-CLOCK:` 줄을 응답 글 1줄로 그대로 적는다(rc≠0·무출력이면 아무 말도 하지 않고 진행한다 — 막지 않는다):
 ```bash
@@ -472,6 +472,15 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/record-batch-gate.sh ".specops/$B
 - rc 0 (`BATCH-GATE-STATUS: OK`) → 아래로 진행.
 - rc 1 (`INCOMPLETE`) → **닫지 않는다.** `MISSING` 은 그 Step 을 실행하고 전파한다. `SKIP(BARE)` 는 같은 전파 명령을 줄 번호를 인용한 근거로 다시 부르면 보완된다.
 - PR 을 만들지 않고 닫는 경우(원격 없는 저장소 · 로컬 병합)에도 돌린다 — batch PR 게이트와 RELEASE_READY 는 `gh pr create` 에서만 발화하므로, 그 경로에서는 이 확인이 유일한 관문이다.
+
+**끝난 기능 재검증 (필수 · 1회)** — batch PR 은 IMPL_DONE FID 전부의 검증이 **지금 코드**의 것이길 요구하는데, 뒤 기능의 커밋이 앞 기능의 검증을 낡게(`STALE`) 만든다. 기능마다 `run-verification.sh <FID>` 를 되풀이하지 않고 한 번에 돌린다 — 최신인 기능은 건너뛰고, 같은 코드에 글자까지 같은 테스트 명령은 1회만 실행한다(하류 실측: 기능 8개를 따로 돌려 50분):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/run-verification.sh --batch ".specops/$BATCH_ID"
+```
+- 10분을 넘을 수 있다 — Bash 도구의 `run_in_background` 로 돌리고, 끝나면 출력 파일을 **Read 도구로** 읽는다(`cat` 은 실행 증거로 치지 않는다). 도는 동안 파일을 고치지 않는다.
+- `VERIFY: PASS` 또는 `모두 이미 최신이다` → 아래로 진행. `VERIFY: FAIL` → 막힌 기능의 사유를 고친다. 기록만 고쳤으면 같은 명령을 다시 부르고, 코드를 고쳤으면 위 **게이트 FAIL 뒤의 복귀**를 따른다.
+- 이 뒤에 코드를 고치거나 코드가 든 커밋을 더하면 다시 낡는다 — PR 직전 1회로 둔다.
 
 **데모 (필수 — PR 직전, 11회차 F-1)** — per-FR 단계의 데모는 PR 이 없어 건너뛴다(`BATCH-DEMO-SKIP`). batch PR 은 사용자가 결과를 처음 보는 지점이라 여기서 한 번 보여 준다: `Skill: devfsd:demo-ko` 를 인자 `batch-final $BATCH_ID` 로 호출한다. 멈추지 않는다 — 확인 필요 종류면 아래 「batch PR 을 물을지」 판정이 초안 PR 로 돌리고, 보여 준 것을 끝 보고(묻는 경우엔 질문) 맨 앞에 다시 붙인다(20261109 · 20261117). 기록은 `.specops/$BATCH_ID/demo.md`.
 

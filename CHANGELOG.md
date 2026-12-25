@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.45.0] — 2026-12-25
+
 ### Added
 - **GitHub 에서 검사를 통과해야 머지되도록 켜는 것을 안내한다** — `/init-project` 와 `/start-all` 이 끝날 때 기본 브랜치에 필수 검사가 걸려 있는지 알려 준다(`scripts/merge-check.sh`). 켜는 것은 사용자가 답한 뒤에만 하고, 이미 있는 보호 규칙은 건드리지 않는다.
 - **화면을 고치면 핵심 동작 1~3개를 실제 브라우저에서 눌러 본다** — 종전 기본 경로의 화면 점검은 화면을 여는 데까지만 봐서, 아무 일도 하지 않는 버튼을 지나칠 수 있었다. 막지 않고 결과를 기록만 한다(`ui-probe.cjs --flow`). 로컬 화면만 누르고, 누르기 전부터 참이던 확인은 통과로 적지 않는다.
@@ -5093,7 +5095,8 @@ PR #38 이 `iso::make_tree` 헬퍼를 만들고 2종을 옮겼으나 **스스로
 - 서브에이전트 2단계 리뷰 (Phase B spec-reviewer-ko, Phase C code-reviewer-ko)
 - Harness skill 5종 — sprint-contracts, structured-artifacts, generator-evaluator, context-resets, file-based-communication
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.44.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.45.0...HEAD
+[5.45.0]: https://github.com/andyko18/devFSD/compare/v5.44.3...v5.45.0
 [5.44.3]: https://github.com/andyko18/devFSD/compare/v5.44.2...v5.44.3
 [5.44.2]: https://github.com/andyko18/devFSD/compare/v5.44.1...v5.44.2
 [5.44.1]: https://github.com/andyko18/devFSD/compare/v5.44.0...v5.44.1

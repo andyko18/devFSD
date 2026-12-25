@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.46.0] — 2026-12-25
+
 ### Changed
 - **긴 대화의 비용 — 핵심 단계 다섯의 본문을 `procedure.md` 로 분리** — 명세·계획·분해·구현·검증 단계의 절차 문서가 대화가 압축될 때마다 이미 끝난 단계 것까지 되붙던 것을 줄인다. 절차 내용은 그대로이고, 각 단계가 시작될 때와 압축 뒤 이어 갈 때 읽는다.
 - **GitHub `shellcheck` 검사가 시간 초과로 병합을 막던 것** — 오류 검사를 40개씩 넷으로 나눠 동시에 돌리고, 막지 않는 경고 리포트는 별도 작업으로 뗐다. 검사하는 파일과 기준은 그대로다.
@@ -1142,7 +1144,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.45.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.0...HEAD
+[5.46.0]: https://github.com/andyko18/devFSD/compare/v5.45.0...v5.46.0
 [5.45.0]: https://github.com/andyko18/devFSD/compare/v5.44.3...v5.45.0
 [5.44.3]: https://github.com/andyko18/devFSD/compare/v5.44.2...v5.44.3
 [5.44.2]: https://github.com/andyko18/devFSD/compare/v5.44.1...v5.44.2

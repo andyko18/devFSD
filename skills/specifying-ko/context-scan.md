@@ -1,6 +1,6 @@
 # 맥락 자동 인용 (specifying-ko 보조 문서)
 
-> `skills/specifying-ko/SKILL.md` 에서 참조 — Step 1 에서 `.specops/memory/`·`CONTEXT.md`·`docs/adr/`·learnings 중 하나라도 있을 때 읽는다.
+> `skills/specifying-ko/procedure.md` 에서 참조 — Step 1 에서 `.specops/memory/`·`CONTEXT.md`·`docs/adr/`·learnings 중 하나라도 있을 때 읽는다.
 > **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
 
    - **`.specops/memory/*` 부트스트랩 산출물 자동 감지** (v2.0 신규 — `/init-project` 산출):

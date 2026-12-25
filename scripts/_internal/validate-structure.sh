@@ -88,7 +88,7 @@ _hardgate_outside_skills() {
   for f in skills/*/SKILL.md; do
     [ -f "$f" ] || continue
     grep -q '<HARD-GATE>' "$f" 2>/dev/null && continue
-    grep -qE 'HARD GATE|HARD-GATE' "$f" 2>/dev/null || continue
+    grep -qE 'HARD GATE|HARD-GATE' "$f" "${f%SKILL.md}procedure.md" 2>/dev/null || continue   # procedure.md = 본문을 옮긴 skill
     basename "$(dirname "$f")"
   done
   return 0  # 마지막 iteration 의 grep 상태가 함수 종료코드로 새지 않게 (미래에 set -e 도입 대비)
@@ -427,7 +427,7 @@ else
 import glob, re, sys
 sig_re = re.compile(r'(BATCH-[A-Z0-9]+-(?:DONE|HELD)): <([A-Z_]+)>')   # -HELD: FR 보류 신호(20261009) — 받는 쪽이 없던 halt 를 신호로 만들었다
 emit_, watch = {}, {}   # token -> set(suffix)
-for path in glob.glob('skills/*/SKILL.md'):
+for path in glob.glob('skills/*/SKILL.md') + glob.glob('skills/*/procedure.md'):   # procedure.md = 본문을 옮긴 skill(20261225)
     for line in open(path, encoding='utf-8'):
         for m in sig_re.finditer(line):
             emit_.setdefault(m.group(1), set()).add(m.group(2))

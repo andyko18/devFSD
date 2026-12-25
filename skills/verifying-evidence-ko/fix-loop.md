@@ -1,6 +1,6 @@
 # Bounded verify→fix 루프 (verifying-evidence-ko 보조 문서)
 
-> `skills/verifying-evidence-ko/SKILL.md` 「Bounded verify→fix 루프 (P2-2)」 에서 참조 — 그 절이 말하는 조건일 때 읽는다.
+> `skills/verifying-evidence-ko/procedure.md` 「Bounded verify→fix 루프 (P2-2)」 에서 참조 — 그 절이 말하는 조건일 때 읽는다.
 > **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
 
 ## Bounded verify→fix 루프 (P2-2)

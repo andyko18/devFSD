@@ -120,14 +120,14 @@ grep -c '<앵커>' <검사대상파일>   # == 1 이어야 한다
 
 본 template 도입 시 다음이 불변해야 한다:
 
-- [ ] `skills/decomposing-ko/SKILL.md` 의 기존 Python/pytest 예시 블록은 문자 단위 무변경 (언어 중립 시그널 유지)
+- [ ] `skills/decomposing-ko/procedure.md` 의 기존 Python/pytest 예시 블록은 문자 단위 무변경 (언어 중립 시그널 유지)
 - [ ] decomposing-ko 의 태스크 크기 규약 (2~5분) 문구 유지
 - [ ] decomposing-ko 의 AC 커버리지 표 포맷 유지
 - [ ] decomposing-ko 의 TDD 5 스텝 순서 (RED → FAIL 검증 → GREEN → PASS 검증 → COMMIT) 유지
 
 ## 참조
 
-- `skills/decomposing-ko/SKILL.md` — 본 template 의 소비자 (§테스트 컨벤션 (bash) 섹션에서 참조)
+- `skills/decomposing-ko/procedure.md` — 본 template 의 소비자 (§테스트 컨벤션 (bash) 섹션에서 참조)
 - `skills/tdd-ko/SKILL.md` — TDD 5 스텝 규약
 - 선례: `scripts/tests/governance/test-rules.sh` — 본 template 의 내부 예시 모델
 

@@ -12,7 +12,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 
 PLAN="$PLUGIN/skills/planning-ko/procedure.md"
-SPEC="$PLUGIN/skills/specifying-ko/SKILL.md"
+SPEC="$PLUGIN/skills/specifying-ko/procedure.md"
 # 자체 검토 절만 잘라낸다 — 문서 다른 곳의 우연 일치로 공허 통과하는 것을 막는다.
 _sec() { sed -n '/^## 자체 검토/,/^## 독립 리뷰/p' "$PLAN"; }
 # 종료 앵커가 개명되면 sed 범위가 EOF 까지 조용히 확장된다(fail-open) — 앵커 실재를 먼저 잠근다.

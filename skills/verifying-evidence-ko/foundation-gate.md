@@ -1,6 +1,6 @@
 # foundation manifest 산출 게이트 (verifying-evidence-ko 보조 문서)
 
-> `skills/verifying-evidence-ko/SKILL.md` 에서 참조 — spec.md 의 `§유형` 이 `foundation` 일 때 읽는다.
+> `skills/verifying-evidence-ko/procedure.md` 에서 참조 — spec.md 의 `§유형` 이 `foundation` 일 때 읽는다.
 
 - [ ] **foundation manifest 산출 게이트 (HARD — §유형=foundation 일 때만)**: `grep -qE '^\*\*§유형\*\*:[[:space:]]*foundation' .specops/<FID>/spec.md` 이면 → `.specops/memory/foundation-manifest.md` 가 **존재**하고 **실제 내용으로 채워졌는지** 확인. §유형≠foundation 이면 graceful skip.
   - **판정 SoT = `scripts/_internal/check-foundation-manifest.sh`** (20260806 기계화). `run-verification.sh` 가 자동 호출하므로 **본 체크리스트는 결과 확인용**이다 — 모델이 이 절을 건너뛰어도 게이트는 발화한다. 종전엔 산문뿐이라(구현 0곳) **침묵 무발동을 막으려는 게이트 자체가 침묵 무발동**이었다.

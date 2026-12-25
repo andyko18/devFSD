@@ -101,8 +101,8 @@ grep -q 'foundation-shell\|check-foundation-shell-baseline' "$PLUGIN/commands/st
   || nope "T6" "auto missing"
 
 # T7: specifying-ko foundation shell duty
-grep -q 'foundation-shell' "$PLUGIN/skills/specifying-ko/SKILL.md" \
-  && grep -q 'app-shell' "$PLUGIN/skills/specifying-ko/SKILL.md" \
+grep -q 'foundation-shell' "$PLUGIN/skills/specifying-ko/procedure.md" \
+  && grep -q 'app-shell' "$PLUGIN/skills/specifying-ko/procedure.md" \
   && ok "T7 specifying-ko shell duty" \
   || nope "T7" "skill missing"
 

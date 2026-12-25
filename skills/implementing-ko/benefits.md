@@ -1,6 +1,6 @@
 # 이점 — 배경 설명 (implementing-ko 보조 문서)
 
-> `skills/implementing-ko/SKILL.md` 에서 참조 — 규칙이 아니라 배경이다. 이 방식을 왜 쓰는지 설명이 필요할 때만 읽는다.
+> `skills/implementing-ko/procedure.md` 에서 참조 — 규칙이 아니라 배경이다. 이 방식을 왜 쓰는지 설명이 필요할 때만 읽는다.
 
 ## 이점
 

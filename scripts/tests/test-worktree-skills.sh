@@ -93,7 +93,7 @@ else
 fi
 
 # T2.c 교차: implementing-ko 의 worktree 경로 규약 정합 (AC-R-2)
-if grep -q '\.worktrees/<FID>-<task-id>' "$PLUGIN/skills/implementing-ko/SKILL.md" \
+if grep -q '\.worktrees/<FID>-<task-id>' "$PLUGIN/skills/implementing-ko/procedure.md" \
    && grep -q '\.worktrees/' "$WT"; then
   PASS=$((PASS+1)); echo "PASS T2.c implementing 경로 정합"
 else

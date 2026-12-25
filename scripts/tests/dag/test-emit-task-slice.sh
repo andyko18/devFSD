@@ -201,7 +201,7 @@ IMP="$PLUGIN/agents/implementer-ko.md"
 _pf "S15 구현자 정의 — 태스크 본문은 dispatch/<task-id>-task.md · tasks.md 전체는 읽지 않는다 · 없으면 tasks.md 에서 찾는다" \
   "$(grep -qF 'dispatch/<task-id>-task.md' "$IMP" && grep -q 'tasks.md` 전체는 읽지 않는다' "$IMP" && grep -q 'task.md` 가 없으면' "$IMP" && echo ok)"
 _pf "S16 템플릿·implementing-ko 가 태스크 절 파일을 안다" \
-  "$(grep -qF -- '-task.md' "$PLUGIN/templates/dispatch-context.md" && grep -qF -- '<task-id>-task.md' "$PLUGIN/skills/implementing-ko/SKILL.md" && echo ok)"
+  "$(grep -qF -- '-task.md' "$PLUGIN/templates/dispatch-context.md" && grep -qF -- '<task-id>-task.md' "$PLUGIN/skills/implementing-ko/procedure.md" && echo ok)"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

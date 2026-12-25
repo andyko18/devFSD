@@ -1,6 +1,6 @@
 # 유지보수 분기 (specifying-ko 보조 문서)
 
-> `skills/specifying-ko/SKILL.md` 에서 참조 — args 첫 줄이 `<!-- entry: maintain -->` 일 때 읽는다.
+> `skills/specifying-ko/procedure.md` 에서 참조 — args 첫 줄이 `<!-- entry: maintain -->` 일 때 읽는다.
 
    **[유지보수 분기]** (Phase C 적용 — 본문 축약, analyzing-ko 결과 참조):
      - `analyzing-ko` 가 이미 호출되어 `.specops/<FID>/current-state.md` + `.specops/<FID>/impact-analysis.md` 가 산출되어 있어야 함

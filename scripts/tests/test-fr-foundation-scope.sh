@@ -140,8 +140,8 @@ outb=$(cd "$TD" && bash "$LBL" b 2>&1); rcb=$?
 rm -rf "$TD"
 
 # H3: specifying-ko 금지 문구
-grep -q 'hybrid' "$PLUGIN/skills/specifying-ko/SKILL.md" \
-  && grep -q 'check-spec-label-compat' "$PLUGIN/skills/specifying-ko/SKILL.md" \
+grep -q 'hybrid' "$PLUGIN/skills/specifying-ko/procedure.md" \
+  && grep -q 'check-spec-label-compat' "$PLUGIN/skills/specifying-ko/procedure.md" \
   && ok "H3 specifying-ko hybrid 금지" \
   || nope "H3" "skill 누락"
 

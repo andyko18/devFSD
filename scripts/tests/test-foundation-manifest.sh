@@ -110,7 +110,7 @@ grep -q 'check-foundation-manifest.sh' "$PLUGIN/scripts/_internal/run-verificati
   && ok "T8 run-verification 배선" || nope "T8" "run-verification 미배선 — 산문 게이트 잔존"
 
 # T9: 스킬 본문이 스크립트를 SoT 로 지목 (산문 ↔ 구현 이원화 방지)
-grep -q 'check-foundation-manifest.sh' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \
+grep -q 'check-foundation-manifest.sh' "$PLUGIN/skills/verifying-evidence-ko/procedure.md" \
   && ok "T9 verifying-evidence-ko 가 스크립트 지목" || nope "T9" "스킬 본문 미갱신"
 
 # ── CLI/라이브러리 foundation — 템플릿 경직성 (20260806 시나리오 검증) ────────

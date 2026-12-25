@@ -8,7 +8,7 @@ PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 BATCH="$PLUGIN/commands/start-all.md"
-SPECIFY="$PLUGIN/skills/specifying-ko/SKILL.md"
+SPECIFY="$PLUGIN/skills/specifying-ko/procedure.md"
 SCREEN="$PLUGIN/skills/specifying-ko/screen-design.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 PASS=0; FAIL=0
 

@@ -96,7 +96,7 @@ grep -q 'check-foundation-if-baseline\|foundation-baseline' "$PLUGIN/commands/st
 
 # T7: specifying-ko foundation marker
 # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
-grep -q 'foundation-baseline' "$PLUGIN/skills/specifying-ko/SKILL.md" \
+grep -q 'foundation-baseline' "$PLUGIN/skills/specifying-ko/procedure.md" \
   && grep -q 'check-foundation-if-baseline' "$PLUGIN/skills/specifying-ko/interface-design.md" \
   && ok "T7 specifying-ko marker duty" \
   || nope "T7" "skill missing"

@@ -1,6 +1,6 @@
 # memory 설계·화면 동기화 점검 (verifying-evidence-ko 보조 문서)
 
-> `skills/verifying-evidence-ko/SKILL.md` 에서 참조 — 설계 문서(`.specops/memory/` 의 api-spec·api-spec-consumer·data-model)나 저장소 루트 `screens/` 가 하나라도 있을 때 읽는다.
+> `skills/verifying-evidence-ko/procedure.md` 에서 참조 — 설계 문서(`.specops/memory/` 의 api-spec·api-spec-consumer·data-model)나 저장소 루트 `screens/` 가 하나라도 있을 때 읽는다.
 > **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
 
 - [ ] **memory 설계 동기화 점검 (역방향 안전망 — design-first 보조)**: `.specops/memory/api-spec.md`·`api-spec-consumer.md`·`data-model.md` 또는 **프로젝트 루트 `screens/`**(`.specops/memory/` 하위가 **아닌** 저장소 루트 `screens/` — M-1 오독 방지) 가 하나라도 존재할 때만 (없으면 graceful skip — CLI 등).

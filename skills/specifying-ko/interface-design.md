@@ -1,6 +1,6 @@
 # Step 5.6 인라인 인터페이스 설계 (specifying-ko 보조 문서)
 
-> `skills/specifying-ko/SKILL.md` 에서 참조 — API·DB 스키마·클라이언트 영속 데이터를 신설·변경하는 기능에서 설계 승인 직후 읽는다.
+> `skills/specifying-ko/procedure.md` 에서 참조 — API·DB 스키마·클라이언트 영속 데이터를 신설·변경하는 기능에서 설계 승인 직후 읽는다.
 > **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
 
    > **적용 조건**: 이번 기능이 **API 엔드포인트**(제공) · **DB 스키마**(테이블·필드) · **클라이언트 영속 데이터**(localStorage·IndexedDB) 중 하나를 신설·변경한다. 순수 UI·CLI 로직만이면 본 스텝 skip.

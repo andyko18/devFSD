@@ -63,7 +63,7 @@ grep -qF '목업 CSS 이식' "$PLUGIN/skills/planning-ko/procedure.md" && grep -
   && ok "W1 planning-ko — 화면 FID 는 목업 CSS 이식을 첫 태스크로" || no "W1" "planning-ko 규칙 없음"
 grep -qF '목업 CSS 이식' "$PLUGIN/agents/plan-reviewer-ko.md" && ok "W2 plan-reviewer-ko — 이식 태스크 점검" || no "W2" "plan-reviewer-ko 점검 없음"
 grep -qF 'check-mock-css.sh' "$PLUGIN/skills/demo-ko/SKILL.md" && ok "W3 demo-ko — 화면 종류에서 생존율 검사 실행" || no "W3" "demo-ko 연결 없음"
-grep -qF '화면 CSS 는 목업이 기준' "$PLUGIN/skills/implementing-ko/SKILL.md" && ok "W4 implementing-ko — 화면 CSS 는 최소 구현 대상 아님" || no "W4" "implementing-ko 문구 없음"
+grep -qF '화면 CSS 는 목업이 기준' "$PLUGIN/skills/implementing-ko/procedure.md" && ok "W4 implementing-ko — 화면 CSS 는 최소 구현 대상 아님" || no "W4" "implementing-ko 문구 없음"
 
 echo "── test-mock-css: PASS=$PASS FAIL=$FAIL ──"
 [ "$FAIL" -eq 0 ]

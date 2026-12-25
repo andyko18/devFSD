@@ -1,6 +1,6 @@
 # F-12 — 동일 파일 쌍 집약 (implementing-ko 보조 문서)
 
-> `skills/implementing-ko/SKILL.md` 에서 참조 — 태스크 2개 이상이 같은 파일 쌍(구현+테스트)을 차례로 고치는 TDD 체인이라 구현자 dispatch 를 하나로 묶을 때 읽는다.
+> `skills/implementing-ko/procedure.md` 에서 참조 — 태스크 2개 이상이 같은 파일 쌍(구현+테스트)을 차례로 고치는 TDD 체인이라 구현자 dispatch 를 하나로 묶을 때 읽는다.
 
 ## F-12 ESCAPE HATCH 재정의 (v0.4a — 동일 파일 쌍 집약 vs DAG 병렬)
 

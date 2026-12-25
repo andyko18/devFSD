@@ -37,13 +37,13 @@ for a in spec-reviewer-ko code-reviewer-ko; do
 done
 
 # ── T2 부모 문서 공통 리터럴 (implementing-ko) ──
-for d in skills/implementing-ko/SKILL.md; do
+for d in skills/implementing-ko/procedure.md; do
   for lit in '판정 SoT = reviews 파일' 'report 부재 시 부모 fallback 저장' 'dispatch-log 행은 부모가 기록'; do
     if cat "$PLUGIN/$(dirname "$d")"/*.md | grep -qF "$lit"; then ok "T2.a $d(+보조 문서) · $lit"   # 20261206: fallback 상세는 review-save.md
     else nope "T2.a $d" "'$lit' 부재"; fi
   done
 done
-if grep -qF 'hooks/save-review-report.sh' "$PLUGIN/skills/implementing-ko/SKILL.md"; then ok "T2.b implementing-ko 훅 경로 명시"
+if grep -qF 'hooks/save-review-report.sh' "$PLUGIN/skills/implementing-ko/procedure.md"; then ok "T2.b implementing-ko 훅 경로 명시"
 else nope "T2.b implementing-ko 훅 경로"; fi
 # fallback 확장 — 형식 오류·이동 실패로 옛 report 가 남아 옛 판정을 읽는 경로 차단 (Phase C T4 🟡)
 if grep -qF '반환에 훅 요약이 없으면 파일 존재와 무관하게 덮어쓰기 저장' "$PLUGIN/skills/implementing-ko/review-save.md"; then ok "T2.c implementing-ko fallback 덮어쓰기 조건"
@@ -72,7 +72,7 @@ if grep -qF '반환에 훅 요약이 없으면 파일 존재와 무관하게 덮
 else nope "T4.d start-all fallback 덮어쓰기 조건 부재"; fi
 
 # ── T5 부모 dispatch 규약 — implementing-ko 에 정확한 meta 형식이 있다 ──
-IMP="$PLUGIN/skills/implementing-ko/SKILL.md"
+IMP="$PLUGIN/skills/implementing-ko/procedure.md"
 if grep -qF 'fid=<FID> tid=<T#> phase=<B 또는 C> verdict=' "$IMP"; then ok "T5.a implementing-ko meta 형식 명시"
 else nope "T5.a implementing-ko meta 형식 부재"; fi
 if grep -qF 'PASS|READY_TO_MERGE|NEEDS_FIX|NEEDS_DISCUSSION' "$IMP"; then ok "T5.b implementing-ko verdict 어휘 4종"

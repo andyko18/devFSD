@@ -1,6 +1,6 @@
 # 프로세스 흐름도 (specifying-ko 보조 문서)
 
-> `skills/specifying-ko/SKILL.md` 에서 참조 — 체크리스트의 분기·순서를 그림으로 볼 때 읽는다. 규칙은 SKILL.md 체크리스트가 기준이다.
+> `skills/specifying-ko/procedure.md` 에서 참조 — 체크리스트의 분기·순서를 그림으로 볼 때 읽는다. 규칙은 `procedure.md` 체크리스트가 기준이다.
 
 ```
 프로젝트 맥락 탐색

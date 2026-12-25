@@ -100,8 +100,8 @@ grep -q 'check-plan-predispatch.sh' "$PLUGIN/skills/planning-ko/procedure.md" \
   && ok "P11 planning-ko 배선 (AC-7)" || nope "P11" "planning-ko 에 호출 부재"
 
 # P12 — 리뷰어 입력 계약 (AC-7)
-grep -q 'NEEDS_CONTEXT' "$PLUGIN/skills/implementing-ko/SKILL.md" \
-  && grep -q '받는 컨텍스트' "$PLUGIN/skills/implementing-ko/SKILL.md" \
+grep -q 'NEEDS_CONTEXT' "$PLUGIN/skills/implementing-ko/procedure.md" \
+  && grep -q '받는 컨텍스트' "$PLUGIN/skills/implementing-ko/procedure.md" \
   && ok "P12 리뷰어 입력 계약 명시 (AC-7)" || nope "P12" "입력 계약 문구 부재"
 
 # P13 — 생성과 어서션이 **같은 줄**이어도 오탐하지 않는다 (Phase C I-1)

@@ -10,7 +10,7 @@ PASS=0; FAIL=0
 
 TDD="$PLUGIN/skills/tdd-ko/SKILL.md"
 IMP="$PLUGIN/agents/implementer-ko.md"
-VER="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+VER="$PLUGIN/skills/verifying-evidence-ko/procedure.md"
 DCX="$PLUGIN/templates/dispatch-context.md"
 TSK="$PLUGIN/templates/tasks.md"
 

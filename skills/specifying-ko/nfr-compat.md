@@ -1,6 +1,6 @@
 # NFR 호환성 작성 규약 (specifying-ko 보조 문서)
 
-> `skills/specifying-ko/SKILL.md` 에서 참조 — spec §NFR 에 호환성(런타임 최저 버전) 항목을 적을 때 읽는다.
+> `skills/specifying-ko/procedure.md` 에서 참조 — spec §NFR 에 호환성(런타임 최저 버전) 항목을 적을 때 읽는다.
 
 ### NFR 작성 규약
 

@@ -96,7 +96,7 @@ rm -rf "$TD"
 grep -q 'check-intent.sh' "$PLUGIN/scripts/dag/emit-context.sh" \
   && ok "T-wire.a emit-context 배선" || nope "T-wire.a" "미배선"
 
-SPEC_SKILL="$PLUGIN/skills/specifying-ko/SKILL.md"
+SPEC_SKILL="$PLUGIN/skills/specifying-ko/procedure.md"
 _b15=$(awk '/^1\.5\./{f=1} f&&/^2\. /{exit} f' "$SPEC_SKILL")
 # ★ 쌍은 `패턴|라벨` 순서다 — `_pat` 은 첫 `|` 앞을 쓴다 (plan-review 1회차 I-2: 순서가 뒤집히면 영구 FAIL)
 for _p in 'check-intent\.sh|판정 SoT' 'HARD GATE|신규 독립 게이트' '설계 승인과 통합|maintain·lite 통합' 'FR 행|batch 도출' 'ASSUMED|auto 표기'; do
@@ -112,7 +112,7 @@ grep -q 'intent\.md' "$PLUGIN/docs/harness-principles.md" \
   && ok "T-art.b structured-artifacts 트리" || nope "T-art.b" "미포함"
 
 # T-cons: 하류 소비 배선 (AC-8) — intent 를 읽는 6문서 + 집계기 정규식
-for _f in skills/clarifying-ko/SKILL.md skills/planning-ko/SKILL.md skills/verifying-evidence-ko/SKILL.md skills/performance-test-ko/SKILL.md commands/start-all.md commands/start-all-auto.md; do
+for _f in skills/clarifying-ko/SKILL.md skills/planning-ko/SKILL.md skills/verifying-evidence-ko/procedure.md skills/performance-test-ko/SKILL.md commands/start-all.md commands/start-all-auto.md; do
   grep -q 'intent' "$PLUGIN/$_f" && ok "T-cons ${_f##*/} 소비" || nope "T-cons ${_f##*/}" "intent 미참조"
 done
 grep -q 'intent' "$PLUGIN/scripts/_internal/collect-assumptions.sh" \

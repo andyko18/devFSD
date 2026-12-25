@@ -318,7 +318,7 @@ for c in start maintain; do
   grep -q -- '--no-split' "$PLUGIN/commands/$c.md" && grep -q 'split-session.sh warn-size' "$PLUGIN/commands/$c.md" \
     && ok "K4.$c /$c — --no-split 과 대화 크기 고지" || nope "K4.$c" "없음"
 done
-grep -q '§분리' "$PLUGIN/skills/specifying-ko/SKILL.md" && ok "K5 specifying-ko 가 --no-split 을 spec 라벨로 남긴다" || nope "K5" "없음"
+grep -q '§분리' "$PLUGIN/skills/specifying-ko/procedure.md" && ok "K5 specifying-ko 가 --no-split 을 spec 라벨로 남긴다" || nope "K5" "없음"
 for c in basic start-lite maintain-lite quick-fix; do
   [ -f "$PLUGIN/commands/$c.md" ] || continue
   ! grep -qE 'split-session\.sh"? +(decide|run)' "$PLUGIN/commands/$c.md" && ok "K6.$c /$c 는 분리를 부르지 않는다(종결 고지 finish-note 는 분리가 아니다)" || nope "K6.$c" "분리 배선이 있다"

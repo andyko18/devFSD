@@ -1,6 +1,6 @@
 # 구현자가 DONE 이 아닌 상태로 돌아왔을 때 (implementing-ko 보조 문서)
 
-> `skills/implementing-ko/SKILL.md` 에서 참조 — 구현자가 `DONE_WITH_CONCERNS`·`NEEDS_CONTEXT`·`BLOCKED` 를 보고했을 때 읽는다. 「위 상향 규칙」은 SKILL.md 「모델 라우팅」의 상향 규칙이다.
+> `skills/implementing-ko/procedure.md` 에서 참조 — 구현자가 `DONE_WITH_CONCERNS`·`NEEDS_CONTEXT`·`BLOCKED` 를 보고했을 때 읽는다. 「위 상향 규칙」은 `procedure.md` 「모델 라우팅」의 상향 규칙이다.
 
 **DONE_WITH_CONCERNS**: 작업은 완료했으나 의문을 표시. 리뷰 전 우려사항 읽기. 정확성·범위 관련이면 **리뷰 전 처리**. 관찰(예: "이 파일이 커지고 있음")이면 메모 후 리뷰 진행.
 

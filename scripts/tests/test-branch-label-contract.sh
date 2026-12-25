@@ -65,8 +65,8 @@ T=$(mktemp); printf '# spec\n**§유형**: 유지보수\n' > "$T"
 [ "$(classify "$T")" = "SINGLE" ] && ok "AC-4b 무라벨→SINGLE" || nope "AC-4b" "분기 오판"; rm -f "$T"
 
 # AC-5: specifying-ko 생산 표기 유지
-grep -q '\*\*§batch\*\*' "$SK/specifying-ko/SKILL.md" && ok "AC-5a 생산 §batch 표기" || nope "AC-5a" "생산 표기 소실"
-grep -q '\*\*§auto\*\*' "$SK/specifying-ko/SKILL.md" && ok "AC-5b 생산 §auto 표기" || nope "AC-5b" "생산 표기 소실"
+grep -q '\*\*§batch\*\*' "$SK/specifying-ko/procedure.md" && ok "AC-5a 생산 §batch 표기" || nope "AC-5a" "생산 표기 소실"
+grep -q '\*\*§auto\*\*' "$SK/specifying-ko/procedure.md" && ok "AC-5b 생산 §auto 표기" || nope "AC-5b" "생산 표기 소실"
 
 # AC-R-2: 본문 라벨 키워드 오탐 방지 — **§batch**/**§auto** 가 줄 중간(설명) 등장 → SINGLE
 T=$(mktemp); printf '# spec\n설명: 라벨 **§batch** 는 decomposing 정지 신호다.\n' > "$T"

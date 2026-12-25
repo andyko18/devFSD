@@ -16,11 +16,15 @@ PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 SELF="$PLUGIN/scripts/tests/test-empty-output-rule.sh"
-SKILL="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
 AGDIR="$PLUGIN/agents"
 SH="${BASH:-bash}"
 SB=$(mktemp -d) || { echo "FATAL: mktemp 실패" >&2; exit 1; }
 trap 'rm -rf "$SB"' EXIT
+# 20261225: 본문이 procedure.md 로 나뉘었다(규칙 절은 procedure.md · 차단표와 `## 다음 skill` 은 SKILL.md). 두 파일을 이어 붙인 사본을 검사한다.
+SKILL="$SB/verifying-all.md"
+_VE="$PLUGIN/skills/verifying-evidence-ko"
+{ awk '/^---$/ { n++ } { print } n == 2 { exit }' "$_VE/SKILL.md" && cat "$_VE/procedure.md" \
+  && awk 'n >= 2 { print } /^---$/ && n < 2 { n++ }' "$_VE/SKILL.md"; } > "$SKILL" 2>/dev/null || rm -f "$SKILL"
 [ -f "$SKILL" ] || { echo "FATAL: verifying-evidence-ko SKILL.md 부재" >&2; exit 1; }
 
 H='## 빈 출력 규칙'

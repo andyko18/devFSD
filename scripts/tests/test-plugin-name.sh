@@ -14,7 +14,7 @@ dn=$(jq -r '.displayName // empty' "$ROOT/.claude-plugin/plugin.json")
 # PN2 (AC-3) 허용 목록 밖 잔존 0 — 허용은 줄이 아니라 **경로**로 뺀다
 #   허용 경로: 이력(CHANGELOG·docs/audit·docs/case-studies·docs/governance-history.md) +
 #   3.x 호환 파일(Task 2 가 옛 접두사를 일부러 두는 훅 5개·그 테스트 2개·진행 기록 mod 와 그 테스트·옛 접두사 픽스처 생성 줄이 있는 파일) + 이 스위트
-ALLOW_PATHS=(CHANGELOG.md docs/audit docs/case-studies docs/governance-history.md
+ALLOW_PATHS=(CHANGELOG.md docs/CHANGELOG-v1.md docs/CHANGELOG-v2-v4.md docs/audit docs/case-studies docs/governance-history.md
   hooks/rules.jsonl hooks/governance-lib.sh hooks/posttool-governance.sh hooks/hooks.json hooks/save-review-report.sh
   hooks/progress-pane.tsx hooks/progress-pane.test.tsx scripts/tests/test-progress-pane.sh
   scripts/tests/governance/test-rules.sh scripts/tests/governance/test-pretool.sh scripts/tests/governance/test-hooks.sh scripts/tests/test-save-review-report.sh
@@ -41,8 +41,8 @@ rd="$ROOT/README.md"
 { grep -q 'devFSD' "$ROOT/CONTRIBUTING.md" && grep -q 'devFSD' "$ROOT/CLAUDE.md" \
   && grep -q '^title="devFSD"' "$ROOT/hooks/notify.sh" && grep -q '^FALLBACK="◆ devFSD"' "$ROOT/scripts/statusline.sh"; } \
   && ok "PN3b CONTRIBUTING·CLAUDE.md·알림·statusline 표기" || nope PN3b "표기"
-# PN5 (AC-5) CHANGELOG — 헤딩·순서·경고. 발행 뒤 항목이 [3.0.0] 으로 옮겨도 깨지지 않게 CHANGELOG 전체에서 첫 출현을 본다
-_c=$(mktemp); cp "$ROOT/CHANGELOG.md" "$_c"
+# PN5 (AC-5) CHANGELOG — 헤딩·순서·경고. [3.0.0] 절은 보관 파일(docs/CHANGELOG-v2-v4.md)에 있다 · 첫 출현을 본다
+_c=$(mktemp); cp "$ROOT/docs/CHANGELOG-v2-v4.md" "$_c"
 ln() { grep -n -F "$1" "$_c" | head -1 | cut -d: -f1; }
 a=$(ln 'claude plugin uninstall specops-ko@specops-ko'); b=$(ln 'claude plugin marketplace remove specops-ko')
 c=$(ln 'claude plugin marketplace add'); d=$(ln 'claude plugin install devfsd@devfsd')

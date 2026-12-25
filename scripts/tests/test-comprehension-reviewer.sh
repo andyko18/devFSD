@@ -79,6 +79,6 @@ e_t=0; for t in '맥락 의존 지시어' '부분 간 단절' '기존 동작 서
 
 # ══ AC-6: CHANGELOG 기재 ══
 #   [Unreleased] 만 보면 릴리즈가 항목을 버전 절로 옮기는 순간 빨개진다(v3.1.28 발행 뒤 main 에서 실측) — 기재 여부는 파일 전체로 본다.
-grep -q 'comprehension-reviewer-ko' CHANGELOG.md && ok "C.a CHANGELOG 에 이해 검사 리뷰어 기재" || nope "C.a" "CHANGELOG 에 comprehension-reviewer-ko 없음"
+grep -q 'comprehension-reviewer-ko' docs/CHANGELOG-v2-v4.md && ok "C.a CHANGELOG 에 이해 검사 리뷰어 기재" || nope "C.a" "CHANGELOG 에 comprehension-reviewer-ko 없음"
 
 finish

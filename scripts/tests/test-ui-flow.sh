@@ -16,7 +16,7 @@ has() { [[ "$1" == *"$2"* ]]; }
 fin() { echo "── test-ui-flow: PASS=$PASS FAIL=$FAIL SKIP=$SKIPPED ──"; [ "$FAIL" -eq 0 ]; exit; }
 
 # F3 — 문서
-B="$PLUGIN/commands/basic.md"; I="$PLUGIN/skills/integration-test-ko/SKILL.md"
+B="$PLUGIN/skills/specifying-ko/basic-ui.md"; I="$PLUGIN/skills/integration-test-ko/SKILL.md"
 miss=""; for n in '--flow .specops/<FID>/ui-flow.json' '핵심 동작 확인' '눌러서 바뀐 것을 보는 확인으로 끝나야' '됨으로 바꿔 적지 않는다' '핵심 동작 <됨>/<전체>'; do grep -qF -- "$n" "$B" || miss="$miss [$n]"; done
 [ -z "$miss" ] && grep -qF -- '--flow .specops/<FID>/ui-flow.json' "$I" && grep -qF '핵심 동작 <됨>/<전체>' "$I" && ok "F3 두 경로의 문서가 --flow 를 쓴다" || no "F3" "없음:$miss"
 

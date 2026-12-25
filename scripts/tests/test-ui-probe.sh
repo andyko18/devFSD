@@ -245,7 +245,7 @@ fix '{"a":{"vitals":{"lcp":null,"cls":0}}}'; out=$(fk --out "$TMP/v7" --vitals h
   && ok "Vf0 --vitals 만 줘도 못 잰 LCP 를 줄에서 빼지 않고 '못 잼' 으로 적는다" || no "Vf0" "rc=$rc [$out]"
 miss=""; for bad in '' 'lcp' 'lcp=abc' 'fcp=100' 'lcp=-1' 'cls=0' 'lcp=1,lcp=9999' 'lcp=2500.5' 'cls=0.0001'; do fk --out "$TMP/v6" --vitals-max "$bad" http://h:1/a >/dev/null 2>&1; [ $? -eq 2 ] || miss="$miss [$bad]"; done
 [ -z "$miss" ] && ok "Vf --vitals-max 형식 오류(빈 값·키·숫자·양수·중복 키·lcp 정수·cls 소수 3자리) → rc 2" || no "Vf" "rc 2 아님:$miss"
-miss=""; for f in skills/integration-test-ko/SKILL.md commands/basic.md; do
+miss=""; for f in skills/integration-test-ko/SKILL.md skills/specifying-ko/basic-ui.md; do
   grep -qF -- '--vitals [--vitals-max' "$PLUGIN/$f" || miss="$miss [$f:명령]"
   grep -F '**브라우저**: 실행(' "$PLUGIN/$f" | grep -qF '속도 초과 <N> · 속도 못 잼 <M>' || miss="$miss [$f:브라우저 줄]"
 done

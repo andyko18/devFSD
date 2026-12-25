@@ -43,7 +43,8 @@ n=$(for a in $AGENTS; do sect "$PLUGIN/agents/$a-ko.md" '## 읽기 상한' | gre
 # 기본 경로: 전문가 호출 프롬프트에 실행 상한을 적게 한다(planning-ko 의 같은 규칙이 기본 경로에는 없었다)
 BA="$PLUGIN/commands/basic.md"
 line=$(grep -n 'EXPERTS: <에이전트' "$BA" | tail -1 | cut -d: -f1)
-txt=$(sed -n "${line}p" "$BA")
+# 그 항목 전체를 본다 — 첫 줄부터 같은 깊이의 다음 항목 앞까지(긴 줄을 하위 항목으로 나눴다 · 20261225)
+txt=$(awk -v s="$line" 'NR == s { print; next } NR > s { if ($0 !~ /^     /) exit; print }' "$BA")
 { printf '%s' "$txt" | grep -qF '긴 명령' && printf '%s' "$txt" | grep -qF '2회 이내' && printf '%s' "$txt" | grep -qF '전체 스위트' && printf '%s' "$txt" | grep -qF 'plan.md'; } \
   && ok "R4 ★ 기본 경로 전문가 호출이 프롬프트에 실행 상한(긴 명령 2회 · 전체 스위트 금지 · plan.md 절 단위 읽기)을 적게 한다" \
   || nope "R4" "basic.md 의 EXPERTS 줄에 실행·읽기 상한이 없다"

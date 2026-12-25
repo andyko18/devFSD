@@ -12,6 +12,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 DEMO="$PLUGIN/skills/demo-ko/SKILL.md"
 PERF="$PLUGIN/skills/performance-test-ko/SKILL.md"
+AUTOG="$PLUGIN/skills/performance-test-ko/auto-gate.md"
 CHAIN="$PLUGIN/hooks/chain.yaml"
 _T=$(mktemp -d) || exit 1
 trap 'rm -rf "$_T"' EXIT
@@ -159,6 +160,15 @@ _demo_checks() { local f=$1 perf=$2 fm all m bb ba bs blk s k t line lb
   { [ -n "$line" ] && [ -z "$lb" ]; } && ok "D7.a PR 본문 ## 데모 의 종류·보여 준 것·사용자 판정이 evidence 양식 필드와 짝이 맞는다 (AC-4)" || nope "D7.a" "line=[$line]$lb"
 }
 
+# ═══ §auto 다이제스트 — 보조 문서 auto-gate.md (AC-4) ═══
+_auto_checks() { local f=$1 g
+  if [ ! -s "$f" ]; then nope "P4.0 auto-gate.md 실재·비어 있지 않음 (AC-4)" "$f"; return 0; fi
+  g=$(cat "$f")
+  _ord "P4.a §auto 다이제스트 — ### 데모 가 에스컬레이션 이력 뒤·개발 중 결정 앞 (AC-4)" "$g" x '### 에스컬레이션 이력' '### 데모' '### 개발 중 결정'
+  _eq "P4.b ### 데모 절 제목이 정확히 1개 (AC-4)" "$(_cntx "$g" '### 데모')" 1
+  _has "P4.c ### 데모 본문 — evidence ## /demo 요약·확인 필요는 사용자 확인 대기 (AC-4)" "$(printf '%s\n' "$g" | awk 'p{print;exit} $0=="### 데모"{p=1}')" 'evidence.md `## /demo`' '사용자 확인 대기'
+}
+
 # ═══ performance-test-ko 연결 (AC-2·4) ═══════════════════════════════════
 _perf_checks() { local f=$1 chain=$2 fm g bb ba bs lba lg lq lp lc s e1 e2 body
   if [ ! -s "$f" ]; then nope "P0.a performance-test-ko SKILL.md 실재·비어 있지 않음 — 검사 대상 0개는 통과가 아니다 (AC-2)" "$f"; return 0; fi
@@ -178,10 +188,7 @@ _perf_checks() { local f=$1 chain=$2 fm g bb ba bs lba lg lq lp lc s e1 e2 body
   { [ "$(printf '%s\n' "$lc" | grep -c .)" = 2 ] && [ -n "$lq" ] && [ -n "$lg" ] && [ -n "$lp" ] \
     && [ "$lba" -lt "$lq" ] && [ "$lba" -lt "$lg" ] && [ "$lg" -lt "$lp" ]; } \
     && ok "P3.b 게이트 안 demo-ko 호출 2곳이 모두 첫 PR 생성 [y/n] 질문·커밋 전제 확인·gh pr create 앞이다 (AC-2)" || nope "P3.b" "호출 줄=[$(printf '%s' "$lc" | tr '\n' ' ')] y/n=L$lq 커밋전제=L$lg gh pr create=L$lp"
-  # 다이제스트 ### 데모 (AC-4)
-  _ord "P4.a §auto 다이제스트 — ### 데모 가 에스컬레이션 이력 뒤·개발 중 결정 앞 (AC-4)" "$g" x '### 에스컬레이션 이력' '### 데모' '### 개발 중 결정'
-  _eq "P4.b ### 데모 절 제목이 정확히 1개 (AC-4)" "$(_cntx "$g" '### 데모')" 1
-  _has "P4.c ### 데모 본문 — evidence ## /demo 요약·확인 필요는 사용자 확인 대기 (AC-4)" "$(printf '%s\n' "$g" | awk 'p{print;exit} $0=="### 데모"{p=1}')" 'evidence.md `## /demo`' '사용자 확인 대기'
+  _has "P4.p 본문 — AUTO 면 auto-gate.md 를 Read 하게 한다 (AC-4 · 20261225 보조 문서로 이동)" "$g" '`AUTO` 면 같은 디렉터리 `auto-gate.md` 를 Read 하고 따른다'
   # PR 본문 ## 데모 (AC-4)
   body=$(_sec "$f" '^### 3\. PR 생성' '^### 4\. ')
   _ord "P5.a PR 본문 템플릿 — ## Test plan < ## 데모 < ## 이번에 고치지 않고 넘긴 것 < EOF (AC-4)" "$body" x '## Test plan' '## 데모' '## 이번에 고치지 않고 넘긴 것' 'EOF'
@@ -204,6 +211,7 @@ _perf_checks() { local f=$1 chain=$2 fm g bb ba bs lba lg lq lp lc s e1 e2 body
 # ═══ 실행 (실파일) ═══════════════════════════════════════════════════
 _demo_checks "$DEMO" "$PERF"
 _perf_checks "$PERF" "$CHAIN"
+_auto_checks "$AUTOG"
 
 # ═══ BF — batch PR 직전 데모 (20261109-batch-demo-gate · 11회차 F-1) ═══════════════════════════
 #   per-FR FID 의 데모 skip(BATCH-DEMO-SKIP)은 의도다(PR 이 없다). 그런데 batch PR 은 사용자가 결과를 처음 보는 지점인데
@@ -233,12 +241,13 @@ else nope "BF.x2" "변이 적용 실패(본문에 문구가 없다)"; fi
 # ═══ C — 양성 대조: 변이를 넣은 사본에서 같은 검사 함수가 기대한 ID 로 FAIL 하는지 (문구 하나가 사라지면 떨어진다) ═══
 # $1=ID $2=demo|perf $3=바꿀 문자열 $4=대체문 $5=기대 FAIL ID(정규식) $6=L(줄 전체 일치, 선택)
 _ctl() { local id=$1 kind=$2 src out
-  case "$kind" in demo) src=$DEMO ;; perf) src=$PERF ;; esac
+  case "$kind" in demo) src=$DEMO ;; perf) src=$PERF ;; auto) src=$AUTOG ;; esac
   if ! _mut "$src" "$3" "$4" "${6-}" > "$_T/mut" 2>/dev/null; then nope "$id" "변이 적용 실패 — 바꿀 문구가 본문에 없다: [$3]"; return 0; fi
   if [ "$3" != "$4" ] && cmp -s "$src" "$_T/mut"; then nope "$id" "변이가 파일을 바꾸지 못했다"; return 0; fi
   case "$kind" in
     demo)  out=$(_demo_checks "$_T/mut" "$PERF") ;;
     perf)  out=$(_perf_checks "$_T/mut" "$CHAIN") ;;
+    auto)  out=$(_auto_checks "$_T/mut") ;;
   esac
   if [ -z "$5" ]; then   # 동일 대체(항등) — FAIL 이 하나도 없어야 한다: 검사가 사본 경로 탓에 떨어지는 게 아님을 증명
     printf '%s\n' "$out" | grep -q '^FAIL ' && nope "$id" "항등 변이인데 FAIL: $(printf '%s\n' "$out" | grep '^FAIL ' | head -2 | tr '\n' ' ')" || ok "$id"
@@ -268,7 +277,7 @@ _ctl "C6.c session-progress /demo 행이 사라지면 D6.d FAIL" demo '<FID> /de
 _ctl "C7.a 단일 모드에서 demo-ko 호출이 사라지면 P2.b FAIL" perf '**먼저 `Skill: devfsd:demo-ko`** 를 호출해' '를 호출해' 'P2\.b'
 _ctl "C7.b auto 모드에서 demo-ko 호출이 사라지면 P2.c FAIL" perf '**먼저 `Skill: devfsd:demo-ko`**' '**먼저**' 'P2\.c'
 _ctl "C7.c batch 모드가 demo-ko 를 부르면 P2.d FAIL" perf 'PR 게이트 전체 skip' '`Skill: devfsd:demo-ko` 후 PR 게이트 전체 skip' 'P2\.d'
-_ctl "C7.d 가정 다이제스트 ### 데모 제목이 사라지면 P4.a FAIL" perf '### 데모' '### 시연' 'P4\.a' L
+_ctl "C7.d 가정 다이제스트 ### 데모 제목이 사라지면 P4.a FAIL" auto '### 데모' '### 시연' 'P4\.a' L
 _ctl "C7.e PR 본문 ## 데모 절 제목만 사라지면(### 데모 는 남음) P5.a FAIL" perf '## 데모' '## 시연' 'P5\.a' L
 _ctl "C7.f 다음 skill 의 호출-복귀 문구가 사라지면 P6.a FAIL" perf '`devfsd:demo-ko` 호출-복귀' '`devfsd:demo-ko` 호출' 'P6\.a'
 _ctl "C7.g frontmatter used_by 의 demo-ko 가 사라지면 P1.a FAIL" perf ', demo-ko (PR 생성 게이트 직전 호출 → 복귀)' '' 'P1\.a'

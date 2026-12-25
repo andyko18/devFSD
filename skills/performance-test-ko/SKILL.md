@@ -52,100 +52,10 @@ PERFORMANCE: SKIP — <근거: spec.md §NFR Lxx-yy, 표현 예: "§NFR L8-12 �
 
 ## 성능 테스트 단계 (임계값 신호 존재 시)
 
-### Step 1: 테스트 시나리오 설계
+신호가 하나라도 있으면 같은 디렉터리 `perf-run.md` 를 Read 하고 따른다(시나리오 → 환경 확인 → 실행·판정). 신호가 없으면 읽지 않는다.
 
-spec.md §NFR에서 임계값을 추출하여 테스트 시나리오를 작성한다.
-
-**Load 테스트 패턴** (k6 예시 — downstream 부하 도구로 등가 구현):
-
-```javascript
-// tests/performance/load.js
-import http from 'k6/http'
-import { check, sleep } from 'k6'
-
-export const options = {
-  stages: [
-    { duration: '1m', target: 50 },   // ramp up
-    { duration: '3m', target: 50 },   // steady
-    { duration: '1m', target: 0 },    // ramp down
-  ],
-  thresholds: {
-    http_req_duration: ['p(95)<200'],  // spec.md §NFR p95 < 200ms
-    http_req_failed: ['rate<0.01'],    // 에러율 < 1%
-  },
-}
-
-export default function () {
-  const res = http.get('http://localhost:3000/api/health')
-  check(res, { 'status 200': (r) => r.status === 200 })
-  sleep(1)
-}
-```
-
-**Stress 테스트 패턴** (점진 부하 — k6 예시):
-
-```javascript
-export const options = {
-  stages: [
-    { duration: '2m', target: 100 },
-    { duration: '5m', target: 100 },
-    { duration: '2m', target: 200 },
-    { duration: '5m', target: 200 },
-    { duration: '2m', target: 0 },
-  ],
-}
-```
-
-> **주의**: 위 예시는 k6 기준. downstream 프로젝트가 Artillery·JMeter·Gatling·wrk 등을 사용하면 **동등한 검증**을 해당 도구로 구현한다. 임계값(thresholds) 설정은 spec.md §NFR 수치를 직접 반영한다.
-
-### Step 2: 테스트 환경 전제 확인
-
-- 서버가 실행 중인지 확인 (로컬 또는 스테이징)
-- 부하 도구 설치 확인 (k6, artillery 등)
-- 프로덕션 DB·외부 서비스 연결 여부 확인 (부하 테스트는 격리 환경 권장)
-- 환경 미비 시 → "성능 테스트 실행 환경이 준비되지 않았습니다. [환경 설정 후 재실행 / skip]"
-
-### Step 3: 테스트 실행 및 결과 판정
-
-```bash
-# k6 예시
-k6 run tests/performance/load.js
-
-# Artillery 예시
-artillery run tests/performance/load.yml
-
-# wrk 예시
-wrk -t12 -c400 -d30s http://localhost:3000/api/health
-```
-
-**결과 분기**:
-
-| 결과 | 처리 |
-|---|---|
-| 전 thresholds PASS | `PERFORMANCE: PASS — <임계값 목록> 전부 충족` → evidence.md append → **PR 생성 게이트** |
-| 1개 이상 threshold FAIL | → **FAIL 분기** (아래) |
-| 부하 도구 실행 자체 실패 | 사용자에게 보고 + 해결 후 재시도 |
-
----
-
-## FAIL 분기 (chain 차단)
-
-1개 이상 임계값이 초과되면:
-
-```
-PERFORMANCE: FAIL — thresholds 초과:
-  - http_req_duration p(95): 실측 XXXms > 기준 200ms
-  - http_req_failed rate: 실측 2.3% > 기준 1%
-```
-
-위 내용을 `.specops/<FID>/evidence.md`에 append 후 **chain 차단** → `devfsd:systematic-debugging-ko` 호출.
-
-systematic-debugging-ko가 성능 문제 원인 분석·수정을 완료하면 다음 경로로 복귀:
-```
-수정 완료 → verifying-evidence-ko 재호출 → requesting-code-review-ko → receiving-code-review-ko → (chain 대로 security-review-ko →) integration-test-ko → performance-test-ko (재진입)
-```
-
-> 5원칙 2 문지기: 임계값 초과를 "큰 문제 아님"으로 격하해 PR을 생성하는 것은 금지. spec.md §NFR이 계약이다.
+- 전 임계값 충족 → `PERFORMANCE: PASS` 로 「증거화」 뒤 PR 생성 게이트.
+- 하나라도 초과 → **chain 차단**: `PERFORMANCE: FAIL` 을 evidence.md 에 남기고 `devfsd:systematic-debugging-ko` 를 호출한다. "큰 문제 아님" 으로 낮춰 PR 을 만들지 않는다.
 
 ---
 
@@ -201,57 +111,7 @@ fi
 
 ### §auto 게이트 (auto 모드 전용)
 
-**가정 다이제스트 수집**:
-
-```bash
-# 1. clarifications.md ASSUMED 항목
-grep -A5 "ASSUMED" .specops/<FID>/clarifications.md | grep -E "질문|가정 근거"
-
-# 2. handoffs/*.md Decided 필드
-grep -A10 "## Decided" .specops/<FID>/handoffs/*.md
-
-# 3. spec.md 자동 결정 intent + 화면 + 인터페이스 (Step 1.5·5.5·5.6 auto-generated)
-grep -E "자동 결정 화면|자동 결정 인터페이스|자동 결정 intent" .specops/<FID>/spec.md
-
-# 4. auto-state.md escalations (있으면)
-cat .specops/<FID>/auto-state.md 2>/dev/null | grep escalations -A10
-```
-
-수집 결과를 다음 형식으로 사용자에게 제시:
-
-```
-## §auto 가정 다이제스트 — <FID>
-
-### 자동 응답된 명확화 질문
-<clarifications.md ASSUMED Q-blocks>
-
-### 단계별 주요 결정
-<handoffs/*.md Decided 항목>
-
-### 자동 결정 intent (Step 1.5)
-<spec.md "자동 결정 intent" 목록 — 없으면 "(없음)">
-
-### 자동 생성된 화면 (Step 5.5)
-<spec.md "자동 결정 화면" 목록>
-
-### 자동 결정된 인터페이스 (Step 5.6)
-<spec.md "자동 결정 인터페이스" 목록 — 엔드포인트/테이블. 없으면 "(없음)">
-
-### 에스컬레이션 이력
-<auto-state.md escalations — 없으면 "(없음)">
-
-### 데모
-<evidence.md `## /demo` 요약 — 확인 필요 항목은 "사용자 확인 대기">
-
-### 개발 중 결정
-<`dev-decision.sh show <FID>` 출력 그대로>
-
----
-위 가정 위에 구현됐습니다. PR을 생성하시겠습니까? [y/n]
-```
-
-- `y` → 아래 §1~§4 PR 생성 단계 진행
-- `n` → "PR 생성 보류. 나중에 직접 `gh pr create` 실행 가능." → Lifecycle 종료
+분기 답이 `AUTO` 면 같은 디렉터리 `auto-gate.md` 를 Read 하고 따른다 — 자동으로 정한 것(명확화 답 · 단계별 결정 · intent · 화면 · 인터페이스 · 데모 · 개발 중 결정)을 모아 보이고 PR 생성 여부를 한 번 묻는다.
 
 ### 1. 커밋 전제 확인
 

@@ -254,5 +254,21 @@ _ibh 'B·C 각 1회 필수와 독립 되돌려-관찰 증거는 줄이지 않는
   && { PASS=$((PASS+1)); echo "PASS T7.g 품질 하한(B·C 각 1회 · 되돌려-관찰 증거) 불변"; } \
   || { FAIL=$((FAIL+1)); echo "FAIL T7.g 품질 하한 문구 소실"; }
 
+# ── T8 구현자의 테스트 실행·대기 규칙 (20261226) — 전체 테스트 반복과 부하 대기가 태스크를 2시간 넘게 끌었다 ──
+_imp() { grep -qF -- "$1" "$PLUGIN/agents/implementer-ko.md"; }
+_imp '코드를 다 고친 뒤 **1회**' && _imp '그 수정이 끝나면 전체를 한 번 더 돌려 확인한다' \
+  && _imp 'test 명령 자체가 전체 실행이면' && _imp '받은 test 명령은 마지막 전체 1회로 돌린다' \
+  && { PASS=$((PASS+1)); echo "PASS T8.a 전체 테스트는 끝에 1회 · 실패를 고쳤으면 다시 확인"; } \
+  || { FAIL=$((FAIL+1)); echo "FAIL T8.a 전체 테스트 횟수 규칙 또는 수정 뒤 재확인 부재"; }
+_imp '고정 대기는 쓰지 않는다' && _imp '`timeout` 을 명시해(최대 600000) 앞에서 돌린다' \
+  && { PASS=$((PASS+1)); echo "PASS T8.b 긴 명령은 timeout 명시 · 고정 sleep 금지"; } \
+  || { FAIL=$((FAIL+1)); echo "FAIL T8.b 긴 명령 대기 규칙 부재"; }
+_imp 'PC 부하가 내려가길 기다리지 않는다' && _imp '통과라고 적지 말고' && _imp '단언이 틀려 난 실패는 부하 탓으로 돌리지 않는다' \
+  && { PASS=$((PASS+1)); echo "PASS T8.c 부하 대기 금지 · 확인 못 한 테스트는 부모에 알림"; } \
+  || { FAIL=$((FAIL+1)); echo "FAIL T8.c 부하 대기 금지 또는 미확인 보고 규칙 부재"; }
+grep -F '시간 초과로 확인하지 못한 테스트' "$PLUGIN/skills/implementing-ko/implementer-status.md" | grep -qF '`record-task-done.sh` 와 커밋 전에' \
+  && { PASS=$((PASS+1)); echo "PASS T8.d 부모가 기록·커밋 전에 미확인 테스트를 다시 돌린다"; } \
+  || { FAIL=$((FAIL+1)); echo "FAIL T8.d 미확인 테스트의 부모 재확인이 커밋 전이 아니다"; }
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

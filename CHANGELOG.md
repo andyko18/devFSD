@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### Changed
+- **옛 문서를 정리했다** — 끝난 검증 강화 로드맵과 2026-04 규칙 오탐 확인 기록을 지우고, 재설계 검토를 `docs/audit/` 로 옮겼다. 링크가 없던 근거 문서는 `docs/architecture.md` 와 `docs/audit/README.md` 에서 찾아갈 수 있다.
 - **변경 기록을 나눴다** — 5.0.0 앞의 기록은 내용을 그대로 두고 `docs/CHANGELOG-v2-v4.md`·`docs/CHANGELOG-v1.md` 로 옮겼다. 늘 고치는 `CHANGELOG.md` 가 약 1MB 에서 4분의 1 안팎으로 준다.
 - **README 를 60KB 에서 36KB 로 줄였다** — 계기판·관제판 상세는 `docs/gauge.md`, 전문가 측정·모델·effort 는 `docs/agents.md` 로 옮기고 겹치던 카드·그림·요약 절을 합쳤다. 걸리는 시간을 최근 60일 실측(기본 경로 20분 · 풀 경로 92분)으로 바꾸고, 이미 없앤 `리얼리티` 버튼과 `session-progress.md` 의 틀린 위치를 고쳤다.
 - **사용 설명서를 지금 버전에 맞췄다** — 기본 경로와 풀 경로를 고르는 기준 · 걸리는 시간(최근 60일 실측) · `/test`·`/basic`·화면 댓글 같은 새 명령 · 익명 오류 전송과 끄는 법을 넣고 README 에서 바로 갈 수 있게 했다.

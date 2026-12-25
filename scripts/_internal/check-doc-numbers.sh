@@ -74,7 +74,7 @@ _measure() {
 #   날짜 병기는 allowlist 가 아니다 — 날짜 규칙이면 가장 낡은 값이 통과한다.
 _allowlisted() {
   case "$1" in
-    CHANGELOG.md)                              return 0 ;;
+    CHANGELOG.md|docs/CHANGELOG-v*.md)       return 0 ;;   # docs 쪽은 옛 버전 보관(20261225)
     docs/audit/*)                              return 0 ;;
     docs/20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*) return 0 ;;
   esac

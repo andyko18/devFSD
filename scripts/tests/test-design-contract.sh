@@ -370,7 +370,7 @@ _nl() { # $1=라벨, 나머지=pathspec
   [ "$_NL_GIT_OK" -eq 1 ] || { nope "$lbl" "git 판정 불가 (N0)"; return; }
   # rc 를 head 파이프에 잃지 않도록 grep 출력과 rc 를 먼저 분리 캡처한다 — 인덱스 손상(rc=128)이 빈 hits → PASS 로 위장됐다
   hits=$(cd "$PLUGIN" && git grep -nE "$_NL_RE" -- "$@" \
-    ':!CHANGELOG.md' ':!docs/audit' ':!scripts/tests/test-design-contract.sh' \
+    ':!CHANGELOG.md' ':!docs/CHANGELOG-v*.md' ':!docs/audit' ':!scripts/tests/test-design-contract.sh' \
     ':!scripts/tests/test-batch-orchestration.sh' ':!scripts/tests/test-screen-routing-doc.sh' 2>/dev/null); rc=$?
   if [ "$rc" -gt 1 ]; then nope "$lbl" "git grep 오류 rc=$rc — 판정 불가"; return; fi
   hits=$(printf '%s\n' "$hits" | head -3)

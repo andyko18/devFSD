@@ -287,7 +287,7 @@ PPT·엑셀·기획서처럼 **테스트할 코드가 없는** 작업은 chain �
 | [README.md](../README.md) | 설치·진입로·트러블슈팅 |
 | [CLAUDE.md](../CLAUDE.md) | 내부 규약 — chain SoT · 분기 마커 (상세: `hooks/CLAUDE.md` 거버넌스 · `skills/CLAUDE.md` frontmatter 필수 필드 · `scripts/tests/CLAUDE.md` 테스트 명령) |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | 기여 절차 · PR 전 필수 체크 |
-| [CHANGELOG.md](../CHANGELOG.md) | 102 릴리즈 이력 |
+| [CHANGELOG.md](../CHANGELOG.md) | 릴리즈 이력 — 5.0.0 부터. 옛 버전은 [2.0.0 ~ 4.x](CHANGELOG-v2-v4.md) · [1.x](CHANGELOG-v1.md) |
 | [case-studies/](case-studies/) | dogfood 마찰 분석 3건 |
 | `hooks/governance-lib.sh` | 실행-근거 게이트 구현 + 우회 시도 기록 |
 

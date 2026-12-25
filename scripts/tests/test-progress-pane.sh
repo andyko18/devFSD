@@ -398,9 +398,9 @@ if want docs; then
   [ -z "$miss" ] && [ -z "$gone" ] && ok "PP-5 README 안내(계기판·관제판 있음 · 진행 패널 없음)" || ng "PP-5 README 안내 누락:${miss:- 없음} · 남은 낡은 문장:${gone:- 없음}"
   # PP-6: 어느 버전 절이든 그 절의 ### Added 하위에 '- 진행 패널' 항목이 있다.
   added_has() { awk '/^## \[/{s="";next} /^### /{s=$0;next} s=="### Added"' "$1" | grep -q '^- 진행 패널'; }
-  added_has "$PLUGIN/CHANGELOG.md" && ok "PP-6 CHANGELOG ### Added (버전 절 무관)" || ng "PP-6 CHANGELOG ### Added (버전 절 무관)"
+  added_has "$PLUGIN/docs/CHANGELOG-v2-v4.md" && ok "PP-6 CHANGELOG(보관) ### Added (버전 절 무관)" || ng "PP-6 CHANGELOG(보관) ### Added (버전 절 무관)"
   # PP-6m: Added 가 아닌 절에 있으면 떨어진다 — 사본의 ### Added 를 ### Changed 로
-  sed 's/^### Added$/### Changed/' "$PLUGIN/CHANGELOG.md" > "$WORK/changelog-mut.md"
+  sed 's/^### Added$/### Changed/' "$PLUGIN/docs/CHANGELOG-v2-v4.md" > "$WORK/changelog-mut.md"
   added_has "$WORK/changelog-mut.md" && ng "PP-6m Added 밖 변이 미검출" || ok "PP-6m Added 밖 변이 검출"
 fi
 

@@ -62,13 +62,13 @@ grep -qE 'localStorage / IndexedDB|localStorage·IndexedDB' "$PLUGIN/templates/d
 grep -q '채택된 정의방식' "$PLUGIN/skills/specifying-ko/interface-design.md" && ok "AC-R-1 Step5.6 로직 보존" || nope "AC-R-1" "기존 로직 소실"
 
 # AC-14: verify 역방향 안전망 클라이언트 스토리지 커버 (P1-4 audit 20260710)
-grep -qE 'localStorage|objectStore' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \
+grep -qE 'localStorage|objectStore' "$PLUGIN/skills/verifying-evidence-ko/sync-check.md" \
   && ok "AC-14 verify net 클라이언트 스토리지" || nope "AC-14" "verify 추출 대상에 localStorage/objectStore 없음"
 
 # AC-15: verify 역방향 안전망 소비 IF 축 (C2 20260716 — 소비 IF 만 정방향뿐인 반쪽 안전망 복원)
 #   추출 대상(외부 API 소비 호출)과 대조 대상(api-spec-consumer.md) 둘 다 있어야 한다.
-n=$(grep -c 'api-spec-consumer' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md")
-[ "$n" -ge 2 ] && grep -q '외부 API 소비 호출' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \
+n=$(grep -c 'api-spec-consumer' "$PLUGIN/skills/verifying-evidence-ko/sync-check.md")
+[ "$n" -ge 2 ] && grep -q '외부 API 소비 호출' "$PLUGIN/skills/verifying-evidence-ko/sync-check.md" \
   && ok "AC-15 verify net 소비 IF 축 (consumer ${n}곳 + 추출 대상)" || nope "AC-15" "consumer=$n (기대 ≥2) 또는 추출 대상 없음"
 
 # AC-16: implementing §설계 계약 + emit-context §6 에 consumer 대칭 (C2)
@@ -83,9 +83,9 @@ grep -q '4.5. 마이그레이션 테스트 정책' "$PLUGIN/templates/test-strat
   && grep -q '마이그레이션(DDL)도 TDD' "$PLUGIN/skills/tdd-ko/SKILL.md" \
   && ok "AC-17 gap3 마이그레이션 테스트 정책 (test-strategy §4.5 + tdd-ko)" || nope "AC-17" "gap3 배선 누락"
 # AC-18 (gap5): verify 스키마 추출 heuristic 도구별 명세 + ERD 수기 한계 고백
-grep -q '스키마 추출 heuristic' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \
-  && grep -q 'alembic/versions' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \
-  && grep -q '§3 엔티티 표' "$PLUGIN/skills/verifying-evidence-ko/SKILL.md" \
+grep -q '스키마 추출 heuristic' "$PLUGIN/skills/verifying-evidence-ko/sync-check.md" \
+  && grep -q 'alembic/versions' "$PLUGIN/skills/verifying-evidence-ko/sync-check.md" \
+  && grep -q '§3 엔티티 표' "$PLUGIN/skills/verifying-evidence-ko/sync-check.md" \
   && ok "AC-18 gap5 verify 스키마 추출 명세 (+ERD 한계)" || nope "AC-18" "gap5 배선 누락"
 # AC-19 (gap6): data-model 비-PG 주의 노트 (MySQL/SQLite/MongoDB 치환 + document 모델)
 grep -q '비-PostgreSQL 주의' "$PLUGIN/templates/data-model.md" \

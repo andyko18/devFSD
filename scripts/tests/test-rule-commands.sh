@@ -153,7 +153,7 @@ TPL="$PLUGIN/templates/constitution.md"
   && ok "C10 템플릿 실행 안내 · 예시 허용 형식 · 형식 통과" || nope "C10" "templates/constitution.md 미갱신"
 
 # C11 (AC-7): 검증 스킬 체크리스트가 판정 명령 결과를 보고하게 한다
-SK="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+SK="$PLUGIN/skills/verifying-evidence-ko/auto-gates.md"
 { grep -qF 'check-rule-commands.sh' "$SK" && grep -qF '### structure-rule-commands' "$SK" && grep -qF '위반(`FAIL`)은 `VERIFY: FAIL structure-rule-commands`' "$SK"; } \
   && ok "C11 검증 스킬 체크리스트 항목" || nope "C11" "verifying-evidence-ko 미갱신"
 

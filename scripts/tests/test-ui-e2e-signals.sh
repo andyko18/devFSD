@@ -8,7 +8,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 PASS=0; FAIL=0
 
-VER="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+VER="$PLUGIN/skills/verifying-evidence-ko/sync-check.md"
 CR="$PLUGIN/agents/code-reviewer-ko.md"
 INT="$PLUGIN/skills/integration-test-ko/SKILL.md"
 PERF="$PLUGIN/skills/performance-test-ko/SKILL.md"

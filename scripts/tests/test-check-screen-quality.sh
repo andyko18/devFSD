@@ -353,7 +353,7 @@ _gmd "$TD/c4.md" '목록, 갤러리' "$LIST_OK"; o=$(_gout "$TD/c4.md")
   && ok "G7.e 목록, 갤러리 → 전체 unknown" || nope "G7.e" "genre=$(_val "$o" genre)"
 
 # ── G6: verify backstop 배선 (AC-6 · AC-8) — 화면 껍데기 점검과 같은 목록 ──
-VS="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+VS="$PLUGIN/skills/verifying-evidence-ko/sync-check.md"
 _l_sh=$(grep -n '화면 껍데기 점검' "$VS" | head -1 | cut -d: -f1)
 _l_cv=$(grep -n '테스트=spec 커버 점검' "$VS" | head -1 | cut -d: -f1)
 _l_q=$(grep -n 'check-screen-quality\.sh --all' "$VS" | head -1 | cut -d: -f1)

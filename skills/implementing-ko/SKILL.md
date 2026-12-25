@@ -43,7 +43,9 @@ grep -E '^review_mode:' .specops/<FID>/tasks.md
 - `screens/{name}.md`·`.html` — 화면 기능의 **UI 계약** (Step 5.5 산출)
 - `.specops/memory/api-spec.md`·`api-spec-consumer.md`·`data-model.md` — **인터페이스(제공·소비)/스키마 계약** (Step 5.6 design-first · Phase 8g 산출)
 
-`emit-context.sh`(decomposing Step 10b)가 설계 산출물(`api-spec.md`·`api-spec-consumer.md`·`data-model.md`·`screens/`) 존재 시 dispatch 컨텍스트의 **§6 설계 계약** 섹션에 경로를 **자동 포함**한다(Wave 2 배선 — 부재 시 §6 생략 graceful). 구현자는 §6 계약을 준수하고 임의로 벗어나지 않으며(계약을 바꿔야만 구현되면 BLOCKED 로 올린다 — `dev-autonomy.md` §2), `verifying-evidence-ko` 의 "memory 설계 동기화 점검"(역방향 안전망)이 사후 검증한다. (정방향 계약(§6 자동 emit) + 역방향 net 으로 design-first 의 전·후진 teeth 를 모두 확보)
+`emit-context.sh`(decomposing Step 10b)가 설계 산출물(`api-spec.md`·`api-spec-consumer.md`·`data-model.md`·`screens/`) 존재 시 dispatch 컨텍스트의 **§6 설계 계약** 섹션에 경로를 **자동 포함**한다(Wave 2 배선 — 부재 시 §6 생략 graceful).
+- 구현자는 §6 계약을 준수하고 임의로 벗어나지 않으며(계약을 바꿔야만 구현되면 BLOCKED 로 올린다 — `dev-autonomy.md` §2), `verifying-evidence-ko` 의 "memory 설계 동기화 점검"(역방향 안전망)이 사후 검증한다.
+- (정방향 계약(§6 자동 emit) + 역방향 net 으로 design-first 의 전·후진 teeth 를 모두 확보)
 
 **최소 구현**: leaf 구현 전 rung 순서 질문 — 존재 필요(YAGNI)? · 기존 헬퍼·유틸 재사용? · stdlib? · 네이티브 기능? · 설치된 의존성? · 한 줄 가능? · 아니면 최소 코드. 새 의존성·버전 올림은 공개 7일이 지난 버전만(`../planning-ko/dependency-age.md`). 검증·에러 처리·보안·접근성·AC 테스트는 절감 제외. scope 이관 시 재사용 우선. **화면 CSS 는 목업이 기준**이다 — `screens/*.html` 의 토큰·공통 클래스는 최소 구현 대상이 아니다(계획의 목업 CSS 이식 태스크를 줄이지 않는다).
 
@@ -116,7 +118,10 @@ DAG-AWARE PARALLEL 분기: ←────────────────�
 devfsd:verifying-evidence-ko 호출
 ```
 
-**동시 dispatch 가 기본이다 (20261112)**: ready 에 outputs 가 겹치지 않는 태스크가 2개 이상이면 **반드시 한 메시지의 `Agent` 호출 여러 개로 함께** 보낸다 — 하나씩 보내는 것은 outputs 가 겹치거나 `depends_on` 이 걸려 있을 때뿐이다. ready 가 2개 이상인데 하나씩 보냈으면 dispatch-log 에 `| <N> | <ISO-8601> | SERIAL:<tid> | - | 직렬 | <겹치는 파일 또는 의존 tid> |` 1행으로 사유를 남긴다. 구현자가 도는 동안 주 세션은 기다리기만 하지 않는다 — 다음 wave 의 context 검증(`validate-context.sh`)과 PR 본문 초안을 준비한다. 근거: 구현자 dispatch 94건 중 85%가 단독 직렬이었고, 그동안 주 세션은 94% 놀았다.
+**동시 dispatch 가 기본이다 (20261112)**: ready 에 outputs 가 겹치지 않는 태스크가 2개 이상이면 **반드시 한 메시지의 `Agent` 호출 여러 개로 함께** 보낸다 — 하나씩 보내는 것은 outputs 가 겹치거나 `depends_on` 이 걸려 있을 때뿐이다.
+- ready 가 2개 이상인데 하나씩 보냈으면 dispatch-log 에 `| <N> | <ISO-8601> | SERIAL:<tid> | - | 직렬 | <겹치는 파일 또는 의존 tid> |` 1행으로 사유를 남긴다.
+- 구현자가 도는 동안 주 세션은 기다리기만 하지 않는다 — 다음 wave 의 context 검증(`validate-context.sh`)과 PR 본문 초안을 준비한다.
+- 근거: 구현자 dispatch 94건 중 85%가 단독 직렬이었고, 그동안 주 세션은 94% 놀았다.
 
 **DAG 파싱 실패 fallback (advisor 협의 13:00)**: `dag::find_independent_batch` 가 빈 출력 + stderr WARN 반환 → SEQUENTIAL 분기로 자동 fallback. 강제 차단 안 함 (v0.4a; v0.4b strict mode 옵션 검토).
 
@@ -124,7 +129,9 @@ devfsd:verifying-evidence-ko 호출
 
 한 번의 Evaluator dispatch여도 **감사 teeth는 per-task 파일**을 요구한다 (`check-review-audit.sh`):
 
-1. 리뷰어는 FID 전체를 보고 tid 마다 `<<<REVIEW …>>>` 블록으로 전문을 낸다. SubagentStop 훅(`hooks/save-review-report.sh`)이 `reviews/<tid>-B-report.md` / `reviews/<tid>-C-report.md` 로 분할 저장하고(통과 판정이 아니면 `-feedback.md` 병기) 리뷰어에게 요약 재종료를 요구한다. 판정 SoT = reviews 파일 — 부모는 반환 요약이 아니라 파일을 읽어 판정한다. B/C dispatch **직전** `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/review-saved.sh mark <FID> <B|C>` 를 남긴다. 반환이 훅 요약(`저장:` 경로 목록)이 아니거나 report 가 없으면 같은 디렉터리 `review-save.md` 를 Read 하고 그 fallback 저장 규칙(`review-saved.sh check` rc 별 처리 · 반환 전문으로 tid 별 덮어쓰기)을 따른다.
+1. 리뷰어는 FID 전체를 보고 tid 마다 `<<<REVIEW …>>>` 블록으로 전문을 낸다. SubagentStop 훅(`hooks/save-review-report.sh`)이 `reviews/<tid>-B-report.md` / `reviews/<tid>-C-report.md` 로 분할 저장하고(통과 판정이 아니면 `-feedback.md` 병기) 리뷰어에게 요약 재종료를 요구한다.
+   - 판정 SoT = reviews 파일 — 부모는 반환 요약이 아니라 파일을 읽어 판정한다. B/C dispatch **직전** `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/review-saved.sh mark <FID> <B|C>` 를 남긴다.
+   - 반환이 훅 요약(`저장:` 경로 목록)이 아니거나 report 가 없으면 같은 디렉터리 `review-save.md` 를 Read 하고 그 fallback 저장 규칙(`review-saved.sh check` rc 별 처리 · 반환 전문으로 tid 별 덮어쓰기)을 따른다.
 
 > **부모 dispatch 프롬프트 규약 (형식을 그대로 옮길 것)**: Phase B/C dispatch 시 리뷰어에게 아래 형식을 지시한다. 속성을 생략하면 훅이 저장하지 않는다 — 형식이 어긋나면 훅이 `exit 1` 로 사유를 남기고 부모 fallback 경로로 떨어진다.
 >
@@ -197,7 +204,10 @@ B 는 거의 항상 통과(1회차 FAIL 6/101)하는데 직렬이라 FID 당 약
 
 ### 리뷰어 실행 예산
 
-부모 dispatch 프롬프트는 에이전트 계약(`agents/spec-reviewer-ko.md`·`agents/code-reviewer-ko.md`) 밖의 실행을 **추가하지 않는다**. `risk-profile.json` 의 effective 가 `lite`·`standard` 면 Phase B 는 diff·AC 대조 + 핵심 실행 2회 이내, Phase C 는 되돌려-관찰 3회 이내이고 전체 소비자 스위트 재실행은 하지 않는다(병행 스위트·verify 의 몫). `strict` 는 대상 테스트 실행 B 4회 이내·C 6회 이내다(되돌려-관찰 포함 · 20261112 제안값). 전체 스위트(`run-all.sh` 류) 실행은 위험도와 무관하게 하지 않는다. 상한에 닿아 확인하지 못한 항목은 보고서에 `[검증 불가]` 로 적는다 — 조용히 통과시키지 않는다. 근거: 20261005 실측 — 리뷰 구간이 FID 당 30~40분을 차지하고 그 상당수가 리뷰어의 재실행이다.
+부모 dispatch 프롬프트는 에이전트 계약(`agents/spec-reviewer-ko.md`·`agents/code-reviewer-ko.md`) 밖의 실행을 **추가하지 않는다**.
+- `risk-profile.json` 의 effective 가 `lite`·`standard` 면 Phase B 는 diff·AC 대조 + 핵심 실행 2회 이내, Phase C 는 되돌려-관찰 3회 이내이고 전체 소비자 스위트 재실행은 하지 않는다(병행 스위트·verify 의 몫).
+- `strict` 는 대상 테스트 실행 B 4회 이내·C 6회 이내다(되돌려-관찰 포함 · 20261112 제안값). 전체 스위트(`run-all.sh` 류) 실행은 위험도와 무관하게 하지 않는다.
+- 상한에 닿아 확인하지 못한 항목은 보고서에 `[검증 불가]` 로 적는다 — 조용히 통과시키지 않는다. 근거: 20261005 실측 — 리뷰 구간이 FID 당 30~40분을 차지하고 그 상당수가 리뷰어의 재실행이다.
 
 **대상 스위트가 느린 경우**(단독 60초 이상)는 dispatch 프롬프트에 실행 상한을 숫자로 적어야 한다 — 같은 디렉터리 `slow-suite-budget.md` 를 Read 하고 그 문안(구현자 `RED 1회·GREEN 1회·되돌려-관찰 1회` 포함)을 쓴다.
 
@@ -238,31 +248,13 @@ footer 의 `재시도 누적: B=N/2 C=N/2 (cap=2)` 카운트도 시도마다 갱
 
 **DONE**: `무관 발견:` 은 `backlog` 로 적고 다음 태스크로(end-loaded 기본 — 리뷰는 전 태스크 뒤 1회). `review_mode: per-task` 면 스펙 준수 리뷰로 진행.
 
-**DONE_WITH_CONCERNS**: 작업은 완료했으나 의문을 표시. 리뷰 전 우려사항 읽기. 정확성·범위 관련이면 **리뷰 전 처리**. 관찰(예: "이 파일이 커지고 있음")이면 메모 후 리뷰 진행.
-
-**NEEDS_CONTEXT**: 제공받지 못한 정보 필요. 누락된 컨텍스트 제공 후 재dispatch.
-
-v0.4a W2 — leaf subagent 가 다음 6 트리거 중 하나라도 발견 시 즉시 NEEDS_CONTEXT 반환 (추측 금지):
-1. 5 컨텍스트(담당 AC / spec.md 섹션 / test 명령 / 수정 허용 파일 whitelist / worktree 경로) 중 1개 이상 누락
-2. 담당 AC ID 가 acceptance-criteria.md 에서 발견 안 됨
-3. spec.md 섹션 경로가 존재하지 않거나 빈 라인 범위
-4. 테스트 명령 실행 자체가 실패 (test 파일 없음)
-5. whitelist 외 파일을 수정해야 task 완수 가능 — 부모에 컨텍스트 보강 요청
-6. worktree 경로 존재 안 함 또는 git worktree 가 아님
+**DONE_WITH_CONCERNS** · **NEEDS_CONTEXT** · **BLOCKED**: 다음 태스크로 가거나 다시 dispatch 하기 **전에** 같은 디렉터리 `implementer-status.md` 를 Read 하고 그 상태의 절차를 따른다(우려 처리 · 빠진 컨텍스트 6 트리거 · 블로커 평가). 컨텍스트·태스크 크기·플랜 가운데 아무것도 바꾸지 않은 재시도는 하지 않는다.
 
 부모 검증: dispatch 직전 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dag/validate-context.sh .specops/<FID>/dispatch/<task-id>-context.md` 실행 — exit 1 시 dispatch 보류. 표준 포맷: `templates/dispatch-context.md`. 구현자는 태스크 본문을 emit-context 가 잘라 둔 `dispatch/<task-id>-task.md` 로 읽는다 — 구현자 프롬프트에 tasks.md 전체를 읽으라고 쓰지 않는다(그 파일이 없을 때만 구현자가 tasks.md 에서 절을 찾는다).
 
 > **[스코프 이관]** 트리거 5(whitelist 밖 파일 수정 필요)면 dispatch context 만 손으로 고치지 않는다 — 같은 디렉터리 `scope-move.md` 를 Read 하고 그 순서(tasks.md outputs 먼저 → `emit-context.sh` 재실행 → 병렬 재판정 → `SCOPE-MOVED` 기록)를 따른다.
 
 **NEEDS_APPROVAL**: 구현자가 비가역·범위 변경 작업에서 **멈추고** 승인을 요청한 것 — 무응답으로 두면 태스크가 조용히 멈춘다. 작업 요약을 사용자에게 그대로 제시하고 `NEEDS-APPROVAL: <task-id> … 진행하시겠습니까? [y/n]` 로 묻는다(`§auto` 도 예외 없음, `§batch` 는 `BATCH-FR-HELD: <FID>` 출력 후 halt). 절차 전문(승인 기록·`n` 처리·dispatch-log 행)은 같은 디렉터리 `needs-approval.md` 를 Read 한다.
-
-**BLOCKED**: 구현자가 태스크 완료 불가. 블로커 평가 (구현자 기본은 sonnet — 컨텍스트 보강·분해와 함께 위 상향 규칙으로 opus 1회 상향, 이후 에스컬레이션):
-1. 컨텍스트 문제 → 컨텍스트 더 주고 재dispatch
-2. 더 강력한 추론 필요 → 위 상향 규칙으로 opus 1회 상향, 상향 후에도 막히면 태스크를 더 작게 분해하거나 사람에게 에스컬레이션
-3. 태스크가 너무 큼 → 더 작게 쪼개기
-4. 플랜 자체가 잘못 → **사람에게 에스컬레이션**
-
-에스컬레이션을 무시하거나 변경 없이 재시도하지 않는다. 구현자가 막혔다고 보고하면 컨텍스트·태스크 크기·플랜 중 무언가가 바뀌어야 한다.
 
 ## 에이전트 정의 파일
 

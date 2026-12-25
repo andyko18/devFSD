@@ -7,7 +7,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
-VERIFY="$PLUGIN/skills/verifying-evidence-ko/SKILL.md"
+VERIFY="$PLUGIN/skills/verifying-evidence-ko/sync-check.md"
 PASS=0; FAIL=0
 
 # T1: 경고 섹션 기록 지시 (AC-5 ①)

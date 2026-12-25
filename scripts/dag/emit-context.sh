@@ -68,7 +68,7 @@ fi
 #   모델이 안 쓰면 그대로 통과했다 — 공통부를 만들고 아무도 안 쓰는 상태가 조용히 지나간다.
 #   여기 배선한 이유: emit-context 는 dispatch 직전의 원자적 게이트라, 실패가 곧
 #   implementing 진입 차단이다(디스크 작성 0 — 다른 검증과 동일 원자성).
-# hybrid 라벨 금지 — §유형=foundation ∧ §batch 동시 (Argus FR-28 실측).
+# hybrid 라벨 금지 — §유형=foundation ∧ §batch 동시 (하류 FR-28 실측).
 _LABEL_SH="$SCRIPT_DIR/../_internal/check-spec-label-compat.sh"
 if [ -f "$_LABEL_SH" ]; then
   if ! label_out=$(bash "$_LABEL_SH" "$FID" 2>&1); then

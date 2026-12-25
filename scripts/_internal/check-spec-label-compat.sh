@@ -4,7 +4,7 @@
 # Exit: 0 = PASS | SKIP(spec 부재) · 1 = FAIL (hybrid)
 #
 # 왜: specifying-ko 생산표는 foundation↔batch entry 배타인데, 모델이
-#   **§유형**: foundation + **§batch**: … 를 겹치면 (Argus FR-28 실측)
+#   **§유형**: foundation + **§batch**: … 를 겹치면 (하류 FR-28 실측)
 #   batch halt · manifest verify · reuse 계약이 충돌한다.
 set -u
 

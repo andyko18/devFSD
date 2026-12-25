@@ -4,7 +4,7 @@
 # Usage: batch-resume-check.sh [--hook]
 #   항상 exit 0. 미완 batch 가 있을 때만 stdout — batch 당 2~3줄 + 훅 모드 건수 1줄, 그 외 무출력.
 #
-# 왜 필요한가 (argus batch-20260729 실측):
+# 왜 필요한가 (하류 batch-20260729 실측):
 #   FR 31건이 IMPL_DONE 에서 멈췄고 Phase 3 완료(batch 보안·통합·성능 → batch PR)가
 #   실행되지 않은 채 방치됐다. `ACTIVE` 마커는 **이미 재개 키**인데(start-all Phase 0 이
 #   `.specops/batch-*/ACTIVE` 로 진행 중 batch 를 찾는다) 읽는 곳이 `/start-all` 재호출과
@@ -52,7 +52,7 @@ HOOK_MAX=3; HOOK_BYTES=700; shown=0; extra=0; used=0
 # batch 1개의 상세(2~3줄, 끝 개행 없음) — 루프 변수 batch_dir·batch_id·queue·done_n·total 을 읽는다.
 _detail() {
   if [ "$done_n" -eq "$total" ]; then
-    # argus 가 정확히 이 상태였다. "완료" 가 아니라 "다음 단계가 안 돌았다" 를 말해야 재개된다.
+    # 하류 저장소가 정확히 이 상태였다. "완료" 가 아니라 "다음 단계가 안 돌았다" 를 말해야 재개된다.
     echo "⚠️ 미완 batch — ${batch_id}: 전 FR 완료(${done_n}/${total})인데 **Phase 3 완료 미실행**(batch 보안·통합·성능 → batch PR). ACTIVE 마커가 남아 있다."
     echo "   재개: /start-all 재호출 시 Phase 0 이 이 batch 를 재개한다. 상태 점검은 bash \${CLAUDE_PLUGIN_ROOT}/scripts/batch-state.sh $batch_dir"
 

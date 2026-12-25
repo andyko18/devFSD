@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 판정 git 대상 — 셸이 있는 같은 저장소 worktree (20261016-hook-worktree-target)
 #   훅은 프로젝트 폴더의 .specops·관할을 그대로 쓰고, 입력 cwd 가 같은 저장소의 다른 작업 트리면
-#   git 조회만 그 worktree 로 돌린다. 실기록: Argus 가 .worktrees/<FID> 에서 커밋할 때마다 유효 receipt 가
+#   git 조회만 그 worktree 로 돌린다. 실기록: 하류 저장소가 .worktrees/<FID> 에서 커밋할 때마다 유효 receipt 가
 #   "무효" 로 막혀 우회했다(transcript 51건).
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES   # 훅 환경 격리 — 직접 실행돼도 픽스처가 실저장소를 건드리지 않게 (test-git-hooks GH-env.4 가 잠근다)
@@ -212,7 +212,7 @@ a=$(_dec "$(_pre "cd src && git commit -m 'docs: r7'" "$M" "$TR")")
 # shellcheck source=/dev/null
 source "$PLUGIN/scripts/_internal/specops-root.sh"   # specops_root_dir — RR-P 의 기대값(기록 스크립트가 쓰는 곳)
 FIDM=20261106-main-old; FIDW=20261106-wt-own; FIDX=20261106-tracked
-_mkmain() {  # $1=경로 $2=0 이면 .specops 를 ignore 하지 않는다(Argus 형태) — 메인 + FIDM(검증 STALE)
+_mkmain() {  # $1=경로 $2=0 이면 .specops 를 ignore 하지 않는다(하류 형태) — 메인 + FIDM(검증 STALE)
   git init -q "$1" && git -C "$1" symbolic-ref HEAD refs/heads/main
   if [ "${2:-1}" = 0 ]; then printf '.claude/\n' > "$1/.gitignore"; else printf '.specops/\n.claude/\n' > "$1/.gitignore"; fi
   mkdir -p "$1/scripts/tests" "$1/src" "$1/.specops/$FIDM"
@@ -460,7 +460,7 @@ mkdir -p "$W11P/.specops"; : > "$W11P/.specops/.DS_Store"
 r=$(_prem "$M11" "$GHPR" "$W11P" "$TR"); w=$(_why "$r")
 [ -n "$r" ] && [ "$(_dec "$r")" = deny ] && printf '%s' "$w" | grep -q '자기 기록이 없어' && ! printf '%s' "$w" | grep -q '배치 마커' \
   && ok "RR-B6 ★ 자기 기록 없음 + 마커 일치 → 안내는 '자기 기록이 없어' (배치 마커 아님)" || nope "RR-B6" "dec=$(_dec "$r") why=$w"
-# RR-B6b session-progress 가 git 추적(Argus 형태) + 자기 기록 + 마커 일치 → 안내는 'git 추적'
+# RR-B6b session-progress 가 git 추적(하류 형태) + 자기 기록 + 마커 일치 → 안내는 'git 추적'
 M12="$TD/main12"; _mkmain "$M12" 0; (cd "$M12" && git add .specops/session-progress.md && _g commit -qm sp)
 _mkbatch "$M12"; W12P=$(_mkwt "$M12" batch-p); _ownrec "$W12P"
 r=$(_prem "$M12" "$GHPR" "$W12P" "$TR"); w=$(_why "$r")

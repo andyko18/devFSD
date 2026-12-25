@@ -243,7 +243,7 @@ else
 fi
 
 # B13: `.specops/` 아래 FID 작업 파일(상대·절대)은 제품 코드가 아니라 소유 밖으로 대조하지 않는다 — 이름만 비슷한 `.specopsx/` 는 그대로 잡는다
-#   (Argus 20261018-status-date-index: 측정 도구 `.specops/<FID>/tools/` 가 [소유 밖] 으로 WARN 된 오탐)
+#   (하류 20261018-status-date-index: 측정 도구 `.specops/<FID>/tools/` 가 [소유 밖] 으로 WARN 된 오탐)
 P="$ROOT/b13.md"
 printf '# 플랜\n\n## 2. 파일 구조\n\n- `src/a.sh` — 본체\n- `.specops/20261018-x/tools/m.py` — 측정 도구\n- `/repo/.specops/20261018-x/tools/` — 같은 폴더(절대)\n- `.specopsx/y.sh` — 비슷한 이름\n\n### 경계 약속\n\n- **소유**: `src/`\n- **범위 밖**: 배포\n- **허용 의존**: 없음\n- **다시 검토할 조건**: 입력 형식이 늘 때\n' > "$P"
 out=$(bash "$CPB" --plan "$P" --constitution "$NOC" 2>&1); rc=$?

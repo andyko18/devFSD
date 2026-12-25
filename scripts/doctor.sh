@@ -340,7 +340,7 @@ _chk_stale() {
 
   # ④ batch 정체 — queue 미완 + N일 무갱신 (20260829-batch-stall-visibility)
   #
-  # 왜 여기인가: argus 실측에서 FR 31건이 IMPL_DONE 에 멈춘 채 방치됐고, 그 사실을 **아무도
+  # 왜 여기인가: 하류 실측에서 FR 31건이 IMPL_DONE 에 멈춘 채 방치됐고, 그 사실을 **아무도
   #   묻지 않았다**. v1.81.0 의 batch-resume-check 가 SessionStart 에 표면화하지만 두 구멍이
   #   남는다 — ① 나이가 없어 매 세션 같은 줄이 나오고(2주면 벽지가 된다: skip-tracker advisory
   #   와 같은 형태) ② `ACTIVE` 마커에만 의존해 마커 없이 방치된 미완 queue 는 아예 안 보인다.
@@ -348,7 +348,7 @@ _chk_stale() {
   # ★ 한계 고백: 문제 A 자체는 도구로 닫히지 않는다. "세션이 끝나면 이어받을 주체가 없다" 는
   #   모델이 들고 있는 오케스트레이션 루프의 성질이고, 도구가 살 수 있는 것은 **탐지와 재개성**뿐이다.
   # 판정: queue 표에서 SKIP 을 분모에서 뺀 뒤 완료(IMPL_DONE|MERGED) 미달이면 미완.
-  #   전 FR 완료 + ACTIVE 잔존 = Phase 3 미실행(argus 상태) 도 미완으로 본다.
+  #   전 FR 완료 + ACTIVE 잔존 = Phase 3 미실행(하류 상태) 도 미완으로 본다.
   #   전 FR 완료 + 마커 없음 = Step D 정상 종결 → 보고하지 않는다.
   # 라벨 정규화는 queue-lib 를 재사용한다 — 여기서 정규식을 새로 쓰면 20260828-queue-label-drift
   #   가 고친 드리프트를 소비자 하나에 그대로 되살린다.

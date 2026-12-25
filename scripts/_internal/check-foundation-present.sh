@@ -6,7 +6,7 @@
 #
 # 왜 필요한가: check-foundation-reuse.sh 는 manifest 부재 시 SKIP 한다. start-all Phase 0 이
 #   foundation 을 검사하지 않으면 init 만 한 채 batch 가 들어가 재사용 강제가 침묵 무발동한다
-#   (attendance 직전 상태). check-foundation-manifest.sh 는 FID+§유형=foundation 전용(verify)이라
+#   (하류 실측 직전 상태). check-foundation-manifest.sh 는 FID+§유형=foundation 전용(verify)이라
 #   프로젝트 입구 검사에 쓸 수 없다.
 #
 # 필수 KIND: foundation-kind.sh (FE/BE arch · decisions · project-context).

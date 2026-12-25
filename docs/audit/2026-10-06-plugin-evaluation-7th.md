@@ -37,19 +37,19 @@ bash scripts/gate-coverage.sh <10개 repo>   # verified=4파일 완주 술어 ·
 
 | repo | verified | held | rate |
 |---|---|---|---|
-| Argus | 33 | 7 | 21% |
-| andyko-company | 13 | 0 | 0% |
-| gobiseo | 8 | 8 | 100% |
-| ssl-portal | 4 | 0 | 0% |
-| analytics-ko | 56 | 12 | 21% |
-| auto-company | 7 | 1 | 14% |
+| 하류 A | 33 | 7 | 21% |
+| 하류 F | 13 | 0 | 0% |
+| 하류 B | 8 | 8 | 100% |
+| 하류 C | 4 | 0 | 0% |
+| 하류 G | 56 | 12 | 21% |
+| 하류 D | 7 | 1 | 14% |
 | 그 외 4곳 | 0 | 0 | - |
 | **합계** | **121** | **28** | **23%** |
 
 - 6회차 5 repo 기준 재계산: verified 58 · held 15 → **26%** (09-04 31% 대비 하락).
 - 긍정: **bare=0 전 repo** — 근거 없는 SKIP 은 소멸했다. 이빨은 문다.
 - 부정: MISSING(판정 자체 없음)이 지배적. 완주 술어는 여전히 마지막 3단계를 안 본다.
-- 부기: verifyPASS=1(Argus) — 구 PASS 는 지문 STALE 로 만료된다. fail-closed 방향이라 결함이 아니라 설계다.
+- 부기: verifyPASS=1(하류 A) — 구 PASS 는 지문 STALE 로 만료된다. fail-closed 방향이라 결함이 아니라 설계다.
 
 ### 6회차 잔여 지적 처리 현황
 

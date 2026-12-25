@@ -24,7 +24,7 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 
 ## 핵심 규칙 (실제 사고에서 나온 것)
 
-- **바인드 파라미터 상한**: 대량 INSERT·upsert 는 (행 수 × 컬럼 수)가 드라이버·엔진의 바인드 파라미터 상한(엔진 파일 참고 — 예: SQL Server 2100)을 넘지 않게 청크로 나눈다. 근거: Argus 20260729-backend-common-core
+- **바인드 파라미터 상한**: 대량 INSERT·upsert 는 (행 수 × 컬럼 수)가 드라이버·엔진의 바인드 파라미터 상한(엔진 파일 참고 — 예: SQL Server 2100)을 넘지 않게 청크로 나눈다. 근거: 하류 20260729-backend-common-core
 - **created_at 보존**: ON CONFLICT DO UPDATE·ON DUPLICATE KEY UPDATE·MERGE 의 갱신 대상에서 created_at 처럼 최초값을 담는 컬럼을 뺀다. 근거: 20260729-backend-common-core
 - **키 불균일 금지**: 여러 행을 한 문장으로 적재할 때 컬럼 목록을 첫 행의 키로 정하지 않는다 — 모든 행 키의 합집합 또는 고정 컬럼 목록을 쓰고, 행마다 키가 다르면 오류로 막는다(값이 NULL 로 조용히 사라진다). 근거: 20260729-backend-common-core · 20260731-stock-master-sync
 - **롤백 파일 위치**: 롤백(down) SQL 은 마이그레이션 도구가 자동 적용하는 폴더(예: supabase/migrations/) 밖에 둔다 — 안에 두면 up 직후 함께 실행된다. 근거: 20260731-stock-master-sync
@@ -55,7 +55,7 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 - 컬럼에 함수를 씌운 조건(`lower(email)=?`)이나 앞 와일드카드 `LIKE '%x'` 는 일반 인덱스를 못 쓴다 — 표현식(함수 기반) 인덱스 또는 전문 검색을 쓴다
 - 반복문 안 쿼리(N+1)를 금지하고 JOIN 또는 일괄 조회를 쓴다. 목록 조회는 항상 LIMIT·안정 정렬이 있고, 깊은 OFFSET 대신 keyset(커서) 페이지네이션을 쓴다
 - 금액·정확 소수는 정확 십진형(NUMERIC/DECIMAL/NUMBER)이며 float 금지. PK·카운터는 64비트 정수(int 는 21억에서 넘친다). 시각은 타임존을 명시하는 타입
-- 테스트 DB 는 운영과 같은 엔진·버전으로 마이그레이션을 적용해 만든다(SQLite 등 대체 엔진은 제약·타입·잠금 차이로 DDL 불일치를 가린다) — 출처: Argus 사고 사례(20260801-daily-candle-sync)에서 나온 경험칙 — 공식 문서 근거 아님
+- 테스트 DB 는 운영과 같은 엔진·버전으로 마이그레이션을 적용해 만든다(SQLite 등 대체 엔진은 제약·타입·잠금 차이로 DDL 불일치를 가린다) — 출처: 하류 사고 사례(20260801-daily-candle-sync)에서 나온 경험칙 — 공식 문서 근거 아님
 - 마이그레이션 전후로 대상 테이블 행 수를 비교하고, 프로덕션 적용은 리허설 성공의 반복으로만 한다(승격 시 새 승인)
 
 ## 읽기 상한

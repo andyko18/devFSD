@@ -247,7 +247,7 @@ bash scripts/skip-tracker.sh
 - **측정 목적이면 경로를 명시한다** — 인자 없는 측정은 호출 위치에 따라 달라진다.
 
 ```bash
-bash scripts/gate-coverage.sh ~/Project/Argus ~/Project/gobiseo
+bash scripts/gate-coverage.sh ~/repoA ~/repoB
 ```
 
 ---

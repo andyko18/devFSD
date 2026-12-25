@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # test-batch-resume-check.sh — 미완 batch 자동 표면화 (FID 20260828-batch-resume-teeth)
 #
-# 계기: argus batch-20260729 실측. FR 31건이 IMPL_DONE 에서 멈췄고 Phase 3 완료(batch
+# 계기: 하류 batch-20260729 실측. FR 31건이 IMPL_DONE 에서 멈췄고 Phase 3 완료(batch
 #   보안·통합·성능 → batch PR)가 실행되지 않은 채 방치됐다. `ACTIVE` 마커는 재개 키인데
 #   읽는 곳이 `/start-all` 재호출·PR 게이트뿐이라 **사용자가 먼저 물어야만** 알 수 있었다.
 #   `/status`·`reconcile-check` 는 batch 를 아예 모른다(batch 참조 0건).
@@ -72,7 +72,7 @@ else
 fi
 
 # ── T4 전건 완료인데 ACTIVE 잔존 → Phase 3 완료 미실행을 지목 ──
-#    argus 가 정확히 이 상태였다. 전건 IMPL_DONE 인데 batch PR 이 안 나갔다.
+#    하류 저장소가 정확히 이 상태였다. 전건 IMPL_DONE 인데 batch PR 이 안 나갔다.
 #    "완료됐다" 가 아니라 "다음 단계가 안 돌았다" 를 말해야 재개가 된다.
 rm -rf "$TMP/t4"; mk_batch "$TMP/t4" yes 5 0
 out=$(cd "$TMP/t4" && bash "$SCRIPT" --hook 2>&1); code=$?
@@ -129,7 +129,7 @@ else
 fi
 
 # ── T10 전파 0건 → 누락 줄 출력 (AC-1) ──
-#    argus batch-20260729 가 정확히 이 상태였다: 전 FR IMPL_DONE, evidence 에 게이트 0건.
+#    하류 batch-20260729 가 정확히 이 상태였다: 전 FR IMPL_DONE, evidence 에 게이트 0건.
 rm -rf "$TMP/t10"; mk_batch "$TMP/t10" yes 2 0
 mk_evidence "$TMP/t10" 20260101-d1 ""
 mk_evidence "$TMP/t10" 20260101-d2 ""

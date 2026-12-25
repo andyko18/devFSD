@@ -10,7 +10,7 @@ INIT="$PLUGIN/scripts/_internal/init-batch-queue.sh"
 
 _req() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
 
-# T1 attendance형: 시드+세부 → FR-1 SKIP · FR-4 PENDING · CREATED
+# T1 시드 분해형: 시드+세부 → FR-1 SKIP · FR-4 PENDING · CREATED
 TD=$(mktemp -d)
 _req "$TD/.specops/memory/requirements.md" <<'EOF'
 > **FR-1~3 은 PRD 마일스톤 시드**
@@ -29,7 +29,7 @@ grep -qE '\| FR-1 \| — \|.*\| SKIP \|' "$q" \
   && grep -qE '\| FR-4 \| TBD \|.*\| PENDING \|' "$q" \
   && grep -qE '\| FR-5 \| TBD \|.*\| PENDING \|' "$q" \
   && ! grep -qE '\| FR-2 \|' "$q" \
-  && ok "T1 attendance형 CREATED + FR-1 SKIP / FR-4 PENDING" \
+  && ok "T1 시드 분해형 CREATED + FR-1 SKIP / FR-4 PENDING" \
   || nope "T1" "queue=$(cat "$q")"
 rm -rf "$TD"
 

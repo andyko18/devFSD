@@ -277,7 +277,7 @@ rp::mask_sandbox_cleanup() {
 # 문서(rp::docs_only 와 같은 무늬)를 뺀 변경 파일이 1개 이상이고 그 전부가 테스트 경로일 때만 rc 0 이다.
 #   테스트 경로는 엄격하게 본다 — 경로 조각 tests/·test/·__tests__/ 이거나 파일 이름이 test_*.py·*_test.py·*_test.go·
 #   test-*.sh·*.test.*·*.spec.* 인 것. rp::impl_file_count 의 부분 문자열(*test*)은 쓰지 않는다 — backtest.py 같은
-#   제품 파일이 테스트로 읽힌다(Argus 실측). 빈 목록·문서뿐인 목록은 테스트 전용이 아니다.
+#   제품 파일이 테스트로 읽힌다(하류 실측). 빈 목록·문서뿐인 목록은 테스트 전용이 아니다.
 rp::test_only_files() {
   local f n=0
   [ -z "$1" ] && return 1

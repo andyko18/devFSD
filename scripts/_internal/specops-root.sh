@@ -4,7 +4,7 @@
 #
 # 왜: 커밋·PR 훅은 프로젝트 폴더의 .specops 를 읽는다. 그런데 FID 를 .worktrees/<FID> 에서 구현하면
 #   기록 스크립트가 현재 폴더 기준 .specops 를 찾다 실패하거나 worktree 안에 새로 만들고, 그 기록은 훅이
-#   보지 않으며 worktree 를 지우면 사라진다(Argus 실기록 — 사본 rsync 로 버텼다).
+#   보지 않으며 worktree 를 지우면 사라진다(하류 실기록 — 사본 rsync 로 버텼다).
 # 무엇을: 현재 폴더에 .specops 가 없고 linked worktree 이며 메인 worktree 에 .specops 디렉터리가 있을 때만
 #   원래 폴더를 기억하고(_SR_CWD) git 조회가 이 worktree 를 보도록 GIT_DIR·GIT_WORK_TREE 를 export 한 뒤
 #   메인 worktree 로 이동한다 — 이후 상대경로 .specops 가 메인 기록이 된다. 테스트 명령은 _sr_leave 로

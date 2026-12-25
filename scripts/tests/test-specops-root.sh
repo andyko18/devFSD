@@ -35,7 +35,7 @@ _mk() {  # $1=메인 폴더 $2=마커 파일 — 메인 + .specops/FID(tasks) + 
   git -C "$m" worktree add -q "$m/.worktrees/$FID" -b "feat/$FID" 2>/dev/null
 }
 
-# ── Argus식: 프로젝트 = 메인, 셸 = worktree ───────────────────────────────────
+# ── 하류식: 프로젝트 = 메인, 셸 = worktree ───────────────────────────────────
 M="$TD/a"; MK="$TD/a.marker"; _mk "$M" "$MK"; W="$M/.worktrees/$FID"; WP=$(cd "$W" && pwd -P)
 
 # SR-1 진행 기록

@@ -581,20 +581,20 @@
 
 ### Added
 
-- planning 에 구조 설계 전문가 패스를 더했다(`agents/arch-designer-ko.md` · opus · high). 새 폴더·모듈·계층·의존 방향·도메인 개념을 만드는 FID 에서 DB 전문가 패스 뒤·API 전문가 패스 앞(순서 DB → 구조 → API → 보안 → 테스트)에 dispatch 되어 모듈 경계·인터페이스·이음새·의존 방향·도메인 모델과 프로세스 전역 설정(핵심 규칙 1 · 공통 원칙 10)을 보고 지적과 고친 문안을 `experts/arch.md` 에 쓴다. Critical·Important 는 결함을 만드는 plan 원문을 `찾은 곳:` 으로 인용하고 `영향:` 을 적을 때만 내고, plan 이 정한 구조 결정에 대한 이견은 질문으로만 낸다(많아야 5건). plan 이 직접 적은 명령·호출이 그 도구의 문서화된 기본 동작 때문에 결함이 되면 실행하지 않아도 확인한 사실로 본다. 패턴 지식 파일 5개(`skills/planning-ko/arch-expert/patterns/` — 계층형·분산·런타임·React·Next.js)는 조건이 맞을 때만 읽는다. `§batch` 는 미적용. 효과는 Argus 실제 계획 2건 × 3회로 쟀다 — plan-reviewer 0/6 → arch-designer 5/6, 결함 없는 대조군(e-18)에서 헛지적 0/3(인용형 채점). 「문서화된 기본 동작」 예외는 이전 측정의 실패를 보고 만든 규칙이라 그 사례에 유리할 수 있다 — 새 사례 확인은 후속. 측정 케이스는 `specifying-ko/evals.json` e-14~e-18 · e-29~e-32. 원 초안 #219 를 대신한다.
+- planning 에 구조 설계 전문가 패스를 더했다(`agents/arch-designer-ko.md` · opus · high). 새 폴더·모듈·계층·의존 방향·도메인 개념을 만드는 FID 에서 DB 전문가 패스 뒤·API 전문가 패스 앞(순서 DB → 구조 → API → 보안 → 테스트)에 dispatch 되어 모듈 경계·인터페이스·이음새·의존 방향·도메인 모델과 프로세스 전역 설정(핵심 규칙 1 · 공통 원칙 10)을 보고 지적과 고친 문안을 `experts/arch.md` 에 쓴다. Critical·Important 는 결함을 만드는 plan 원문을 `찾은 곳:` 으로 인용하고 `영향:` 을 적을 때만 내고, plan 이 정한 구조 결정에 대한 이견은 질문으로만 낸다(많아야 5건). plan 이 직접 적은 명령·호출이 그 도구의 문서화된 기본 동작 때문에 결함이 되면 실행하지 않아도 확인한 사실로 본다. 패턴 지식 파일 5개(`skills/planning-ko/arch-expert/patterns/` — 계층형·분산·런타임·React·Next.js)는 조건이 맞을 때만 읽는다. `§batch` 는 미적용. 효과는 하류 A 실제 계획 2건 × 3회로 쟀다 — plan-reviewer 0/6 → arch-designer 5/6, 결함 없는 대조군(e-18)에서 헛지적 0/3(인용형 채점). 「문서화된 기본 동작」 예외는 이전 측정의 실패를 보고 만든 규칙이라 그 사례에 유리할 수 있다 — 새 사례 확인은 후속. 측정 케이스는 `specifying-ko/evals.json` e-14~e-18 · e-29~e-32. 원 초안 #219 를 대신한다.
 
 ## [2.30.0] — 2026-10-23
 
 ### Added
 
-- specifying 에 요구사항 이해 전문가 패스를 더했다(`agents/req-designer-ko.md` · opus · high · 체크리스트 Step 6.5). 입력 데이터를 저장·계산·판정하거나 외부 소스·배치를 다루는 spec 을 쓴 직후 spec·AC 에 데이터 규칙(필드 상태마다 뜻·결측이 섞인 계산·유효 범위·빈 결과의 원인·실패 단위·셈의 축·보장의 주체·기록 위치 등 핵심 규칙 12개)이 적혀 있는지 보고 지적과 고친 문안을 `experts/req.md` 에 쓴다 — 확인 필요 질문은 spec §8 을 거쳐 clarifying 이 묻는다. Important 는 그 경우를 정한 spec 문장이 없음을 `찾은 곳:`(인용)·`빈칸:` 두 줄로 보일 때만 내고, 정한 결정에 대한 이견은 질문으로만 낸다(많아야 5건). `§batch`·`§lite`·trivial·promote·foundation 은 부르지 않는다. 핵심 규칙은 Argus 구현 단계 결함 사례에서 만들었다. 효과는 Argus 실제 spec 2건 × 3회로 쟀다 — plan-reviewer 0/6 → req-designer 6/6, 결함 없는 대조군(e-50)에서 헛지적 0/3(인용형 채점). 측정 케이스는 `specifying-ko/evals.json` e-46~e-50.
-- specifying 에 화면·UX 전문가 패스를 더했다(`agents/ui-designer-ko.md` · opus · high · 체크리스트 Step 6.6, `/start-all` 은 Phase 2.5 A2 에서 batch 당 1회). 기능 화면 `screens/<name>.md` 를 만들거나 고친 FID 에서 spec·AC 와 함께 화면 spec 을 보고, 로딩·오류·0건 구분·일부 실패·공통 컴포넌트 계약·색 단독 전달·알림 수준·같은 목적 입력의 동작 통일·근거 없는 라벨·앞서 가는 화면 값(핵심 규칙 8개)이 적혀 있는지 지적과 고친 문안을 `experts/ui.md` 에 쓴다. Important 는 그 상태를 정한 화면 spec 문장이 없음을 `찾은 곳:`(인용)·`빈칸:` 두 줄로 보일 때만 내고, 정한 문구·라벨·role 값에 대한 이견은 질문으로만 낸다(많아야 5건 · Critical 없음). `§batch`·`§lite`·trivial·foundation 셸은 부르지 않는다. 설계는 Step 5.5 끝이었지만 spec·AC 가 생긴 뒤라야 측정과 같은 입력이 되므로 Step 6.6 에 두었다. 효과는 Argus 실제 화면 2건 × 3회로 쟀다 — design-reviewer 5/6 → ui-designer 6/6, 결함 없는 대조군(e-62)에서 헛지적 0/3(인용형 채점). 측정 케이스는 `specifying-ko/evals.json` e-60~e-64. 함께 Step 6.5 잠금의 절 끝을 다음 번호 항목으로 고쳤다(뒤 항목 문구로 통과하던 구멍).
+- specifying 에 요구사항 이해 전문가 패스를 더했다(`agents/req-designer-ko.md` · opus · high · 체크리스트 Step 6.5). 입력 데이터를 저장·계산·판정하거나 외부 소스·배치를 다루는 spec 을 쓴 직후 spec·AC 에 데이터 규칙(필드 상태마다 뜻·결측이 섞인 계산·유효 범위·빈 결과의 원인·실패 단위·셈의 축·보장의 주체·기록 위치 등 핵심 규칙 12개)이 적혀 있는지 보고 지적과 고친 문안을 `experts/req.md` 에 쓴다 — 확인 필요 질문은 spec §8 을 거쳐 clarifying 이 묻는다. Important 는 그 경우를 정한 spec 문장이 없음을 `찾은 곳:`(인용)·`빈칸:` 두 줄로 보일 때만 내고, 정한 결정에 대한 이견은 질문으로만 낸다(많아야 5건). `§batch`·`§lite`·trivial·promote·foundation 은 부르지 않는다. 핵심 규칙은 하류 A 구현 단계 결함 사례에서 만들었다. 효과는 하류 A 실제 spec 2건 × 3회로 쟀다 — plan-reviewer 0/6 → req-designer 6/6, 결함 없는 대조군(e-50)에서 헛지적 0/3(인용형 채점). 측정 케이스는 `specifying-ko/evals.json` e-46~e-50.
+- specifying 에 화면·UX 전문가 패스를 더했다(`agents/ui-designer-ko.md` · opus · high · 체크리스트 Step 6.6, `/start-all` 은 Phase 2.5 A2 에서 batch 당 1회). 기능 화면 `screens/<name>.md` 를 만들거나 고친 FID 에서 spec·AC 와 함께 화면 spec 을 보고, 로딩·오류·0건 구분·일부 실패·공통 컴포넌트 계약·색 단독 전달·알림 수준·같은 목적 입력의 동작 통일·근거 없는 라벨·앞서 가는 화면 값(핵심 규칙 8개)이 적혀 있는지 지적과 고친 문안을 `experts/ui.md` 에 쓴다. Important 는 그 상태를 정한 화면 spec 문장이 없음을 `찾은 곳:`(인용)·`빈칸:` 두 줄로 보일 때만 내고, 정한 문구·라벨·role 값에 대한 이견은 질문으로만 낸다(많아야 5건 · Critical 없음). `§batch`·`§lite`·trivial·foundation 셸은 부르지 않는다. 설계는 Step 5.5 끝이었지만 spec·AC 가 생긴 뒤라야 측정과 같은 입력이 되므로 Step 6.6 에 두었다. 효과는 하류 A 실제 화면 2건 × 3회로 쟀다 — design-reviewer 5/6 → ui-designer 6/6, 결함 없는 대조군(e-62)에서 헛지적 0/3(인용형 채점). 측정 케이스는 `specifying-ko/evals.json` e-60~e-64. 함께 Step 6.5 잠금의 절 끝을 다음 번호 항목으로 고쳤다(뒤 항목 문구로 통과하던 구멍).
 
 ## [2.29.0] — 2026-10-23
 
 ### Added
 
-- planning 에 API 계약 전문가 패스를 더했다(`agents/api-designer-ko.md` · opus · high). API 엔드포인트를 바꾸는 FID 에서 plan-reviewer 전에 dispatch 되어 spec·plan·api-spec 의 API 계약만 집중 검토하고 지적과 고친 문안을 `experts/api.md` 에 쓴다(plan.md 는 직접 고치지 않는다). 공통 원칙 13개는 추가형 변경만·폐기 표기와 유예·관찰 가능한 동작은 계약·메서드 의미·응답 형태 하나·벌크 부분 실패·오류 형식 하나·기계가 읽는 오류 코드·필드 단위 검증 오류·커서에 정렬 컬럼 전부·페이지 메타데이터·멱등 키는 의도에서·멱등 키 재사용과 보존이다. 이와 별개로 출처끼리 답이 다른 규약 7곳은 한쪽을 강요하지 않고 api-spec 에 정한 규약과 어긋날 때만 지적하며, 정하지 않았으면 `확인 필요` 로 묻는다. GraphQL 은 조건이 맞을 때만 읽는 지식 파일(`skills/planning-ko/api-expert/patterns/graphql.md`)로 분리했다. 판정기 `check-api-contract.sh` 가 잡는 빈칸·형식 위반은 다시 지적하지 않고 판단이 필요한 것만 본다 — 쿼리 쪽 페이지네이션(LIMIT·인덱스)·멱등 키 선점의 원자성은 DB 전문가, 인증·인가는 보안, 타임아웃·재시도 정책(횟수·백오프)은 구조 분야 몫이다 — 단 오류 응답의 입력값 반사는 보안으로 넘기지 않고 원칙 9(필드 단위 검증 오류)로 본다. 패스 순서는 DB → API → 보안 → 테스트다. 효과는 Argus 실제 계획서 2건 × 3회로 쟀다 — plan-reviewer 0/6 → api-designer 4/6, 결함 없는 단순 대조군(e-23 · 상품 조회 `discontinuedAt` 추가)에서 헛지적 0/3. 측정 케이스는 `specifying-ko/evals.json` e-19~e-23 · e-33~e-36 이고 출처는 `current-state.md` §4 와 측정 기록이다.
+- planning 에 API 계약 전문가 패스를 더했다(`agents/api-designer-ko.md` · opus · high). API 엔드포인트를 바꾸는 FID 에서 plan-reviewer 전에 dispatch 되어 spec·plan·api-spec 의 API 계약만 집중 검토하고 지적과 고친 문안을 `experts/api.md` 에 쓴다(plan.md 는 직접 고치지 않는다). 공통 원칙 13개는 추가형 변경만·폐기 표기와 유예·관찰 가능한 동작은 계약·메서드 의미·응답 형태 하나·벌크 부분 실패·오류 형식 하나·기계가 읽는 오류 코드·필드 단위 검증 오류·커서에 정렬 컬럼 전부·페이지 메타데이터·멱등 키는 의도에서·멱등 키 재사용과 보존이다. 이와 별개로 출처끼리 답이 다른 규약 7곳은 한쪽을 강요하지 않고 api-spec 에 정한 규약과 어긋날 때만 지적하며, 정하지 않았으면 `확인 필요` 로 묻는다. GraphQL 은 조건이 맞을 때만 읽는 지식 파일(`skills/planning-ko/api-expert/patterns/graphql.md`)로 분리했다. 판정기 `check-api-contract.sh` 가 잡는 빈칸·형식 위반은 다시 지적하지 않고 판단이 필요한 것만 본다 — 쿼리 쪽 페이지네이션(LIMIT·인덱스)·멱등 키 선점의 원자성은 DB 전문가, 인증·인가는 보안, 타임아웃·재시도 정책(횟수·백오프)은 구조 분야 몫이다 — 단 오류 응답의 입력값 반사는 보안으로 넘기지 않고 원칙 9(필드 단위 검증 오류)로 본다. 패스 순서는 DB → API → 보안 → 테스트다. 효과는 하류 A 실제 계획서 2건 × 3회로 쟀다 — plan-reviewer 0/6 → api-designer 4/6, 결함 없는 단순 대조군(e-23 · 상품 조회 `discontinuedAt` 추가)에서 헛지적 0/3. 측정 케이스는 `specifying-ko/evals.json` e-19~e-23 · e-33~e-36 이고 출처는 `current-state.md` §4 와 측정 기록이다.
 
 ### Fixed
 
@@ -605,10 +605,10 @@
 
 ### Added
 
-- **테스트 설계 전문가 패스** (전문가 로드맵 테스트 분야): 새 `agents/test-designer-ko.md`(opus·high·Generator, `experts/test.md` 하나만 씀)를 planning-ko 가 보안 전문가 패스 뒤·plan-reviewer 전에 부른다 — plan 이 테스트 파일을 만들거나 고치면 발동한다. 수용 기준마다 "이 테스트가 떨어뜨리는 잘못된 구현"·값까지 묶은 단언·규칙을 태우는 픽스처·가드 테스트 3요건(위반 사례 FAIL · 대상 0개면 실패 · 우회 변형)을 설계표로 낸다. 근거: Argus 재작업 지적 중 테스트 148건(구현 단계 79건이 계획 리뷰 통과). 효과 측정 케이스 e-41~e-45. 20261022 로컬 3회 실측(에이전트 규칙의 근거가 아닌 Argus 실제 계획 2건 · Critical·Important 적발): plan-reviewer 0/6 → test-designer 6/6 · 대조군 e-45 헛지적 0/3 · $12.80 (#228).
-- **보안 설계 전문가 패스** (전문가 로드맵 4번 분야 FID-S2): 새 `agents/security-designer-ko.md`(opus·high·Generator, `experts/security.md` 하나만 씀)를 planning-ko 가 DB 전문가 패스 뒤·plan-reviewer 전에 부른다 — plan 이 인증·인가·세션·외부 입력 경계(업로드·웹훅·외부 URL·LLM)·개인정보 필드를 만들거나 바꾸거나 판정기(`check-security-design.sh`)가 `[승인 대상]` 을 낼 때. 판정기를 먼저 돌려 그 위반은 다시 지적하지 않고, 이번 FID 가 여는 신뢰 경계·자산을 먼저 적은 뒤 그 경계에만 STRIDE 6범주를 묻는다. 공통 원칙 16개(남용 AC · 인증 · 토큰 보관·수명·폐기 · 인증 엔드포인트 시도 한도 · 재설정 · 기능·객체 수준 인가 · mass assignment · 경계 검증 · 파생 경로 파괴 작업 · 응답 민감 필드 · 개인정보 분류 · 보존·삭제 · CSRF · 보안 이벤트 기록)와 조건부로 읽는 2층 패턴 4개(`skills/planning-ko/security-expert/patterns/` — SSRF·업로드·웹훅 / LLM / 브라우저 세션 / OAuth). 쿼리 쪽 권한은 DB, 타임아웃은 구조, 오류 형식·입력값 반사·일반 rate limit 은 API 전문가 몫이다. `§batch` 미적용 · 막는 게이트 없음. 합성 평가 케이스 e-24~e-28 — 효과는 합성 평가로만 봤고 Argus 실제 계획서 측정은 후속이다.
+- **테스트 설계 전문가 패스** (전문가 로드맵 테스트 분야): 새 `agents/test-designer-ko.md`(opus·high·Generator, `experts/test.md` 하나만 씀)를 planning-ko 가 보안 전문가 패스 뒤·plan-reviewer 전에 부른다 — plan 이 테스트 파일을 만들거나 고치면 발동한다. 수용 기준마다 "이 테스트가 떨어뜨리는 잘못된 구현"·값까지 묶은 단언·규칙을 태우는 픽스처·가드 테스트 3요건(위반 사례 FAIL · 대상 0개면 실패 · 우회 변형)을 설계표로 낸다. 근거: 하류 A 재작업 지적 중 테스트 148건(구현 단계 79건이 계획 리뷰 통과). 효과 측정 케이스 e-41~e-45. 20261022 로컬 3회 실측(에이전트 규칙의 근거가 아닌 하류 A 실제 계획 2건 · Critical·Important 적발): plan-reviewer 0/6 → test-designer 6/6 · 대조군 e-45 헛지적 0/3 · $12.80 (#228).
+- **보안 설계 전문가 패스** (전문가 로드맵 4번 분야 FID-S2): 새 `agents/security-designer-ko.md`(opus·high·Generator, `experts/security.md` 하나만 씀)를 planning-ko 가 DB 전문가 패스 뒤·plan-reviewer 전에 부른다 — plan 이 인증·인가·세션·외부 입력 경계(업로드·웹훅·외부 URL·LLM)·개인정보 필드를 만들거나 바꾸거나 판정기(`check-security-design.sh`)가 `[승인 대상]` 을 낼 때. 판정기를 먼저 돌려 그 위반은 다시 지적하지 않고, 이번 FID 가 여는 신뢰 경계·자산을 먼저 적은 뒤 그 경계에만 STRIDE 6범주를 묻는다. 공통 원칙 16개(남용 AC · 인증 · 토큰 보관·수명·폐기 · 인증 엔드포인트 시도 한도 · 재설정 · 기능·객체 수준 인가 · mass assignment · 경계 검증 · 파생 경로 파괴 작업 · 응답 민감 필드 · 개인정보 분류 · 보존·삭제 · CSRF · 보안 이벤트 기록)와 조건부로 읽는 2층 패턴 4개(`skills/planning-ko/security-expert/patterns/` — SSRF·업로드·웹훅 / LLM / 브라우저 세션 / OAuth). 쿼리 쪽 권한은 DB, 타임아웃은 구조, 오류 형식·입력값 반사·일반 rate limit 은 API 전문가 몫이다. `§batch` 미적용 · 막는 게이트 없음. 합성 평가 케이스 e-24~e-28 — 효과는 합성 평가로만 봤고 하류 A 실제 계획서 측정은 후속이다.
 - **보안 설계 칸 + 판정기** (전문가 로드맵 4번 분야 FID-S1 · 경고 전용): `templates/api-spec.md` §5 에 인증 방식·권한 모델·CORS·CSRF 칸과 「위험 기능 결정」(업로드·웹훅 수신·외부 URL 가져오기·LLM 호출), `templates/data-model.md` §8 에 개인정보 분류·보존·삭제 칸. 새 `scripts/_internal/check-security-design.sh` 가 Auth 빈칸·URL 민감정보·응답 민감 필드·CORS `*`+credentials·미정 칸·위험 기능 결정 누락을 경고한다 — 위험 기능 신호는 파일·엔드포인트 경로에서만 찾는다. specifying Step 5.6 직후와 검증 러너(evidence.md `### security-design`)에서 보이며 VERIFY 결과는 바꾸지 않는다. 칸이 없는 옛 문서는 건너뛴다.
-- skill 행동 eval: 보안 설계 전문가 효과 측정 케이스 e-37~e-40(`specifying-ko/evals.json`) — Argus 실제 계획 2건(20260729-backend-common-core · 20261012-pipeline-ops-runtime, 계획 리뷰를 통과하고 구현 리뷰에서 발견된 보안 결함 · 지적 전 원본)을 plan-reviewer-ko 와 security-designer-ko 에 같은 본문으로 준다. 20261022 로컬 3회 실측(Critical·Important 적발): plan-reviewer 0/6 → security-designer 6/6 · 대조군 e-28 헛지적 0/3 · 약 $10.9. 주입 측정이라 에이전트 본문만 쟀다(planning·specifying 지시 변경은 CI 몫).
+- skill 행동 eval: 보안 설계 전문가 효과 측정 케이스 e-37~e-40(`specifying-ko/evals.json`) — 하류 A 실제 계획 2건(20260729-backend-common-core · 20261012-pipeline-ops-runtime, 계획 리뷰를 통과하고 구현 리뷰에서 발견된 보안 결함 · 지적 전 원본)을 plan-reviewer-ko 와 security-designer-ko 에 같은 본문으로 준다. 20261022 로컬 3회 실측(Critical·Important 적발): plan-reviewer 0/6 → security-designer 6/6 · 대조군 e-28 헛지적 0/3 · 약 $10.9. 주입 측정이라 에이전트 본문만 쟀다(planning·specifying 지시 변경은 CI 몫).
 
 - API 계약 빈칸·형식 경고(`scripts/_internal/check-api-contract.sh` · **경고 전용**): IF 설계서 `api-spec.md` 의 엔드포인트 표에서 리소스 마디가 동사인 경로(`/createUser` · `/users/:id/getOrders` — `/api` 접두·버전 마디는 리소스로 세지 않는다)·리소스 중첩 3단계 이상·snake/camel 혼용·빈 상태코드·POST 의 성공 코드 누락(201 · 202 비동기 · 200 생성이 아닌 동작 허용)·DELETE 의 성공 코드 누락(204·202·200)을, 계약 칸에서 오류 형식·오류 코드 카탈로그·목록 정책(최대 페이지 크기)·멱등 정책·rate limit·버전 전략의 빈칸과 자리표시자를 짚는다. specifying Step 5.6 이 api-spec 을 고친 직후 한 번 보여 주고, 검증 러너가 evidence.md `### api-contract` 에 남긴다(VERIFY 결과는 바뀌지 않는다). git 추적 중인 api-spec 은 기본 브랜치와의 분기점 이후 바뀐 행만 본다(경로·상태코드 — 명명·페이지·멱등·미정은 문서 전체). 멱등 정책은 쓰기 엔드포인트마다 경로로든 전체 적용 문장(모든·나머지)으로든 언급돼야 한다. 닫히지 않은 코드 펜스는 판정 불가. 설계안의 "복수형이 아닌 컬렉션" 규칙은 넣지 않았다 — `/me`·`/health`·`/search` 같은 정상 경로를 오탐해 차단 승격 조건(실사용 오탐 0)을 해치므로, 판단은 API 전문가(FID-2) 몫으로 둔다(사용자 승인). 템플릿 `api-spec.md` 에 Status 열·오류 형식·오류 코드 카탈로그·목록 정책·멱등 정책·버전 전략 칸을 두었고, 칸이 없는 옛 문서는 그 규칙을 건너뛴다. 근거: 지금까지 단일 FID 의 API 설계를 보는 단계가 없었다(`design-reviewer-ko` 는 batch 전용). 전문가 로드맵 3번 분야(API 계약) FID-1.
 
@@ -632,12 +632,12 @@
 
 - clarify: 범주표 "용어" 행이 한 말이 둘을 가리킬 때 정할 이름 하나를 추천하고 쓰지 않을 말을 함께 정한다(clarifications.md 에 `**용어**` 줄) · "예외·경계" 행이 동작 경계에 더해 개념의 경계를 시나리오 하나로 시험한다 · 대화 규칙에 "설명은 코드와 대조" — 기존 동작 설명은 묻기 전에 코드에서 확인하고 다르면 나란히 묻는다. 어긋남이 핵심 동작이면 BLOCKING(경량→풀) · §auto 는 ASSUMED 에 코드 동작과 설명을 둘 다 남긴다. 근거: 명확화가 용어는 "정의됐는가"까지만, 경계는 동작만 보고 있었고 기존 동작 설명을 코드로 확인하는 단계가 없었다. 전문가 로드맵 2번 분야(구조·도메인) FID-C.
 - verify: plan 「경계 약속」의 허용 의존을 화살표로 적으면(`` `src/domain/` → 없음 · `src/app/` → `src/domain/` ``) 이 FID 가 바꾼 파일의 실제 import 와 대조하고, import 순환을 찾아 evidence.md `### import-direction` 에 남긴다(Python·JS/TS · **경고 전용** — 검증 결과는 바뀌지 않는다). 자유 문장으로 쓴 기존 plan 은 방향 검사를 건너뛴다. 근거: 지금까지 import 방향은 아무 단계도 보지 않았다(경계 대조는 "import 방향은 보지 않는다"). 전문가 로드맵 2번 분야(구조·도메인) 첫 FID.
-- planning: DB 를 건드리는 계획은 plan-reviewer 전에 DB 설계 전문가(db-designer-ko · opus)가 집중 검토하고 메인이 반영한다 · 엔진별 지식(PostgreSQL·MySQL·Oracle·SQL Server·MongoDB·Redis)은 data-model §1 유형으로 고른다. 근거: Argus 실제 계획서 2개에서 plan-reviewer 가 DB 결함 0/2 적발.
+- planning: DB 를 건드리는 계획은 plan-reviewer 전에 DB 설계 전문가(db-designer-ko · opus)가 집중 검토하고 메인이 반영한다 · 엔진별 지식(PostgreSQL·MySQL·Oracle·SQL Server·MongoDB·Redis)은 data-model §1 유형으로 고른다. 근거: 하류 A 실제 계획서 2개에서 plan-reviewer 가 DB 결함 0/2 적발.
 
 ### Changed
 
 - db-designer-ko: 전제를 확인하지 못한 지적(있는지 모르는 테이블·설정, plan 에 없는 구현 방식을 가정한 것)은 Critical·Important 로 올리지 않고 `experts/db.md` 의 `## 확인 필요` 절에 질문으로 적는다 · planning 은 그 질문도 전제를 확인한 뒤 `## 반영` 절에 반영·기각을 적는다. 근거: DB 4단계 측정(routed · 주입 · 3회) — 적발은 기준선 `plan-reviewer-ko` 1/6 → DB 전문가 5/5(시간 초과 1회 제외)로 늘었으나, 결함 없는 대조군(e-13)에서 "확인 필요" 단서를 단 지적이 3회 모두 Important 로 올라왔다. 대조군 e-13 은 롤백 왕복 시험·운영 적용 분리가 빠져 있어 실제로는 결함이 있었으므로 그 둘과 FK·RLS 방침·안정 정렬·보유 상한 잠금·FK 위반 변환을 채워 결함 없는 계획으로 고쳤다(첫 보강안의 보유 상한 경합·LIMIT 불일치·FK 위반 500 은 전문가가 3회 중 2회 이상 짚었다). 보강 후 e-13 2/3 통과.
-- db-expert(postgres): 대량 INSERT 행 수 권고를 고정 `≈1000행` 에서 `상한 ÷ 컬럼 수 이하` 로 바꾸고 asyncpg 상한(32767) 출처를 단다 — 컬럼이 33개를 넘으면 고정 행 수가 상한을 넘는다(Argus 20260729-backend-common-core 와 같은 형태). 테스트 단언 보강: 규칙 본문 앵커 11개 · `now()` 를 휘발성 목록에 두는 오기 · 구체 값을 쓴 `DONE`/`IMPL` 기록 행 · test-plan-boundary B9a 의 절 제목 줄 앞 고정(PR #212 후속).
+- db-expert(postgres): 대량 INSERT 행 수 권고를 고정 `≈1000행` 에서 `상한 ÷ 컬럼 수 이하` 로 바꾸고 asyncpg 상한(32767) 출처를 단다 — 컬럼이 33개를 넘으면 고정 행 수가 상한을 넘는다(하류 A 20260729-backend-common-core 와 같은 형태). 테스트 단언 보강: 규칙 본문 앵커 11개 · `now()` 를 휘발성 목록에 두는 오기 · 구체 값을 쓴 `DONE`/`IMPL` 기록 행 · test-plan-boundary B9a 의 절 제목 줄 앞 고정(PR #212 후속).
 
 ### Fixed
 
@@ -648,19 +648,19 @@
 
 ### Changed
 
-- planning: 단일 대화형에서 plan-reviewer 2회차가 Critical 0 이고 남은 Important 를 모두 반영하면 묻지 않고 진행한다(반영 내용은 PR 직전 보고의 `skip` 줄 · dispatch-log). Critical 이 남거나 판독 불가 · 사양 변경이나 사용자 선택이 필요한 지적이면 종전처럼 정지. 근거: Argus 14 FID 중 cap 정지 4건, 그중 3건이 이 상태.
+- planning: 단일 대화형에서 plan-reviewer 2회차가 Critical 0 이고 남은 Important 를 모두 반영하면 묻지 않고 진행한다(반영 내용은 PR 직전 보고의 `skip` 줄 · dispatch-log). Critical 이 남거나 판독 불가 · 사양 변경이나 사용자 선택이 필요한 지적이면 종전처럼 정지. 근거: 하류 A 14 FID 중 cap 정지 4건, 그중 3건이 이 상태.
 
 ## [2.25.1] — 2026-10-19
 
 ### Fixed
 
-- 경계 약속 검사(`check-plan-boundary.sh`): plan 파일 목록의 `.specops/` 아래 파일(FID 측정 도구·memory 문서 등 — 제품 코드가 아님)을 `[소유 밖]` 으로 잡던 오탐을 없앴다. 근거: Argus 12 FID 중 WARN 1건(20261018-status-date-index)이 이 오탐이었다.
+- 경계 약속 검사(`check-plan-boundary.sh`): plan 파일 목록의 `.specops/` 아래 파일(FID 측정 도구·memory 문서 등 — 제품 코드가 아님)을 `[소유 밖]` 으로 잡던 오탐을 없앴다. 근거: 하류 A 12 FID 중 WARN 1건(20261018-status-date-index)이 이 오탐이었다.
 
 ## [2.25.0] — 2026-10-18
 
 ### Changed
 
-- verify: 헌법 구조 규칙 판정 명령의 위반(FAIL)이 검증을 실패시킨다(커밋·PR 차단). 판정 불가·시간 초과·SKIP 은 경고 그대로. 끄려면 헌법에서 그 규칙의 판정을 `리뷰` 로. 근거: Argus 12 FID · 판정 60회 오탐 0.
+- verify: 헌법 구조 규칙 판정 명령의 위반(FAIL)이 검증을 실패시킨다(커밋·PR 차단). 판정 불가·시간 초과·SKIP 은 경고 그대로. 끄려면 헌법에서 그 규칙의 판정을 `리뷰` 로. 근거: 하류 A 12 FID · 판정 60회 오탐 0.
 
 ## [2.24.5] — 2026-10-17
 
@@ -672,19 +672,19 @@
 
 ### Fixed
 
-- reuse-metrics: 재사용 이행이 백틱 없는 선언·파이썬 import(점 표기·from 부모 import 잎)를 읽고 구현 줄만 대조한다(분기점에 있던 선언 모듈 파일을 고친 변경도 이행 — 새로 만든 파일은 아님) · 복제는 import 줄을 빼고 구현/테스트로 나눠 센다(schema 2 · 옛 기록은 report 에 (v1)). 계기: Argus 12 FID 첫 판독에서 재사용 0/N 4건이 측정기 결함
+- reuse-metrics: 재사용 이행이 백틱 없는 선언·파이썬 import(점 표기·from 부모 import 잎)를 읽고 구현 줄만 대조한다(분기점에 있던 선언 모듈 파일을 고친 변경도 이행 — 새로 만든 파일은 아님) · 복제는 import 줄을 빼고 구현/테스트로 나눠 센다(schema 2 · 옛 기록은 report 에 (v1)). 계기: 하류 A 12 FID 첫 판독에서 재사용 0/N 4건이 측정기 결함
 
 ## [2.24.3] — 2026-10-17
 
 ### Fixed
 
-- **`.specops` 를 git 추적하는 repo 의 worktree 에서 기록·판정 스크립트가 메인 기록을 못 찾던 문제.** `/init-project` 로 만든 repo 는 `.specops/memory`·`session-progress.md`(새 템플릿은 `<FID>/intent.md` 도)를 커밋하므로 worktree 에도 `.specops` 가 생긴다. 그래서 v2.24.0·v2.24.2 의 자동 이동("worktree 에 `.specops` 가 없을 때만")이 하류 repo 에서 한 번도 작동하지 않았다 — 기록·판정 스크립트 6개가 `tasks.md not found`·`fid-dir-missing` 으로 실패하거나, 진행 기록을 worktree 의 git 추적 사본에 썼다(Argus 실측). 이제 넘긴 FID 의 기록이 그 worktree 에 없고(추적하지 않는 파일 0건) 메인 worktree 에 있으면 메인으로 간다. 자기 기록이 있는 worktree · FID 없는 호출 · `SPECOPS_ROOT` 지정 · 메인에 없는 새 FID · 훅은 그대로다. 하류에서 쓰던 `SPECOPS_ROOT` 수동 지정과 FID 폴더 rsync 사본은 더 필요 없다 — 남은 사본은 자기 기록으로 보여 이동을 막으니 지운다.
+- **`.specops` 를 git 추적하는 repo 의 worktree 에서 기록·판정 스크립트가 메인 기록을 못 찾던 문제.** `/init-project` 로 만든 repo 는 `.specops/memory`·`session-progress.md`(새 템플릿은 `<FID>/intent.md` 도)를 커밋하므로 worktree 에도 `.specops` 가 생긴다. 그래서 v2.24.0·v2.24.2 의 자동 이동("worktree 에 `.specops` 가 없을 때만")이 하류 repo 에서 한 번도 작동하지 않았다 — 기록·판정 스크립트 6개가 `tasks.md not found`·`fid-dir-missing` 으로 실패하거나, 진행 기록을 worktree 의 git 추적 사본에 썼다(하류 A 실측). 이제 넘긴 FID 의 기록이 그 worktree 에 없고(추적하지 않는 파일 0건) 메인 worktree 에 있으면 메인으로 간다. 자기 기록이 있는 worktree · FID 없는 호출 · `SPECOPS_ROOT` 지정 · 메인에 없는 새 FID · 훅은 그대로다. 하류에서 쓰던 `SPECOPS_ROOT` 수동 지정과 FID 폴더 rsync 사본은 더 필요 없다 — 남은 사본은 자기 기록으로 보여 이동을 막으니 지운다.
 
 ## [2.24.2] — 2026-10-16
 
 ### Fixed
 
-- **worktree 에서 부른 판정 스크립트가 메인 트리 기록을 못 찾던 문제.** `check-task-receipt.sh`·`release-ready.sh`·`review-skip-pass.sh` 를 자기 `.specops` 가 없는 `.worktrees/<FID>` 에서 부르면 `.specops` 를 찾지 못해 같은 FID 에 다른 답을 냈다(receipt 없음 · `fid-dir-missing` · review-skip 거부). 이제 기록 스크립트 3종과 같은 규칙으로 메인 worktree 의 `.specops` 를 읽고 git 은 그 worktree 를 본다 — 훅이 부를 때와 같은 상태라 출력·rc 가 같다. 훅 판정 · 자기 `.specops` 가 있는 worktree · `SPECOPS_ROOT` 지정 호출 · 일반 저장소는 그대로다. 계기: Argus 가 "`SPECOPS_ROOT` 수동 지정 · 메인 트리 루트에서 실행" 요령으로 피하고 있었다.
+- **worktree 에서 부른 판정 스크립트가 메인 트리 기록을 못 찾던 문제.** `check-task-receipt.sh`·`release-ready.sh`·`review-skip-pass.sh` 를 자기 `.specops` 가 없는 `.worktrees/<FID>` 에서 부르면 `.specops` 를 찾지 못해 같은 FID 에 다른 답을 냈다(receipt 없음 · `fid-dir-missing` · review-skip 거부). 이제 기록 스크립트 3종과 같은 규칙으로 메인 worktree 의 `.specops` 를 읽고 git 은 그 worktree 를 본다 — 훅이 부를 때와 같은 상태라 출력·rc 가 같다. 훅 판정 · 자기 `.specops` 가 있는 worktree · `SPECOPS_ROOT` 지정 호출 · 일반 저장소는 그대로다. 계기: 하류 A 가 "`SPECOPS_ROOT` 수동 지정 · 메인 트리 루트에서 실행" 요령으로 피하고 있었다.
 
 ## [2.24.1] — 2026-10-16
 
@@ -696,7 +696,7 @@
 
 ### Fixed
 
-- **worktree 에서 한 커밋·PR 이 메인 트리 기준으로 판정되던 문제.** 커밋·PR 훅은 판정 전에 프로젝트 폴더로 이동해 그 git 상태를 봤다 — 셸이 `.worktrees/<FID>` 에 있으면 유효한 receipt 가 "무효" 로 막히고(메인 트리 staged 가 비어 있다) 감사 기록의 범위도 메인 트리로 남았다(Argus 실기록: 우회 시도 51건 · 기록된 우회 20건이 전부 `docs-only` 로 분류). 이제 훅 입력의 `cwd` 가 같은 저장소의 다른 작업 트리면 git 조회만 그 worktree 로 돌리고 `.specops`·관할은 프로젝트 폴더 것을 그대로 읽는다 — worktree 에 `.specops` 가 없어도 관할 밖이 되지 않는다. `session-progress-append`·`record-task-receipt`·`run-verification` 은 worktree 에서 불려도 메인 worktree 의 `.specops` 에 쓰고, 테스트는 worktree 에서 돈다. deny 사유에 판정 기준 worktree · 같은 값을 보는 조회법 · `.specops` 사본 경고를 붙인다. 남은 것: 명령 안 `cd <wt> && git commit` 형태와 메인 트리 문서 staged 때의 false-allow(후속).
+- **worktree 에서 한 커밋·PR 이 메인 트리 기준으로 판정되던 문제.** 커밋·PR 훅은 판정 전에 프로젝트 폴더로 이동해 그 git 상태를 봤다 — 셸이 `.worktrees/<FID>` 에 있으면 유효한 receipt 가 "무효" 로 막히고(메인 트리 staged 가 비어 있다) 감사 기록의 범위도 메인 트리로 남았다(하류 A 실기록: 우회 시도 51건 · 기록된 우회 20건이 전부 `docs-only` 로 분류). 이제 훅 입력의 `cwd` 가 같은 저장소의 다른 작업 트리면 git 조회만 그 worktree 로 돌리고 `.specops`·관할은 프로젝트 폴더 것을 그대로 읽는다 — worktree 에 `.specops` 가 없어도 관할 밖이 되지 않는다. `session-progress-append`·`record-task-receipt`·`run-verification` 은 worktree 에서 불려도 메인 worktree 의 `.specops` 에 쓰고, 테스트는 worktree 에서 돈다. deny 사유에 판정 기준 worktree · 같은 값을 보는 조회법 · `.specops` 사본 경고를 붙인다. 남은 것: 명령 안 `cd <wt> && git commit` 형태와 메인 트리 문서 staged 때의 false-allow(후속).
 
 - **테스트만 바꾸는 FID 가 `rm -rf` 인용 하나로 strict 판정되지 않는다.** `risk-profile.sh` 는 변경 파일에서 문서를 뺀 파일이 1개 이상이고 전부 테스트 경로(`tests/`·`test/`·`__tests__/` · `test_*.py`·`*_test.py`·`*_test.go`·`test-*.sh`·`*.test.*`·`*.spec.*`)일 때, `destructive_fs` 의 근거가 `rm -rf` 글자뿐이면 그 신호를 빼고 stderr 에 1줄을 남긴다. 이름에 test 가 든 제품 파일(`backtest.py`)·빈 변경 목록·문서뿐인 변경·다른 파괴 신호(`irreversible: true`·`Delete:`·`unlink(`) 동반은 종전대로 strict 다. 텍스트 판독기는 바꾸지 않았다. 계기: 테스트 1파일만 바꾸는 lite FID 가 tasks.md 의 설명 한 줄 `( sleep 0.5; rm -rf … ) &` 로 LITE-STRICT-GUARD 에 걸렸다(20261015). 저장소 8곳 FID 문서 358건 재판정에서 바뀐 것은 테스트 전용 5건뿐이다(strict → standard) — 구현 파일을 함께 바꾸는 FID 의 같은 오탐 27건은 남는다.
 
@@ -716,7 +716,7 @@
 
 ### Fixed
 
-- **헌법 판정 명령의 종료 코드 2(판정 불가)를 위반과 가른다.** `check-rule-commands.sh` 는 판정 명령이 rc 2(도구·환경이 없어 확인하지 못함)를 내면 `FAIL (rc=2)` 대신 `RULE <ID>: 판정 불가 (rc=2)` 와 사유 줄을 내고, 요약 줄에 `판정 불가 N` 을 따로 센다(`RULE-COMMANDS: PASS a · FAIL b · 판정 불가 e · TIMEOUT c · SKIP d`). 판정 불가가 있으면 종료 코드는 종전처럼 1 이라 검증 단계 경고는 그대로 뜨고(문구에 "판정 불가" 추가), `VERIFY:` 판정은 바뀌지 않는다. 헌법 템플릿에 판정 명령의 종료 코드 약속(`0` 지킴 · `2` 판정 불가 · 그 밖 위반)을, 검증 스킬 보고 대상에 판정 불가 줄을 적었다. 계기: poetry 환경이 없는 Argus 사본에서 S-5 가 위반으로 보였다(20261015).
+- **헌법 판정 명령의 종료 코드 2(판정 불가)를 위반과 가른다.** `check-rule-commands.sh` 는 판정 명령이 rc 2(도구·환경이 없어 확인하지 못함)를 내면 `FAIL (rc=2)` 대신 `RULE <ID>: 판정 불가 (rc=2)` 와 사유 줄을 내고, 요약 줄에 `판정 불가 N` 을 따로 센다(`RULE-COMMANDS: PASS a · FAIL b · 판정 불가 e · TIMEOUT c · SKIP d`). 판정 불가가 있으면 종료 코드는 종전처럼 1 이라 검증 단계 경고는 그대로 뜨고(문구에 "판정 불가" 추가), `VERIFY:` 판정은 바뀌지 않는다. 헌법 템플릿에 판정 명령의 종료 코드 약속(`0` 지킴 · `2` 판정 불가 · 그 밖 위반)을, 검증 스킬 보고 대상에 판정 불가 줄을 적었다. 계기: poetry 환경이 없는 하류 A 사본에서 S-5 가 위반으로 보였다(20261015).
 
 ### Tests/CI
 
@@ -1084,7 +1084,7 @@
 
 ### 게이트 보유율 재측정(2026-10-08)·사다리 행동 eval 본 실행
 
-- `gate-coverage.sh` 를 로컬 specops 사용 repo 11곳에 실행: verified 113 · held 20 · **17%**. 7회차(23%, verified 121·held 28)와 비교하면 그때 gobiseo(8/8)가 빠졌을 뿐 나머지 **113/20 이 동일** — 즉 **점수가 오른 것도 내린 것도 아니다**: 외부 repo 에 새 FID 가 거의 없다(측정 모집단 중 2026-10 FID 는 2건뿐). v2.3~v2.7 의 게이트들은 하류 repo 가 새 버전으로 FID 를 돌리기 전에는 이 지표에 나타날 수 없다(설치본이 이번에야 2.2.0→2.7.0). 지표는 **후행**이다
+- `gate-coverage.sh` 를 로컬 specops 사용 repo 11곳에 실행: verified 113 · held 20 · **17%**. 7회차(23%, verified 121·held 28)와 비교하면 그때 하류 B(8/8)가 빠졌을 뿐 나머지 **113/20 이 동일** — 즉 **점수가 오른 것도 내린 것도 아니다**: 외부 repo 에 새 FID 가 거의 없다(측정 모집단 중 2026-10 FID 는 2건뿐). v2.3~v2.7 의 게이트들은 하류 repo 가 새 버전으로 FID 를 돌리기 전에는 이 지표에 나타날 수 없다(설치본이 이번에야 2.2.0→2.7.0). 지표는 **후행**이다
 - `implementing-ko` e-1~e-4(rung 준수: 네이티브·stdlib 우선·안전 요소 비절감·`shortcut:` 규약) 본 실행: **4/4 PASS**($0.96, routed·n=1). 단 대조군(플러그인 없는 갈래)이 없어 통과가 사다리 덕인지 모델 기본 행동인지 구분하지 못한다
 
 ### `test-validate-structure` 분할 — 부하 시 300s TIMEOUT 의 구조적 완화 (스위트 185 → 186)

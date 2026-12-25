@@ -802,7 +802,7 @@ _rqa_rules_ok() {
   local name
   for name in '필드 상태마다 뜻' '결측이 섞인 계산' '유효 범위와 범위 밖 처리' '빈 결과의 원인별 결과' '실패 단위' '셈의 축' \
               '보장의 주체' '실제 진입점까지' '버리는 경로의 신호' '기록의 위치와 주체' '비교 기준의 출처' '마스터 문서와 다른 값'; do
-    grep -F -- "- **$name**:" "$_RQA" | grep -qE '근거: Argus 2026[0-9]{4}-' || return 1
+    grep -F -- "- **$name**:" "$_RQA" | grep -qE '근거: 하류 2026[0-9]{4}-' || return 1
   done
   for name in '공유 경계는 한 곳에 정의' '흐린 말은 시나리오로' '검증 가능한 성공 기준' '엣지 케이스는 spec 에서' '결정은 사용자에게, 질문은 하나씩'; do
     grep -qF -- "- **$name**:" "$_RQA" || return 1
@@ -824,7 +824,7 @@ _UIA=agents/ui-designer-ko.md
 _uia_rules_ok() {
   local name
   for name in '로딩·오류·0건 구분' '일부 실패' '공통 컴포넌트 계약 대조' '색만으로 전달 금지' '알림 수준' '같은 목적 입력의 동작 통일' '근거 없는 라벨 금지' '앞서 가는 화면 값'; do
-    grep -F -- "- **$name**:" "$_UIA" | grep -qE '근거: Argus 2026[0-9]{4}-' || return 1
+    grep -F -- "- **$name**:" "$_UIA" | grep -qE '근거: 하류 2026[0-9]{4}-' || return 1
   done
   for name in '안내 문구의 실행 가능성' '디자인 토큰 밖 색' '포커스 이동' '로딩 영역의 이름' '대비 기준의 글자 크기' '부분 데이터가 없는 것보다 낫다'; do
     grep -qF -- "- **$name**:" "$_UIA" || return 1
@@ -850,7 +850,7 @@ _ara_body_ok() {
     name=${pair%%|*}; body=${pair#*|}
     grep -F -- "- **$name**:" "$_ARA" | grep -qF -- "$body" || return 1
   done
-  grep -F -- '- **프로세스 전역 설정을 바꾸는 호출**:' "$_ARA" | grep -qE '근거: Argus 2026[0-9]{4}-' || return 1
+  grep -F -- '- **프로세스 전역 설정을 바꾸는 호출**:' "$_ARA" | grep -qE '근거: 하류 2026[0-9]{4}-' || return 1
   [ "$(awk '/^## 핵심 규칙/{f=1;next} /^## /{f=0} f' "$_ARA" | grep -c '^- \*\*')" -eq 1 ] && [ "$(awk '/^## 공통 원칙/{f=1;next} /^## /{f=0} f' "$_ARA" | grep -c '^- \*\*')" -eq 10 ] || return 1
 }
 if [ -f "$_ARA" ] && has "$_ARA" '^name: arch-designer-ko$' '^model: opus$' '^effort: medium$' 'bash "\$\{CLAUDE_PLUGIN_ROOT\}"/scripts/_internal/check-import-direction\.sh' '쓰는 파일은 `\.specops/<FID>/experts/arch\.md` 하나뿐이다' 'arch-expert/patterns/' \
@@ -885,7 +885,7 @@ _tda_rules_ok() {
   for pair in '떨어뜨리는 잘못된 구현|이름 붙여' '값까지 묶는 단언|부분집합' '규칙을 태우는 픽스처|경계값' '가드 테스트 3요건|대상이 0개'; do
     name=${pair%%|*}; body=${pair#*|}
     grep -F -- "- **$name**:" "$_TDA" | grep -qF -- "$body" || return 1
-    grep -F -- "- **$name**:" "$_TDA" | grep -qE '근거: Argus 2026[0-9]{4}-' || return 1
+    grep -F -- "- **$name**:" "$_TDA" | grep -qE '근거: 하류 2026[0-9]{4}-' || return 1
   done
   for pair in '기대값의 독립 출처|다시 계산' '실패 경로마다 테스트|CancelledError' '목은 기준 바깥 경계에|통째로' '대역은 계약을 지킨다|로그 레벨' \
               '외부 서비스는 기본 차단|fail-closed' '로그 기준은 내용을 단언|레벨' '부재 단언에 양성 대조|문구가 바뀌어도' '수·집합 단언 승계|grep' \

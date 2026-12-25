@@ -65,7 +65,7 @@ reference_upstream: specops-ko 독자 추가
    - `rc=1` → 실 FR 0건. 중단하고 requirements.md 작성 안내.
    - `rc=2` → 파일 부재. 위 `/init-project` 안내와 동일 처리.
 
-   **시드 FR ≠ placeholder**: init 가 FR-1~3 을 M1~M3 **마일스톤 시드**로 넣고 세부 FR-4+ 를 붙인 뒤에도, 시드 행이 실 FR 로 남아 queue `PENDING` 에 들어가면 **이중 구현**된다(attendance·Argus 실측 — Argus 는 수동 `FR-1·2·3 = SKIP`). `rc=0` 이면 분류기를 돌린다:
+   **시드 FR ≠ placeholder**: init 가 FR-1~3 을 M1~M3 **마일스톤 시드**로 넣고 세부 FR-4+ 를 붙인 뒤에도, 시드 행이 실 FR 로 남아 queue `PENDING` 에 들어가면 **이중 구현**된다(하류 2곳 실측 — 한 곳은 수동 `FR-1·2·3 = SKIP`). `rc=0` 이면 분류기를 돌린다:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-fr-table.sh --classify
    ```
@@ -75,7 +75,7 @@ reference_upstream: specops-ko 독자 추가
    - `SKIP|<id>|later-milestone|<M>` → Status=`SKIP`, 설명에 `(다른 마일스톤 — <M>)` — 위 0b 의 범위를 준 분류(`--classify --milestone <first|이름>`)에서만 나온다. 이 스텝의 맨 `--classify` 출력에는 없다(범위는 스텝 5 의 초기화 스크립트가 건다)
    - `SKIP|<id>|foundation-scope|<M>` → Status=`SKIP`, 설명에 `(공통부 — /start-foundation 담당)` — 설명 선두 `[공통]`/`**[공통]**` 또는 `<!-- foundation-fr: FR-N,… -->`
    - `SUMMARY|…|eligible=0|…` 이고 실 FR≥1 이면 → "batch 대상 FR 0건"(시드·공통부만 남음) 안내 후 **중단**. 공통만이면 `/start-foundation` 완주(또는 기능 FR 추가) 후 재실행.
-   - 시드·공통부 SKIP ≥1 이면 queue 상단에 사유 2–3줄 기재(Argus queue 헤더 패턴)
+   - 시드·공통부 SKIP ≥1 이면 queue 상단에 사유 2–3줄 기재(하류 queue 헤더 패턴)
    - **기존 `queue.md` 재사용 시 재분류 금지** (재개 규약 — PENDING/PLAN_DONE 보존)
 
    **공통부 FR ≠ 기능 FR**: 시드 가드·foundation-manifest 선행과 **별개**. `[공통]` 표기 FR 은 **항상** queue SKIP — `/start-all` 이 공통을 `§유형=신규`+`§batch` 로 구현하면 manifest·Step 5.6 경로와 어긋난다. hybrid(`§유형=foundation`+`§batch`)도 금지(`check-spec-label-compat.sh`).
@@ -167,7 +167,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-phase1-mode.sh .specops/$BA
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/queue-set-status.sh .specops/$BATCH_ID/queue.md <FR-ID> PLAN_DONE <FID>
    ```
    > **★ FID 칸도 스크립트로 채운다** (20261009). batch PR 게이트(`batch-state.sh --gate`)·RELEASE_READY·게이트 전파(`record-batch-gate.sh`)는 **이 칸으로** 그 FR 의 evidence·리뷰 산출물을 찾는다. 칸이 `TBD` 로 남으면 그 FR 은 검사할 수 없다 — `batch-state.sh` 가 `[FID 미기재]` 로 차단하고, `queue-set-status.sh` 는 FID 칸이 빈 행을 `IMPL_DONE` 으로 바꾸지 않는다.
-   > **★ Status 는 스크립트로만 갱신한다 — 손으로 표를 고치지 마라** (20260828). 모델이 강조 표기를 붙여 `**PLAN_DONE**` 로 쓰면 소비자 3곳(`batch-state.sh`·`collect-assumptions.sh`·`record-batch-gate.sh`)이 전건 불일치하고, **검사가 대상 0건으로 조용히 통과**한다. argus batch-20260729 실측: FR 31건이 그 상태로 무검증 방치됐다. 읽는 쪽 정규화가 사후 방어로 들어갔지만 유입을 끊는 것은 이 호출이다.
+   > **★ Status 는 스크립트로만 갱신한다 — 손으로 표를 고치지 마라** (20260828). 모델이 강조 표기를 붙여 `**PLAN_DONE**` 로 쓰면 소비자 3곳(`batch-state.sh`·`collect-assumptions.sh`·`record-batch-gate.sh`)이 전건 불일치하고, **검사가 대상 0건으로 조용히 통과**한다. 하류 batch-20260729 실측: FR 31건이 그 상태로 무검증 방치됐다. 읽는 쪽 정규화가 사후 방어로 들어갔지만 유입을 끊는 것은 이 호출이다.
 4. 다음 PENDING FR 반복
 
 > **HARD GATE**: clarifying-ko의 BLOCKING 질문은 사용자 응답 필수. Phase 1은 대화형이다. (원장에 이미 확정된 주제는 BLOCKING에서 제외)

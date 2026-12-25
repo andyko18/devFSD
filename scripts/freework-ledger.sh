@@ -46,7 +46,7 @@ layer_of() {
 surface_of() {
   local p
   p=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-  # API 를 먼저 본다 — 앱의 `data/api/…Repository` 는 DB 가 아니라 API 호출부다(pda 재생 20261217). 도메인 model 폴더는 DB 로 보지 않는다.
+  # API 를 먼저 본다 — 앱의 `data/api/…Repository` 는 DB 가 아니라 API 호출부다(하류 재생 20261217). 도메인 model 폴더는 DB 로 보지 않는다.
   if printf '%s\n' "$p" | grep -Eq 'controller|route|handler|endpoint|/api/|/dto/|/rest/'; then echo api
   elif printf '%s\n' "$p" | grep -Eq 'migrat|schema|mapper|\.sql$|entity|repositor|prisma|ddl'; then echo db
   elif printf '%s\n' "$p" | grep -Eq '/ui/|screen|page|/views?/|component|activity|fragment|\.(tsx|jsx|vue|svelte|html|css|scss)$'; then echo ui
@@ -107,7 +107,7 @@ cmd_show() {
     | map(select((.value | type) == "object" and .value.file? != null and .value.resolved != true) | .value + {line: (.key + 1)})
     | if length == 0 then empty else . end
     |
-    # 요청 하나 = 2줄: 층별 개수와 짝 설계서 · 앞 파일 3개(소스 먼저). 큰 요청도 읽을 수 있게 줄인다(pda 재생: 요청 7건에 파일 182개).
+    # 요청 하나 = 2줄: 층별 개수와 짝 설계서 · 앞 파일 3개(소스 먼저). 큰 요청도 읽을 수 있게 줄인다(하류 재생: 요청 7건에 파일 182개).
     def docof: if .surface == "api" then "api-spec.md" elif .surface == "db" then "data-model.md" elif .surface == "ui" then "screens/" else empty end;
     def kinds: [ (map(select(.layer == "requirements")) | length | select(. > 0) | "요구사항 \(.)"),
                  (map(select(.layer == "design")) | length | select(. > 0) | "설계서 \(.)"),

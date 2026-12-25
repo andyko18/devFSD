@@ -125,7 +125,7 @@ done
 [ "$_t8" -eq 0 ] && ok "T8 start-all Step A/B/C 배선(게이트 3종)" || nope "T8" "게이트별 배선 누락"
 
 # ── T9: Status 라벨 장식 흡수 (FID 20260828-queue-label-drift) ──
-#   계기: argus batch-20260729 — 모델이 `**IMPL_DONE**` 로 손편집하자 이 스크립트의
+#   계기: 하류 batch-20260729 — 모델이 `**IMPL_DONE**` 로 손편집하자 이 스크립트의
 #   `|IMPL_DONE|` 리터럴 매칭이 전건 불일치 → "IMPL_DONE FID 0건" exit 1.
 #   Step A/B/C 를 정상 수행해도 verdict 전파가 실패해 batch PR 이 막힌다.
 TN=$(mktemp -d); trap 'rm -rf "$TN"' EXIT

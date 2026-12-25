@@ -16,7 +16,7 @@
 #     Phase 1 이 specifying-ko 에 넘기는 "FR 원문" 이 `<한 줄>` 이 된다.
 #
 # 시드 SKIP (20260812): init 가 FR-1~3 을 M1~M3 시드로 넣고 세부 FR-4+ 를 붙인 뒤에도
-#   시드 행이 실 FR 로 남아 batch PENDING 에 들어가면 이중 구현된다(attendance·Argus 실측).
+#   시드 행이 실 FR 로 남아 batch PENDING 에 들어가면 이중 구현된다(하류 2곳 실측).
 #   문서에 시드 마커가 있고 같은 마일스톤에 비시드 실 FR(≥FR-4) 이 있으면 FR-1|2|3 만 SKIP.
 #
 # 공통부 SKIP (20260812): 설명 선두 [공통] 또는 <!-- foundation-fr: FR-N,... --> 목록에

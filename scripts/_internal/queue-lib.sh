@@ -2,7 +2,7 @@
 # library-only
 # queue-lib.sh — queue.md Status 라벨 정규화 단일 출처 (FID 20260828-queue-label-drift)
 #
-# 왜 필요한가 (실측 계기 — argus batch-20260729):
+# 왜 필요한가 (실측 계기 — 하류 batch-20260729):
 #   생성기 `init-batch-queue.sh` 는 Status 를 맨 문자열(`PENDING`)로 쓰는데,
 #   이후 갱신은 `commands/start-all.md` 산문 지시를 받은 **모델이 손으로** 한다.
 #   모델이 `**IMPL_DONE**`(굵게)로 적었고, 소비자 3곳이 전부 `^IMPL_DONE` 앵커라

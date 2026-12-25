@@ -343,7 +343,7 @@ n=$(find "$W/.specops/wire-fid/dispatch" -name '*-context.md' 2>/dev/null | grep
 #   clarify·plan·decompose 를 건너뛰면(§lite·수기 진행) emit-context 가 돌 기회 자체가 없어
 #   **AC 파일 부재가 아무 데서도 안 걸린다**. specifying-ko:19 는 "emit-context 가
 #   acceptance-criteria.md 실재를 요구한다" 를 우회 차단 근거로 선언하는데, 그 전제가 깨진다.
-#   실측(argus batch-20260729): AC 파일이 아예 없는 FID 3건이 verify·리뷰를 통과했다.
+#   실측(하류 batch-20260729): AC 파일이 아예 없는 FID 3건이 verify·리뷰를 통과했다.
 RV="$PLUGIN/scripts/_internal/run-verification.sh"
 
 # T14 run-verification 배선 — 검사기만 있고 부르는 곳이 decompose 뿐이면 그대로다

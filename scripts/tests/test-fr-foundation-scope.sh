@@ -3,7 +3,7 @@
 #
 # 결함: [공통] FR 이 /start-all PENDING 에 들어가면 §유형=신규+§batch 로 구현되어
 #   foundation 경로(manifest·Step 5.6)와 어긋난다. hybrid(§유형=foundation+§batch)는
-#   Argus FR-28 실측 — 생산 배타 계약을 모델이 깨면 halt/verify/reuse 가 충돌한다.
+#   하류 FR-28 실측 — 생산 배타 계약을 모델이 깨면 halt/verify/reuse 가 충돌한다.
 set -u
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES   # 훅 환경 격리 — 직접 실행돼도 픽스처가 실저장소를 건드리지 않게 (test-git-hooks GH-env.4 가 잠근다)
 PASS=0; FAIL=0
@@ -15,7 +15,7 @@ LBL="$PLUGIN/scripts/_internal/check-spec-label-compat.sh"
 
 _req() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
 
-# T1: Argus형 — [공통] FR-4 + 기능 FR-5 → foundation-scope / ELIGIBLE
+# T1: 공통부 혼합형 — [공통] FR-4 + 기능 FR-5 → foundation-scope / ELIGIBLE
 TD=$(mktemp -d)
 _req "$TD/.specops/memory/requirements.md" <<'EOF'
 <!-- seed-fr: FR-1,FR-2,FR-3 -->

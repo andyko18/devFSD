@@ -1,6 +1,6 @@
 # 전체 스위트 병행 (implementing-ko 보조 문서)
 
-> `skills/implementing-ko/SKILL.md` 에서 참조 — `scripts/tests/run-all.sh` 가 있는 repo 에서 마지막 태스크 커밋 뒤 B/C 에 들어가기 전에 읽는다.
+> `skills/implementing-ko/procedure.md` 에서 참조 — `scripts/tests/run-all.sh` 가 있는 repo 에서 마지막 태스크 커밋 뒤 B/C 에 들어가기 전에 읽는다.
 
 ## 전체 스위트 병행 (20261005-dedupe-test-runs)
 

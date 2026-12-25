@@ -8,7 +8,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 DI="$PLUGIN/commands/design-interface.md"
 DIS="$PLUGIN/commands/design-interfaces.md"
-SP="$PLUGIN/skills/specifying-ko/SKILL.md"
+SP="$PLUGIN/skills/specifying-ko/procedure.md"
 
 # AC-1: 단수 무스크립트 + 마스터 append
 grep -q '^## 인터페이스 설계 경로 분업' "$DI" && grep -q 'api-spec.md' "$DI" && grep -q 'data-model.md' "$DI" \
@@ -72,7 +72,7 @@ n=$(grep -c 'api-spec-consumer' "$PLUGIN/skills/verifying-evidence-ko/sync-check
   && ok "AC-15 verify net 소비 IF 축 (consumer ${n}곳 + 추출 대상)" || nope "AC-15" "consumer=$n (기대 ≥2) 또는 추출 대상 없음"
 
 # AC-16: implementing §설계 계약 + emit-context §6 에 consumer 대칭 (C2)
-grep -q 'api-spec-consumer' "$PLUGIN/skills/implementing-ko/SKILL.md" \
+grep -q 'api-spec-consumer' "$PLUGIN/skills/implementing-ko/procedure.md" \
   && grep -q 'api-spec-consumer' "$PLUGIN/scripts/dag/emit-context.sh" \
   && ok "AC-16 소비 IF 계약 대칭 (implementing + emit-context)" || nope "AC-16" "consumer 계약 미대칭"
 

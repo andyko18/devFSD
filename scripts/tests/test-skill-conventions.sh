@@ -387,7 +387,7 @@ fi
 # T14.c: 본문이 「같은 디렉터리 `<파일>.md`」로 가리키는 보조 문서는 그 skill 폴더에 실재한다
 #   (보조 문서로 옮긴 규칙은 포인터가 끊기면 아무도 읽지 않는다 — 이름을 바꾸거나 지울 때 여기서 걸린다)
 _ptr_miss=""; _ptr_n=0
-for _f in "$PLUGIN"/skills/*/SKILL.md; do
+for _f in "$PLUGIN"/skills/*/SKILL.md "$PLUGIN"/skills/*/procedure.md; do
   _d=$(dirname "$_f")
   for _p in $(grep -oE '같은 디렉터리 `[A-Za-z0-9._-]+\.md`' "$_f" | sed -E 's/.*`([^`]+)`/\1/' | sort -u); do
     _ptr_n=$((_ptr_n+1))
@@ -402,13 +402,14 @@ fi
 
 # T14.d: 본문을 procedure.md 로 옮긴 skill (20261225) — 압축 뒤 끝난 단계의 본문이 되붙지 않게 SKILL.md 를 얇게 둔다.
 #   얇은 SKILL.md 만 대화에 남으므로 거기에 ① 절대 경로로 풀리는 본문 위치 ② 압축 뒤 다시 읽으라는 규칙 ③ 다음 skill 이 있어야 하고,
-#   다시 두꺼워지면(4,000자 초과) 옮긴 뜻이 없어진다. 본문에는 플러그인 루트 변수를 바꿔 쓰라는 안내가 있어야 한다.
+#   다시 두꺼워지면(5,000자 초과) 옮긴 뜻이 없어진다. 본문은 19,500자를 넘기지 않는다(Read 한 번에 끝까지 읽히게). 본문에는 플러그인 루트 변수를 바꿔 쓰라는 안내가 있어야 한다.
 _thin_bad=""; _thin_n=0
 for _p in "$PLUGIN"/skills/*/procedure.md; do
   [ -f "$_p" ] || continue
   _thin_n=$((_thin_n+1)); _d=$(dirname "$_p"); _n=$(basename "$_d"); _s="$_d/SKILL.md"
   _len=$(perl -CSD -0777 -ne 'print length($_)' "$_s")
-  { [ "$_len" -le 4000 ] && grep -qF "\${CLAUDE_PLUGIN_ROOT}/skills/$_n/procedure.md" "$_s" && grep -qF '대화가 압축된 뒤' "$_s" \
+  _plen=$(perl -CSD -0777 -ne 'print length($_)' "$_p")
+  { [ "$_len" -le 5000 ] && [ "${_plen:-99999}" -le 19500 ] && grep -qF "\${CLAUDE_PLUGIN_ROOT}/skills/$_n/procedure.md" "$_s" && grep -qF '대화가 압축된 뒤' "$_s" \
     && grep -qF '다시 Read 한다' "$_s" && grep -q '^## 다음 skill' "$_s" && grep -qF '플러그인 루트 절대경로' "$_p"; } || _thin_bad="$_thin_bad $_n"
 done
 if [ -z "$_thin_bad" ] && [ "$_thin_n" -ge 1 ]; then

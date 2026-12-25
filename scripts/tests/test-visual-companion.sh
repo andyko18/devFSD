@@ -41,9 +41,9 @@ SCRIPTS_DIR="$PLUGIN/skills/brainstorming-ko/scripts"
 
 # T6: specifying-ko 포팅 주석 없음 + 사용 가이드 존재 (AC-7) — 20261206: 사용 가이드는 같은 폴더 visual-companion.md, SKILL.md 에는 포인터
 ! grep -q 'Phase 1 현재.*visual-companion.*포팅' \
-    "$PLUGIN/skills/specifying-ko/SKILL.md" \
+    "$PLUGIN/skills/specifying-ko/procedure.md" \
   && grep -q 'start-server.sh' "$PLUGIN/skills/specifying-ko/visual-companion.md" \
-  && grep -qF '`visual-companion.md` 를 Read' "$PLUGIN/skills/specifying-ko/SKILL.md" \
+  && grep -qF '`visual-companion.md` 를 Read' "$PLUGIN/skills/specifying-ko/procedure.md" \
   && echo "T6.a PASS: specifying-ko 포팅 주석 없음 + 사용 가이드 존재" && PASS=$((PASS+1)) \
   || { echo "T6.a FAIL: specifying-ko 포팅 주석 여전히 존재 또는 사용 가이드 텍스트 없음"; FAIL=$((FAIL+1)); }
 

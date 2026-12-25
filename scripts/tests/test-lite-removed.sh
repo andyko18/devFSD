@@ -10,10 +10,10 @@ PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 
-SP="$PLUGIN/skills/specifying-ko/SKILL.md"
+SP="$PLUGIN/skills/specifying-ko/procedure.md"
 AN="$PLUGIN/skills/analyzing-ko/SKILL.md"
-IMP="$PLUGIN/skills/implementing-ko/SKILL.md"
-DEC="$PLUGIN/skills/decomposing-ko/SKILL.md"
+IMP="$PLUGIN/skills/implementing-ko/procedure.md"
+DEC="$PLUGIN/skills/decomposing-ko/procedure.md"
 US="$PLUGIN/skills/using-specops-ko/SKILL.md"
 
 for f in "$SP" "$AN" "$IMP" "$DEC" "$US"; do

@@ -264,7 +264,7 @@ _whas() {  # $1=id·설명 $2=본문 $3...=모두 들어 있어야 하는 고정
   for _n in "$@"; do printf '%s' "$_b" | grep -qF -- "$_n" || _m="$_m [$_n]"; done
   [ -z "$_m" ] && ok "$_d" || nope "$_d" "누락:$_m"
 }
-_C="$PLUGIN/commands"; _SP="$PLUGIN/skills/specifying-ko/SKILL.md"; _SA="$_C/start-all.md"; _IP="$_C/init-project.md"
+_C="$PLUGIN/commands"; _SP="$PLUGIN/skills/specifying-ko/procedure.md"; _SA="$_C/start-all.md"; _IP="$_C/init-project.md"
 
 # W1 호출 지점 6곳 — 생성 명령 · 경로 안내 · 실패 비차단
 _whas "W1.a specifying-ko 5.5·5.6 직후 1회 (6 앞)" "$(_wsec "$_SP" '^5[.]6[.] ' '^6[.] [*][*]설계 문서 작성')" \

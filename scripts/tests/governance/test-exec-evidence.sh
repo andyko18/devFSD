@@ -203,7 +203,7 @@ _verify_exec_evidence "$bgf"; ck "T22 bg Read PASS/PARTIAL 혼재 → 1" 1 $?
 rm -f "$bgf"
 
 # T23 — verifying-evidence-ko SKILL.md 에 포그라운드 timeout 지침 (AC-6)
-_VE_SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/skills/verifying-evidence-ko/SKILL.md"
+_VE_SKILL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/skills/verifying-evidence-ko/procedure.md"
 if grep -qF 'timeout' "$_VE_SKILL" && grep -qF '포그라운드' "$_VE_SKILL"; then
   ck "T23 SKILL.md 포그라운드 timeout 지침" 0 0
 else

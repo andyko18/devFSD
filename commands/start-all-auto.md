@@ -83,7 +83,7 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 ## 참조
 
 - `commands/start-all.md` — Phase 0~3 batch 오케스트레이션 본문 (동일 참조)
-- `skills/specifying-ko/SKILL.md` — batch+auto 라벨 동시기재 분기
+- `skills/specifying-ko/procedure.md` — batch+auto 라벨 동시기재 분기
 - `skills/clarifying-ko/SKILL.md` L20 — §auto best-guess 분기(spec 라벨 grep)
 
 ## 자리를 비우기 전 — Claude Code 권한 준비

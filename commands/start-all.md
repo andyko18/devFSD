@@ -563,7 +563,7 @@ rm -f ".specops/$BATCH_ID/ACTIVE"
 
 ## 참조
 
-- `skills/specifying-ko/SKILL.md` — batch 분기 (Step 0 git-branch-create skip, §batch 라벨)
+- `skills/specifying-ko/procedure.md` — batch 분기 (Step 0 git-branch-create skip, §batch 라벨)
 - `skills/decomposing-ko/SKILL.md` — Phase 1 정지점 (BATCH-PHASE1-DONE)
 - `commands/start-foundation.md` — 미러링 패턴
 - `commands/start.md` — 단일 기능 진입 슬래시

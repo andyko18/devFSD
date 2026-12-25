@@ -1,6 +1,6 @@
 # pre-dispatch irreversible 게이트 (implementing-ko 보조 문서)
 
-> `skills/implementing-ko/SKILL.md` 에서 참조 — tasks.md YAML 의 task 에 `irreversible: true` 가 있을 때 그 task dispatch 직전에 읽는다.
+> `skills/implementing-ko/procedure.md` 에서 참조 — tasks.md YAML 의 task 에 `irreversible: true` 가 있을 때 그 task dispatch 직전에 읽는다.
 
 ## pre-dispatch irreversible 게이트
 

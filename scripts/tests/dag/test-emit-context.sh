@@ -65,8 +65,8 @@ fi
 rm -rf "$tmp"
 
 # T1.e: decomposing-ko Step 10b 명시 (C1 leaf 가 본 케이스를 PASS 시킴)
-if grep -qE "Step 10b" "$PLUGIN/skills/decomposing-ko/SKILL.md" \
-  && grep -q "emit-context" "$PLUGIN/skills/decomposing-ko/SKILL.md"; then
+if grep -qE "Step 10b" "$PLUGIN/skills/decomposing-ko/procedure.md" \
+  && grep -q "emit-context" "$PLUGIN/skills/decomposing-ko/procedure.md"; then
   PASS=$((PASS+1)); echo "PASS T1.e decomposing-ko Step 10b 본문 명시"
 else
   FAIL=$((FAIL+1)); echo "FAIL T1.e decomposing-ko Step 10b 부재"
@@ -178,7 +178,7 @@ rm -rf "$tmp"
 #   트리거 5(whitelist 외 파일) 처리가 dispatch 파일 수기 보강(→ R11 race)으로 새지 않는다.
 IMPL_SKILL="$PLUGIN/skills/implementing-ko/scope-move.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — SKILL.md 에는 트리거 + 포인터
 n=$(grep -c "\[스코프 이관 규약\]" "$IMPL_SKILL")
-if [ "$n" -eq 1 ] && grep -q "SCOPE-MOVED" "$IMPL_SKILL" && grep -qF '`scope-move.md` 를 Read' "$PLUGIN/skills/implementing-ko/SKILL.md" \
+if [ "$n" -eq 1 ] && grep -q "SCOPE-MOVED" "$IMPL_SKILL" && grep -qF '`scope-move.md` 를 Read' "$PLUGIN/skills/implementing-ko/procedure.md" \
    && grep -q "outputs-disjoint 재판정" "$IMPL_SKILL" \
    && grep -A8 "스코프 이관 규약" "$IMPL_SKILL" | grep -q "emit-context.sh"; then
   PASS=$((PASS+1)); echo "PASS T1.h 스코프 이관 규약 배선 (SoT+재emit+재판정+기록)"

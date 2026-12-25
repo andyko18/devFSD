@@ -5,7 +5,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_
 PASS=0; FAIL=0
 PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PLUGIN=$(dirname "$PLUGIN")
-F="$PLUGIN/skills/implementing-ko/SKILL.md"
+F="$PLUGIN/skills/implementing-ko/procedure.md"
 FX="$PLUGIN/skills/implementing-ko/fix-round.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다
 
 # T1.a: cap=2 정책 명시
@@ -115,7 +115,7 @@ grep -qE "시점만|시점 통합" "$F" \
   || { FAIL=$((FAIL+1)); echo "FAIL T3.d 시점 통합 문구 부재"; }
 
 # T3.e: decomposing/templates 에 review_mode 배선
-DEC="$PLUGIN/skills/decomposing-ko/SKILL.md"
+DEC="$PLUGIN/skills/decomposing-ko/procedure.md"
 TPL="$PLUGIN/templates/tasks.md"
 grep -qE "review_mode" "$DEC" && grep -qE "review_mode: end-loaded" "$TPL" \
   && { PASS=$((PASS+1)); echo "PASS T3.e decomposing+template review_mode"; } \

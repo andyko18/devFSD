@@ -26,7 +26,7 @@ has() {
 }
 
 # ── foundation 재사용 메커니즘 3-지점 계약 (PR #165) ─────────────
-V=skills/verifying-evidence-ko/SKILL.md
+V=skills/verifying-evidence-ko/procedure.md
 if has "$V" '§유형.*foundation' 'foundation-manifest' 'VERIFY: FAIL foundation-manifest'; then
   ok "foundation manifest 생산 게이트 존재 (verify: §유형=foundation → 실제 파일 검사)"
 else
@@ -99,7 +99,7 @@ done
 # ── FID 크기 규약 (완성율 레버, 20260718-fid-size) ──
 # decomposing-ko body 에 per-FID 태스크 수 소프트 신호가 존재하는지 (silent drift 방어).
 # dogfood: test2 3-태스크 FID 6/6 완주 vs test1 10-태스크 FID 정체 → 큰 FID = 완성율 리스크.
-if has skills/decomposing-ko/SKILL.md 'FID 크기' 'FID-SIZE' '재개는? ?/status|/status.*재개|reconcile'; then
+if has skills/decomposing-ko/procedure.md 'FID 크기' 'FID-SIZE' '재개는? ?/status|/status.*재개|reconcile'; then
   ok "decomposing-ko FID 크기 규약 존재 (완성율 소프트 신호 + 재개 연결)"
 else
   nope "decomposing-ko FID 크기 규약 소실" "per-FID 태스크수 신호 부재 — 큰 FID 정체 리스크 무경고"
@@ -107,7 +107,7 @@ fi
 
 # ── E2 최종 리뷰 right-size + end-loaded (경제성) ──
 # end-loaded C 또는 단일 태스크 per-task C 와의 중복 최종 리뷰 skip + B/C 생략 금지(시점 통합만 허용).
-if has skills/implementing-ko/SKILL.md '최종 리뷰 right-size|최종 리뷰 SKIP' 'end-loaded|태스크 수 == 1' 'Phase B/C \*\*생략\*\*|시점 통합|생략 금지'; then
+if has skills/implementing-ko/procedure.md '최종 리뷰 right-size|최종 리뷰 SKIP' 'end-loaded|태스크 수 == 1' 'Phase B/C \*\*생략\*\*|시점 통합|생략 금지'; then
   ok "implementing-ko E2/end-loaded 최종 리뷰 right-size 존재 (중복 skip + B/C 생략 금지)"
 else
   nope "implementing-ko E2/end-loaded 최종 리뷰 right-size 소실" "중복 제거 게이트 또는 품질 가드 부재"
@@ -115,7 +115,7 @@ fi
 
 # ── P1 Evaluator 모델 불가 fallback (20260718 test2 회고) ──
 # 지정 모델 한도 소진·접근 불가 시 부모 self-review 붕괴 금지 + 독립 리뷰어 fallback 존재.
-if has skills/implementing-ko/SKILL.md 'Evaluator 모델 불가' '부모 self-review 로 후퇴 금지|부모 self-review.*금지' '독립 서브에이전트'; then
+if has skills/implementing-ko/procedure.md 'Evaluator 모델 불가' '부모 self-review 로 후퇴 금지|부모 self-review.*금지' '독립 서브에이전트'; then
   ok "implementing-ko Evaluator fallback 존재 (독립 리뷰어 + 부모 self-review 금지)"
 else
   nope "implementing-ko Evaluator fallback 소실" "지정 모델 불가 시 Generator↔Evaluator 붕괴 무방어"
@@ -200,7 +200,7 @@ fi
 
 # ── 숫자 전용 task id 규약 문서화 (20261001-task-id-guard AC-7) ──
 if has templates/tasks.md '숫자 전용' 'T1a'; then ok "task-ids: templates/tasks.md 숫자 전용 규약"; else nope "task-ids: templates/tasks.md 규약 문구 부재"; fi
-if has skills/decomposing-ko/SKILL.md '숫자 전용' 'check-task-ids'; then ok "task-ids: decomposing-ko 숫자 전용 규약·판정기 언급"; else nope "task-ids: decomposing-ko 규약 문구 부재"; fi
+if has skills/decomposing-ko/procedure.md '숫자 전용' 'check-task-ids'; then ok "task-ids: decomposing-ko 숫자 전용 규약·판정기 언급"; else nope "task-ids: decomposing-ko 규약 문구 부재"; fi
 
 # ── FID 스코프 게이트 배선 (20261007-fid-size-gate) ──
 if has scripts/dag/emit-context.sh 'bash "\$_FS_SH"' 'FID 스코프 초과'; then
@@ -209,7 +209,7 @@ else
   nope "fid-size: emit-context 배선 부재"
 fi
 if has templates/tasks.md '분할 계획' 'check-fid-size'; then ok "fid-size: templates/tasks.md 분할 계획행 규약·판정기 언급"; else nope "fid-size: templates/tasks.md 규약 문구 부재"; fi
-if has skills/decomposing-ko/SKILL.md '분할 계획' 'check-fid-size'; then ok "fid-size: decomposing-ko 분할 계획행·판정기 언급"; else nope "fid-size: decomposing-ko 규약 문구 부재"; fi
+if has skills/decomposing-ko/procedure.md '분할 계획' 'check-fid-size'; then ok "fid-size: decomposing-ko 분할 계획행·판정기 언급"; else nope "fid-size: decomposing-ko 규약 문구 부재"; fi
 
 # ── 무인 계약의 리프 전달 · 범위 위생 (20261007-fable-tips) ──
 if has scripts/dag/emit-context.sh '## 7\. 실행 모드' 'run_mode' '사용자와 직접 대화할 수 없다'; then
@@ -338,14 +338,14 @@ else
   nope "verifying-evidence-ko 신선도 확인 절차 소실" "생략 조건이 불명확해지거나 재실행 폴백이 사라진다"
 fi
 # ── 20261225 조건부 보조 문서 포인터 — 본문에 「조건 + Read」 가 같은 줄에 없으면 옮긴 규칙이 영영 읽히지 않는다 ──
-_vs=skills/verifying-evidence-ko/SKILL.md; _pmiss=""
+_vs=skills/verifying-evidence-ko/procedure.md; _pmiss=""
 has "$_vs" 'VERIFY: PASS` 가 아니면.*`runner-detail\.md` 를 Read' || _pmiss="$_pmiss runner-detail"
 { has "$_vs" '`full-suite-fresh\.md` 를 Read.*애매하면 재실행' && grep -A1 '전체 스위트 신선도 확인.*run-all\.sh' "$_vs" | grep -q 'full-suite-fresh\.md'; } || _pmiss="$_pmiss full-suite-fresh"
 has "$_vs" 'api-spec-consumer\.md.*screens/.*하나라도 존재하면 \*\*반드시\*\*.*`sync-check\.md` 를 Read' '감지·권고만\*\* 한다' || _pmiss="$_pmiss sync-check"
 has "$_vs" '`FAIL`·`WARN`·`판정 불가`·`TIMEOUT`.*`auto-gates\.md` 를 Read' || _pmiss="$_pmiss auto-gates"
 has "$_vs" '`§유형` 이 foundation 이면.*`foundation-gate\.md` 를 Read' || _pmiss="$_pmiss foundation-gate"
-has skills/implementing-ko/SKILL.md 'DONE_WITH_CONCERNS\*\* · \*\*NEEDS_CONTEXT\*\* · \*\*BLOCKED.*`implementer-status\.md` 를 Read' '^부모 검증: dispatch 직전.*validate-context\.sh' || _pmiss="$_pmiss implementer-status"
-has skills/specifying-ko/SKILL.md 'entry: foundation.*`entry-branches\.md` 를 Read.*기능 화면 금지' 'entry: batch.*`entry-branches\.md` 를 Read.*Step 5\.5·5\.6 은 SKIP' || _pmiss="$_pmiss entry-branches"
+has skills/implementing-ko/procedure.md 'DONE_WITH_CONCERNS\*\* · \*\*NEEDS_CONTEXT\*\* · \*\*BLOCKED.*`implementer-status\.md` 를 Read' '^부모 검증: dispatch 직전.*validate-context\.sh' || _pmiss="$_pmiss implementer-status"
+has skills/specifying-ko/procedure.md 'entry: foundation.*`entry-branches\.md` 를 Read.*기능 화면 금지' 'entry: batch.*`entry-branches\.md` 를 Read.*Step 5\.5·5\.6 은 SKIP' || _pmiss="$_pmiss entry-branches"
 [ -z "$_pmiss" ] && ok "조건부 보조 문서 7종 — 본문에 조건과 Read 지시가 같은 줄에 있다" || nope "조건부 보조 문서 포인터" "없음:$_pmiss"
 
 # ── 20261005 end-loaded 리뷰 완료 FID 의 기계적 단계 생략 (verifying-evidence-ko → review-skip-pass.sh) ──
@@ -362,7 +362,7 @@ fi
 # 구현자는 기본 Sonnet 이고 BLOCKED·Phase B/C FAIL 재dispatch 때만 부모가 opus 로 1회 상향한다. 문구가 사라지면 상향 근거가 없어진다.
 # shellcheck disable=SC2016  # 패턴 안의 백틱은 리터럴이다
 if grep -qx 'model: sonnet' agents/implementer-ko.md && grep -qx 'effort: medium' agents/implementer-ko.md \
-   && has skills/implementing-ko/SKILL.md '재dispatch 시 \(상향 규칙\)' '인자로 `opus` 를 지정해 \*\*1회 상향\*\*'; then
+   && has skills/implementing-ko/procedure.md '재dispatch 시 \(상향 규칙\)' '인자로 `opus` 를 지정해 \*\*1회 상향\*\*'; then
   ok "implementer-ko sonnet·medium + implementing-ko 재dispatch opus 1회 상향 규칙 존재"
 else
   nope "implementer 프로파일·상향 규칙 소실" "implementer-ko frontmatter 또는 implementing-ko 상향 규칙 문구 부재"
@@ -431,7 +431,7 @@ fi
 #     "삭제"만 승인 대상이면 실 DB 적재·과금 API 호출이 묻지 않고 실행된다.
 if has agents/implementer-ko.md 'repo 밖에 흔적을 남기는 실행' '실 DB 쓰기' 'approval\.md.*승인 범위 안' \
    && has "$A" '두 층 중 하나만 믿지 않는다' "grep -nE 'irreversible:" \
-   && has skills/decomposing-ko/SKILL.md '^## repo 밖 흔적 표지' 'external: "'; then
+   && has skills/decomposing-ko/procedure.md '^## repo 밖 흔적 표지' 'external: "'; then
   ok "외부 작업 승인 2층: 구현자 NEEDS_APPROVAL(repo 밖 흔적) + 사전 승인 표지(external:)"
 else
   nope "외부 작업 승인 안전망 소실" "implementer-ko 의 repo 밖 흔적 트리거 또는 external: 표지 규칙"
@@ -463,7 +463,7 @@ fi
 # ── 20261009 — 문서끼리 어긋나 모델 재량으로 넘어가던 지점 ──
 # FR 보류 신호: 내는 쪽(implementing-ko·needs-approval)과 받는 쪽(start-all Phase 3)이 같은 토큰을 쓴다.
 #   종전엔 "FR halt" 라는 산문뿐이라 받는 절차가 없었다 — 보류된 FR 을 어떻게 할지가 모델 재량이었다.
-if has skills/implementing-ko/SKILL.md 'NEEDS_DISCUSSION.*BATCH-FR-HELD: <FID>' 'NEEDS_APPROVAL.*BATCH-FR-HELD: <FID>|BATCH-FR-HELD: <FID>.*halt' \
+if has skills/implementing-ko/procedure.md 'NEEDS_DISCUSSION.*BATCH-FR-HELD: <FID>' 'NEEDS_APPROVAL.*BATCH-FR-HELD: <FID>|BATCH-FR-HELD: <FID>.*halt' \
    && has skills/implementing-ko/needs-approval.md 'BATCH-FR-HELD: <FID>' \
    && has commands/start-all.md '^1b\. \*\*FR 보류 신호\*\*.*BATCH-FR-HELD: <FID>' 'queue-set-status\.sh .* HELD <FID>' \
    && has commands/start-all-auto.md 'BATCH-FR-HELD: <FID>.*HELD' '대신 승인하지 않는다'; then
@@ -473,9 +473,9 @@ else
 fi
 # 일괄 실행의 비가역 태스크 — 승인 기록이 있으면 진행, 없으면 FR 보류(20261223). 종전엔 구현 쪽 셋이 "진행", 무인 쪽이 "보류"라 적었다.
 if has skills/implementing-ko/irreversible-gate.md '`§batch` 감지 → 승인 기록.*없으면 dispatch 하지 않고.*BATCH-FR-HELD: <FID>' \
-   && has skills/implementing-ko/SKILL.md '`§batch` 승인 기록 없으면 보류' \
+   && has skills/implementing-ko/procedure.md '`§batch` 승인 기록 없으면 보류' \
    && has skills/implementing-ko/dev-autonomy.md '승인 기록이 있으면 진행하고, 없으면 `BATCH-FR-HELD: <FID>`' \
-   && has skills/decomposing-ko/SKILL.md '`§batch` → 승인 기록 없으면 보류' \
+   && has skills/decomposing-ko/procedure.md '`§batch` → 승인 기록 없으면 보류' \
    && has commands/start-all.md '⑥ PLAN_DONE FID .*`irreversible: true`·`external:`.*<task-id>-approval\.md.*사용자가 뺀 태스크는 남기지 않고' \
    && has commands/start-all-auto.md '승인 기록은 만들지 않는다' \
    && ! grep -rqE '`§batch`[^|]*→ 진행 \(오케스트레이터 책임\)' skills commands agents; then
@@ -932,9 +932,9 @@ awk -v ep=skills/specifying-ko/expert-passes.md -v pf=skills/specifying-ko/proce
   /^6\.5\. / { body(ep); next }
   /^6\.6\. / { next }
   /^흐름도는 같은 디렉터리 `process-flow\.md`/ { body(pf); next }
-  { print }' skills/specifying-ko/SKILL.md > "$_SPK"
-if grep -qF '`expert-passes.md` 의 「6.5」를 Read' skills/specifying-ko/SKILL.md && grep -qF '`expert-passes.md` 의 「6.6」을 Read' skills/specifying-ko/SKILL.md \
-   && grep -qF '`process-flow.md`' skills/specifying-ko/SKILL.md && [ "$(grep -c '^6\.[56]\. ' "$_SPK")" = 2 ]; then
+  { print }' skills/specifying-ko/procedure.md > "$_SPK"
+if grep -qF '`expert-passes.md` 의 「6.5」를 Read' skills/specifying-ko/procedure.md && grep -qF '`expert-passes.md` 의 「6.6」을 Read' skills/specifying-ko/procedure.md \
+   && grep -qF '`process-flow.md`' skills/specifying-ko/procedure.md && [ "$(grep -c '^6\.[56]\. ' "$_SPK")" = 2 ]; then
   ok "specifying-ko 분할 — SKILL.md 6.5·6.6·흐름도가 보조 문서를 가리키고 합본에 한 번씩 펼쳐진다"
 else
   nope "specifying-ko 분할" "포인터 또는 합본 펼침 누락"

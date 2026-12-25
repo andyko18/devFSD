@@ -288,7 +288,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-boundary.sh <FID> > .s
 
 **Evaluator 모델 불가 fallback (P1 — 20260718)**: `plan-reviewer-ko`(opus 고정)도 모델 불가(한도·접근) 시 dispatch 가 실패한다.
 - 이때 **부모 self-review 로 후퇴 금지** — 같은 `plan-reviewer-ko` 를 **독립 서브에이전트로 가용 모델 override 재dispatch**(Agent `model` 인자)해 Generator↔Evaluator 분리를 보존한다.
-- dispatch-log 에 `plan-reviewer-ko (모델 fallback: <지정 모델> 불가 → <모델>)` 기록. 상세 규약은 `skills/implementing-ko/SKILL.md` "Evaluator 모델 불가 fallback" 참조(동일 원칙).
+- dispatch-log 에 `plan-reviewer-ko (모델 fallback: <지정 모델> 불가 → <모델>)` 기록. 상세 규약은 `skills/implementing-ko/procedure.md` "Evaluator 모델 불가 fallback" 참조(동일 원칙).
 
 **dispatch-log.md 기록** (`.specops/<FID>/dispatch-log.md` — 부재 시 `templates/dispatch-log.md` 복사):
 

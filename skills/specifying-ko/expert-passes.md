@@ -1,6 +1,6 @@
 # Step 6.5 · 6.6 전문가 패스 (specifying-ko 보조 문서)
 
-> `skills/specifying-ko/SKILL.md` 에서 참조 — 요구사항 전문가(6.5) 또는 화면 전문가(6.6)가 발동할 때 dispatch 전에 읽는다.
+> `skills/specifying-ko/procedure.md` 에서 참조 — 요구사항 전문가(6.5) 또는 화면 전문가(6.6)가 발동할 때 dispatch 전에 읽는다.
 
 6.5. **[데이터를 다루는 spec] 요구사항 전문가 패스** — spec.md·AC 를 저장한 직후, 자체 검토(7) 전에 부른다. spec 이 입력 데이터를 받아 저장·계산·판정하거나 외부 소스·배치를 다루면 발동한다. 화면 문구·설정·문서만 바꾸는 spec 은 부르지 않는다. 판단이 서지 않으면 부른다(측정: 데이터 규칙 빈칸 결함을 plan-reviewer 0/6 · 이 전문가 6/6 · 결함 없는 대조군 헛지적 0/3).
    - **제외**: `§batch` · `§유형: trivial` · promote(`promote-fid`) · foundation 은 부르지 않는다(기록 행도 남기지 않는다). 유지보수 분기는 부른다.

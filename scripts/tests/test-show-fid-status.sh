@@ -292,8 +292,8 @@ else FAIL=$((FAIL+1)); echo "FAIL T-ts.g3 0행+fid-start: $(printf '%s' "$_ts_se
 #   첫 구간이 영구 미측정이 되어 AC-6 의 가치가 절반이다.
 _ts_miss=0
 for _sk in analyzing-ko specifying-ko; do
-  if ! grep -q 'phase fid-start' "$PLUGIN/skills/$_sk/SKILL.md" 2>/dev/null; then
-    _ts_miss=$((_ts_miss+1)); echo "  누락: skills/$_sk/SKILL.md"
+  if ! cat "$PLUGIN/skills/$_sk/SKILL.md" "$PLUGIN/skills/$_sk/procedure.md" 2>/dev/null | grep 'phase fid-start' >/dev/null; then
+    _ts_miss=$((_ts_miss+1)); echo "  누락: skills/$_sk (SKILL.md·procedure.md)"
   fi
 done
 if [ "$_ts_miss" -eq 0 ]; then

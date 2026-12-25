@@ -75,7 +75,7 @@ fi
 f=templates/test-conventions-bash.md
 if [ -f "$f" ]; then
   secref=$(awk '/^## 참조$/{p=1; next} p && /^## / {exit} p' "$f")
-  if echo "$secref" | grep -q 'skills/decomposing-ko/SKILL\.md'; then
+  if echo "$secref" | grep -q 'skills/decomposing-ko/procedure\.md'; then
     PASS=$((PASS+1)); echo "PASS T6.a AC-5 templates→SKILL 참조"
   else
     FAIL=$((FAIL+1)); echo "FAIL T6.a AC-5 templates→SKILL 참조 부재"
@@ -94,7 +94,7 @@ else
 fi
 
 # T8.a AC-1: §테스트 컨벤션 (bash) + 4 항목 + 강도 두 값
-f=skills/decomposing-ko/SKILL.md
+f=skills/decomposing-ko/procedure.md
 cnt=$(grep -c '^## 테스트 컨벤션 (bash)$' "$f")
 section=$(awk '/^## 테스트 컨벤션 \(bash\)$/{p=1; next} p && /^## / {exit} p' "$f")
 rows_ok=1
@@ -117,7 +117,7 @@ else
 fi
 
 # T9.a AC-4: 체크리스트 Step 6.5
-f=skills/decomposing-ko/SKILL.md
+f=skills/decomposing-ko/procedure.md
 checklist=$(awk '/^## 체크리스트$/{p=1; next} p && /^## / {exit} p' "$f")
 t9a=$(echo "$checklist" | grep -qE '(6\.5|테스트 컨벤션 점검)' && echo 1 || echo 0)
 t9b=$(echo "$checklist" | grep -q 'test-conventions-bash\.md' && echo 1 || echo 0)
@@ -129,7 +129,7 @@ fi
 
 # T10.a AC-3: HARD-GATE 3 조건
 f=skills/decomposing-ko/SKILL.md
-gate=$(awk '/<HARD-GATE>/,/<\/HARD-GATE>/' "$f")
+gate=$(awk '/^<HARD-GATE>/,/^<\/HARD-GATE>/' "$f")
 t10a=$(echo "$gate" | grep -qE '(exec-bit|실행권한)' && echo 1 || echo 0)
 t10b=$(echo "$gate" | grep -q 'shebang' && echo 1 || echo 0)
 t10c=$(echo "$gate" | grep -qE '(library-only|library only)' && echo 1 || echo 0)

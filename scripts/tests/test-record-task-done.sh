@@ -186,6 +186,6 @@ _d8 D8.3 "## $FID-x" no
 _d8 D8.4 "## $FID-x-y" no
 
 # D5: implementing-ko 가 이 스크립트를 가리킨다
-grep -qF 'record-task-done.sh <FID> <task-id>' "$PLUGIN/skills/implementing-ko/SKILL.md" && ok "D5 implementing-ko 커밋 직전 절이 record-task-done.sh 를 안내" || nope "D5"
+grep -qF 'record-task-done.sh <FID> <task-id>' "$PLUGIN/skills/implementing-ko/procedure.md" && ok "D5 implementing-ko 커밋 직전 절이 record-task-done.sh 를 안내" || nope "D5"
 
 finish

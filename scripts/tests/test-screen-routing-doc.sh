@@ -8,7 +8,7 @@ source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 DS="$PLUGIN/commands/design-screen.md"
 DSS="$PLUGIN/commands/design-screens.md"
-SP="$PLUGIN/skills/specifying-ko/SKILL.md"
+SP="$PLUGIN/skills/specifying-ko/procedure.md"
 
 # AC-1: design-screen.md 에 분업표 + batch Phase 2.5-A
 grep -q '^## 화면 설계 경로 분업' "$DS" && grep -q 'Step 5.5' "$DS" && grep -q '/design-screens' "$DS" \

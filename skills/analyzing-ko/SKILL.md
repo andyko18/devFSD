@@ -225,7 +225,7 @@ git log --oneline --grep="<symbol>" -n 5
 
 ### Step 7: ★ HARD GATE (AC-7, AC-8)
 
-**[§일괄]** (args 앞쪽 주석 줄에 `<!-- step: true -->` 가 없을 때 — `../specifying-ko/SKILL.md` 의 §일괄 판정과 같다): [y/n] 을 묻지 않고 Step 8 로 간다. 분석 요약(변경 대상 · 보존할 동작 · 회귀 위험)은 승인 묶음에 실린다(`../specifying-ko/once-approval.md`) — 한 줄 출력: `분석 검토는 승인 묶음으로 넘깁니다(§일괄)`. 아래는 `--step` 일 때의 동작이다.
+**[§일괄]** (args 앞쪽 주석 줄에 `<!-- step: true -->` 가 없을 때 — `../specifying-ko/procedure.md` 의 §일괄 판정과 같다): [y/n] 을 묻지 않고 Step 8 로 간다. 분석 요약(변경 대상 · 보존할 동작 · 회귀 위험)은 승인 묶음에 실린다(`../specifying-ko/once-approval.md`) — 한 줄 출력: `분석 검토는 승인 묶음으로 넘깁니다(§일괄)`. 아래는 `--step` 일 때의 동작이다.
 
 두 산출물 경로를 명시하고 사용자 응답 대기:
 

@@ -261,7 +261,7 @@ out=$(_route maintain "--full 목록 정렬 버그"); printf '%s\n' "$out" | gre
   && ok "G4 ★ --full → 신호가 없어도 풀 · 요청에서 옵션을 뗀다" || no "G4" "$out"
 # 20261117 — --full 은 갈래만이 아니라 풀 경로 안의 trivial 단축도 끈다. 표지를 넘기는 쪽과 읽는 쪽이 같은 말을 쓴다.
 grep -qF '<!-- full: true -->' "$PLUGIN/commands/start.md" && grep -qF '<!-- full: true -->' "$PLUGIN/commands/maintain.md" \
-  && grep -qF '<!-- full: true -->' "$PLUGIN/skills/specifying-ko/SKILL.md" && grep -qF '<!-- full: true -->' "$PLUGIN/skills/analyzing-ko/SKILL.md" \
+  && grep -qF '<!-- full: true -->' "$PLUGIN/skills/specifying-ko/procedure.md" && grep -qF '<!-- full: true -->' "$PLUGIN/skills/analyzing-ko/SKILL.md" \
   && ok "G4.b ★ --full 표지(full: true)를 진입 커맨드 둘이 넘기고 specifying·analyzing 이 읽는다(trivial 단축 안 함)" || no "G4.b" "full: true 배선 없음"
 out=$(_route start "--no-split --full --step 정렬 버튼 추가"); printf '%s\n' "$out" | grep -qx 'ROUTE: full — --full 지정' \
   && printf '%s\n' "$out" | grep -qx 'OPTIONS: --no-split --full --step' && printf '%s\n' "$out" | grep -qx 'REQUEST: 정렬 버튼 추가' \
@@ -426,7 +426,7 @@ out=$(_bp "$d" promote "$FID" "검증에서 계약 변경 필요"); rc=$?
 q="$TMP/quickfid"; mkdir -p "$q/.specops/$FID"; ( cd "$q" && git init -q -b main ); printf '# spec\n' > "$q/.specops/$FID/spec.md"
 _bp "$q" promote "$FID" "x" >/dev/null 2>&1; [ $? = 1 ] && [ ! -e "$q/.specops/$FID/basic-draft" ] && ok "U11 기본 경로가 아닌 FID 는 올리지 않는다(rc 1 · 아무것도 옮기지 않는다)" || no "U11"
 PR="$PLUGIN/skills/specifying-ko/basic-promote.md"
-has "$PLUGIN/skills/specifying-ko/SKILL.md" '<!-- promoted-from-basic: <FID> -->' '`basic-promote.md`' && has "$PLUGIN/skills/analyzing-ko/SKILL.md" '<!-- promoted-from-basic: <FID> -->' 'basic-promote.md' \
+has "$PLUGIN/skills/specifying-ko/procedure.md" '<!-- promoted-from-basic: <FID> -->' '`basic-promote.md`' && has "$PLUGIN/skills/analyzing-ko/SKILL.md" '<!-- promoted-from-basic: <FID> -->' 'basic-promote.md' \
   && ok "U12 specifying-ko·analyzing-ko 는 승격 진입을 보조 문서로 넘긴다(본문은 포인터 1줄)" || no "U12"
 has "$PR" 'FID·브랜치를 새로 만들지 않는다' '**다시 묻지 않는다**' '풀 형식으로 다시 쓴다' '`intent.md`' 'Step 5.6' '승인은 풀 형식으로 1회' '`clarifying-ko` → `planning-ko`' \
   '## 이미 작성된 코드' '`plan-reviewer-ko`' '세션 분리는 끄지 않는다' '전체 diff' '`§lite`·trivial 단축 경로를 쓰지 않는다' '실측은 아직 없다' \

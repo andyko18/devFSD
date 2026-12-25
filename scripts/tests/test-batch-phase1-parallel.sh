@@ -49,7 +49,7 @@ _has "D1 start-all Phase 1-0 판정·계약 메모" "$SA" '### Phase 1-0 — 실
 _has "D2 start-all 병렬 — 한 메시지 · 주 세션만 queue · intent 한 커밋 · 실패 FR 직렬" "$SA" '#### Phase 1 병렬 (`PHASE1: parallel`)' '**한 메시지에서**' '<!-- phase1-worker: true -->' '**주 세션이** 부른다' '한 커밋으로' '직렬 절차로 돈다' '금지: git commit · queue.md 쓰기'
 _has "D3 1c 답이 이음새를 바꾸면 contracts 먼저" "$SA" 'contracts.md 를 먼저 고치고'
 _has "D4 Phase 2 plan-review 가 contracts 대조" "$SA" '`.specops/<BATCH_ID>/contracts.md` 가 있으면 그 경로도'
-_has "D5 specifying — 작업자는 intent 커밋 안 함" "$PLUGIN/skills/specifying-ko/SKILL.md" '`<!-- phase1-worker: true -->` 면(`/start-all` 병렬 작업자) 커밋하지 않는다'
+_has "D5 specifying — 작업자는 intent 커밋 안 함" "$PLUGIN/skills/specifying-ko/procedure.md" '`<!-- phase1-worker: true -->` 면(`/start-all` 병렬 작업자) 커밋하지 않는다'
 _has "D6 planning batch-defer — contracts 따르고 이탈은 리스크 표" "$PLUGIN/skills/planning-ko/batch-defer.md" 'contracts.md' '「contracts 이탈: <무엇> — <이유>」'
 _has "D7 계약 메모 템플릿 5절" "$PLUGIN/templates/batch-contracts.md" '## 1. FR 마다 맡는 것' '## 2. FR 사이 이음새' '## 3. 공유 파일과 순서' '## 4. 테스트 이음새' '## 5. 물결'
 finish

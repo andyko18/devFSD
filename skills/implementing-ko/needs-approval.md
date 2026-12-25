@@ -1,6 +1,6 @@
 # NEEDS_APPROVAL 처리 절차 (implementing-ko 보조 문서)
 
-> `skills/implementing-ko/SKILL.md` `## 구현자 상태 처리` 에서 참조. 구현자(`agents/implementer-ko.md`)가 `NEEDS_APPROVAL` 을 반환했을 때만 읽는다.
+> `skills/implementing-ko/procedure.md` `## 구현자 상태 처리` 에서 참조. 구현자(`agents/implementer-ko.md`)가 `NEEDS_APPROVAL` 을 반환했을 때만 읽는다.
 
 **대상**: 구현자가 비가역·범위 변경 작업(복구 어려운 삭제·요청 범위 밖 변경)에서 **멈추고** 승인을 요청한 것이다. 구현자는 무인 모드에서도 이 문턱을 넘지 않으므로(AUTO-HARD-GATE 와 같은 방향) **부모가 받는 쪽이다** — 무응답으로 두면 태스크가 조용히 멈춘다.
 1. 구현자 보고의 작업 내용·영향 범위·되돌림 방법을 **원문 그대로** 사용자에게 제시하고 승인을 묻는다: `NEEDS-APPROVAL: <task-id> <작업 요약> — 진행하시겠습니까? [y/n]` (§auto 도 예외 없음 — 위 AUTO-HARD-GATE 형식과 같다).

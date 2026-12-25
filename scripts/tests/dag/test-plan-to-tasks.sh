@@ -127,7 +127,7 @@ rm -f "$_tmp"
 
 # ── T13~T15: decomposing-ko 배선 (Task 3) ─────────────────────────────
 
-D="$PLUGIN/skills/decomposing-ko/SKILL.md"
+D="$PLUGIN/skills/decomposing-ko/procedure.md"
 
 # T13 — 배선 절 존재 + fallback 명시 (AC-7)
 grep -q 'plan-to-tasks.sh' "$D" \
@@ -144,9 +144,10 @@ done
 # T15 — chain edge 무손상 (AC-7): 기존 계약 문자열 보존
 #   ★ 잠금 문자열은 **실측한 실존 리터럴**이어야 한다. 'BATCH-PHASE1-DONE:decomposing-ko' 는
 #     repo 전체 0건 — 그걸 잠그면 영구 FAIL 이다(plan-reviewer 1회차 적발).
-grep -q 'BATCH-PHASE1-DONE' "$D" \
-  && grep -q 'implementing-ko 를 호출합니다' "$D" \
-  && grep -q '호출 직전 한 줄 선언' "$D" \
+DS="$PLUGIN/skills/decomposing-ko/SKILL.md"   # 20261225: 본문은 procedure.md 로 옮겼고 `## 다음 skill` 은 SKILL.md 에 있다
+grep -q 'BATCH-PHASE1-DONE' "$DS" \
+  && grep -q 'implementing-ko 를 호출합니다' "$DS" \
+  && grep -q '호출 직전 한 줄 선언' "$DS" \
   && ok "T15 기존 chain 계약 보존" || nope "T15" "기존 계약 문자열 소실"
 
 # ── T16: run-all 편입 (AC-9) ──────────────────────────────────────────

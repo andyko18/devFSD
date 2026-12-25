@@ -11,8 +11,9 @@ PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && cd .. && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 SK="$PLUGIN/skills"
-SPEC="$SK/specifying-ko/SKILL.md"
-DEC="$SK/decomposing-ko/SKILL.md"
+SPEC="$SK/specifying-ko/procedure.md"   # 절차 본문(20261225 분리)
+SPECS="$SK/specifying-ko/SKILL.md"      # `## 다음 skill` — 단축 경로의 라우팅·SKIP 기록·teeth
+DEC="$SK/decomposing-ko/procedure.md"
 
 # ── 생산: specifying-ko 가 신규 trivial 판정을 부여하는가 ──────────────
 grep -q '신규 분기 (소규모 + 사용자 trivial 승인)' "$SPEC" \
@@ -22,7 +23,7 @@ grep -q '신규 trivial 단축 경로' "$SPEC" \
 
 # ── 라우팅: primary edge 불변 + 조건 분기는 인라인(파서 회피) ──────────
 # specifying `## 다음 skill` 블록 안에서 정확매치 `^Skill: devfsd:` 라인 추출
-NEXT_BLOCK=$(awk '/^## 다음 skill/{f=1;next} f&&/^## /{f=0} f' "$SPEC")
+NEXT_BLOCK=$(awk '/^## 다음 skill/{f=1;next} f&&/^## /{f=0} f' "$SPECS")
 PRIMARY=$(printf '%s\n' "$NEXT_BLOCK" | grep -cE '^Skill: devfsd:[a-z-]+[[:space:]]*$')
 # 정확매치는 clarifying-ko 하나뿐이어야 chain_consistency 가 primary edge 를 단일 유지
 [ "$PRIMARY" = "1" ] \
@@ -35,7 +36,7 @@ printf '%s\n' "$NEXT_BLOCK" | grep -q 'devfsd:decomposing-ko' \
   && ok "AC-4 trivial 분기 decomposing 인라인 참조 존재" || nope "AC-4" "decomposing 직행 참조 소실"
 
 # ── 정직한 SKIP 라우팅: fake 가 아니라 SKIP 으로 기록하도록 지시 ────────
-grep -q '/clarify SKIP' "$SPEC" && grep -q '/plan SKIP' "$SPEC" \
+grep -q '/clarify SKIP' "$SPECS" && grep -q '/plan SKIP' "$SPECS" \
   && ok "AC-5 정직한 SKIP 기록 지시 (clarify·plan SKIP)" || nope "AC-5" "SKIP 정직 기록 지시 소실"
 
 # ── tolerance: decomposing-ko 가 plan.md 부재를 trivial 로 허용 ────────
@@ -46,7 +47,7 @@ grep -q 'plan.md.*부재' "$DEC" \
 
 # ── ★ teeth 불변: 축약 서술이 verify/security/TDD 를 건너뛴다고 말하지 않음 ──
 # chain edge (verify → review → security) 는 chain.yaml 이 SoT — 여기선 서술 계약만 검사
-grep -q 'teeth' "$SPEC" && grep -qE 'verify.*(유지|불변|그대로)|teeth (불변|유지)' "$SPEC" \
+grep -q 'teeth' "$SPECS" && grep -qE 'verify.*(유지|불변|그대로)|teeth (불변|유지)' "$SPECS" \
   && ok "AC-7 verify/TDD/security teeth 유지 명시" || nope "AC-7" "teeth 유지 명시 소실 (skip 오도 위험)"
 grep -q 'TDD 5스텝' "$DEC" && grep -qE 'teeth (불변|유지)|정상과 동일' "$DEC" \
   && ok "AC-7b decompose teeth(TDD·게이트) 불변 명시" || nope "AC-7b" "decompose teeth 불변 명시 소실"
@@ -106,7 +107,7 @@ fi
 # ── AC-GATE-MERGE: trivial 스펙승인 게이트 통합 배선 (20260716 dogfood 관찰 A) ──
 #   설계승인+축약승인 직후 동일 내용 스펙의 별도 승인 응답 요구는 중복 게이트 — 통합 규약이
 #   specifying-ko 사용자 검토 게이트 절에 명문화돼 있어야 한다 (내용 변화 시 게이트 유지 조건 포함).
-SP="$PLUGIN/skills/specifying-ko/SKILL.md"
+SP="$PLUGIN/skills/specifying-ko/procedure.md"
 n=$(grep -c 'trivial 게이트 통합' "$SP")
 TS="$PLUGIN/skills/specifying-ko/trivial-shortcut.md"   # 20261206: 압축 2만 자 상한으로 조건부 절을 같은 폴더 보조 문서로 옮겼다 — 통합 조건 본문
 if [ "$n" -eq 1 ] && grep -q '통합 통과' "$TS" && grep -q '게이트를 \*\*유지\*\*' "$TS"; then

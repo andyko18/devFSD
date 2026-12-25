@@ -91,7 +91,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
    - `devfsd:code-reviewer-ko` — 같은 대상 · `기본 경로: yes` · `병렬 dispatch: yes (B 판정 대기)`.
    - 계약 문서를 고쳤으면 두 리뷰어 프롬프트에 `basic-path.sh contract <FID>` 의 출력을 싣고 "이 계약과 코드가 일치하는지" 를 보게 한다 — `.specops/` 를 커밋하지 않는 저장소에서는 `git diff` 에 나오지 않는다.
    - 보안 스캔 — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/security-scan.sh <변경 파일…>`(삭제된 파일은 뺀다 — 없는 경로가 섞이면 rc 2 · `git diff --name-only --diff-filter=d`) 을 백그라운드(Bash `run_in_background`)로.
-   - 두 리뷰어 프롬프트에 `<<<REVIEW fid=<FID> tid=T1 phase=<B|C> verdict=…>>>` 보고 형식(`skills/implementing-ko/SKILL.md` 「부모 dispatch 프롬프트 규약」)과 실행 상한(대상 테스트 실행 B 2회·C 3회 이내 · 전체 스위트 실행 금지 · 되돌려-관찰은 임시 복사본에서)을 적는다. 저장 훅이 `.specops/<FID>/reviews/T1-B-report.md`·`T1-C-report.md` 로 옮긴다.
+   - 두 리뷰어 프롬프트에 `<<<REVIEW fid=<FID> tid=T1 phase=<B|C> verdict=…>>>` 보고 형식(`skills/implementing-ko/procedure.md` 「부모 dispatch 프롬프트 규약」)과 실행 상한(대상 테스트 실행 B 2회·C 3회 이내 · 전체 스위트 실행 금지 · 되돌려-관찰은 임시 복사본에서)을 적는다. 저장 훅이 `.specops/<FID>/reviews/T1-B-report.md`·`T1-C-report.md` 로 옮긴다.
    - 리뷰어가 도는 동안 주 세션은 **PR 본문을 준비**한다(기다리기만 하지 않는다).
    - **지적 처리**: B 보고서의 `should`·`nice-to-have` 미충족은 판정이 PASS 다 — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh add <FID> backlog "<AC 번호·요지>"` 로 남긴다(PR 본문 "넘긴 것"에 싣는다).
      - 스펙 미충족(`must`)·Critical(`[기존]` 라벨이 붙어도 같다)·보안 Critical/High 는 주 세션이 고치고 **관련 테스트를 다시 돌린다 — 재리뷰는 없다**.

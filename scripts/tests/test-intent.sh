@@ -53,6 +53,20 @@ TD=$(mktemp -d); _fid "$TD" 20991231-x; _intent_filled "$TD" 20991231-x
 [ "$rc" -eq 0 ] && ok "T-chk.c 채움 PASS" || nope "T-chk.c" "rc=$rc"
 rm -rf "$TD"
 
+# T-chk.c2: 요청 원문에 사용자가 쓴 꺾쇠 표기는 미채움이 아니다 (20261225) — 원문에 없는 빈칸·템플릿 빈칸·예시 블록은 종전대로 FAIL
+_c2(){ # _c2 <더할 줄> → rc · 출력은 $c2_out
+  TD=$(mktemp -d); _fid "$TD" 20991231-x; _intent_filled "$TD" 20991231-x
+  printf '\n> 요청 원문: "`reserve <품목> <수량>` 과\n> `ship <주문번호>` 를 넣어 줘"\n\n%s\n' "$1" >> "$TD/.specops/20991231-x/intent.md"
+  c2_out=$(cd "$TD" && bash "$CHK" 20991231-x 2>&1); c2_rc=$?; rm -rf "$TD"
+}
+c2_bad=""
+_c2 '- `reserve <품목> <수량>` 은 남은 수량 안에서만 예약한다'; [ "$c2_rc" -eq 0 ] || c2_bad="$c2_bad 원문표기막음"
+_c2 '- <사용자 또는 역할>'; [ "$c2_rc" -eq 1 ] || c2_bad="$c2_bad 템플릿빈칸통과"
+_c2 '- `reserve <품목>` 의 상한은 <나중에 정함>'; { [ "$c2_rc" -eq 1 ] && printf '%s' "$c2_out" | grep -q '나중에 정함'; } || c2_bad="$c2_bad 지어낸빈칸통과"
+_c2 '> 요청 원문: "<사용자 요청 문장 그대로>"'; [ "$c2_rc" -eq 1 ] || c2_bad="$c2_bad 원문빈칸통과"
+_c2 '<!-- specops:example:start -->'; [ "$c2_rc" -eq 1 ] || c2_bad="$c2_bad 예시블록통과"
+[ -z "$c2_bad" ] && ok "T-chk.c2 요청 원문의 꺾쇠만 통과 · 나머지 빈칸 4종은 FAIL" || nope "T-chk.c2" "$c2_bad"
+
 # T-chk.d: cutoff 이전 FID → SKIP (도입 전 FID 무손상)
 TD=$(mktemp -d); _fid "$TD" 20260101-old
 out=$(cd "$TD" && bash "$CHK" 20260101-old 2>&1); rc=$?

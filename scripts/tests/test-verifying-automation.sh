@@ -850,6 +850,20 @@ rm -rf "$TMPDIR"
 grep -qx 'local-env' "$PLUGIN/scripts/_internal/specops-gitignore.sh" \
   && ok "T-env.i init 의 .specops/.gitignore 에 local-env" || nope "T-env.i" "phases-artifacts.sh 에 local-env 줄 없음"
 
+# ── T-todo: 러너가 모델 몫으로 남은 점검을 알린다 — 판정·종료 코드·마지막 줄은 그대로 (20261225) ──
+TMPDIR=$(mktemp -d); mkdir -p "$TMPDIR/.specops/fid-test" "$TMPDIR/scripts/tests"
+printf -- '- [ ] 실행: `bash scripts/tests/dummy-pass.sh`\n' > "$TMPDIR/.specops/fid-test/tasks.md"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$TMPDIR/scripts/tests/dummy-pass.sh"
+o1=$(cd "$TMPDIR" && bash "$RUN" fid-test 2>&1); r1=$?
+mkdir -p "$TMPDIR/.specops/memory"; printf '# 데이터\n' > "$TMPDIR/.specops/memory/data-model.md"; printf '# 의도\n' > "$TMPDIR/.specops/fid-test/intent.md"
+o2=$(cd "$TMPDIR" && bash "$RUN" fid-test 2>/dev/null); r2=$?
+e2=$(cd "$TMPDIR" && bash "$RUN" fid-test 2>&1 >/dev/null)
+_sc=$(printf '%s' "$e2" | grep -oE '/[^ ]*/sync-check\.md' | head -1)
+[ "$r1" -eq 0 ] && [ "$r2" -eq 0 ] && ! printf '%s' "$o1" | grep -q '^TODO:' && [ "$(printf '%s\n' "$o2" | tail -1)" = "VERIFY: PASS" ] \
+  && printf '%s' "$e2" | grep -q 'data-model.md' && printf '%s' "$e2" | grep -q '기대 결과' && [ -f "$_sc" ] \
+  && ok "T-todo 설계 문서·intent 가 있을 때만 남은 점검 알림 · 판정 불변" || nope "T-todo" "rc=$r1/$r2 sync=$_sc e2=$e2"
+rm -rf "$TMPDIR"
+
 echo ""
 echo "--- SUMMARY ---"
 echo "PASS=$PASS FAIL=$FAIL"

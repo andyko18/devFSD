@@ -373,6 +373,19 @@ n_c=$(u16_of "$SB3/outc.json")
 if jq -r '.hookSpecificOutput.additionalContext' "$SB3/outc.json" 2>/dev/null | grep -q '^<compact-skill-reminder>' && [ "${n_c:-99999}" -le 9500 ]; then
   ok "T-cmp.d 전 블록+거대 rehydrate+compact 안내 → ${n_c}자 <= 9500"
 else ng "T-cmp.d compact 예산" "chars=${n_c:-없음} limit=9500"; fi
+
+# T-cmp.e 마지막으로 부른 skill 의 본문이 procedure.md 에 있으면 그 파일을 콕 집는다 (20261225 실주행: 일반 안내만으로는 10번 중 7번 안 읽음)
+_tr(){ printf '{"message":{"content":[{"type":"tool_use","id":"a","name":"Skill","input":{"skill":"%s"}}]}}\n' "$@" > "$SBC/t.jsonl"; }
+_cin='{"source":"compact","transcript_path":"'"$SBC"'/t.jsonl"}'
+_tr devfsd:planning-ko devfsd:implementing-ko; cmp_ctx "$_cin" thin
+_tr devfsd:implementing-ko devfsd:demo-ko; cmp_ctx "$_cin" fat
+_tr devfsd:../../etc other:planning-ko; cmp_ctx "$_cin" odd
+_want=$(grep -oE '/[^ ]*/skills/implementing-ko/procedure\.md' "$SBC/thin.txt" | head -1)
+if [ -n "$_want" ] && [ -f "$_want" ] && ! grep -q 'planning-ko/procedure.md' "$SBC/thin.txt" && grep -q 'offset·limit 없이' "$SBC/thin.txt" \
+   && ! grep -q '/procedure\.md' "$SBC/fat.txt" && ! grep -q '/procedure\.md' "$SBC/odd.txt" && ! grep -q '/procedure\.md' "$SBC/compact.txt" \
+   && [ "$(grep -c '^<compact-skill-reminder>' "$SBC/fat.txt")" = 1 ] && [ "$(grep -c '^<compact-skill-reminder>' "$SBC/odd.txt")" = 1 ]; then
+  ok "T-cmp.e 마지막 skill 의 절차 파일을 콕 집음 · 본문을 안 옮긴 skill·이상한 이름·기록 없음이면 일반 안내만"
+else ng "T-cmp.e 절차 파일 안내" "want=${_want:-없음}"; fi
 rm -rf "$SBC"
 
 echo "==== Results: PASS=$PASS FAIL=$FAIL ===="

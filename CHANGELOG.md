@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.46.1] — 2026-12-25
+
 ### Fixed
 - **대화가 저절로 압축된 뒤 절차를 다시 읽지 않던 것** — v5.46.0 에서 본문을 `procedure.md` 로 옮긴 다섯 단계가, 작업 도중 압축되면 요약만 보고 이어 갔다(풀 경로 실주행에서 이어진 작업 10번 중 전체 재읽기 1번). 압축 직후 알림이 지금 단계의 절차 파일을 콕 집고, 각 단계 안내가 일부만 읽기를 막는다.
 - **검증이 설계 문서와 코드의 대조를 말없이 건너뛰던 것** — 검증 러너가 남은 점검(설계 동기화 · 기대 결과 확인)을 `TODO:` 줄로 직접 알린다. 판정과 종료 코드는 그대로다.
@@ -1150,7 +1152,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.1...HEAD
+[5.46.1]: https://github.com/andyko18/devFSD/compare/v5.46.0...v5.46.1
 [5.46.0]: https://github.com/andyko18/devFSD/compare/v5.45.0...v5.46.0
 [5.45.0]: https://github.com/andyko18/devFSD/compare/v5.44.3...v5.45.0
 [5.44.3]: https://github.com/andyko18/devFSD/compare/v5.44.2...v5.44.3

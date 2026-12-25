@@ -175,13 +175,13 @@ _sec=$(awk '/^## 2\. /{f=1;next} /^## 3\. /{f=0} f' "$TPL")
   && ok "B8 템플릿 경계 약속 칸 4개 · 절 번호 불변" || nope "B8" "h2=$_h2"
 
 # B9a (AC-6): planning-ko — 사전검사 뒤 · dispatch 앞에서 실행 · plan-boundary.txt 저장 · 종료 코드와 무관 · dispatch 입력에 경로
-SK="$PLUGIN/skills/planning-ko/SKILL.md"
+SK="$PLUGIN/skills/planning-ko/procedure.md"
 { grep -qF 'check-plan-boundary.sh <FID> > .specops/<FID>/plan-boundary.txt 2>&1' "$SK" \
   && grep -qF '종료 코드와 무관하게 진행한다' "$SK" \
   && grep -qF '`.specops/<FID>/plan-boundary.txt`(경계 대조 입력) 경로' "$SK" \
   && grep -qF '`### 경계 약속` 칸 4개' "$SK" \
   && awk '/^### dispatch 직전 사전검사/{a=NR} /^### 경계 대조 입력/{b=NR} /^### 비-batch — plan-reviewer dispatch/{c=NR} END{exit !(a && a<b && b<c)}' "$SK"; } \
-  && ok "B9a planning-ko 배선 — 사전검사 뒤 실행·저장·비차단·리뷰어 입력" || nope "B9a" "skills/planning-ko/SKILL.md 미갱신"
+  && ok "B9a planning-ko 배선 — 사전검사 뒤 실행·저장·비차단·리뷰어 입력" || nope "B9a" "skills/planning-ko/procedure.md 미갱신"
 
 # B9b (AC-6): plan-reviewer-ko — 경계 대조 절(Minor 로만 · 판정 불가는 확인 못함 · 데이터) · 6관점 표 행 수 불변(6)
 AG="$PLUGIN/agents/plan-reviewer-ko.md"

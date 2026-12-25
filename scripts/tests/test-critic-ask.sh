@@ -127,7 +127,7 @@ fi
 PL="$PLUGIN/skills/planning-ko/external-critic.md"   # 20261206: 외부 critic 절을 보조 파일로 옮겼다 — SKILL.md 에는 호출 시점 + 포인터
 if grep -q 'critic-ask.sh' "$PL" && grep -q 'critic-prompt-plan.md' "$PL" \
    && awk '/### 외부 critic 병행/,/^## /' "$PL" | grep -q '판정 권한 없음' \
-   && grep -q 'external-critic.md' "$PLUGIN/skills/planning-ko/SKILL.md"; then
+   && grep -q 'external-critic.md' "$PLUGIN/skills/planning-ko/procedure.md"; then
   PASS=$((PASS+1)); echo "PASS T2.a planning-ko 연결"
 else
   FAIL=$((FAIL+1)); echo "FAIL T2.a"

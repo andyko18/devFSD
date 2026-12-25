@@ -226,7 +226,7 @@ grep -qF '`Critical: <N>건` 줄은 **형식 그대로** 쓴다' "$PLUGIN/agents
   || { FAIL=$((FAIL+1)); echo "FAIL T6.f plan-reviewer 판정 줄 규칙 부재"; }
 
 # ── T7 plan 단계 전문가·리뷰어 실행 예산 (20261112 speed) ──
-_PLN="$PLUGIN/skills/planning-ko/SKILL.md"
+_PLN="$PLUGIN/skills/planning-ko/procedure.md"
 _bud=$(awk 'index($0, "**전문가·리뷰어 실행 예산 (20261112)**") { f = 1 } f && /^$/ { exit } f' "$_PLN")   # 20261225: 긴 줄을 문장별로 나눠 문단 전체를 본다
 _budh() { printf '%s' "$_bud" | grep -qF -- "$1"; }
 _budh '실행 상한을 **숫자로** 적는다' && _budh '실행은 2회 이내' && _budh '전체 스위트(`run-all.sh` 류)는 실행하지 않는다' && _budh '`[검증 불가]`' \

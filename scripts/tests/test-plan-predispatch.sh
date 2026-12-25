@@ -96,7 +96,7 @@ elif [ "$_fp" -eq 0 ]; then ok "P10 실 코퍼스 오탐 0 (스캔 ${_scan}건)"
 else nope "P10" "실 코퍼스 오탐 ${_fp}/${_scan}건 —$_bad"; fi
 
 # P11 — 배선 (AC-7)
-grep -q 'check-plan-predispatch.sh' "$PLUGIN/skills/planning-ko/SKILL.md" \
+grep -q 'check-plan-predispatch.sh' "$PLUGIN/skills/planning-ko/procedure.md" \
   && ok "P11 planning-ko 배선 (AC-7)" || nope "P11" "planning-ko 에 호출 부재"
 
 # P12 — 리뷰어 입력 계약 (AC-7)

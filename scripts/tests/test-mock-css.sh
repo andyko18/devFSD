@@ -59,7 +59,7 @@ printf '%s' "$out" | grep -q '^MOCK-CSS: SKIP (앱 CSS 없음' && ok "M5b 앱 CS
 bash "$CHK" "$TMP/없는-폴더" >/dev/null 2>&1; [ $? -eq 2 ] && ok "M6 없는 폴더 → rc 2" || no "M6" "rc 2 아님"
 
 # W — 연결 문구 (계획 첫 태스크 · 리뷰어 점검 · 데모에서 실행 · 최소 구현 예외)
-grep -qF '목업 CSS 이식' "$PLUGIN/skills/planning-ko/SKILL.md" && grep -qF '**첫 태스크**' "$PLUGIN/skills/planning-ko/SKILL.md" \
+grep -qF '목업 CSS 이식' "$PLUGIN/skills/planning-ko/procedure.md" && grep -qF '**첫 태스크**' "$PLUGIN/skills/planning-ko/procedure.md" \
   && ok "W1 planning-ko — 화면 FID 는 목업 CSS 이식을 첫 태스크로" || no "W1" "planning-ko 규칙 없음"
 grep -qF '목업 CSS 이식' "$PLUGIN/agents/plan-reviewer-ko.md" && ok "W2 plan-reviewer-ko — 이식 태스크 점검" || no "W2" "plan-reviewer-ko 점검 없음"
 grep -qF 'check-mock-css.sh' "$PLUGIN/skills/demo-ko/SKILL.md" && ok "W3 demo-ko — 화면 종류에서 생존율 검사 실행" || no "W3" "demo-ko 연결 없음"

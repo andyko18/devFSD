@@ -1,6 +1,6 @@
 # §batch 분기 — plan-reviewer DEFER (planning-ko 보조 문서)
 
-> `skills/planning-ko/SKILL.md` 「[§batch 분기] plan-reviewer DEFER (Phase 2 batch 1회)」 에서 참조 — 그 절이 말하는 조건일 때 읽는다.
+> `skills/planning-ko/procedure.md` 「[§batch 분기] plan-reviewer DEFER (Phase 2 batch 1회)」 에서 참조 — 그 절이 말하는 조건일 때 읽는다.
 
 ### [§batch 분기] plan-reviewer DEFER (Phase 2 batch 1회)
 

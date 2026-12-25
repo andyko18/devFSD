@@ -50,7 +50,7 @@ txt=$(awk -v s="$line" 'NR == s { print; next } NR > s { if ($0 !~ /^     /) exi
   || nope "R4" "basic.md 의 EXPERTS 줄에 실행·읽기 상한이 없다"
 
 # 풀 경로 계획 skill 도 같은 읽기 규칙을 부모 프롬프트에 싣게 한다
-PL="$PLUGIN/skills/planning-ko/SKILL.md"
+PL="$PLUGIN/skills/planning-ko/procedure.md"
 grep -qF '같은 문서를 통째로 두 번 읽지' "$PL" \
   && ok "R5 planning-ko 의 전문가·리뷰어 실행 예산이 읽기 규칙(같은 문서 통째 재읽기 금지)도 싣게 한다" || nope "R5" "planning-ko 에 읽기 규칙 없음"
 

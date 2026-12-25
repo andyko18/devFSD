@@ -44,7 +44,7 @@ grep -qE 'agents/ .*← 16건' README.md && grep -qE '^│ +design-reviewer · c
 grep -qE '^\| comprehension-reviewer-ko .*\| sonnet · high \|' docs/agents.md && ok "R.b docs/agents.md 모델 표 행(sonnet · high)" || nope "R.b" "docs/agents.md 모델 표 행 없음"
 
 # ══ AC-3·AC-5: planning-ko 합류·제외·기록·반영 규칙 ══
-P=skills/planning-ko/SKILL.md
+P=skills/planning-ko/procedure.md
 has "$P" '^### 이해 검사 \(comprehension-reviewer' && ok "P.a planning-ko 에 이해 검사 절" || nope "P.a" "절 제목 없음"
 has "$P" 'devfsd:comprehension-reviewer-ko' '순차 추가 금지' '한 메시지의 `Agent` 호출 2개\*\*\(아래 「이해 검사」를 더하면 3개\)' \
   && ok "P.b 같은 메시지 합류(순차 추가 금지) · 1회차 동시 dispatch 문구 연동" || nope "P.b" "합류 문구 누락"

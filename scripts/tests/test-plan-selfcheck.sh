@@ -11,7 +11,7 @@ PLUGIN=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$PLUGIN/scripts/tests/harness.sh"
 command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit 1; }
 
-PLAN="$PLUGIN/skills/planning-ko/SKILL.md"
+PLAN="$PLUGIN/skills/planning-ko/procedure.md"
 SPEC="$PLUGIN/skills/specifying-ko/SKILL.md"
 # 자체 검토 절만 잘라낸다 — 문서 다른 곳의 우연 일치로 공허 통과하는 것을 막는다.
 _sec() { sed -n '/^## 자체 검토/,/^## 독립 리뷰/p' "$PLAN"; }

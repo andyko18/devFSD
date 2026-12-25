@@ -179,7 +179,7 @@ echo "$phase2" | grep -q 'Batch plan-review' \
   && l_dg=$(echo "$phase2" | grep -n 'batch-plan-digest' | head -1 | cut -d: -f1) \
   && [ -n "$l_pr" ] && [ -n "$l_dg" ] && [ "$l_pr" -lt "$l_dg" ] \
   && ok "T11.c 순서 plan-review < digest (Phase 2 절)" || nope "T11.c" "pr=$l_pr dg=$l_dg"
-grep -qE 'DEFERRED → Phase 2 batch|plan-reviewer DEFER' "$PLUGIN/skills/planning-ko/SKILL.md" \
+grep -qE 'DEFERRED → Phase 2 batch|plan-reviewer DEFER' "$PLUGIN/skills/planning-ko/procedure.md" \
   && ok "T11.d planning-ko DEFER" || nope "T11.d" "planning DEFER 부재"
 grep -q 'Phase 1에서 §batch plan-reviewer 실행' "$SA" \
   && ok "T11.e 안티패턴 Phase1 reviewer" || nope "T11.e" "안티패턴 부재"

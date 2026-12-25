@@ -326,6 +326,13 @@ EOF_TC
 #   `bash "<플러그인 루트>"/scripts/_internal/run-verification.sh` 처럼 따옴표가 경로 중간에서 닫혀도 한 낱말로 읽는다
 #   (v5.39.1 은 이 꼴을 못 받아 12월 하류에서 우회 변수 사용 2건 · 20261221). 낱말 밖 공백은 넘지 않는다(T64w2).
 _RUNNER_ANCHOR_PAT='(^|[;&|(\n])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*(rtk[[:space:]]+(proxy[[:space:]]+)?)?((poetry|uv|pdm|rye)[[:space:]]+run[[:space:]]+)?(bash[[:space:]]+("[^"]*"|'"'"'[^'"'"']*'"'"'|\\[[:space:]]|[^[:space:]"'"'"'])*("[^"]*|'"'"'[^'"'"']*)?(run-verification\.sh|tests/run-all\.sh|tests/run-related\.sh)|(python3?[[:space:]]+-m[[:space:]]+)?pytest|(npm|pnpm|yarn)[[:space:]]+((--dir|--filter|-C|workspace)[[:space:]]+[A-Za-z0-9_.@][A-Za-z0-9_@/.-]*[[:space:]]+)*(run[[:space:]]+)?test(:[A-Za-z0-9._-]+)?|go[[:space:]]+test|cargo[[:space:]]+test|npx[[:space:]]+[A-Za-z0-9_@][A-Za-z0-9_@/.-]*|(pnpm|yarn)[[:space:]]+exec[[:space:]]+[A-Za-z0-9_@][A-Za-z0-9_@/.-]*|(\./mvnw|mvn)([[:space:]]+[^[:space:];&|]+)*[[:space:]]+(test|verify)|(\./gradlew|gradle)([[:space:]]+[^[:space:];&|]+)*[[:space:]]+(:?([A-Za-z0-9_-]+:)*)?(test|check)|dotnet[[:space:]]+test)'
+# 경로로 바로 실행한 러너(20261226): `bash` 를 앞에 붙이지 않은 `/…/run-verification.sh <FID>` 도 정직한 실행이다. 종전에는 못 알아봐
+#   17분짜리 통과를 버리고 "그 뒤 코드가 수정됐다"는 틀린 사유로 막았다. 경로가 **명령 자리의 낱말 전체**일 때만 받는다 —
+#   변수 대입(`P=/…/run-verification.sh` · 따옴표 든 값 포함)·인자(`cat …`)·배열(`F=(…)`)·줄 연속(`grep x \⏎ /…`)·다른 이름(`….sh.bak`)은 실행이 아니다(T64x·T64y).
+#   검증 러너는 뒤에 FID 가 와야 받는다 — `grep "a|b" "…/run-verification.sh" | head` 는 인용 속 `|` 뒤에서 따옴표 짝이 뒤집혀 명령 자리로
+#   보인다(하류 명령 2.7만 개 대조에서 6개 적발). 같은 이유로 FID 가 없는 run-all·run-related 는 따옴표 없는 경로만 받는다.
+_RUNNER_DIRECT_PAT='(^|[;&|]|(?<!=)\(|(?<!\\)\n)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'"'"'[^'"'"']*'"'"'|\\[[:space:]]|[^[:space:]"'"'"'])*[[:space:]]+)*(rtk[[:space:]]+(proxy[[:space:]]+)?)?(("[^"]*"|'"'"'[^'"'"']*'"'"'|\\[[:space:]]|[^[:space:]"'"'"'`=;&|()<>#])*("[^"]*|'"'"'[^'"'"']*)?/run-verification\.sh["'"'"']?[[:space:]]+["'"'"']?([0-9]{8}-|\$\{?(FID|fid)([^A-Za-z0-9_]|$))|(\\[[:space:]]|[^[:space:]"'"'"'`=;&|()<>#])*tests/run-(all|related)\.sh([[:space:];&|)]|$))'
+_RUNNER_ANCHOR_PAT="${_RUNNER_ANCHOR_PAT}|${_RUNNER_DIRECT_PAT}"
 
 # 읽을 수 없는 줄이 섞인 transcript (20261115) — 판정 본체(_verify_exec_evidence_raw)는 jq --slurpfile 이라 깨진 줄 하나에 통째로
 #   실패해 rc 2(판정 불가 → 통과)였다. 기록 중이라 잘린 마지막 줄 하나로도 실행 증거 게이트가 흔적 없이 꺼졌다(재현 20261115).

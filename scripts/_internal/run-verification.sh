@@ -175,95 +175,17 @@ mkdir -p "$(dirname "$EVIDENCE")"
   command -v ve_report >/dev/null 2>&1 && ve_report
 } >> "$EVIDENCE"
 
-# 러너별 선두 앵커 — 각 패턴이 ^ 로 고정되어 임의 명령 실행 차단 (AC-2).
-# bash: 기존 동작 보존(scripts/*.sh 한정). 그 외 러너는 표준 호출형만 허용.
-#
-# 한계 고백 (5원칙 5) — 아래는 의도된 미지원이지 버그가 아니다:
-#   1. `go test ./...` 는 실행되지 않는다. 아래 `*..*` path-traversal 가드가 `./...` 를 먼저 잡아 SKIP.
-#      go 의 사실상 표준 호출형이지만 미지원 — 개별 패키지 경로(`go test ./pkg/foo`)를 쓸 것.
-#   2. `npm run test:unit` 처럼 `:` 를 포함한 스크립트명도 인자 char-class 밖이라 SKIP.
-#   3. 성격: 보안 경계가 아니라 anti-footgun 이다. 화이트리스트를 통과하면서 아무것도 검증하지 않는
-#      exit-0 스푸핑(`pytest --collect-only` 류)은 차단하지 못한다 (spec §2 · F-3 클래스).
-#   4. npx·(pnpm|yarn) exec 는 **임의 bin** 을 허용한다 — `npx cowsay` 류 비테스트 명령도 exit 0 이면
-#      통과한다(exit-0 스푸핑 = 위 #3 `pytest --collect-only` 동류의 수용 한계, 위협모델=환각이지 침입 아님).
-#      러너명 고정리스트(vitest·jest·ava·uvu·bun test…)로 제한하지 않는 이유: 러너명이 예측 불가라
-#      고정하면 정직한 외부 테스트가 false-block 되는 재발(본 FID 의 존재 이유)을 부른다. bin 선두 char 를
-#      [A-Za-z0-9_@] 로 조인 것(FIX-A)은 절대경로·옵션주입(파괴형)만 축소할 뿐 임의 bin 자체는 여전히 허용.
-# bash 접두: (scripts|tests|test)/ — downstream 표준 테스트 배치 인정 (20260716 trivial dogfood
-#   발견 #3: scripts/ 하드코딩 편향으로 외부 `bash tests/test-x.sh` 가 PARTIAL → 실행-근거 게이트
-#   불인정 → 정직한 외부 완주가 커밋 deny. anti-footgun 성격(L50)이라 상대경로 테스트 디렉토리
-#   확장은 안전 — 절대경로·lib/ 등은 여전히 차단 (T2.h 잠금).
-# subdir/러너형: 선택적 `cd <상대subdir> && ` 접두 + `npx <bin>`·`pnpm|yarn exec <bin>` 러너형 인정
-#   (false-block 9호 — monorepo `cd apps/web && npx vitest run`). subdir 첫 문자 '/' 불허(절대경로 차단)
-#   + `*..*` 가드로 트래버설 차단. bare `pnpm|yarn <bin>`(예 `pnpm vitest`)는 미지원 (clarify Q1=(2)).
-# 워크스페이스 플래그/의존성관리자 접두 (false-block 10호 — 하류 실제 test_command 22종이 차단됐다):
-#   `(poetry|uv|pdm|rye) run ` 접두 + `(npm|pnpm|yarn) (--dir|--filter|-C|workspace) <값> … test[:name]`.
-#   플래그 값 선두 클래스는 [A-Za-z0-9_.@] — '-'·'/' 를 배제해 옵션주입·절대경로를 막고 `..` 는 별도 가드.
-#   `-w` 는 의도적 제외: npm 은 값을 받고 pnpm 은 boolean 이라 의미가 충돌한다(plan-review I-2).
-#     지원한다고 광고하면 pnpm 사용자가 false-block 을 학습하므로 WARN 힌트에도 넣지 않는다.
-#   알려진 한계(false-block 11호 후보): `test(:[…])?` 는 콜론 1회라 `npm run test:unit:watch` 는 여전히
-#     BLOCK 이다. `--filter=web` 같은 '=' 결합형도 미지원(값이 별도 토큰이어야 한다).
-#   매니저×플래그 교차곱은 제한하지 않는다 — whitelist 는 권한 경계지 문법 검사기가 아니다(clarify Q1).
-# JVM·.NET 러너 (20261115 — 하류 Java 프로젝트의 test_command 가 전부 PARTIAL 이어서 커밋이 막혔다):
-#   `mvn|./mvnw [옵션] test|verify [-옵션]` · `gradle|./gradlew [-옵션] [:모듈:]test|check [--tests <클래스>|-옵션]` · `dotnet test`.
-#   수명주기 단계는 test·verify·check 로 고정한다 — 뒤 인자는 `-` 로 시작하는 옵션만 받아 `mvn test deploy`·`gradlew test publish` 를 막는다.
-#   `python3 -m pytest` 와 pytest node id(`a.py::test_b`)도 받는다. `make` 는 여전히 미포함(타깃이 임의 명령이다 — 래퍼 `bash scripts/test.sh` 를 쓴다).
-_WHITELIST_PAT='^(cd[[:blank:]]+[A-Za-z0-9_.][A-Za-z0-9_/.-]*[[:blank:]]+&&[[:blank:]]+)?((poetry|uv|pdm|rye)[[:blank:]]+run[[:blank:]]+)?(bash[[:blank:]]+(scripts|tests?)/[A-Za-z0-9_/.-]+\.sh([[:blank:]][A-Za-z0-9_/.=-]*)*|(python3?[[:blank:]]+-m[[:blank:]]+)?pytest([[:blank:]][A-Za-z0-9_/.=:-]*)*|(npm|pnpm|yarn)[[:blank:]]+((--dir|--filter|-C|workspace)[[:blank:]]+[A-Za-z0-9_.@][A-Za-z0-9_@/.-]*[[:blank:]]+)*(run[[:blank:]]+)?test(:[A-Za-z0-9._-]+)?([[:blank:]][A-Za-z0-9_/.=-]*)*|go[[:blank:]]+test([[:blank:]][A-Za-z0-9_/.=-]*)*|cargo[[:blank:]]+test([[:blank:]][A-Za-z0-9_/.=-]*)*|npx[[:blank:]]+[A-Za-z0-9_@][A-Za-z0-9_@/.-]*([[:blank:]][A-Za-z0-9_@/.=-]*)*|(pnpm|yarn)[[:blank:]]+exec[[:blank:]]+[A-Za-z0-9_@][A-Za-z0-9_@/.-]*([[:blank:]][A-Za-z0-9_@/.=-]*)*|(\./mvnw|mvn)([[:blank:]]+(-(pl|P|f|s)[[:blank:]]+[A-Za-z0-9_][A-Za-z0-9_/.,:-]*|-[A-Za-z0-9_.=:-]+))*[[:blank:]]+(test|verify)([[:blank:]]+-[A-Za-z0-9_/.=:#,-]+)*|(\./gradlew|gradle)([[:blank:]]+-[A-Za-z0-9_.=:-]+)*[[:blank:]]+(:?([A-Za-z0-9_-]+:)*)?(test|check)([[:blank:]]+(--tests[[:blank:]]+[A-Za-z0-9_.]+|-[A-Za-z0-9_/.=:-]+))*|dotnet[[:blank:]]+test([[:blank:]][A-Za-z0-9_/.=:-]*)*)$'
-
-while IFS= read -r cmd; do
-  [ -z "$cmd" ] && continue
-  if [[ ! "$cmd" =~ $_WHITELIST_PAT ]] || [[ "$cmd" == *..* ]]; then
-    echo "WARN: SKIP '$cmd' — whitelist 미통과. 허용: bash (scripts|tests)/*.sh · pytest · npm/pnpm/yarn (run) test[:name] · go test · cargo test · mvn|./mvnw test|verify · gradle|./gradlew test|check · dotnet test · npx <bin> · pnpm|yarn exec <bin>. 선택적 접두: 'cd <상대subdir> && ' · '(poetry|uv|pdm|rye) run '. 워크스페이스 플래그: '--dir|--filter|-C|workspace <값>' (값은 상대경로·패키지명만 — 선두 '-'·'/' 불가). 미지원: bare 'pnpm|yarn <러너>'(예 pnpm vitest)는 → 'pnpm exec <러너>' 를 쓸 것 · 다중 콜론 'test:a:b' · '=' 결합형 '--filter=web' · pnpm '-w'(boolean 이라 값 없음). '..' 포함 경로·절대경로는 차단(예 'go test ./...' 미지원 — 개별 패키지 경로를 쓸 것)" >&2
-    {
-      echo "### \`$cmd\`"
-      echo '> WARN: SKIP — whitelist 미통과'
-      echo ""
-    } >> "$EVIDENCE"
-    skipped=$((skipped + 1))
-    continue
-  fi
-  {
-    echo "### \`$cmd\`"
-    echo '```'
-  } >> "$EVIDENCE"
-  executed=$((executed + 1))
-  read -r -a _parts <<< "$cmd"
-  # cd <subdir> && <rest> → 서브셸 직접-exec (no-shell 유지 · 부모 cwd 비오염 · false-block 9호)
-  #   서브셸 `$(…)` 의 exit 가 곧 마지막 명령(runner) 종료코드. subdir 부재면 cd 실패 → 비0 → FAIL 정직포착.
-  # bash 러너는 기존대로 bash 로 실행(scripts/*.sh 한정). 그 외 러너는 첫 토큰을 그대로 실행(PATH 조회).
-  if [[ "$cmd" =~ ^cd[[:blank:]]+([^[:blank:]]+)[[:blank:]]+\&\&[[:blank:]]+(.*)$ ]]; then
-    _sub_dir="${BASH_REMATCH[1]}"; read -r -a _sub_parts <<< "${BASH_REMATCH[2]}"
-    # 그룹 `{ … }` 전체 stderr 캡처 — `2>&1` 를 러너에만 결속하면 cd 실패 진단이
-    #   스크립트 stderr 로 유출되어 evidence 출력블록이 빈 채 exit 만 기록됨(L12 투명성 위반, Imp1).
-    out=$( { _sr_leave && cd "$_sub_dir" && "${_sub_parts[@]}"; } 2>&1 )
-  elif [ "${_parts[0]}" = "bash" ]; then
-    out=$( { _sr_leave && bash "${_parts[@]:1}"; } 2>&1 )
-  else
-    out=$( { _sr_leave && "${_parts[@]}"; } 2>&1 )
-  fi
-  # ⚠️ 위 if/fi 블록과 이 줄 사이에 어떤 명령도 삽입 금지 (주석은 무해).
-  #    명령을 넣으면 ec 가 그 명령의 status(0)를 캡처해 **실패한 테스트가 VERIFY: PASS 로 샌다**.
-  #    실증된 함정(plan I-4) — test-verifying-automation.sh 의 T-multi.e/f 가 이 회귀를 고정한다.
-  ec=$?
-  {
-    echo "$out"
-    echo '```'
-    echo "exit: $ec"
-    echo ""
-  } >> "$EVIDENCE"
-  if [ "$ec" -ne 0 ]; then
-    all_pass=0
-    failed=$((failed + 1))
-    echo "VERIFY: FAIL $cmd (exit=$ec)" >&2
-    _mat_cmd "$cmd" "$ec" "$out"
-  fi
-done <<< "$commands"
-
+# ── 기록 검사 먼저 (20261226) ──
+#   아래 검사(AC 계약 · 리뷰 감사 · 리뷰 수행 · 라벨 · foundation manifest)는 .specops 기록만 읽어 몇 초에 끝난다. 종전에는 테스트를 다 돌린
+#   뒤에 봐서, 기록만 고치면 되는 실패에 테스트 전체를 한 번 더 돌렸다(하류 실측 2주 3번). 막히면 테스트를 돌리지 않고 FAIL 로 끝낸다.
+_records_blocked_note() {
+  echo "기록 검사에서 막혀 테스트 명령은 돌리지 않았다 — 위 사유를 고친 뒤 다시 실행한다." | tee -a "$EVIDENCE" >&2
+}
 # 리뷰 감사 추적 대조 — Phase B/C 판정 리포트가 dispatch-log 에 기록됐는지 (F1 teeth).
 #   테스트 명령 결과와 별개 축이지만 여기에 배선한 이유: 실행-근거 게이트(R-1/R-2)가
 #   "VERIFY: PASS" 만 커밋 면제로 인정하므로, 이 축의 위반도 같은 관문을 통과해야 실효가 있다.
 #   누락 전용 검사이며 산출물 부재는 fail-open(SKIP) 이라 무관 repo·초기 FID 에 월권하지 않는다.
-_ac_contract_check || { failed=$((failed + 1)); _record_result FAIL; exit 1; }
+_ac_contract_check || { failed=$((failed + 1)); _records_blocked_note; _record_result FAIL; exit 1; }
 
 if [ -f "$AUDIT_SH" ]; then
   audit_out=$(bash "$AUDIT_SH" "$FID" 2>&1)
@@ -355,6 +277,96 @@ if [ -f "$FND_SH" ]; then
     printf '%s\n' "$fnd_out" | grep -E '^FOUNDATION-MANIFEST: (WARN|NOTE)|^  ' >&2 || true
   fi
 fi
+
+if [ "$all_pass" -ne 1 ]; then
+  _records_blocked_note
+  _record_result FAIL
+  exit 1
+fi
+
+# 러너별 선두 앵커 — 각 패턴이 ^ 로 고정되어 임의 명령 실행 차단 (AC-2).
+# bash: 기존 동작 보존(scripts/*.sh 한정). 그 외 러너는 표준 호출형만 허용.
+#
+# 한계 고백 (5원칙 5) — 아래는 의도된 미지원이지 버그가 아니다:
+#   1. `go test ./...` 는 실행되지 않는다. 아래 `*..*` path-traversal 가드가 `./...` 를 먼저 잡아 SKIP.
+#      go 의 사실상 표준 호출형이지만 미지원 — 개별 패키지 경로(`go test ./pkg/foo`)를 쓸 것.
+#   2. `npm run test:unit` 처럼 `:` 를 포함한 스크립트명도 인자 char-class 밖이라 SKIP.
+#   3. 성격: 보안 경계가 아니라 anti-footgun 이다. 화이트리스트를 통과하면서 아무것도 검증하지 않는
+#      exit-0 스푸핑(`pytest --collect-only` 류)은 차단하지 못한다 (spec §2 · F-3 클래스).
+#   4. npx·(pnpm|yarn) exec 는 **임의 bin** 을 허용한다 — `npx cowsay` 류 비테스트 명령도 exit 0 이면
+#      통과한다(exit-0 스푸핑 = 위 #3 `pytest --collect-only` 동류의 수용 한계, 위협모델=환각이지 침입 아님).
+#      러너명 고정리스트(vitest·jest·ava·uvu·bun test…)로 제한하지 않는 이유: 러너명이 예측 불가라
+#      고정하면 정직한 외부 테스트가 false-block 되는 재발(본 FID 의 존재 이유)을 부른다. bin 선두 char 를
+#      [A-Za-z0-9_@] 로 조인 것(FIX-A)은 절대경로·옵션주입(파괴형)만 축소할 뿐 임의 bin 자체는 여전히 허용.
+# bash 접두: (scripts|tests|test)/ — downstream 표준 테스트 배치 인정 (20260716 trivial dogfood
+#   발견 #3: scripts/ 하드코딩 편향으로 외부 `bash tests/test-x.sh` 가 PARTIAL → 실행-근거 게이트
+#   불인정 → 정직한 외부 완주가 커밋 deny. anti-footgun 성격(L50)이라 상대경로 테스트 디렉토리
+#   확장은 안전 — 절대경로·lib/ 등은 여전히 차단 (T2.h 잠금).
+# subdir/러너형: 선택적 `cd <상대subdir> && ` 접두 + `npx <bin>`·`pnpm|yarn exec <bin>` 러너형 인정
+#   (false-block 9호 — monorepo `cd apps/web && npx vitest run`). subdir 첫 문자 '/' 불허(절대경로 차단)
+#   + `*..*` 가드로 트래버설 차단. bare `pnpm|yarn <bin>`(예 `pnpm vitest`)는 미지원 (clarify Q1=(2)).
+# 워크스페이스 플래그/의존성관리자 접두 (false-block 10호 — 하류 실제 test_command 22종이 차단됐다):
+#   `(poetry|uv|pdm|rye) run ` 접두 + `(npm|pnpm|yarn) (--dir|--filter|-C|workspace) <값> … test[:name]`.
+#   플래그 값 선두 클래스는 [A-Za-z0-9_.@] — '-'·'/' 를 배제해 옵션주입·절대경로를 막고 `..` 는 별도 가드.
+#   `-w` 는 의도적 제외: npm 은 값을 받고 pnpm 은 boolean 이라 의미가 충돌한다(plan-review I-2).
+#     지원한다고 광고하면 pnpm 사용자가 false-block 을 학습하므로 WARN 힌트에도 넣지 않는다.
+#   알려진 한계(false-block 11호 후보): `test(:[…])?` 는 콜론 1회라 `npm run test:unit:watch` 는 여전히
+#     BLOCK 이다. `--filter=web` 같은 '=' 결합형도 미지원(값이 별도 토큰이어야 한다).
+#   매니저×플래그 교차곱은 제한하지 않는다 — whitelist 는 권한 경계지 문법 검사기가 아니다(clarify Q1).
+# JVM·.NET 러너 (20261115 — 하류 Java 프로젝트의 test_command 가 전부 PARTIAL 이어서 커밋이 막혔다):
+#   `mvn|./mvnw [옵션] test|verify [-옵션]` · `gradle|./gradlew [-옵션] [:모듈:]test|check [--tests <클래스>|-옵션]` · `dotnet test`.
+#   수명주기 단계는 test·verify·check 로 고정한다 — 뒤 인자는 `-` 로 시작하는 옵션만 받아 `mvn test deploy`·`gradlew test publish` 를 막는다.
+#   `python3 -m pytest` 와 pytest node id(`a.py::test_b`)도 받는다. `make` 는 여전히 미포함(타깃이 임의 명령이다 — 래퍼 `bash scripts/test.sh` 를 쓴다).
+_WHITELIST_PAT='^(cd[[:blank:]]+[A-Za-z0-9_.][A-Za-z0-9_/.-]*[[:blank:]]+&&[[:blank:]]+)?((poetry|uv|pdm|rye)[[:blank:]]+run[[:blank:]]+)?(bash[[:blank:]]+(scripts|tests?)/[A-Za-z0-9_/.-]+\.sh([[:blank:]][A-Za-z0-9_/.=-]*)*|(python3?[[:blank:]]+-m[[:blank:]]+)?pytest([[:blank:]][A-Za-z0-9_/.=:-]*)*|(npm|pnpm|yarn)[[:blank:]]+((--dir|--filter|-C|workspace)[[:blank:]]+[A-Za-z0-9_.@][A-Za-z0-9_@/.-]*[[:blank:]]+)*(run[[:blank:]]+)?test(:[A-Za-z0-9._-]+)?([[:blank:]][A-Za-z0-9_/.=-]*)*|go[[:blank:]]+test([[:blank:]][A-Za-z0-9_/.=-]*)*|cargo[[:blank:]]+test([[:blank:]][A-Za-z0-9_/.=-]*)*|npx[[:blank:]]+[A-Za-z0-9_@][A-Za-z0-9_@/.-]*([[:blank:]][A-Za-z0-9_@/.=-]*)*|(pnpm|yarn)[[:blank:]]+exec[[:blank:]]+[A-Za-z0-9_@][A-Za-z0-9_@/.-]*([[:blank:]][A-Za-z0-9_@/.=-]*)*|(\./mvnw|mvn)([[:blank:]]+(-(pl|P|f|s)[[:blank:]]+[A-Za-z0-9_][A-Za-z0-9_/.,:-]*|-[A-Za-z0-9_.=:-]+))*[[:blank:]]+(test|verify)([[:blank:]]+-[A-Za-z0-9_/.=:#,-]+)*|(\./gradlew|gradle)([[:blank:]]+-[A-Za-z0-9_.=:-]+)*[[:blank:]]+(:?([A-Za-z0-9_-]+:)*)?(test|check)([[:blank:]]+(--tests[[:blank:]]+[A-Za-z0-9_.]+|-[A-Za-z0-9_/.=:-]+))*|dotnet[[:blank:]]+test([[:blank:]][A-Za-z0-9_/.=:-]*)*)$'
+
+while IFS= read -r cmd; do
+  [ -z "$cmd" ] && continue
+  if [[ ! "$cmd" =~ $_WHITELIST_PAT ]] || [[ "$cmd" == *..* ]]; then
+    echo "WARN: SKIP '$cmd' — whitelist 미통과. 허용: bash (scripts|tests)/*.sh · pytest · npm/pnpm/yarn (run) test[:name] · go test · cargo test · mvn|./mvnw test|verify · gradle|./gradlew test|check · dotnet test · npx <bin> · pnpm|yarn exec <bin>. 선택적 접두: 'cd <상대subdir> && ' · '(poetry|uv|pdm|rye) run '. 워크스페이스 플래그: '--dir|--filter|-C|workspace <값>' (값은 상대경로·패키지명만 — 선두 '-'·'/' 불가). 미지원: bare 'pnpm|yarn <러너>'(예 pnpm vitest)는 → 'pnpm exec <러너>' 를 쓸 것 · 다중 콜론 'test:a:b' · '=' 결합형 '--filter=web' · pnpm '-w'(boolean 이라 값 없음). '..' 포함 경로·절대경로는 차단(예 'go test ./...' 미지원 — 개별 패키지 경로를 쓸 것)" >&2
+    {
+      echo "### \`$cmd\`"
+      echo '> WARN: SKIP — whitelist 미통과'
+      echo ""
+    } >> "$EVIDENCE"
+    skipped=$((skipped + 1))
+    continue
+  fi
+  {
+    echo "### \`$cmd\`"
+    echo '```'
+  } >> "$EVIDENCE"
+  executed=$((executed + 1))
+  read -r -a _parts <<< "$cmd"
+  # cd <subdir> && <rest> → 서브셸 직접-exec (no-shell 유지 · 부모 cwd 비오염 · false-block 9호)
+  #   서브셸 `$(…)` 의 exit 가 곧 마지막 명령(runner) 종료코드. subdir 부재면 cd 실패 → 비0 → FAIL 정직포착.
+  # bash 러너는 기존대로 bash 로 실행(scripts/*.sh 한정). 그 외 러너는 첫 토큰을 그대로 실행(PATH 조회).
+  if [[ "$cmd" =~ ^cd[[:blank:]]+([^[:blank:]]+)[[:blank:]]+\&\&[[:blank:]]+(.*)$ ]]; then
+    _sub_dir="${BASH_REMATCH[1]}"; read -r -a _sub_parts <<< "${BASH_REMATCH[2]}"
+    # 그룹 `{ … }` 전체 stderr 캡처 — `2>&1` 를 러너에만 결속하면 cd 실패 진단이
+    #   스크립트 stderr 로 유출되어 evidence 출력블록이 빈 채 exit 만 기록됨(L12 투명성 위반, Imp1).
+    out=$( { _sr_leave && cd "$_sub_dir" && "${_sub_parts[@]}"; } 2>&1 )
+  elif [ "${_parts[0]}" = "bash" ]; then
+    out=$( { _sr_leave && bash "${_parts[@]:1}"; } 2>&1 )
+  else
+    out=$( { _sr_leave && "${_parts[@]}"; } 2>&1 )
+  fi
+  # ⚠️ 위 if/fi 블록과 이 줄 사이에 어떤 명령도 삽입 금지 (주석은 무해).
+  #    명령을 넣으면 ec 가 그 명령의 status(0)를 캡처해 **실패한 테스트가 VERIFY: PASS 로 샌다**.
+  #    실증된 함정(plan I-4) — test-verifying-automation.sh 의 T-multi.e/f 가 이 회귀를 고정한다.
+  ec=$?
+  {
+    echo "$out"
+    echo '```'
+    echo "exit: $ec"
+    echo ""
+  } >> "$EVIDENCE"
+  if [ "$ec" -ne 0 ]; then
+    all_pass=0
+    failed=$((failed + 1))
+    echo "VERIFY: FAIL $cmd (exit=$ec)" >&2
+    _mat_cmd "$cmd" "$ec" "$out"
+  fi
+done <<< "$commands"
 
 # 헌법 구조 규칙의 판정 명령 (20261015-verify-rule-commands · 위반 차단 20261017-rule-commands-block).
 #   위반(FAIL)만 판정에 넣는다 — 판정 불가·TIMEOUT·SKIP·검사기 판정 불가(rc 2)·요약 해석 실패는 경고로만 둔다(환경 문제로 정상 작업을 멈추지 않는다).

@@ -1,6 +1,6 @@
 # 전문가 패스 — DB·구조·API·보안·테스트 (planning-ko 보조 문서)
 
-> `skills/planning-ko/SKILL.md` 「전문가 패스」 표에서 참조 — 다섯 패스 중 하나라도 발동하면 dispatch 전에 읽는다. 아래 「1회차 동시 dispatch」·「사전검사」·「경계 대조 입력」 은 SKILL.md 의 절이다.
+> `skills/planning-ko/procedure.md` 「전문가 패스」 표에서 참조 — 다섯 패스 중 하나라도 발동하면 dispatch 전에 읽는다. 아래 「1회차 동시 dispatch」·「사전검사」·「경계 대조 입력」 은 `procedure.md` 의 절이다.
 > **경로**: 이 문서는 Read 로 읽힌다 — 명령에 적힌 플러그인 루트 변수(CLAUDE_PLUGIN_ROOT)는 치환되지 않고 Bash 에도 없다. 이 파일 경로에서 `/skills/` 앞까지(플러그인 루트 절대경로)로 바꿔 실행한다.
 
 ### 전문가 패스 병렬 실행 (DB·구조·API·보안 — 20261024)

@@ -12,7 +12,7 @@ command -v finish >/dev/null 2>&1 || { echo "FATAL: harness 미로드" >&2; exit
 PASS=0; FAIL=0
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
-PL="$PLUGIN/skills/planning-ko/SKILL.md"
+PL="$PLUGIN/skills/planning-ko/procedure.md"
 DE="$PLUGIN/skills/decomposing-ko/SKILL.md"
 has() { grep -qF -- "$2" "$1"; }
 

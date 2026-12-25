@@ -120,7 +120,7 @@ if has skills/implementing-ko/SKILL.md 'Evaluator 모델 불가' '부모 self-re
 else
   nope "implementing-ko Evaluator fallback 소실" "지정 모델 불가 시 Generator↔Evaluator 붕괴 무방어"
 fi
-if grep -q '부모 self-review 로 후퇴 금지' skills/planning-ko/SKILL.md && grep -q 'plan-reviewer-ko .*독립 서브에이전트\|독립 서브에이전트로 가용 모델' skills/planning-ko/SKILL.md; then
+if grep -q '부모 self-review 로 후퇴 금지' skills/planning-ko/procedure.md && grep -q 'plan-reviewer-ko .*독립 서브에이전트\|독립 서브에이전트로 가용 모델' skills/planning-ko/procedure.md; then
   ok "planning-ko plan-reviewer fallback 참조 존재"
 else
   nope "planning-ko plan-reviewer fallback 소실" "plan-reviewer 도 동일 붕괴 표면"
@@ -134,7 +134,7 @@ else
 fi
 
 # ── P2 공유유틸 창발중복 경고 + P4 implement 선언 넛지 (20260718 test2 회고) ──
-if has skills/planning-ko/SKILL.md '공유 유틸 창발 중복' '공통 lib|공통lib' '창발 중복 리스크'; then
+if has skills/planning-ko/procedure.md '공유 유틸 창발 중복' '공통 lib|공통lib' '창발 중복 리스크'; then
   ok "planning-ko P2 창발중복 경고 존재"
 else
   nope "planning-ko P2 창발중복 경고 소실" "형제-FID 유틸 복제 무경고 → 승격 backlog 반복"
@@ -142,7 +142,7 @@ fi
 
 # ── batch plan-reviewer DEFER ──
 if has skills/planning-ko/batch-defer.md 'plan-reviewer DEFER|DEFERRED → Phase 2 batch' '§batch' 'dispatch 하지 않음' \
-   && has skills/planning-ko/SKILL.md '§batch 분기\] plan-reviewer DEFER' 'batch-defer\.md` 를 Read'; then   # 20261206: 절차는 보조 파일, SKILL.md 는 판정+포인터
+   && has skills/planning-ko/procedure.md '§batch 분기\] plan-reviewer DEFER' 'batch-defer\.md` 를 Read'; then   # 20261206: 절차는 보조 파일, SKILL.md 는 판정+포인터
   ok "planning-ko batch plan-reviewer DEFER 존재"
 else
   nope "planning-ko batch DEFER 소실" "Phase 1 FR마다 reviewer 회귀 위험"
@@ -502,7 +502,7 @@ fi
 # 무인 모드의 plan 리뷰 한도 초과: 진입 경로와 무관하게 Critical 이 남으면 정지
 if has skills/planning-ko/cap-exceed.md 'Critical≥1 이면 무인이라도 `HARD-GATE: plan-reviewer Critical cap' 'Critical=0\(Important 만 남음\)' \
    && grep -qF "grep -qE '^Critical:[[:space:]]*0([^0-9]|\$)' .specops/<FID>/plan-review.md" skills/planning-ko/cap-exceed.md \
-   && grep -qF '`cap-exceed.md` 를 Read' skills/planning-ko/SKILL.md \
+   && grep -qF '`cap-exceed.md` 를 Read' skills/planning-ko/procedure.md \
    && has commands/start-all.md 'Critical≥1.*§auto 모두' \
    && [ "$(grep -cE '\^Critical:\[\[:space:\]\]\*0`? 줄이 (\*\*)?있을 때만' commands/start-all.md)" -ge 2 ]; then
   ok "무인 plan 리뷰 한도 초과 — planning·batch(/start-all·/start-all-auto) 모두 Critical 이면 정지"
@@ -638,7 +638,7 @@ grep -qF '상한 ÷ 컬럼 수' skills/planning-ko/db-expert/engines/postgres.md
 # planning-ko DB 전문가 패스 — 경계 대조 뒤·plan-reviewer 전 · 비batch · 발동 조건 · dispatch · 반영 · 재검사 · 기록(DONE 금지) (20261020-db-designer-agent)
 #   20261206: 전문가 패스 다섯 절은 압축 2만 자 상한 때문에 같은 폴더 expert-passes.md 로 옮겼다. SKILL.md 에는 발동 표 + 포인터만 있다.
 #   아래 위치·문구 검사는 "SKILL.md 의 표 바로 뒤에 보조 파일을 끼운 합본" 위에서 그대로 돈다 — 표가 경계 대조 뒤·plan-reviewer 앞에 있어야 순서 검사가 통과한다.
-_PL_SRC=skills/planning-ko/SKILL.md; _PL_AUX=skills/planning-ko/expert-passes.md
+_PL_SRC=skills/planning-ko/procedure.md; _PL_AUX=skills/planning-ko/expert-passes.md
 _PL=$(mktemp "${TMPDIR:-/tmp}/gp-planning.XXXXXX")
 awk -v aux="$_PL_AUX" '/^### 1회차 동시 dispatch/ && !done { while ((getline l < aux) > 0) print l; print ""; done=1 } { print }' "$_PL_SRC" > "$_PL"
 if grep -q '^### 전문가 패스 (DB·구조·API·보안·테스트' "$_PL_SRC" && grep -qF '`expert-passes.md` 를 Read' "$_PL_SRC" && [ -s "$_PL_AUX" ] \

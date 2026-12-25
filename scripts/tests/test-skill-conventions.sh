@@ -400,6 +400,23 @@ else
   FAIL=$((FAIL+1)); echo "FAIL: T14.c 끊긴 포인터(${_ptr_n}개 중):${_ptr_miss:- 없음 — 포인터 수가 20 미만(추출이 깨졌다)}"
 fi
 
+# T14.d: 본문을 procedure.md 로 옮긴 skill (20261225) — 압축 뒤 끝난 단계의 본문이 되붙지 않게 SKILL.md 를 얇게 둔다.
+#   얇은 SKILL.md 만 대화에 남으므로 거기에 ① 절대 경로로 풀리는 본문 위치 ② 압축 뒤 다시 읽으라는 규칙 ③ 다음 skill 이 있어야 하고,
+#   다시 두꺼워지면(4,000자 초과) 옮긴 뜻이 없어진다. 본문에는 플러그인 루트 변수를 바꿔 쓰라는 안내가 있어야 한다.
+_thin_bad=""; _thin_n=0
+for _p in "$PLUGIN"/skills/*/procedure.md; do
+  [ -f "$_p" ] || continue
+  _thin_n=$((_thin_n+1)); _d=$(dirname "$_p"); _n=$(basename "$_d"); _s="$_d/SKILL.md"
+  _len=$(perl -CSD -0777 -ne 'print length($_)' "$_s")
+  { [ "$_len" -le 4000 ] && grep -qF "\${CLAUDE_PLUGIN_ROOT}/skills/$_n/procedure.md" "$_s" && grep -qF '대화가 압축된 뒤' "$_s" \
+    && grep -qF '다시 Read 한다' "$_s" && grep -q '^## 다음 skill' "$_s" && grep -qF '플러그인 루트 절대경로' "$_p"; } || _thin_bad="$_thin_bad $_n"
+done
+if [ -z "$_thin_bad" ] && [ "$_thin_n" -ge 1 ]; then
+  PASS=$((PASS+1)); echo "PASS: T14.d 본문을 옮긴 skill ${_thin_n}개 — 얇은 안내·절대 경로·압축 뒤 다시 읽기·다음 skill"
+else
+  FAIL=$((FAIL+1)); echo "FAIL: T14.d 본문을 옮긴 skill(${_thin_n}개) 규칙 위반:${_thin_bad:- 대상 없음}"
+fi
+
 # T15: 추적 파일에 개인 절대 경로가 없다 (20261123 — 공개 저장소에 작업자 홈 경로 4곳이 들어가 있었다).
 #   예시용 이름(me·mac·x·dev·someone·secret)만 허용한다. 진짜 사용자 이름이 보이면 `/home/dev/project/` 같은 중립 경로로 바꾼다.
 _pp_bad=$(cd "$PLUGIN" && git grep -noE '/Users/[A-Za-z0-9._-]+' -- . ':!CHANGELOG.md' ':!docs/CHANGELOG-v*.md' 2>/dev/null | grep -vE '/Users/(me|mac|x|dev|someone|secret)$' | cut -d: -f1,3 | sort -u | head -5)

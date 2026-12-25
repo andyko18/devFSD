@@ -332,11 +332,22 @@ fi
 
 # ── 20261005 전체 스위트 신선도 확인 (verifying-evidence-ko) ──
 # FRESH 면 수동 전체 스위트 생략, 그 밖(STALE·부재·FAIL·판정 불가)은 포그라운드 재실행. 게이트 증거는 별개.
-if has skills/verifying-evidence-ko/SKILL.md '전체 스위트 신선도 확인' 'full-suite-fresh\.sh' '재실행을 생략' '완료줄' '생략 판정이 애매하면 \*\*재실행\*\*' '게이트 증거는 여전히' 'PARTIAL·NOT_RUN 이면' '지문 한계'; then
+if has skills/verifying-evidence-ko/full-suite-fresh.md '전체 스위트 신선도 확인' 'full-suite-fresh\.sh' '재실행을 생략' '완료줄' '생략 판정이 애매하면 \*\*재실행\*\*' '게이트 증거는 여전히' 'PARTIAL·NOT_RUN 이면' '지문 한계'; then
   ok "verifying-evidence-ko 신선도 확인 절차 존재 (FRESH 생략·백그라운드 대기·애매하면 재실행·게이트 증거 별개)"
 else
   nope "verifying-evidence-ko 신선도 확인 절차 소실" "생략 조건이 불명확해지거나 재실행 폴백이 사라진다"
 fi
+# ── 20261225 조건부 보조 문서 포인터 — 본문에 「조건 + Read」 가 같은 줄에 없으면 옮긴 규칙이 영영 읽히지 않는다 ──
+_vs=skills/verifying-evidence-ko/SKILL.md; _pmiss=""
+has "$_vs" 'VERIFY: PASS` 가 아니면.*`runner-detail\.md` 를 Read' || _pmiss="$_pmiss runner-detail"
+{ has "$_vs" '`full-suite-fresh\.md` 를 Read.*애매하면 재실행' && grep -A1 '전체 스위트 신선도 확인.*run-all\.sh' "$_vs" | grep -q 'full-suite-fresh\.md'; } || _pmiss="$_pmiss full-suite-fresh"
+has "$_vs" 'api-spec-consumer\.md.*screens/.*하나라도 존재하면 \*\*반드시\*\*.*`sync-check\.md` 를 Read' '감지·권고만\*\* 한다' || _pmiss="$_pmiss sync-check"
+has "$_vs" '`FAIL`·`WARN`·`판정 불가`·`TIMEOUT`.*`auto-gates\.md` 를 Read' || _pmiss="$_pmiss auto-gates"
+has "$_vs" '`§유형` 이 foundation 이면.*`foundation-gate\.md` 를 Read' || _pmiss="$_pmiss foundation-gate"
+has skills/implementing-ko/SKILL.md 'DONE_WITH_CONCERNS\*\* · \*\*NEEDS_CONTEXT\*\* · \*\*BLOCKED.*`implementer-status\.md` 를 Read' '^부모 검증: dispatch 직전.*validate-context\.sh' || _pmiss="$_pmiss implementer-status"
+has skills/specifying-ko/SKILL.md 'entry: foundation.*`entry-branches\.md` 를 Read.*기능 화면 금지' 'entry: batch.*`entry-branches\.md` 를 Read.*Step 5\.5·5\.6 은 SKIP' || _pmiss="$_pmiss entry-branches"
+[ -z "$_pmiss" ] && ok "조건부 보조 문서 7종 — 본문에 조건과 Read 지시가 같은 줄에 있다" || nope "조건부 보조 문서 포인터" "없음:$_pmiss"
+
 # ── 20261005 end-loaded 리뷰 완료 FID 의 기계적 단계 생략 (verifying-evidence-ko → review-skip-pass.sh) ──
 # 조건 충족 시 requesting·receiving-code-review-ko 를 호출하지 않고 security-review-ko 로 간다. 문구가 사라지면 두 skill 이 다시 매번 주입된다.
 if has skills/verifying-evidence-ko/SKILL.md 'review-skip-pass\.sh' 'rc 0 .*호출하지 않고\*\* 2 로 간다' 'rc 1 이면.*`devfsd:requesting-code-review-ko` 를 호출한다' '판정이 애매하면 rc 1 로 본다' '^Skill: devfsd:security-review-ko$'; then
@@ -1081,7 +1092,7 @@ _miss=""
 for _n in '**항상** 적용한다' '한 메시지의 `Agent` 호출 2개' '둘 다 같은 plan.md' '둘의 지적을 한 번에 plan.md 에 반영' \
   '기다리는 동안 먼저 돌아온 산출(`experts/*.md`)을 읽고 반영·기각을 정해' '`plan.md` 는 건드리지 않는다 — 다른 에이전트가 아직 그 파일을 읽는 중이다' '고칠 자리만 Edit 로 고친다 — 문서 전체를 다시 Write 하지 않는다' \
   '**1회차에 Critical 이 있을 때만** 부른다' "grep -qE '^Critical:[[:space:]]*0([^0-9]|\$)' .specops/<FID>/plan-review.md" 'Critical 이 있는 것으로 본다' '**2회차 없이 진행**한다' \
-  '반영할 수 없는 Important' '진행하지 않고 사용자에게 묻는다' '3회차 없음' '1회차 Critical 합 72건 · 2회차 Critical 합 14건' \
+  '반영할 수 없는 Important' '진행하지 않고 사용자에게 묻는다' '3회차 없음' \
   '`| <N> | <ISO-8601> | test-review-parallel | - | 동시 dispatch | test-designer-ko · plan-reviewer-ko(1회차) |`' \
   '/plan-draft 완료' '/plan-expert 완료' '/plan-review 완료'; do
   printf '%s' "$_cc" | grep -qF -- "$_n" || _miss="$_miss [$_n]"

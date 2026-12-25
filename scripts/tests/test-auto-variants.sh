@@ -58,7 +58,7 @@ done
 # R4b: 둘째 줄 무인 표지 해석 0 — analyzing 은 무인 표지를 읽지 않고, specifying 의 `auto: true` 는 batch 셋째 줄 문장뿐
 BATCH_AUTO='셋째 줄이 `<!-- auto: true -->` 이면 spec.md §1에 `**§auto**: true` 도 동시 기재'
 ! grep -qF '<!-- auto: true -->' skills/analyzing-ko/SKILL.md \
-  && [ "$(grep -F '<!-- auto: true -->' skills/specifying-ko/SKILL.md | grep -vcF "$BATCH_AUTO")" = 0 ] \
+  && [ "$(cat skills/specifying-ko/SKILL.md skills/specifying-ko/entry-branches.md | grep -F '<!-- auto: true -->' | grep -vcF "$BATCH_AUTO")" = 0 ] \
   && ok "R4b 무인 표지는 batch 셋째 줄 문장만" || nope "R4b" "batch 셋째 줄 밖의 auto: true 해석 잔존"
 # R4c: entry: auto 약속어가 안내 문서·명령·skill 어디에도 없다 (지운 명령 이름이 없는 잔재 — CLAUDE.md 약속어 절 등)
 r4c=$(grep -rnF 'entry: auto' skills commands CLAUDE.md README.md CONTRIBUTING.md 2>/dev/null | head -3)
@@ -70,7 +70,7 @@ grep -qF '> **`§일괄`** 도 묻지 않고 정상 경로(clarify → plan)에 
 # R5: batch 무인 보존 — /start-all-auto 진입 표지 · specifying batch 의 §auto 기재 · PR 다이제스트의 수집 grep·절 제목
 PF=skills/performance-test-ko/auto-gate.md   # 20261225: AUTO 일 때만 읽는 보조 문서로 옮겼다(본문의 포인터는 아래에서 따로 본다)
 grep -qxF '   <!-- entry: batch -->' commands/start-all-auto.md && grep -qxF '   <!-- auto: true -->' commands/start-all-auto.md \
-  && grep -qF "$BATCH_AUTO" skills/specifying-ko/SKILL.md \
+  && grep -qF "$BATCH_AUTO" skills/specifying-ko/entry-branches.md && grep -F 'entry: batch' skills/specifying-ko/SKILL.md | grep -F '`entry-branches.md` 를 Read' | grep -qF '무인이면 `**§auto**: true` 도' \
   && grep -qxF 'grep -E "자동 결정 화면|자동 결정 인터페이스|자동 결정 intent" .specops/<FID>/spec.md' "$PF" \
   && grep -qF '`AUTO` 면 같은 디렉터리 `auto-gate.md` 를 Read 하고 따른다' skills/performance-test-ko/SKILL.md \
   && grep -qxF '### 자동 결정 intent (Step 1.5)' "$PF" && grep -qxF '### 자동 생성된 화면 (Step 5.5)' "$PF" \

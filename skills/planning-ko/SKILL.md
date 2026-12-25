@@ -126,8 +126,6 @@ git commit -m "feat: 특정 기능 추가"
 
 **시그니처 + 핵심 로직은 플레이스홀더가 아니다.** 아래 「플레이스홀더 금지」가 막는 것은 *무엇을 만들지 정해지지 않은* 스텝이다 — 시그니처도 위험 로직도 없이 "적절히 구현"이라고만 쓴 스텝이 그것이다. 구현자가 본문을 쓰는 데 필요한 결정(이름·형태·경계·순서·고정 값)이 모두 적혀 있으면 코드 블록이 없어도 완전한 스텝이다.
 
-근거: plan 단계가 36~43분이고(20261112 실측) `tasks.md` 줄의 44~63% 가 `plan.md` 와 완전히 같은 줄이었다(20260809 실측 — 같은 본문이 두 문서에 실린다). 축소 효과 수치는 아직 재지 않았다. 되돌리려면 이 절을 지우고 Step 3 예시를 코드 블록으로 되돌린다.
-
 ## 플레이스홀더 금지
 
 각 스텝은 엔지니어가 필요한 **실제 내용**을 담아야 한다. 아래는 무엇을·어떻게 만들지의 결정을 구현자에게 떠넘기는 결함이라 plan 에 남기지 않는다:
@@ -166,8 +164,6 @@ git commit -m "feat: 특정 기능 추가"
 **8. 최소 태스크**: 각 태스크에 rung 순서로 질문: 존재 필요(YAGNI)? · 기존 헬퍼·유틸 재사용? · stdlib? · 네이티브 기능? · 설치된 의존성? 과잉 태스크 제거. 새 의존성·버전 올림이 남으면 **공개 7일이 지난 버전**만 쓴다(`dependency-age.md`). 검증·에러·보안 절차는 제거 대상 아님.
 
 > **4~7은 판정 질문이다 — plan 본문에 답을 길게 쓰지 말 것.** 해당 없으면 "해당 없음" 한 줄이면 된다. 이 검토의 목적은 **리뷰 재dispatch 비용 절감**인데 답이 길어지면 리뷰 대상이 늘어 **역효과**다.
->
-> 근거(20260808 실측): plan-reviewer 1회차 판정이 **FAIL 3/3**, 토큰 **525k**(서브에이전트의 52%). 그중 두 건의 Critical 이 **항목 4와 동일 클래스**였다.
 
 이슈 발견 시 인라인 수정. 자체 체크리스트는 재실행 불필요 — 수정 후 아래 독립 검증으로 진행. 스펙 요구에 태스크가 없으면 **태스크 추가**.
 
@@ -223,13 +219,18 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-boundary.sh <FID> > .s
 비-batch 에서 plan-reviewer 1회차를 부를 때 **항상** 적용한다(20261112 — 종전엔 테스트 전문가 패스가 발동할 때만이었고, DB·구조·API·보안 패스는 그 앞에서 따로 한 번 돌았다). 종전엔 테스트 전문가 → 반영 → 리뷰 1회차 → 반영 → 2회차가 모두 직렬이라, plan 79분 가운데 리뷰 1회차와 그 반영이 통째로 대기였다(실측 20261105-specops-root-unify: 작성+테스트 전문가 약 34분 · 1회차+반영 약 19분 · 2회차+반영 약 23분, 리뷰어 자체는 중앙값 7분).
 
 1. 사전검사·경계 대조를 통과한 plan.md 로, 발동한 전문가 패스(DB·구조·API·보안·테스트)와 plan-reviewer 1회차를 **한 메시지의 `Agent` 호출 2개**(아래 「이해 검사」를 더하면 3개) 이상으로 함께 보낸다(전문가가 하나도 발동하지 않으면 plan-reviewer 와 이해 검사만) — 입력은 각 절 dispatch 줄 그대로, **둘 다 같은 plan.md** 다(서로의 반영 전). dispatch-log 에 `| <N> | <ISO-8601> | test-review-parallel | - | 동시 dispatch | test-designer-ko · plan-reviewer-ko(1회차) |` 1행(함께 보낸 에이전트를 비고 칸에 적는다).
-2. 모두 돌아오면 **둘의 지적을 한 번에 plan.md 에 반영**한다(DB → 구조 → API → 보안 → 테스트 전문가 절의 반영 규칙 + 리뷰 지적 수정). 같은 자리를 다르게 고치라면 하나로 합쳐 쓰고, 맞서면 리뷰어 Critical 을 우선하고 다른 쪽을 `기각(근거)` 으로 적는다. 반영 뒤 사전검사·경계 대조를 1회 다시 돌린다. **기다리는 동안 먼저 돌아온 산출(`experts/*.md`)을 읽고 반영·기각을 정해 그 파일 끝 `## 반영` 줄까지 미리 쓴다**(`plan.md` 는 건드리지 않는다 — 다른 에이전트가 아직 그 파일을 읽는 중이다. 모두 돌아오면 정해 둔 것을 한 번에 적용하고, 다른 지적과 겹쳐 고치는 자리가 달라지면 그 `## 반영` 줄을 맞춘다). **`plan.md` 는 고칠 자리만 Edit 로 고친다 — 문서 전체를 다시 Write 하지 않는다**(실측: 수천 줄 plan 전문 재작성 1회가 출력 약 5만 토큰·3~4분. 자리를 못 찾거나 구조가 바뀌는 큰 개정만 예외).
-3. 2회차 — **1회차에 Critical 이 있을 때만** 부른다. 판정은 눈으로 세지 않는다: 1회차 반환 전문을 `.specops/<FID>/plan-review.md` 에 저장하고 `grep -qE '^Critical:[[:space:]]*0([^0-9]|$)' .specops/<FID>/plan-review.md` 가 맞으면 Critical=0 이다(`Critical:` 줄이 없거나 형식이 다르면 Critical 이 있는 것으로 본다). Critical=0 이면 — 판정 줄이 `FAIL`(Important 만)이어도, 전문가·이해 검사 반영으로 plan.md 가 바뀌었어도 — Important 를 모두 반영하고 **2회차 없이 진행**한다. 반영할 수 없는 Important(spec·AC 를 바꿔야 하거나 사용자가 골라야 한다)가 하나라도 있으면 진행하지 않고 사용자에게 묻는다. Critical≥1 이면 고친 뒤 2회차를 부른다.
+2. 모두 돌아오면 **둘의 지적을 한 번에 plan.md 에 반영**한다(DB → 구조 → API → 보안 → 테스트 전문가 절의 반영 규칙 + 리뷰 지적 수정). 같은 자리를 다르게 고치라면 하나로 합쳐 쓰고, 맞서면 리뷰어 Critical 을 우선하고 다른 쪽을 `기각(근거)` 으로 적는다.
+   - 반영 뒤 사전검사·경계 대조를 1회 다시 돌린다. **기다리는 동안 먼저 돌아온 산출(`experts/*.md`)을 읽고 반영·기각을 정해 그 파일 끝 `## 반영` 줄까지 미리 쓴다**(`plan.md` 는 건드리지 않는다 — 다른 에이전트가 아직 그 파일을 읽는 중이다. 모두 돌아오면 정해 둔 것을 한 번에 적용하고, 다른 지적과 겹쳐 고치는 자리가 달라지면 그 `## 반영` 줄을 맞춘다).
+   - **`plan.md` 는 고칠 자리만 Edit 로 고친다 — 문서 전체를 다시 Write 하지 않는다**(실측: 수천 줄 plan 전문 재작성 1회가 출력 약 5만 토큰·3~4분. 자리를 못 찾거나 구조가 바뀌는 큰 개정만 예외).
+3. 2회차 — **1회차에 Critical 이 있을 때만** 부른다. 판정은 눈으로 세지 않는다: 1회차 반환 전문을 `.specops/<FID>/plan-review.md` 에 저장하고 `grep -qE '^Critical:[[:space:]]*0([^0-9]|$)' .specops/<FID>/plan-review.md` 가 맞으면 Critical=0 이다(`Critical:` 줄이 없거나 형식이 다르면 Critical 이 있는 것으로 본다).
+   - Critical=0 이면 — 판정 줄이 `FAIL`(Important 만)이어도, 전문가·이해 검사 반영으로 plan.md 가 바뀌었어도 — Important 를 모두 반영하고 **2회차 없이 진행**한다.
+   - 반영할 수 없는 Important(spec·AC 를 바꿔야 하거나 사용자가 골라야 한다)가 하나라도 있으면 진행하지 않고 사용자에게 묻는다. Critical≥1 이면 고친 뒤 2회차를 부른다.
 4. cap — 2회차가 다시 Critical 을 내면 아래 「cap 초과」 처리다. 2회차가 Important 만 남기면 반영하고 진행한다(3회차 없음).
 
-근거(과거 161 FID 실측): plan 리뷰는 FID 당 평균 1.9회였다 — Important 1건으로도 FAIL 이었고 전문가 반영이 2회차를 의무화했다. 1회차 Critical 합 72건 · 2회차 Critical 합 14건. 되돌리려면 이 절 3 을 "반영으로 plan.md 가 바뀌었으면 2회차를 부른다" 로 되돌린다.
-
-**전문가·리뷰어 실행 예산 (20261112)**: 이 절에서 보내는 dispatch 프롬프트(전문가 패스·plan-reviewer·이해 검사)마다 실행 상한을 **숫자로** 적는다 — 「실측(명령 실행)은 판정을 바꾸는 주장에만, **긴 명령(테스트 스위트·빌드·서버 기동) 실행은 2회 이내**, 전체 스위트(`run-all.sh` 류)는 실행하지 않는다. 파일 읽기·`grep`·`bash -n` 은 세지 않는다. 상한 때문에 확인하지 못한 주장은 `[검증 불가]` 로 적는다(추측 Critical 금지 규칙 그대로)」. `implementing-ko` 「리뷰어 실행 예산」의 lite·standard 상한을 plan 단계로 넓힌 것이다. 위험 프로파일은 decomposing 에서 계산되므로 plan 단계에서는 **보안 전문가 패스가 발동한 FID**(`check-security-design.sh` 의 `[승인 대상]`)를 strict 로 보고 상한을 적지 않는다. 부모는 에이전트 계약(`agents/*.md`) 밖의 점검을 프롬프트에 **추가하지 않는다**. 수치는 Phase B 상한(2회)을 옮긴 기본값이다 — plan 단계 실측으로 고친다.
+**전문가·리뷰어 실행 예산 (20261112)**: 이 절에서 보내는 dispatch 프롬프트(전문가 패스·plan-reviewer·이해 검사)마다 실행 상한을 **숫자로** 적는다 — 「실측(명령 실행)은 판정을 바꾸는 주장에만, **긴 명령(테스트 스위트·빌드·서버 기동) 실행은 2회 이내**, 전체 스위트(`run-all.sh` 류)는 실행하지 않는다. 파일 읽기·`grep`·`bash -n` 은 세지 않는다. 상한 때문에 확인하지 못한 주장은 `[검증 불가]` 로 적는다(추측 Critical 금지 규칙 그대로)」.
+- `implementing-ko` 「리뷰어 실행 예산」의 lite·standard 상한을 plan 단계로 넓힌 것이다.
+- 위험 프로파일은 decomposing 에서 계산되므로 plan 단계에서는 **보안 전문가 패스가 발동한 FID**(`check-security-design.sh` 의 `[승인 대상]`)를 strict 로 보고 상한을 적지 않는다.
+- 부모는 에이전트 계약(`agents/*.md`) 밖의 점검을 프롬프트에 **추가하지 않는다**. 수치는 Phase B 상한(2회)을 옮긴 기본값이다 — plan 단계 실측으로 고친다.
 
 **읽기 규칙도 같은 프롬프트에 싣는다 (20261114)**: 큰 문서(plan.md·spec.md)는 절 단위(offset/limit)로 읽고 같은 문서를 통째로 두 번 읽지 않는다 — 한 번은 끝까지 읽는다(각 에이전트 정의의 「읽기 상한」). 하류 실측에서 계획 리뷰어·테스트 전문가 1회가 같은 plan.md(최대 100KB)를 통째로 반복 읽어 맥락이 약 480K 까지 갔다.
 
@@ -251,7 +252,9 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-boundary.sh <FID> > .s
 
 ### 비-batch — plan-reviewer dispatch
 
-**작은 변경 생략 (20261117)**: 작은 변경(구현 파일 5개 이하 — `decomposing-ko` 「작은 변경은 묶는다」 와 같은 기준)이고 **전문가 패스(DB·구조·API·보안·테스트)가 하나도 발동하지 않았으면**(문서·설정만 바꾸는 경우) plan-reviewer·이해 검사를 부르지 않고 자체 검토만으로 `## 실행 전환` 한다. dispatch-log 에 `| <N> | <ISO-8601> | plan-reviewer | - | SKIP | 작은 변경 · 전문가 패스 없음 |` 1행. 테스트·DB·API·보안·새 구조 중 하나라도 걸리면 작아도 부른다(1회차 Critical 합 72건 — 가장 큰 안전망이라 좁게만 연다). 이 SKIP 은 `§batch` DEFER 와 다르다 — 외부 critic 도 부르지 않는다.
+**작은 변경 생략 (20261117)**: 작은 변경(구현 파일 5개 이하 — `decomposing-ko` 「작은 변경은 묶는다」 와 같은 기준)이고 **전문가 패스(DB·구조·API·보안·테스트)가 하나도 발동하지 않았으면**(문서·설정만 바꾸는 경우) plan-reviewer·이해 검사를 부르지 않고 자체 검토만으로 `## 실행 전환` 한다.
+- dispatch-log 에 `| <N> | <ISO-8601> | plan-reviewer | - | SKIP | 작은 변경 · 전문가 패스 없음 |` 1행. 테스트·DB·API·보안·새 구조 중 하나라도 걸리면 작아도 부른다(1회차 Critical 합 72건 — 가장 큰 안전망이라 좁게만 연다).
+- 이 SKIP 은 `§batch` DEFER 와 다르다 — 외부 critic 도 부르지 않는다.
 
 자체 검토 통과 후 `devfsd:plan-reviewer-ko` 서브에이전트를 dispatch해 plan.md를 독립 검증한다. 이 리뷰어는 **spec 대조 2관점(스펙 커버리지·스펙 정합) + 엔지니어링 4관점(TDD·플레이스홀더·파일경계·타입일관성)** 6관점을 fresh 시각으로 수행한다 (구 general-purpose Plan Document Reviewer 의 spec 대조 역할을 전용 Evaluator 로 흡수 — 20260723, dispatch 1회로 단일화).
 
@@ -271,7 +274,9 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-plan-boundary.sh <FID> > .s
 
 **cap 초과** (2회차도 `PLAN-REVIEW-RESULT: FAIL` · Critical≥1): 반환 전문을 `.specops/<FID>/plan-review.md` 에 저장하고, 같은 디렉터리 `cap-exceed.md` 를 Read 해 그 판정(단일 대화형 · `§auto` — 둘 다 `grep -qE '^Critical:[[:space:]]*0([^0-9]|$)'` 기계 판정, 눈으로 세지 않는다)을 따른다. Critical≥1 이면 무인이라도 `HARD-GATE` 로 멈춘다.
 
-**Evaluator 모델 불가 fallback (P1 — 20260718)**: `plan-reviewer-ko`(opus 고정)도 모델 불가(한도·접근) 시 dispatch 가 실패한다. 이때 **부모 self-review 로 후퇴 금지** — 같은 `plan-reviewer-ko` 를 **독립 서브에이전트로 가용 모델 override 재dispatch**(Agent `model` 인자)해 Generator↔Evaluator 분리를 보존한다. dispatch-log 에 `plan-reviewer-ko (모델 fallback: <지정 모델> 불가 → <모델>)` 기록. 상세 규약은 `skills/implementing-ko/SKILL.md` "Evaluator 모델 불가 fallback" 참조(동일 원칙).
+**Evaluator 모델 불가 fallback (P1 — 20260718)**: `plan-reviewer-ko`(opus 고정)도 모델 불가(한도·접근) 시 dispatch 가 실패한다.
+- 이때 **부모 self-review 로 후퇴 금지** — 같은 `plan-reviewer-ko` 를 **독립 서브에이전트로 가용 모델 override 재dispatch**(Agent `model` 인자)해 Generator↔Evaluator 분리를 보존한다.
+- dispatch-log 에 `plan-reviewer-ko (모델 fallback: <지정 모델> 불가 → <모델>)` 기록. 상세 규약은 `skills/implementing-ko/SKILL.md` "Evaluator 모델 불가 fallback" 참조(동일 원칙).
 
 **dispatch-log.md 기록** (`.specops/<FID>/dispatch-log.md` — 부재 시 `templates/dispatch-log.md` 복사):
 

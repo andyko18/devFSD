@@ -185,6 +185,17 @@ _d8 D8.2 "## $FID · 기능 이름" yes
 _d8 D8.3 "## $FID-x" no
 _d8 D8.4 "## $FID-x-y" no
 
+# D9: 위험 프로파일 행을 스크립트가 적는다 (20261225) — 파일 없음·이상한 값이면 안 적고, 같은 값은 한 번, 바뀐 값은 새 행
+_setup "$TD/rp" "$FID"; L9="$TD/rp/.specops/$FID/dispatch-log.md"; J9="$TD/rp/.specops/$FID/risk-profile.json"; d9=""
+_run9() { out9=$(cd "$TD/rp" && bash "$DONE" "$FID" T1 2>/dev/null); rc9=$?; n9=$(grep -c '| risk-profile |' "$L9"); }
+_run9; { [ "$rc9" = 0 ] && [ "$n9" = 0 ]; } || d9="$d9 파일없음($rc9/$n9)"
+printf '{"effective":"매우 높음"}' > "$J9"; _run9; { [ "$rc9" = 0 ] && [ "$n9" = 0 ]; } || d9="$d9 이상값($rc9/$n9)"
+printf '{"effective":"strict","signals":{"strict":["auth","infra"]}}' > "$J9"; _run9; _run9
+{ [ "$rc9" = 0 ] && [ "$n9" = 1 ] && grep -qE '^\| R \| [0-9T:-]+Z \| risk-profile \| risk-profile\.sh \| strict \| auth·infra \|$' "$L9"; } || d9="$d9 한번($rc9/$n9)"
+printf '{"effective":"standard","signals":{"strict":[]}}' > "$J9"; _run9; { [ "$rc9" = 0 ] && [ "$n9" = 2 ]; } || d9="$d9 바뀐값($rc9/$n9)"
+[ "$out9" = "TASK-DONE: $FID/T1" ] || d9="$d9 출력($out9)"
+[ -z "$d9" ] && ok "D9 위험 프로파일 행 — 있을 때만 · 같은 값 1번 · 바뀌면 새 행" || nope "D9" "$d9"
+
 # D5: implementing-ko 가 이 스크립트를 가리킨다
 grep -qF 'record-task-done.sh <FID> <task-id>' "$PLUGIN/skills/implementing-ko/procedure.md" && ok "D5 implementing-ko 커밋 직전 절이 record-task-done.sh 를 안내" || nope "D5"
 

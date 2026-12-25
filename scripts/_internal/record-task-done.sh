@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 태스크 기록 1회 — receipt · dispatch-log 구현 행 · session-progress 줄을 한 번에 남긴다 (20261024-speed-release-fresh-task-record).
+# 태스크 기록 1회 — receipt · dispatch-log 구현 행(+ 위험 프로파일 행) · session-progress 줄을 한 번에 남긴다 (20261024-speed-release-fresh-task-record).
 # Usage: record-task-done.sh <FID> <task-id> [요약]
 # Exit:  receipt 의 rc 그대로(0 이 아니면 dispatch-log·session-progress 는 쓰지 않는다) · 0 = TASK-DONE 1줄.
 #   진행 기록이 남지 않으면 경고 1줄 뒤 rc 0 — receipt·dispatch-log 는 이미 남았다.
@@ -22,6 +22,13 @@ if [ ! -f "$LOG" ]; then
 fi
 printf '| A | %s | Phase-A | implementer-ko | IMPL_DONE | %s receipt |\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$TASK" >> "$LOG" || {
   echo "record-task-done: dispatch-log 기록 실패: $LOG" >&2; exit 1; }
+# 위험 프로파일 행 (20261225) — 값은 risk-profile.json 에 있는데 옮겨 적기를 모델에 맡겨, 실제 기록 230건 중 128건에서 빠졌다.
+#   같은 값의 행이 이미 있으면 다시 쓰지 않는다(값이 바뀌면 새 행). 파일이 없거나 값을 못 읽으면 조용히 넘어간다.
+_rp=$(jq -r '"\(.effective // "") \((.signals.strict // []) | join("·"))"' "$SPECOPS/$FID/risk-profile.json" 2>/dev/null || true)
+case "${_rp%% *}" in lite|standard|strict)
+  grep -qF "| risk-profile | risk-profile.sh | ${_rp%% *} |" "$LOG" \
+    || printf '| R | %s | risk-profile | risk-profile.sh | %s | %s |\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${_rp%% *}" "${_rp#* }" >> "$LOG" ;;
+esac
 
 _note="$TASK 완료"; [ -z "$MEMO" ] || _note="$_note — $MEMO"
 # append 는 쓰기에 실패해도 rc 0 을 낼 수 있다(mv 실패 뒤에도 성공 문구) — 이 FID 섹션의 그 줄 개수가 늘었는지 파일로 확인한다

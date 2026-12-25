@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- 풀 경로의 작업 기록(`dispatch-log.md`)에 위험 프로파일 행이 자주 빠지던 것 — 모델이 옮겨 적는 대신 `record-task-done.sh` 가 `risk-profile.json` 에서 읽어 직접 적는다.
+
 ## [5.46.1] — 2026-12-25
 
 ### Fixed

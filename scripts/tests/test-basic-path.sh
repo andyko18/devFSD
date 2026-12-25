@@ -97,7 +97,7 @@ grep -q '^BASIC_SCREEN_APPROVAL_MIN=3 ' "$BP" && ok "L3f 기준값은 스크립�
 i=0
 for args in "0" "2" "3" "1 new" "1 flow"; do
   i=$((i+1)); out=$(_bp "$d" design-scope $args)
-  [ "$(printf '%s\n' "$out" | grep -c '^UI: ')" = 1 ] && printf '%s\n' "$out" | grep '^UI: ' | grep -q '목업 CSS 이식' && printf '%s\n' "$out" | grep '^UI: ' | grep -q '브라우저 점검' \
+  [ "$(printf '%s\n' "$out" | grep -c '^UI: ')" = 1 ] && printf '%s\n' "$out" | grep '^UI: ' | grep -q '목업 CSS 이식' && printf '%s\n' "$out" | grep '^UI: ' | grep -q '브라우저 점검' && printf '%s\n' "$out" | grep '^UI: ' | grep -qF "절차: $PLUGIN/skills/specifying-ko/basic-ui.md" \
     && [ "$(printf '%s\n' "$out" | grep -c '^DESIGN: ')" = 1 ] && ok "L3g.$i ★ design-scope $args → UI 줄 1개(이식·브라우저 점검) + DESIGN 줄 1개" || no "L3g.$i" "$out"
 done
 
@@ -453,13 +453,17 @@ has "$C" '### 켜지는 단계' 'basic-path.sh plan <FID> <태스크 수>' '`ANA
   && ok "D5b 통합 절차 — 켜지는 단계 표 · plan 하위 명령 · 분석·계획·전문가 · 끄는 스위치" || no "D5b"
 has "$C" '갈래를 바꾸지 않고 **설계 확인 범위만**' 'DESIGN: none' 'DESIGN: update' 'DESIGN: approve' \
   && ok "D6 화면 변경량은 설계 확인 범위만 정한다(3단계)" || no "D6"
-has "$C" '**모델이 갈래를 고르기**' '**표본 2건**' '아직 재지 않았다' 'scripts/pr-skipped.sh <FID>' '줄이지 않고' && ok "D7 모델이 갈래를 고르지 않는다 · 표본·미측정 고지 · 돌리지 않은 게이트를 PR 에 싣는다" || no "D7"
+has "$C" '**모델이 갈래를 고르기**' 'scripts/pr-skipped.sh <FID>' '줄이지 않고' && has "$PLUGIN/docs/basic-path.md" '**표본 2건**' '아직 재지 않았다' && ok "D7 모델이 갈래를 고르지 않는다 · 표본·미측정 고지 · 돌리지 않은 게이트를 PR 에 싣는다" || no "D7"
 has "$C" 'basic-path.sh review <FID>' && grep -qF "cmds: ['/approve', BASIC_CMD]" "$PLUGIN/hooks/progress-pane.tsx" \
   && for c in /implement /review /verify /lifecycle; do grep -qF "cmds: ['$c']" "$PLUGIN/hooks/progress-pane.tsx" || exit 1; done \
   && ok "D10 리뷰 dispatch 전 review 기록 · 관제판 기본 경로 단계가 이 스크립트의 기록 이름을 읽는다" || no "D10"
-has "$C" '`UI:` 줄' '**목업 CSS 이식**' 'Tailwind' '최소 구현(YAGNI)으로 줄이지 않는다' \
+UIG="$PLUGIN/skills/specifying-ko/basic-ui.md"; CTG="$PLUGIN/skills/specifying-ko/basic-contract.md"   # 20261225: 해당할 때만 읽는 보조 문서로 옮겼다
+has "$C" '`UI:` 줄' '**화면을 건드리면** 화면 코드를 쓰기 전에 `${CLAUDE_PLUGIN_ROOT}/skills/specifying-ko/basic-ui.md` 를 Read 한다' '**목업 CSS 이식**이 구현의 첫 일이다' '`**브라우저**: 미실행(…)`' '**PASS 로 적지 않는다**' '「7번 — 화면 점검」' \
+  && has "$C" '고치기 **전에** `${CLAUDE_PLUGIN_ROOT}/skills/specifying-ko/basic-contract.md` 를 Read 하고 따른다' && [ -s "$UIG" ] && [ -s "$CTG" ] \
+  && ok "D14 ★ basic.md 가 화면·계약 보조 문서를 읽을 때를 말하고 두 파일이 실재한다" || no "D14"
+has "$UIG" '**목업 CSS 이식**' 'Tailwind' '최소 구현(YAGNI)으로 줄이지 않는다' \
   && ok "D11 ★ 화면을 건드리면 구현 첫 일은 목업 CSS 이식(풀 경로 planning 과 같은 규칙)" || no "D11"
-has "$C" '**화면 점검**' 'ui-probe.cjs --out .specops/<FID>/ui' '.specops/memory/ui-probe.json' 'check-mock-css.sh' '`UI-PROBE: FAIL`' '**PASS 로 적지 않는다**' \
+has "$UIG" '**화면 점검' '## 7번 — 화면 점검' 'ui-probe.cjs --out .specops/<FID>/ui' '.specops/memory/ui-probe.json' 'check-mock-css.sh' '`UI-PROBE: FAIL`' '**PASS 로 적지 않는다**' \
   '**브라우저**: 실행(' '**브라우저**: 미실행(' '**접근성 기준선 첫 실행**' '방금 만든 위반을 기준선에 넣지 않는다' && ok "D12 ★ 봉인 전 브라우저 점검 1회 · 생존율 계측 · FAIL 은 고친다 · SKIP 은 PASS 아님 · evidence 브라우저 줄" || no "D12"
 has "$C" '서버 시작 명령·포트·화면 경로' && ok "D13 화면 기록이 없으면 질문 묶음에서 한 번에 묻는다(승인 뒤 무질문 유지)" || no "D13"
 has "$C" 'basic-path.sh related' 'RELATED: none' '**프로젝트의 테스트 명령 전체**' '**전체 스위트는 여기서 돌리지 않는다**' 'push 전 게이트' \
@@ -1135,7 +1139,7 @@ _bp "$fo" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null
 [ ! -e "$fo/.specops/.gitignore" ] && ok "FC3 .specops 를 이미 커밋해 쓰던 저장소 → 규칙 파일을 만들지 않는다" || no "FC3"
 fi_="$(_repo ignoredall)"; _bp "$fi_" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; out=$(_bp "$fi_" "done" "$FID" "요약")
 [ ! -e "$fi_/.specops/.gitignore" ] && printf '%s' "$out" | grep -q '^STAGE: none' && ok "FC4 .specops 를 통째로 무시하는 저장소 → 규칙 파일 없음 · STAGE: none" || no "FC4" "$out"
-st8=$(sed -n '/^8\. \*\*커밋/p' "$PLUGIN/commands/basic.md")
+st8=$(sed -n '/^8\. \*\*커밋/,/^9\. /p' "$PLUGIN/commands/basic.md")
 case "$st8" in *"basic-path.sh done"*"git add"*) ok "FC5 ★ basic.md — 종결 기록이 커밋보다 먼저다" ;; *) no "FC5" "8번 순서" ;; esac
 
 # ── CT 계약 문서(api-spec·data-model)를 기본 경로에서 고친다 (20261224) — 종전엔 이것만으로 풀 경로로 올렸다 ──
@@ -1267,8 +1271,8 @@ _bp "$c8" "done" "$FID" "요약" >/dev/null 2>&1; rc=$?
 _fill_spec "$c8" "빈 줄 제외 옵션 추가"; _ct_sec "$c8"; _bp "$c8" approve "$FID" >/dev/null
 stage=$(_bp "$c8" "done" "$FID" "요약" | sed -n 's/^STAGE: //p')
 case " $stage " in *" .specops/memory/data-model.md "*) no "CT17" "$stage" ;; *" .specops/memory/api-spec.md "*) ok "CT17 ★ done 의 STAGE 에 고친 계약 문서만 든다" ;; *) no "CT17" "$stage" ;; esac
-has "$C" '## 계약 문서를 고칠 때' '**문서를 먼저 고친다**' '### 바뀌는 계약' 'basic-path.sh contract <FID>' '**바뀌는 계약만** 다시 승인' 'foundation-baseline' \
-  && ! grep -qF '그 파일을 고치지 말고 풀 경로로 올린다' "$C" && ok "CT18 ★ basic.md — 계약 문서 절차가 스크립트와 같은 말을 한다" || no "CT18"
+has "$C" '## 계약 문서를 고칠 때' '**바뀌는 계약만** 다시 승인' 'foundation-baseline' && has "$CTG" '**문서를 먼저 고친다**' '### 바뀌는 계약' 'basic-path.sh contract <FID>' '**바뀌는 계약만** 다시 승인' 'foundation-baseline' \
+  && ! grep -qF '그 파일을 고치지 말고 풀 경로로 올린다' "$C" "$CTG" && ok "CT18 ★ basic.md — 계약 문서 절차가 스크립트와 같은 말을 한다" || no "CT18"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

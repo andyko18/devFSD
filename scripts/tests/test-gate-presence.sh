@@ -88,7 +88,7 @@ done
 
 # ── 가정 다이제스트 "자동 결정 인터페이스" 수집 3-소비처 (P1-3 audit 20260710) ──
 # specifying §auto Step 5.6 이 spec.md 에 기록하는 라벨을 다이제스트 소비처가 실제 수집하는지.
-for f in skills/performance-test-ko/SKILL.md commands/start-all-auto.md; do
+for f in skills/performance-test-ko/auto-gate.md commands/start-all-auto.md; do
   if grep -q '자동 결정 인터페이스' "$f"; then
     ok "다이제스트 인터페이스 수집 존재 ($f)"
   else
@@ -393,7 +393,8 @@ if has "$A" '시작 전 — 알려진 외부 작업은 한 번에 승인' '이�
 else
   nope "dev-autonomy.md 핵심 규칙 소실" "$A"
 fi
-if has "$P" 'dev-decision\.sh show <FID>' '줄이지 않고 그대로' 'show <FID> --backlog' '### 개발 중 결정'; then
+if has "$P" 'dev-decision\.sh show <FID>' '줄이지 않고 그대로' 'show <FID> --backlog' '`auto-gate\.md` 를 Read' \
+   && has skills/performance-test-ko/auto-gate.md '### 개발 중 결정' 'dev-decision\.sh show <FID>'; then
   ok "performance-test-ko: PR 게이트 끝 보고(단일·§auto 다이제스트) + PR 본문 backlog"
 else
   nope "PR 게이트 끝 보고 소실" "묻지 않고 정한 것을 사용자가 볼 지점이 없다"

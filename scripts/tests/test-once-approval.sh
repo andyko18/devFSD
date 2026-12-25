@@ -64,7 +64,7 @@ _has "O5.b worktree 동의 표 §일괄 행 (AC-5)" "$(_sec "$SK/using-git-workt
 _has "O5.c decomposing 규모 초과 §일괄 승격 (AC-5)" "$(_sec "$SK/decomposing-ko/SKILL.md" '^## trivial 단축 분기' '^## 체크리스트')" '**`§일괄`** 도 묻지 않고' 'dev-decision.sh add <FID> order' '정상 경로(clarify → plan)에 올리고'
 _has "O5.d verify 상한 §일괄 (AC-5)" "$(_sec "$SK/verifying-evidence-ko/fix-loop.md" '^### \[§auto 모드\] fix_loop cap 초과 처리' '^### ')" '**`§일괄`**' '사용자에게 보이고 판단을 받는다' '`§auto` 또는 `§일괄` 로 읽는다' '전역 재시도 뒤에도 남으면'
 _has "O5.e PR 게이트 §일괄 ASSUMED (AC-5)" "$(_sec "$SK/performance-test-ko/SKILL.md" '^### 2\. 끝 보고' '^### 3\. ')" '`§일괄` 이면' "grep -n 'ASSUMED'" 'auto-state.md'
-[ "$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/SKILL.md")" = 2 ] && ok "O9.b PR 게이트 문구 2곳 보존 (AC-R-1)" || nope "O9.b" "$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/SKILL.md")"
+[ "$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/SKILL.md")$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/auto-gate.md")" = 11 ] && ok "O9.b PR 게이트 문구 2곳 보존 (AC-R-1)" || nope "O9.b" "$(grep -cF 'PR을 생성하시겠습니까? [y/n]' "$SK/performance-test-ko/SKILL.md")"
 # 라벨 계약 — 쓰는 쪽(spec §1 `**§일괄**: true`)과 읽는 쪽 5곳의 정규식이 한 종류이고 실제로 맞는다
 _re=$(grep -ohE "grep -qE '[^']*§일괄[^']*' \.specops/<FID>/spec\.md" "$SK/specifying-ko/SKILL.md" "$SK/clarifying-ko/SKILL.md" "$SK/planning-ko/SKILL.md" "$SK/verifying-evidence-ko/fix-loop.md" "$SK/performance-test-ko/SKILL.md" | sed -E "s/^grep -qE '([^']*)'.*/\1/")
 _n=$(printf '%s\n' "$_re" | grep -c .); _u=$(printf '%s\n' "$_re" | sort -u | grep -c .); _r1=$(printf '%s\n' "$_re" | head -1)

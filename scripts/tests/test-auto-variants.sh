@@ -68,10 +68,11 @@ grep -qF '> **`§일괄`** 도 묻지 않고 정상 경로(clarify → plan)에 
   && ok "R4d decomposing §일괄 승격 문장 자족" || nope "R4d" "§일괄 승격 문장이 바뀌지 않음"
 
 # R5: batch 무인 보존 — /start-all-auto 진입 표지 · specifying batch 의 §auto 기재 · PR 다이제스트의 수집 grep·절 제목
-PF=skills/performance-test-ko/SKILL.md
+PF=skills/performance-test-ko/auto-gate.md   # 20261225: AUTO 일 때만 읽는 보조 문서로 옮겼다(본문의 포인터는 아래에서 따로 본다)
 grep -qxF '   <!-- entry: batch -->' commands/start-all-auto.md && grep -qxF '   <!-- auto: true -->' commands/start-all-auto.md \
   && grep -qF "$BATCH_AUTO" skills/specifying-ko/SKILL.md \
   && grep -qxF 'grep -E "자동 결정 화면|자동 결정 인터페이스|자동 결정 intent" .specops/<FID>/spec.md' "$PF" \
+  && grep -qF '`AUTO` 면 같은 디렉터리 `auto-gate.md` 를 Read 하고 따른다' skills/performance-test-ko/SKILL.md \
   && grep -qxF '### 자동 결정 intent (Step 1.5)' "$PF" && grep -qxF '### 자동 생성된 화면 (Step 5.5)' "$PF" \
   && grep -qxF '### 자동 결정된 인터페이스 (Step 5.6)' "$PF" \
   && grep -qxF '<spec.md "자동 결정 인터페이스" 목록 — 엔드포인트/테이블. 없으면 "(없음)">' "$PF" \

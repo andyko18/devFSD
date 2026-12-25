@@ -387,7 +387,7 @@ case "$ACTION" in
       echo "DESIGN: none — 문구·스타일만 바뀐다(화면 설계 확인 없음)"
     fi
     # 설계 확인 범위와 별개 — 화면을 건드리는 작업이면 구현 품질 두 가지를 항상 알린다(하류 실측: 목업 클래스 생존율 8%·33%)
-    echo "UI: 목업 CSS 이식을 구현 첫 일로(목업이 있는 화면) · 봉인 전 브라우저 점검 1회(ui-probe.cjs — commands/basic.md 5번·7번)"
+    echo "UI: 목업 CSS 이식을 구현 첫 일로(목업이 있는 화면) · 봉인 전 브라우저 점검 1회(ui-probe.cjs — commands/basic.md 5번·7번) · 절차: $BP_ROOT/skills/specifying-ko/basic-ui.md"
     ;;
 
   start)

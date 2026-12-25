@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.46.2] — 2026-12-26
+
 ### Changed
 - **구현자가 테스트를 되풀이하고 기다리던 시간** — 전체 테스트는 코드를 다 고친 뒤 1회(실패를 고쳤으면 한 번 더)로 정하고, 고정 `sleep` 대기와 PC 부하가 내려가길 기다리는 것을 막았다. 시간 초과로 확인하지 못한 테스트는 통과로 적지 않고 부모에 알린다.
 - **기록만 고치면 되는 실패에 테스트를 두 번 돌리던 것** — 검증이 리뷰 기록 누락 같은 기록 검사를 테스트보다 먼저 하고, 거기서 막히면 테스트를 돌리지 않고 끝낸다.
@@ -1160,7 +1162,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.2...HEAD
+[5.46.2]: https://github.com/andyko18/devFSD/compare/v5.46.1...v5.46.2
 [5.46.1]: https://github.com/andyko18/devFSD/compare/v5.46.0...v5.46.1
 [5.46.0]: https://github.com/andyko18/devFSD/compare/v5.45.0...v5.46.0
 [5.45.0]: https://github.com/andyko18/devFSD/compare/v5.44.3...v5.45.0

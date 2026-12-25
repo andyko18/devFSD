@@ -19,6 +19,7 @@
 #   routed   — 현행 run-evals.sh 와 같은 인자: 메타 skill 라우팅이 섞인 측정. `--plugin-dir` 가 없으므로
 #              사용자 전역에 specops-ko 가 설치·활성이어야 skill 이 존재하고, 사용자 훅도 그대로 발화한다.
 # claude 가 result 이벤트 없이 끝나면(인증 실패·플래그 미지원 등) SKIP(error) — FAIL·PASS 로 세지 않는다.
+# specifying-ko 의 긴 케이스 29건(e-9~12·29~44·46~49·60~64)은 20261225 에 본문을 지어낸 예시로 바꿨다 — 그 앞의 측정값과 비교하지 않는다.
 # 통과율은 max_turns=4 편향을 상속한다(run-evals.sh 헤더) — 감지율이 아니라 신호로만 읽는다.
 # 조사·우회 도구 차단(DENY): `--allowedTools Skill` 은 허용 목록일 뿐이라 모델이 Bash 로 빈 sandbox 를 조사하고
 #   "코드 없음"으로 끝내 Skill 을 부르지 않았다(2026-09-30 라이브 1회 · 20260930-skill-eval-tool-lock). 두 모드 모두

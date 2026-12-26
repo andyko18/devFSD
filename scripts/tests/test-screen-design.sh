@@ -41,9 +41,19 @@ out=$(SCREEN_SHOT_CHROME=/nonexistent/chrome bash "$SS" "$H" "$TMP/x" 2>&1); rc=
   && ok "T6b Chrome 없음 → SKIP(rc 3) · 파일 없음" || no "T6b" "rc=$rc out=[$out]"
 # T6c — Chrome 이 있으면 실제로 두 장을 만든다(없는 환경은 SKIP — 이 검사는 위장하지 않는다)
 out=$(SCREEN_SHOT_PROBE=0 bash "$SS" "$H" "$TMP/real" 2>&1); rc=$?
-if [ "$rc" -eq 3 ]; then echo "SKIP T6c (이 환경에 Chrome 없음)"
+if [ "$rc" -eq 3 ]; then echo "SKIP T6c (이 환경에서 찍지 못함: $(printf '%s' "$out" | head -1))"
 elif [ "$rc" -eq 0 ] && [ -s "$TMP/real@1280.png" ] && [ -s "$TMP/real@390.png" ]; then ok "T6c Chrome 있음 → 1280·390 두 장 생성"
 else no "T6c" "rc=$rc out=[$out]"; fi
+
+# T6t~T6v — Chrome 이 응답하지 않으면 끊는다 (20261227 — 맥 CI 에서 이 스위트가 20분 멈췄다)
+HC="$TMP/hung-chrome"; printf '#!/usr/bin/env bash\necho x >> "%s"\n[ -n "${HUNG_PNG:-}" ] && for a in "$@"; do case "$a" in --screenshot=*) printf "%%s" "$HUNG_PNG" > "${a#--screenshot=}" ;; esac; done\nsleep 90\n' "$TMP/hung.log" > "$HC"; chmod +x "$HC"
+s=$(date +%s); out=$(SCREEN_SHOT_TIMEOUT=1 SCREEN_SHOT_CHROME="$HC" bash "$SS" "$H" "$TMP/h1" 2>&1); rc=$?; el=$(( $(date +%s) - s ))
+[ "$rc" -eq 3 ] && [ "$el" -lt 20 ] && [ "$(wc -l < "$TMP/hung.log" | tr -d ' ')" = 1 ] && [ "$(printf '%s\n' "$out" | grep -c '^SCREEN-SHOT: SKIP')" = 2 ] && [ ! -e "$TMP/h1@1280.png" ] \
+  && ok "T6t ★ Chrome 이 응답하지 않으면 끊고 SKIP(rc 3) — 두 번째 폭은 시도하지 않는다 (${el}s)" || no "T6t" "rc=$rc ${el}s [$out]"
+out=$(HUNG_PNG='PNG..IEND1234' SCREEN_SHOT_PROBE=0 SCREEN_SHOT_TIMEOUT=1 SCREEN_SHOT_CHROME="$HC" bash "$SS" "$H" "$TMP/h2" 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ -s "$TMP/h2@1280.png" ] && [ -s "$TMP/h2@390.png" ] && ok "T6u 다 찍고 종료만 못 한 촬영은 이미지를 쓴다" || no "T6u" "rc=$rc [$out]"
+out=$(HUNG_PNG='PNG..half' SCREEN_SHOT_TIMEOUT=1 SCREEN_SHOT_CHROME="$HC" bash "$SS" "$H" "$TMP/h3" 2>&1); rc=$?
+[ "$rc" -eq 3 ] && [ ! -e "$TMP/h3@1280.png" ] && ok "T6v 찍다 만 이미지는 남기지 않는다" || no "T6v" "rc=$rc [$out]"
 
 # T6g~T6m — 촬영 끝에 배치 계측 파일 <접두>.probe.txt (FID 20261110-visual-severity-clip-overlap AC-7 ①②)
 FC="$TMP/fake-chrome"; cat > "$FC" <<'EOT'
@@ -110,6 +120,12 @@ if ! command -v node >/dev/null 2>&1; then echo "SKIP T6g~T6m (node 없음)"; el
   [ ! -e "$TMP/p7@390.full.png" ] && [ ! -e "$TMP/p7@1280.full.png" ] && ! printf '%s' "$out" | grep -q 'SCREEN-SHOT-FULL' && ok "T6r 계측 도구가 없으면 전체 촬영도 없다 — 낡은 파일을 남기지 않는다" || no "T6r" "[$out]"
   DEVFSD_UI_HARNESS_DIR="$FKP" shot "$TMP/p7" >/dev/null
   [ "$(sed -n 2p "$TMP/p7.probe.txt")" = '접근성 계측 못 함 (axe-core 없음 — 위반 없음이 아니다)' ] && ok "T6p axe-core 없음 — 0건으로 쓰지 않는다" || no "T6p" "[$(cat "$TMP/p7.probe.txt" 2>&1)]"
+fi
+
+if command -v node >/dev/null 2>&1; then
+  FKH="$TMP/fkh"; mkdir -p "$FKH/node_modules/playwright-core"; echo 'exports.chromium = { launch: () => new Promise(() => setInterval(() => {}, 1000)) };' > "$FKH/node_modules/playwright-core/index.js"
+  out=$(SCREEN_SHOT_TIMEOUT=1 SCREEN_SHOT_CHROME="$FC" DEVFSD_UI_HARNESS_DIR="$FKH" bash "$SS" "$H" "$TMP/h4" 2>&1); rc=$?
+  [ "$rc" -eq 0 ] && grep -q '^UI-PROBE: SKIP (TIMEOUT' "$TMP/h4.probe.txt" && ok "T6w 계측이 멈추면 끊고 못 쟀다고 적는다 — 촬영 결과는 그대로" || no "T6w" "rc=$rc [$out] [$(cat "$TMP/h4.probe.txt" 2>&1)]"
 fi
 
 # T7 — frontend-design 원문을 그대로 들여왔다(Apache-2.0 고지·라이선스 사본) + devFSD 보충 지침

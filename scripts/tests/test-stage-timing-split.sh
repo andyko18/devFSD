@@ -604,8 +604,15 @@ ledger lbig <<'EOF'
 EOF
 # 벽시계가 아니라 CPU 시간(user+sys · 자식 포함)으로 잰다 — 병렬 run-all·리뷰 에이전트 경합에 흔들리지 않는다(20261024-flaky-suites-spa-false-ok · 실측 단독 수 초)
 TIMEFORMAT='%3U %3S'; { time runs lbig --split --transcript-dir "$SB/tdbig" --gap-cap-min 2000; } 2>"$SB/cpu"; unset TIMEFORMAT
-cpu_read "$SB/cpu" 20
-ck "T7.c 합성 6만 줄 transcript 3개 --split rc=0 · CPU 20초 이내(실측 수 초 · cpu=${CPU}s)" "$RC|$CPU_OK" "0|1"
+cpu_read "$SB/cpu" 20; big_rc=$RC
+#   느린 서버는 정상이어도 20초를 넘는다(Intel 맥 CI 실측 21.7초 · 20261226). 넘으면 T11.o 처럼 1/4 줄과 견줘 판정한다 — 정상은 약 7~8배, 줄마다 앞의 줄을 다시 훑는 회귀를 넣으면 10.8배다(실측 20261227). 10배가 경계다.
+if [ "$CPU_OK" = 0 ]; then
+  big=$CPU; for i in 1 2 3; do sed -n '1,5000p' "$SB/tdbig/b$i.jsonl" | mktr "$SB/tdq/b$i.jsonl"; done
+  TIMEFORMAT='%3U %3S'; { time runs lbig --split --transcript-dir "$SB/tdq" --gap-cap-min 2000; } 2>"$SB/cpu"; unset TIMEFORMAT
+  cpu_read "$SB/cpu" 20
+  CPU_OK=$(awk -v b="$big" -v q="$CPU" 'BEGIN { print (q > 0 && b <= q * 10) ? 1 : 0 }'); CPU="$big · 1/4 줄 $CPU"
+fi
+ck "T7.c 합성 6만 줄 transcript 3개 --split rc=0 · CPU 20초 이내이거나 1/4 줄의 10배 이내(cpu=${CPU}s)" "$big_rc|$CPU_OK" "0|1"
 
 # ══ AC-9: 열 합 = wall 불변식(겹침 없는 행) · 이름 ══
 mktr "$SB/td9/s1.jsonl" <<'EOF'

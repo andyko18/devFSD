@@ -123,8 +123,10 @@ _merged_line() { printf '%sℹ️ 이미 머지됨 — feat/%s 가 %s 에 머지
 recorded=0
 if [ -f "$PROGRESS" ] && grep -qE "^## $FID([[:space:]]|$)" "$PROGRESS"; then
   section=$(awk "/^## $FID([[:space:]]|\$)/{f=1;next} f&&/^## /{exit} f{print}" "$PROGRESS")
-  grep -qE '/analyze' <<<"$section" && recorded=5
-  grep -qE '/specify' <<<"$section" && [ "$recorded" -lt 10 ] && recorded=10
+  # `진행` 은 작업을 만들 때 남기는 시작 기록이다(20261226) — 끝난 단계로 치지 않는다
+  begun=$(grep -vE '/(analyze|specify) 진행' <<<"$section" || true)
+  grep -qE '/analyze' <<<"$begun" && recorded=5
+  grep -qE '/specify' <<<"$begun" && [ "$recorded" -lt 10 ] && recorded=10
   grep -qE '/clarify' <<<"$section" && [ "$recorded" -lt 20 ] && recorded=20
   grep -qE '/plan' <<<"$section" && [ "$recorded" -lt 30 ] && recorded=30
   grep -qE '/tasks' <<<"$section" && [ "$recorded" -lt 40 ] && recorded=40

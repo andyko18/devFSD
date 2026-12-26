@@ -8,6 +8,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Board, CmdBoard, CmdStep, GaugeMode, GaugeScene, GaugeView, Main, StageMark, Usage } from '../types'
 import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmtUsd, limitLabel, prettyModel } from './core'
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
+import { workJobs } from './bg-tasks'
 import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
 import { SCENE_BG } from './gauge-road'
 import { phaseAt, REAL_H, REAL_W, realityAlt, realityBand, realitySvg } from './gauge-reality'
@@ -80,6 +81,7 @@ export function modeOf(stored: unknown): GaugeMode {
 }
 // 강조색 하나 — 이름 · 지금 단계 · 버튼 기호에만 쓴다. 초록은 '달리는 중' 상태 점의 뜻이라 이름에는 쓰지 않는다.
 const ACCENT = 'suggestion'
+const COMMENT_GUIDE = '화면에 댓글을 남기고 보낸다 — 다 봤으면 "끝"'
 const BAR_WIDTH = 5
 const HOT_PCT = 80 // 이 아래로는 막대에 색을 쓰지 않는다 — 평소엔 무채색
 const LIMITS_SHOWN = 2
@@ -195,7 +197,17 @@ export function noteTint(note: TurnNote): string | undefined {
   return note.text.startsWith('완료') ? ACCENT : undefined
 }
 
+/** 지금 누구 차례인가 — 계기판과 관제판이 함께 쓰는 유일한 판정이다. 사용자를 기다리기만 하는 명령(화면 댓글 대기)뿐이면 사용자 차례다. */
 export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
+  const jobs = workJobs(b.running)
+  if (jobs.length === b.running.length) return judge(b, isRunning, stops)
+  const note = judge({ ...b, running: jobs }, isRunning, stops)
+  const isUserTurn = !isRunning && b.working !== true && jobs.length === 0
+
+  return isUserTurn && note.tone !== 'me' && note.tone !== 'bad' ? { tone: 'me', text: '답변 대기' } : note
+}
+
+function judge(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
   const isBusy = isRunning || b.working === true || b.running.length > 0
   // 초기화(/init-project)는 작업(FID) 없이도 돈다. 진행 중인 단계가 있으면 멈춰 있어도(질문을 기다리는 동안) 계기를 남기되,
   //   빨강은 켜지 않는다 — 중단된 초기화의 표시 파일이 남은 저장소에서 새 세션마다 경보가 뜨지 않게.
@@ -486,7 +498,11 @@ export function registerGauge(on: Parameters<Register>[0]): void {
     const lead = tint ?? 'inactive'
 
     const isFree = note.tone === 'free'
-    const work = isFree ? '' : [b.cmd?.title, b.fid && note.tone !== 'idle' ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
+    const jobs = workJobs(b.running)
+    const isCommentWait = note.tone === 'me' && jobs.length < b.running.length
+    // 댓글을 기다리는 동안에도 활성 기록은 끝났거나 지난 작업일 수 있다 — 그 이름을 지금 작업으로 적지 않는다.
+    const isOldTask = isCommentWait && (b.verify === '완료' || b.isPast === true || b.isUntouched === true || b.isStalled === true || b.isManual === true)
+    const work = isFree || isOldTask ? '' : [b.cmd?.title, b.fid && note.tone !== 'idle' ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
     const recent = b.fid && note.tone === 'idle' ? ` · 최근 ${shortFid(b.fid)}` : ''
 
     const buttons = (
@@ -511,24 +527,24 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       // 일반 작업은 시작한 지 얼마나 됐는지를 곁에 적는다 — 대화 턴이 열려 있으면 그 턴의 시작, 턴이 끝났으면 큰 글자가 가리키는 백그라운드 작업(가장 최근에 시작한 것)의 시작.
       //   종전에는 가장 오래된 작업의 시작이라 큰 글자와 다른 작업을 셌고, 끊긴 작업이 남으면 몇 시간짜리 시계가 됐다(README 계기판 절).
       const turnNow = await read($, turn)
-      const job = b.running[b.running.length - 1]
+      const job = jobs[jobs.length - 1]
       const since = m.isRunning && turnNow.startedAt > 0 ? turnNow.startedAt : (job?.startedAt ?? Number.NaN)
       const spent = isFree && Number.isFinite(since) && at > since ? fmtDuration(at - since) : ''
       const doing = isFree
         ? spent
-        : note.tone === 'idle' ? '' : [cmd ? `/${cmd}` : undefined, b.cmd?.title || undefined, b.fid ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
+        : note.tone === 'idle' || isOldTask ? '' : [cmd ? `/${cmd}` : undefined, b.cmd?.title || undefined, b.fid ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
       // 도로는 달리는 중에만 움직인다 — 사람 차례·일시 멈춤·대기는 정지 화면(그림 문자열도 같아 다시 그리지 않는다).
       const road = { ticks: dial.ticks, isAlert: dial.isAlert, isMoving: note.tone === 'run' || isFree, isFree }
       const cluster = road
       const cur = dial.ticks.find(t => t.state === 'now' || t.state === 'fail')
       // 대기·완료는 큰 글자를 두지 않는다(상태 줄과 같은 낱말이 되풀이된다) — 대신 안내 한 줄을 크게 쓴다.
       const isIdle = note.tone === 'idle'
-      const agents = b.running.filter(j => j.kind === 'agent').length
+      const agents = jobs.filter(j => j.kind === 'agent').length
       const freeBig = job === undefined ? 'AI 작업 중' : job.kind === 'agent' ? '에이전트 실행 중' : '백그라운드 명령 중'
-      const big = isIdle ? undefined : isFree ? freeBig : (cur?.label ?? note.text)
+      const big = isIdle ? undefined : isFree ? freeBig : isCommentWait ? '화면 댓글' : (cur?.label ?? note.text)
       const guide = isFree
-        ? [job ? job.label.trim() || job.detail : '끝나면 알려 준다', b.running.length > 1 ? `백그라운드 ${b.running.length}건` : undefined].filter(Boolean).join(' · ')
-        : guideOf(note, dial.ticks, agents, u.costUsd)
+        ? [job ? job.label.trim() || job.detail : '끝나면 알려 준다', jobs.length > 1 ? `백그라운드 ${jobs.length}건` : undefined].filter(Boolean).join(' · ')
+        : isCommentWait ? COMMENT_GUIDE : guideOf(note, dial.ticks, agents, u.costUsd)
       // 핸들 — 달리는 중에만: devFSD 는 초록이 돌고(자율주행), 일반 작업은 파랑이 멈춰 있다(수동). 색을 못 가려도 움직임으로 읽힌다.
       const isDriving = note.tone === 'run' || isFree
       const wheel = isDriving ? wheelSvg(isFree ? ON.done : ON.run, !isFree) : undefined

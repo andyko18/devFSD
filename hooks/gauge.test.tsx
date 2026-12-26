@@ -9,6 +9,7 @@ import { SCENE_NAMES, sceneAt, sceneSettingOf, sceneWordOf } from './gauge-scene
 import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
+import { isUserWaitCommand, reconcileJobs } from './bg-tasks'
 import { currentStageKey, isResumingFlow, stagesOf, withVerifyMark } from './progress-pane'
 
 const BAND = {
@@ -1620,4 +1621,38 @@ test('after the turn the clock and the big words follow the same background job'
   expect(await ui.find({ type: 'Text', text: /1h/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /새 에이전트/ }))?.text).toBeDefined()
   await ui.unmount()
+})
+
+// ---------------------------------------------------------------- 화면 댓글 대기 (20261226)
+
+const waitJob = { id: 'w', kind: 'bash', label: '댓글 기다리기', detail: '백그라운드', startedAt: 1, isUserWait: true } as const
+const workJob = { id: 'a', kind: 'agent', label: '구현', detail: 'x', startedAt: 1 } as const
+
+test('a command that only waits for the user is the user\'s turn, whatever the task is', () => {
+  const live = { fid: '20261101-a', activityAt: 1, isManual: false } as const
+  const some = [{ key: 'implement', label: '구현', state: 'now' }] as const
+  const wait = (more: object, isRunning = false) => turnOf(board({ ...live, ...more, running: [waitJob] } as never), isRunning, some)
+  expect(wait({})).toEqual({ tone: 'me', text: '답변 대기' })
+  expect(wait({ verify: '완료' })).toEqual({ tone: 'me', text: '답변 대기' })
+  expect(wait({ fid: undefined, isManual: true })).toEqual({ tone: 'me', text: '답변 대기' })
+  expect(wait({ verify: '검증 FAIL' })).toEqual({ tone: 'bad', text: '검증 실패' }) // 더 급한 말은 그대로
+  expect(wait({}, true).tone).toBe('run') // AI 가 일하는 중
+  expect(turnOf(board({ ...live, running: [waitJob, workJob] } as never), false, some).tone).toBe('run')
+  expect(turnOf(board({ ...live, verify: '완료', running: [waitJob, workJob] } as never), false, some).text).toBe('완료 · 백그라운드 1건')
+})
+
+test('the wait command is recognised by its command, not its description', () => {
+  expect(isUserWaitCommand('bash "/x/scripts/screen-review.sh" wait login')).toBe(true)
+  expect(isUserWaitCommand('bash /x/scripts/screen-review.sh wait login')).toBe(true)
+  expect(isUserWaitCommand('bash /x/scripts/screen-review.sh start login')).toBe(false)
+  expect(isUserWaitCommand(undefined)).toBe(false)
+  expect(reconcileJobs([], [{ id: 't', type: 'shell', command: 'bash /x/screen-review.sh wait a' }], 5)[0]?.isUserWait).toBe(true)
+  expect(reconcileJobs([], [{ id: 't', type: 'shell', command: 'npm test' }], 5)[0]?.isUserWait).toBeUndefined()
+})
+
+test('일괄을 닫는 동안 — 기능의 끝맺음이 먼저 적혀도 PR 을 만드는 턴은 자율주행이다', () => {
+  const b = { running: [], recent: [], fid: '20261220-a', verify: '완료', isManual: false, batchAt: 1 }
+  expect(turnOf(b as never, true, []).text).toBe('자율주행 중')
+  expect(turnOf({ ...b, running: [{ id: 'x', kind: 'agent', label: 'x', startedAt: 0 }] } as never, false, []).text).toBe('자율주행 중')
+  expect(turnOf(b as never, false, []).text).toBe('완료')
 })

@@ -59,6 +59,7 @@ date +%Y%m%d  # 예: 20260515
 ```bash
 mkdir -p .specops/<FID>
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/git-branch-create.sh <FID>
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh <FID> /analyze 진행 "영향 분석 시작" "<대상>"
 # 단계 소요 측정의 기준점 — 실패해도 chain 을 막지 않는다(graceful).
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/record-metric.sh --fid <FID> --phase fid-start >/dev/null 2>&1 || true
 ```

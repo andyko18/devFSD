@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Board, CmdBoard, CmdFr, CmdSeg, CmdStep, Job, StageMark } from '../types'
-import { isMovedToBackground, reconcileJobs, taskIdOf } from './bg-tasks'
+import { isMovedToBackground, isUserWaitCommand, reconcileJobs, taskIdOf } from './bg-tasks'
 import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
 import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
@@ -308,6 +308,17 @@ export function batchOf(stdout: string): BatchInfo | undefined {
   return total > 0 ? { id: m[1] ?? '', done: Number(m[2]), total } : undefined
 }
 
+// 검증보다 새로우면 작업을 다시 연 것인 기록 — 게이트(보안·통합·성능) 기록은 아니다. `batch-close.sh` 의 REOPEN 과 같다.
+const REOPEN_CMDS: readonly string[] = ['/analyze', '/specify', '/clarify', '/plan', '/tasks', '/implement', '/basic', '/quick-fix']
+
+/** 마지막 검증이 통과했고 그 뒤에 다시 열지 않았는가 — 닫힌 일괄의 FR 은 여기까지가 자기 몫이다. */
+export function isVerifiedLast(progress: string, fid: string): boolean {
+  const recs = recordsOf(progress, fid)
+  const verifiedAt = recs.findIndex(r => r.cmd === '/verify')
+
+  return verifiedAt >= 0 && markOf(recs[verifiedAt]?.word ?? '') === '✓' && !recs.slice(0, verifiedAt).some(r => REOPEN_CMDS.includes(r.cmd))
+}
+
 export function stagesOf(progress: string, fid: string, batch?: BatchInfo): StageMark[] {
   const recs = recordsOf(progress, fid)
   const defs = stageDefsOf(recs, batch !== undefined)
@@ -511,15 +522,18 @@ async function verifyFor($: EngineInterface, cwd: string, fid: string, preferred
   return verifyWord(r)
 }
 
-/** 이 FID 가 진행 중인 일괄 묶음의 FR 인가 — 아니거나 판정 불가면 undefined(단계는 종전대로 표시). */
-async function batchFor($: EngineInterface, dir: string, fid: string): Promise<BatchInfo | undefined> {
+/** 이 FID 가 일괄 묶음의 FR 인가 — `batch` 는 진행 중인 묶음, `ended` 는 이미 닫힌 묶음에서 끝난 FR. 아니거나 판정 불가면 빈 값(단계는 종전대로 표시). */
+async function batchFor($: EngineInterface, dir: string, fid: string): Promise<{ batch?: BatchInfo; ended?: BatchInfo }> {
   // 일괄의 FR 은 spec 에 `**§batch**:` 라벨이 있다 — 그 라벨이 없으면 큐를 세는 명령을 돌리지 않는다.
   const spec = await $.fs.read(`${dir}/.specops/${fid}/spec.md`).catch(() => '')
-  if (!/^\*\*§batch\*\*:/m.test(spec)) return undefined
+  if (!/^\*\*§batch\*\*:/m.test(spec)) return {}
   // 큐 읽기는 스크립트 한 곳이 한다(scripts/_internal/batch-progress.sh — 큐의 정규 파서 queue-lib.sh 를 쓴다).
   const r = await $.process.run(['bash', `${$.plugin.root}/scripts/_internal/batch-progress.sh`, fid], { cwd: dir, timeoutMs: 3_000 })
 
-  return r.exitCode === 0 ? batchOf(r.stdout) : undefined
+  if (r.exitCode !== 0) return {}
+  const id = r.stdout.trim().match(/^ENDED (batch-\S+)$/)?.[1]
+
+  return id ? { ended: { id, done: 0, total: 0 } } : { batch: batchOf(r.stdout) }
 }
 
 const CMD_KINDS: readonly CmdBoard['kind'][] = ['init', 'foundation', 'batch', 'start', 'maintain', 'quick']
@@ -805,16 +819,19 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
         await update($, board, b => ({ ...b, fid, stages: undefined, verify: undefined, lane: undefined, stage: undefined, cmd, isPast: true, isStalled: false, isUntouched: isUntouched(b) }))
         continue
       }
-      const batch = record ? await batchFor($, record.dir, fid).catch(() => undefined) : undefined
+      const { batch, ended } = record ? await batchFor($, record.dir, fid).catch(() => ({ batch: undefined, ended: undefined })) : { batch: undefined, ended: undefined }
+      // 닫힌 일괄의 FR 은 끝맺음 기록이 없어도 끝났다 — 게이트·PR 은 일괄이 한 번에 했다(종전: `보안 · 답변 대기` 로 되살아났다, 20261226).
+      const isDone = isLifecycleDone(progress, fid) || (ended !== undefined && isVerifiedLast(progress, fid))
+      const scope = batch ?? (isDone ? ended : undefined) // 일괄 FR 의 단계 막대(게이트·PR 없음)
       // 직접 고치고 검증만 기록한 작업(단계 기록·작업 문서 없음) — 단계 막대를 그리면 `검증✓ ▶ 보안●` 처럼 돌지 않는 단계가 진행 중으로 보인다.
       if (!batch && isDirectRecord(progress, fid) && !(await hasLifecycleDocs($, [record?.dir, cwd, projectRoot(cwd)], fid))) {
         const verify = await verifyFor($, cwd, fid, record?.dir).catch(() => '검증 ?')
         await update($, board, b => ({ ...b, fid, stages: undefined, verify, lane: DIRECT_LANE, cmd: undefined, isPast: false, isStalled: false, isUntouched: isUntouched(b) }))
         continue
       }
-      const stages = stagesOf(progress, fid, batch)
-      const verify = isLifecycleDone(progress, fid) ? '완료' : await verifyFor($, cwd, fid, record?.dir).catch(() => '검증 ?')
-      const current = currentStageKey(progress, fid, batch)
+      const stages = stagesOf(progress, fid, scope)
+      const verify = isDone ? '완료' : await verifyFor($, cwd, fid, record?.dir).catch(() => '검증 ?')
+      const current = currentStageKey(progress, fid, scope)
       const isCoding = seen.codingFid === fid && current === 'plan' && isBasicLane(progress, fid) // 풀 경로로 올라온 작업의 설계는 설계다
       const marked = withVerifyMark(isCoding ? withCoding(stages) : stages, verify, isCoding ? 'implement' : current)
       // 경로 이름 — 풀 경로는 종전 표시 그대로 두고(이름을 붙이지 않는다) 기본 경로·일괄만 알린다.
@@ -822,7 +839,7 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
       const lane = label === FULL_LANE ? undefined : label
       const cmd = record ? await cmdFor($, record.dir, fid).catch(() => undefined) : undefined
       const commitAt = await lastCommitAt($, cwd).catch(() => undefined)
-      const isStalled = commitAt !== undefined && isStalledRecord(progress, fid, commitAt, await $.clock.now())
+      const isStalled = !isDone && commitAt !== undefined && isStalledRecord(progress, fid, commitAt, await $.clock.now())
       await update($, board, b => ({ ...b, fid, stages: marked, verify, lane, cmd, isPast: false, isStalled, isUntouched: isUntouched(b) }))
     } while (gate.again)
   } catch {
@@ -843,6 +860,9 @@ async function followRecord($: EngineInterface): Promise<void> {
   const record = await readRecord($, cwd)
   if (record && record.progress !== seenRecord) void refreshStatus($, cwd, gate)
 }
+
+/** 사용자를 기다리기만 하는 명령이라는 표시 — 라벨은 설명글이라 명령을 볼 수 있는 시작 때 붙인다. */
+const userWait = (command: string): Pick<Job, 'isUserWait'> => (isUserWaitCommand(command) ? { isUserWait: true } : {})
 
 function startJob($: EngineInterface, job: Job): Promise<unknown> {
   return update($, board, b => ({
@@ -1056,7 +1076,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
       if (isMovedToBackground(done.text)) {
         await safe(async () => {
           const startedAt = await $.clock.now()
-          await startJob($, { id: e.tool_use_id, kind: 'bash', label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), detail: '백그라운드', startedAt })
+          await startJob($, { id: e.tool_use_id, kind: 'bash', label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), detail: '백그라운드', startedAt, ...userWait(e.command) })
           await noteOutput($, e.tool_use_id, done.text)
         })
       }
@@ -1074,6 +1094,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), // 비밀은 자르기 전에 가린다 — 카드·로그가 이 라벨을 그대로 쓴다
         detail: '백그라운드',
         startedAt,
+        ...userWait(e.command),
       })
     })
     const ran = await next(e)

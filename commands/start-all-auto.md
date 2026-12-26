@@ -50,7 +50,7 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
    - 전 FID spec.md "자동 결정 화면" 목록
    - 전 FID spec.md "자동 결정 인터페이스" 목록 (Phase 2.5-B — 엔드포인트/테이블)
    - `.specops/<BATCH_ID>/design-review.md` 판정 요약 (`DESIGN-REVIEW-RESULT` · Critical 정지 / Important-only cap 자동통과 여부)
-   - 제시 후: **"위 가정 위에 N개 FR 구현됨. batch PR 생성? [y/n]"** — 단일 [y/n] 확인.
+   - 제시 후: **"위 가정 위에 N개 FR 구현됨. batch PR 생성? [y/n]"** — 단일 [y/n] 확인. `y` 뒤는 `/start-all` Step D 의 「기능별 끝맺음」(`batch-close.sh`)부터 그대로 따른다.
 
 ## §auto 모드 동작 (batch)
 

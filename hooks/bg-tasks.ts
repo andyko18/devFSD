@@ -5,7 +5,17 @@
 import type { Job, JobKind } from '../types'
 
 /** Stop 훅 입력의 한 항목 — 엔진의 BackgroundTaskSummary 중 쓰는 칸만. */
-export type BgTask = { id: string; type: string; description?: string; agent_type?: string }
+export type BgTask = { id: string; type: string; description?: string; agent_type?: string; command?: string }
+
+/** 사용자가 할 일을 기다리기만 하는 명령인가 — 화면 댓글 대기(`screen-review.sh wait`). 알림(notify.sh)의 `user_wait` 와 같은 식이다. */
+export function isUserWaitCommand(command: string | undefined): boolean {
+  return /screen-review\.sh["']?\s+wait/.test(command ?? '')
+}
+
+/** 실제로 일하고 있는 백그라운드 작업 — 사용자를 기다리기만 하는 명령은 뺀다. */
+export function workJobs(running: readonly Job[]): Job[] {
+  return running.filter(j => j.isUserWait !== true)
+}
 
 // 실행 결과문에 엔진이 적는 작업 id — 백그라운드 명령 · 시간 초과로 옮겨진 명령 · 백그라운드 에이전트(실측 2.1.337).
 const TASK_ID_RES: readonly RegExp[] = [
@@ -47,6 +57,7 @@ function syntheticJob(t: BgTask, now: number): Job {
     label: t.description?.trim() || t.id,
     detail: kind === 'agent' ? t.agent_type || t.type : '백그라운드',
     startedAt: now, // 실제 시작은 모른다 — 처음 안 때부터 센다
+    ...(isUserWaitCommand(t.command) ? { isUserWait: true } : {}),
   }
 }
 

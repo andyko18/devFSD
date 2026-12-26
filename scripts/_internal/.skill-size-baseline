@@ -1,5 +1,5 @@
 {"skill":"advisor-ko","bytes":9763,"lines":145}
-{"skill":"analyzing-ko","bytes":15778,"lines":289}
+{"skill":"analyzing-ko","bytes":15898,"lines":290}
 {"skill":"brainstorming-ko","bytes":15055,"lines":361}
 {"skill":"clarifying-ko","bytes":19654,"lines":233}
 {"skill":"decomposing-ko","bytes":7599,"lines":93}
@@ -24,4 +24,4 @@
 {"skill":"using-git-worktrees-ko","bytes":11582,"lines":301}
 {"skill":"using-specops-ko","bytes":5000,"lines":66}
 {"skill":"verifying-evidence-ko","bytes":6491,"lines":109}
-{"chain_bytes":124043,"chain_lines":2057}
+{"chain_bytes":124163,"chain_lines":2058}

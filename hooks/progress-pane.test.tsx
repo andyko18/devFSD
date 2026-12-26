@@ -17,6 +17,7 @@ import {
   isLifecycleDone,
   isNewer,
   isStalledRecord,
+  isVerifiedLast,
   laneLabel,
   latestStamp,
   notificationOf,
@@ -1309,13 +1310,13 @@ test('devFSD: a working turn with no jobs warns after five quiet minutes and cle
   await $.turn.start({ text: 'go', turnId: 'W1' })
   await clock.advance(299_000)
   expect(await shown(/정체 의심/)).toBeUndefined()
-  expect(await shown(/● working/)).toBeDefined()
+  expect(await shown(/● 수동 작업 중/)).toBeDefined()
   await clock.advance(1_000)
   expect((await shown(/⚠ 정체 의심/))?.text).toContain('⚠ 정체 의심 · 5분 전')
   expect(await shown(/BG \d/)).toBeUndefined()
   await $.turn.complete(mainDone('W1'))
   expect(await shown(/정체 의심/)).toBeUndefined()
-  expect(await shown(/○ idle/)).toBeDefined()
+  expect(await shown(/○ 대기/)).toBeDefined()
 })
 
 test('devFSD: a mounted console redraws its badge as the clock moves (nowTick subscription)', async ($, on) => {
@@ -1615,6 +1616,35 @@ test('devFSD: a batch FR (spec labelled §batch, queue counted by the script) sh
   const after = await rowsOn()
   expect(after[0]).toBe('devFSD · 20261104-b')
   expect(after[1]).toBe(BAR_B)
+})
+
+test('devFSD: 닫힌 일괄의 끝난 FR 은 끝맺음 기록이 없어도 완료다 — 다시 구현했으면 아니다', async ($, on) => {
+  const w = verifyWorld(on)
+  w.spec = '# s\n\n**§batch**: batch-20261114-0900\n'
+  w.batch = { exitCode: 0, stdout: 'ENDED batch-20261114-0900\n', stderr: '' }
+  const head = '# p\n\n## 20261104-b · y\n\n'
+  const done = '- 2026-11-12 14:45 /verify PASS (x)\n- 2026-11-12 14:41 /implement 완료 (x)\n- 2026-11-12 14:22 /specify 완료 (x)\n'
+  w.progress = head + done
+  await begin($, w)
+  await $.tool.call({ tool: 'Skill', tool_use_id: 'toolu_own', skill: 'devfsd:implementing-ko' } as never)
+  await drain()
+  expect((await rowsOn()).join(' ')).toMatch(/검증✓/)
+  expect((await rowsOn()).join(' ')).not.toMatch(/보안/) // 일괄 FR 의 막대 — 종전에는 `보안` 이 지금 단계였다
+  expect(isVerifiedLast(w.progress, '20261104-b')).toBe(true)
+  w.progress = `${head}- 2026-11-13 09:00 /implement 진행 (고치기)\n${done}`
+  await $.tool.call(editCall('toolu_reopen'))
+  await drain()
+  expect(isVerifiedLast(w.progress, '20261104-b')).toBe(false)
+  expect((await rowsOn()).join(' ')).toMatch(/구현●/)
+  for (const rec of ['/specify 진행', '/plan 완료', '/tasks 완료']) expect(isVerifiedLast(`${head}- 2026-11-13 09:00 ${rec} (x)\n${done}`, '20261104-b')).toBe(false)
+  for (const rec of ['/security-review 완료', '/integration-test SKIP', '/freework 완료']) expect(isVerifiedLast(`${head}- 2026-11-13 09:00 ${rec} (x)\n${done}`, '20261104-b')).toBe(true)
+})
+
+test('devFSD: 작업을 만들 때 남기는 첫 기록은 그 단계를 지금으로 보인다', () => {
+  const at = (rec: string) => `# p\n\n## 20261104-b · y\n\n- 2026-11-12 14:22 ${rec} (x)\n`
+  expect(currentStageKey(at('/specify 진행'), '20261104-b')).toBe('specify')
+  expect(currentStageKey(at('/analyze 진행'), '20261104-b')).toBe('analyze')
+  expect(isLifecycleDone(at('/specify 진행'), '20261104-b')).toBe(false)
 })
 
 // ---------------------------------------------------------------- devFSD: 명령별 구성 (20261118-console-command-board)

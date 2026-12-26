@@ -154,7 +154,7 @@ plan.md 가 bash 테스트 파일 생성 태스크를 포함하는 경우, 다�
 - **내부 예시** — specops-ko 패턴. downstream 프로젝트 기존 패턴이 있으면 그것 우선
 - **단일 예외** — 실행권한 강제는 파일 L2 에 `# library-only` 마커 선언 시 skip (library-only 파일). shebang 은 예외 없음
 
-상세 규약·예시 코드블록·회귀 금지 체크리스트: `templates/test-conventions-bash.md`.
+상세 규약·예시 코드블록: `templates/test-conventions-bash.md`.
 
 ### Python 테스트 파일 (`test_*.py`)
 

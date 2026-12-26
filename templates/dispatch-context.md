@@ -2,7 +2,7 @@
 <!-- 위치: .specops/<FID>/dispatch/<task-id>-context.md -->
 <!-- 작성: implementing-ko 컨트롤러가 leaf subagent dispatch 직전 -->
 <!-- 검증: scripts/dag/validate-context.sh (5 컨텍스트 키 존재 + whitelist 형식) -->
-<!-- 참조: 마스터 plan §6 v0.4a W2 + advisor 협의 2026-04-26 13:00 -->
+<!-- 참조: 마스터 plan §6 v0.4a W2 -->
 
 # Dispatch Context: <task-id> (FID <FID>)
 

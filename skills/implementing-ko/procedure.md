@@ -117,7 +117,7 @@ devfsd:verifying-evidence-ko 호출
 - 구현자가 도는 동안 주 세션은 기다리기만 하지 않는다 — 다음 wave 의 context 검증(`validate-context.sh`)과 PR 본문 초안을 준비한다.
 - 근거: 구현자 dispatch 94건 중 85%가 단독 직렬이었고, 그동안 주 세션은 94% 놀았다.
 
-**DAG 파싱 실패 fallback (advisor 협의 13:00)**: `dag::find_independent_batch` 가 빈 출력 + stderr WARN 반환 → SEQUENTIAL 분기로 자동 fallback. 강제 차단 안 함 (v0.4a; v0.4b strict mode 옵션 검토).
+**DAG 파싱 실패 fallback**: `dag::find_independent_batch` 가 빈 출력 + stderr WARN 반환 → SEQUENTIAL 분기로 자동 fallback. 강제 차단 안 함 (v0.4a; v0.4b strict mode 옵션 검토).
 
 ### end-loaded B/C 산출물 규약 (review-audit 정합)
 
@@ -225,7 +225,7 @@ footer 의 `재시도 누적: B=N/2 C=N/2 (cap=2)` 카운트도 시도마다 갱
 
 ## 모델 라우팅 (역할별 고정)
 
-서브에이전트 모델·effort 는 **각 `agents/<name>.md` frontmatter 의 `model:`·`effort:` 로 역할별 고정**된다. 별칭 sonnet·opus 만 쓴다(fable 금지 — 과금·접근 불가 가능). 세션·주간 한도는 공유되고 서브에이전트는 별도 소모되므로 호출이 가장 많은 구현자는 Sonnet, 계획·코드 리뷰어는 Opus 다(덮어쓰기: README `모델 · effort 운용`). 상향 규칙 외에는 부모가 dispatch 마다 티어를 판단하지 않는다.
+서브에이전트 모델·effort 는 **각 `agents/<name>.md` frontmatter 의 `model:`·`effort:` 로 역할별 고정**된다. 별칭 sonnet·opus 만 쓴다(fable 금지 — 과금·접근 불가 가능). 세션·주간 한도는 공유되고 서브에이전트는 별도 소모되므로 호출이 가장 많은 구현자는 Sonnet, 계획·코드 리뷰어는 Opus 다(덮어쓰기: `docs/agents.md` 「모델 · effort 운용」). 상향 규칙 외에는 부모가 dispatch 마다 티어를 판단하지 않는다.
 
 | 역할 | 에이전트 | model · effort |
 |---|---|---|

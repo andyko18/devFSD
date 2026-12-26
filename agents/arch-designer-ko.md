@@ -1,6 +1,6 @@
 ---
 name: arch-designer-ko
-description: planning-ko 가 새 모듈·계층·의존 방향·도메인 개념을 만드는 FID 에서 plan-reviewer 전에 dispatch 하는 구조 설계 전문가 — spec·plan 의 모듈 경계·인터페이스·이음새·의존 방향·도메인 모델을 집중 검토하고 지적과 고친 문안을 experts/arch.md 에 쓴다.
+description: planning-ko 가 새 모듈·계층·의존 방향·도메인 개념을 만드는 FID 에서 plan-reviewer 1회차와 같은 메시지에서 dispatch 하는 구조 설계 전문가 — spec·plan 의 모듈 경계·인터페이스·이음새·의존 방향·도메인 모델을 집중 검토하고 지적과 고친 문안을 experts/arch.md 에 쓴다.
 model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit

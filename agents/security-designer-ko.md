@@ -1,6 +1,6 @@
 ---
 name: security-designer-ko
-description: planning-ko 가 인증·인가·외부 입력 경계·개인정보를 다루는 FID 에서 plan-reviewer 전에 dispatch 하는 보안 설계 전문가 — spec·plan·api-spec·data-model 의 보안 설계(신뢰 경계·인증·인가·입력 경계·위험 기능·개인정보)를 집중 검토하고 지적과 고친 문안을 experts/security.md 에 쓴다.
+description: planning-ko 가 인증·인가·외부 입력 경계·개인정보를 다루는 FID 에서 plan-reviewer 1회차와 같은 메시지에서 dispatch 하는 보안 설계 전문가 — spec·plan·api-spec·data-model 의 보안 설계(신뢰 경계·인증·인가·입력 경계·위험 기능·개인정보)를 집중 검토하고 지적과 고친 문안을 experts/security.md 에 쓴다.
 model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit

@@ -1,6 +1,6 @@
 ---
 name: specifying-ko
-description: 모든 창작 작업 전에 반드시 사용 — 기능 신설·컴포넌트 구축·동작 수정 전 사용자 의도·요구사항·설계를 탐색. 설계 승인 전 어떤 구현 스킬도 호출하지 않는다.
+description: 기본 경로가 아닌 진입(풀 경로·foundation·batch)에서 기능 신설·컴포넌트 구축·동작 수정 전에 반드시 사용 — 사용자 의도·요구사항·설계를 탐색. 설계 승인 전 어떤 구현 스킬도 호출하지 않는다.
 layer: 2
 reference_upstream: specops-ko 독자 추가
 specops_version: 5.46.1

@@ -59,6 +59,12 @@ sed -i.bak 's/| 20261201-login (일부) |/| 20250101-archived |/' .specops/memor
 [ "$(bash "$FD" list)" = "FR-5|20250101-archived" ] && ok "L4 기록도 spec 도 없는 FID(정리된 옛 작업)는 끝난 것으로 본다" || nope "L4"
 mkdir -p .specops/20250101-archived; echo '# s' > .specops/20250101-archived/spec.md
 [ -z "$(bash "$FD" list)" ] && ok "L5 spec 은 있는데 검증 기록이 없으면 끝난 것이 아니다" || nope "L5"
+sed -i.bak 's/| 20250101-archived |/| 20261201-login (보류) |/' .specops/memory/requirements.md
+[ -z "$(bash "$FD" list)" ] && ok "L6 '보류' 라고 적힌 칸도 끝난 것이 아니다" || nope "L6" "$(bash "$FD" list)"
+sed -i.bak 's/| 20261201-login (보류) |/| 20261130-old |/' .specops/memory/requirements.md
+mkdir -p .specops/20261130-old; echo '# s' > .specops/20261130-old/spec.md
+printf '\n## 20261130-old · 옛 작업\n\n- 2026-11-30 10:00 /lifecycle DONE (PR #1)\n' >> .specops/session-progress.md
+[ "$(bash "$FD" list)" = "FR-5|20261130-old" ] && ok "L7 검증 기록이 없어도 /lifecycle DONE 이면 끝난 것이다" || nope "L7" "$(bash "$FD" list)"
 
 # R — 검증 통과를 기록하면 표에 적힌다
 _fx r
@@ -80,6 +86,14 @@ _has "$out" "FR-DONE" && nope "R5" "$out" || ok "R5 '없음' 이면 아무 말�
 mkdir -p .specops/20261205-notify; echo '# s' > .specops/20261205-notify/spec.md
 bash "$APPEND" 20261205-notify /verify PASS "x" >/dev/null
 [ "$(_cell FR-9)" = "20261205-notify" ] && ok "R6 §FR 줄이 없어도 batch queue 의 FID 칸으로 찾는다" || nope "R6" "$(_cell FR-9)"
+#   record 를 직접 불러도 같은 조건을 지킨다(부르는 쪽의 판단에 기대지 않는다)
+_fx r2
+printf '# s\n**§FR**: FR-7\n' > .specops/20261202-checkin/spec.md; bash "$FD" record 20261202-checkin >/dev/null
+[ "$(_cell FR-7)" = "(TBD)" ] && ok "R7 ★ 마지막 검증이 막힌 FID 는 record 를 직접 불러도 적지 않는다" || nope "R7" "$(_cell FR-7)"
+printf '# s\n**§FR**: FR-7\n' > .specops/20261201-login/spec.md; : > .specops/20261201-login/.fixture; bash "$FD" record 20261201-login >/dev/null
+[ "$(_cell FR-7)" = "(TBD)" ] && ok "R8 자동 시험용 FID(.fixture)는 적지 않는다" || nope "R8" "$(_cell FR-7)"
+rm .specops/20261201-login/.fixture; bash "$FD" record 20261201-login >/dev/null
+[ "$(_cell FR-7)" = "20261201-login" ] && ok "R9 표시를 떼면 적는다(R8 이 다른 이유로 통과한 것이 아니다)" || nope "R9" "$(_cell FR-7)"
 
 # Q — queue 초기화
 _fx q
@@ -94,6 +108,8 @@ grep -qE '^\| FR-7 \|.*\| PENDING \|' "$q" && ! grep -qE '^\| FR-[56] \|.*PENDIN
   && ok "Q4 M1 이 다 끝나면 기본 범위가 M2 로 넘어간다" || nope "Q4" "$(cat "$q")"
 _has "$out" "QUEUE-INIT: DEFERRED" && _has "$out" "FR-8" && ok "Q5 미룬 결정이 남은 FR 을 알린다" || nope "Q5" "$out"
 [ "$(bash "$FD" deferred "$q" | cut -d'|' -f1)" = "FR-8" ] && ok "Q6 deferred 는 미룬 결정이 있는 FR 만 낸다" || nope "Q6" "$(bash "$FD" deferred "$q")"
+sed 's/| PENDING |/| SKIP |/' "$q" > "$q.skip"
+[ -z "$(bash "$FD" deferred "$q.skip")" ] && ok "Q9 이번에 하지 않는 행의 미룬 결정은 묻지 않는다" || nope "Q9" "$(bash "$FD" deferred "$q.skip")"
 out=$(bash "$INIT" --milestone M1 .specops/batch-c); rc=$?
 [ "$rc" -ne 0 ] && _has "$out" "모두 끝났다" && [ ! -d .specops/batch-c ] && ok "Q7 끝난 마일스톤을 이름으로 부르면 끝났다고 말하고 멈춘다" || nope "Q7" "rc=$rc $out"
 bash "$CLS" --classify | grep '^ELIGIBLE|FR-5|' >/dev/null && ok "Q8 옵션 없는 분류는 종전 그대로다(진행 중 batch 가 도중에 바뀌지 않는다)" || nope "Q8"
@@ -101,6 +117,8 @@ bash "$CLS" --classify | grep '^ELIGIBLE|FR-5|' >/dev/null && ok "Q8 옵션 없�
 # N — 다음 안내
 out=$(bash "$FD" next)
 _has "$out" "/start-all --milestone M2" && _has "$out" "FR-7, FR-8, FR-9" && ok "N1 다음 마일스톤 명령과 남은 기능" || nope "N1" "$out"
+sed -i.bak -E '/FR-(7|8) /s/\(TBD\)/20261201-login/' .specops/memory/requirements.md
+_has "$(bash "$FD" next)" "남은 기능 1건(FR-9)" && ok "N3 하나 남았으면 끝났다고 하지 않는다" || nope "N3" "$(bash "$FD" next)"
 sed -i.bak 's/(TBD)/20261201-login/' .specops/memory/requirements.md
 _has "$(bash "$FD" next)" "모두 끝났다" && ok "N2 다 끝나면 끝났다고 말한다" || nope "N2" "$(bash "$FD" next)"
 
@@ -125,6 +143,14 @@ bash "$FD" adopt FR-7 >/dev/null
 [ "$(_cell FR-7)" = "20261206-agg" ] && [ "$(_cell FR-9)" = "(TBD)" ] && ok "C2 고른 것만 적는다" || nope "C2"
 bash "$FD" adopt FR-8 >/dev/null 2>&1
 [ "$(_cell FR-8)" = "(TBD)" ] && ok "C3 후보가 아닌 것은 적지 않는다" || nope "C3" "$(_cell FR-8)"
+_fx c2
+sed -i.bak 's/| M2 | must | (TBD) |/| M2 | must | 외부 업체 담당 |/' .specops/memory/requirements.md
+printf '\n## 20261206-agg · FR-7 집계\n\n- 2026-12-06 10:00 /verify PASS (AC 3/3)\n' >> .specops/session-progress.md
+[ -z "$(bash "$FD" candidates)" ] && ok "C5 칸에 사용자가 적은 말이 있으면 후보로 내지 않는다" || nope "C5" "$(bash "$FD" candidates)"
+_fx c3
+mkdir -p .specops/batch-20261205-0900
+printf '| FR-ID | FID | FR 설명(1줄) | Status |\n|---|---|---|---|\n| FR-9 | 20261201-login | 알림 | MERGED |\n| FR-8 | 20261202-checkin | 휴가 | MERGED |\n' > .specops/batch-20261205-0900/queue.md
+[ "$(bash "$FD" candidates)" = "FR-9|20261201-login" ] && ok "C6 지난 batch 의 MERGED 행도 후보다(검증이 막힌 것은 빼고)" || nope "C6" "$(bash "$FD" candidates)"
 
 # S — PR 에 함께 실리는가
 _fx s

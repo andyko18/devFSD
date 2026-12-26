@@ -78,6 +78,20 @@ out=$(cd "$R" && bash "$RUN" --batch "$BD" 2>/dev/null); rc=$?
 R=$(_repo r4b); printf 'echo u >> "%s"\ndate +%%N > "new-$$.txt.js"\n' "$TD/r4b.log" > "$R/scripts/tests/full.sh"; _fid "$R" $A "$FULL"; _fid "$R" $B "$FULL"; _queue "$R" $A $B
 (cd "$R" && bash "$RUN" --batch "$BD" >/dev/null 2>&1)
 [ "$(_n r4b u)" = 2 ] && ok "BV4.b 새 파일을 남기는 명령도 다시 쓰지 않는다" || nope "BV4.b" "n=$(_n r4b u)"
+#   앞 기능이 통과한 뒤 다른 기능의 명령이 코드나 문서를 바꾸면 그 통과는 쓰지 못한다
+_mix() { # <이름> <가운데 기능이 하는 일> → 같은 명령이 돈 횟수
+  local r; r=$(_repo "$1"); printf '%s\n' "$2" > "$r/scripts/tests/mid.sh"
+  _fid "$r" $A "$FULL"; _fid "$r" $B 'bash scripts/tests/mid.sh'; _fid "$r" $C "$FULL"; _queue "$r" $A $B $C
+  (cd "$r" && bash "$RUN" --batch "$BD" >/dev/null 2>&1); _n "$1" full
+}
+[ "$(_mix r4c 'echo z >> src/a.sh')" = 2 ] && ok "BV4.c ★ 사이에 코드가 바뀌면 앞 통과를 쓰지 않는다" || nope "BV4.c" "full=$(_n r4c full)"
+[ "$(_mix r4d 'echo z >> README.md')" = 2 ] && ok "BV4.d 사이에 문서만 바뀌어도 앞 통과를 쓰지 않는다" || nope "BV4.d" "full=$(_n r4d full)"
+[ "$(_mix r4e ':')" = 1 ] && ok "BV4.e 아무것도 안 바뀌면 다시 쓴다(위 둘이 다른 이유로 통과한 것이 아니다)" || nope "BV4.e" "full=$(_n r4e full)"
+#   코드를 바꾼 명령의 통과는, 나중에 코드가 원래대로 돌아와도 쓰지 않는다
+R=$(_repo r4f); printf 'echo "full" >> "%s"\n: > src/new.sh\n' "$TD/r4f.log" > "$R/scripts/tests/full.sh"; printf 'rm -f src/new.sh\n' > "$R/scripts/tests/mid.sh"; (cd "$R" && git add -A && _g commit -qm x)
+_fid "$R" $A "$FULL"; _fid "$R" $B 'bash scripts/tests/mid.sh'; _fid "$R" $C "$FULL"; _queue "$R" $A $B $C
+(cd "$R" && bash "$RUN" --batch "$BD" >/dev/null 2>&1)
+[ "$(_n r4f full)" = 2 ] && ok "BV4.f ★ 코드를 바꾼 명령의 통과는 코드가 돌아와도 쓰지 않는다" || nope "BV4.f" "full=$(_n r4f full)"
 
 # ── BV5 실패 ──
 R=$(_repo r5); _fid "$R" $A "$FULL"; _fid "$R" $B 'bash scripts/tests/bad.sh'; _fid "$R" $C 'bash scripts/tests/bad.sh'; _queue "$R" $A $B $C
@@ -85,6 +99,9 @@ out=$(cd "$R" && bash "$RUN" --batch "$BD" 2>"$TD/err"); rc=$?
 [ "$rc" != 0 ] && ! printf '%s' "$out" | grep -q 'VERIFY: PASS' && printf '%s' "$out" | grep -q 'VERIFY: FAIL' && ok "BV5.a ★ 앞 기능이 통과했어도 하나가 실패하면 출력에 VERIFY: PASS 가 없다" || nope "BV5.a" "rc=$rc $out"
 [ "$(_n r5 bad)" = 1 ] && printf '%s' "$out" | grep -q "$C" && ok "BV5.b 테스트가 깨지면 멈추고, 돌리지 않은 기능을 알린다" || nope "BV5.b" "bad=$(_n r5 bad) $out"
 printf '%s' "$out" | grep -q 'bad.sh (exit=1)' && printf '%s' "$out" | grep -q "$B/evidence.md" && ok "BV5.c 깨진 명령과 출력 전문의 위치를 알린다" || nope "BV5.c" "$out"
+R=$(_repo r5c); printf 'echo "VERIFY: PASS"; exit 1\n' > "$R/scripts/tests/bad.sh"; _fid "$R" $A "bash scripts/tests/bad.sh 'VERIFY: PASS'"; _queue "$R" $A
+out=$(cd "$R" && bash "$RUN" --batch "$BD" 2>&1); rc=$?
+[ "$rc" != 0 ] && ! printf '%s' "$out" | grep -q 'VERIFY: PASS' && ok "BV5.e ★ 깨진 테스트의 출력이나 명령에 통과 줄이 있어도 배치 출력에 나오지 않는다" || nope "BV5.e" "rc=$rc $out"
 #   기록 검사 실패는 그 기능만의 문제 — 나머지는 이어서 돈다
 R=$(_repo r5b); _fid "$R" $A "$FULL"; _fid "$R" $B "$FULL"; _fid "$R" $C "$FULL"; printf '# spec\n' > "$R/.specops/$B/spec.md"; _queue "$R" $A $B $C
 out=$(cd "$R" && bash "$RUN" --batch "$BD" 2>/dev/null); rc=$?

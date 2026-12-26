@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import socketserver
 import subprocess
 import sys
 import time
@@ -468,6 +469,15 @@ def make_handler(root, touch):
     return Handler
 
 
+class LocalServer(ThreadingHTTPServer):
+    """표준 HTTPServer 는 포트를 연 뒤 getfqdn 으로 이름을 되찾는다(역방향 DNS) — 느린 네트워크에서는 그 조회만 몇 초라
+    start 의 대기 상한을 넘겨 "서버를 띄우지 못했다" 가 났다. 127.0.0.1 에만 열므로 이름이 필요 없다 (20261226)."""
+
+    def server_bind(self):
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def serve(root, portfile, idle_min):
     root = os.path.realpath(root)
     last = [time.time()]
@@ -475,7 +485,7 @@ def serve(root, portfile, idle_min):
     def touch():
         last[0] = time.time()
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(root, touch))
+    httpd = LocalServer(("127.0.0.1", 0), make_handler(root, touch))
     httpd.timeout = 30
     with open(portfile + ".tmp", "w") as f:
         f.write(str(httpd.server_address[1]))

@@ -367,6 +367,24 @@ else
   nope "GH-ci.1" "check-ci-status.sh 부재"
 fi
 
+# GH-ci.1c: 맥 테스트만 시작도 못 하고 취소됐으면 실패와 구분해 말한다 · 그 밖은 전부 종전 경고 (20261226)
+_ci_jobs() {  # <jobs JSON | fail> → check-ci-status 출력
+  local d o; d=$(_ci_stub '#!/usr/bin/env bash
+if [ "$2" = view ]; then [ "$CI_JOBS_FIX" = fail ] && exit 1; printf "%s" "$CI_JOBS_FIX"; exit 0; fi
+echo "[{\"conclusion\":\"failure\",\"headSha\":\"abc123def4567890\",\"url\":\"https://example.test/runs/44\",\"databaseId\":44}]"')
+  o=$(cd "$CI_REPO" && CI_JOBS_FIX="$1" PATH="$d:$PATH" bash "$CI_SH" 2>&1); printf '%s rc=%s' "$o" "$?"; rm -rf "$d"
+}
+_ok='{"name":"run-all","conclusion":"success","steps":[1]}'; _mac='{"name":"run-all-macos","conclusion":"cancelled","steps":[]}'
+out=$(_ci_jobs "{\"jobs\":[$_ok,$_mac]}")
+case "$out" in *"코드 실패 아님"*"gh run rerun 44 --failed"*"rc=0") ok "GH-ci.1c 맥 서버 부족 → 실패가 아니라 미실행이라고 말한다" ;; *) nope "GH-ci.1c" "$out" ;; esac
+_bad=""
+for j in "$_ok,{\"name\":\"run-all-macos\",\"conclusion\":\"failure\",\"steps\":[1]}" "$_ok,{\"name\":\"run-all-macos\",\"conclusion\":\"cancelled\",\"steps\":[1]}" \
+         "{\"name\":\"run-all\",\"conclusion\":\"failure\",\"steps\":[1]},$_mac" "{\"name\":\"run-all\",\"conclusion\":\"cancelled\",\"steps\":[]}" "$_ok"; do
+  case "$(_ci_jobs "{\"jobs\":[$j]}")" in *"CI 가 red"*"rc=0") ;; *) _bad="$_bad [$j]" ;; esac
+done
+case "$(_ci_jobs fail)" in *"CI 가 red"*"rc=0") ;; *) _bad="$_bad [조회 실패]" ;; esac
+[ -z "$_bad" ] && ok "GH-ci.1d ★ 진짜 실패·도중 취소·다른 검사 실패·조회 실패는 그대로 red" || nope "GH-ci.1d" "$_bad"
+
 # GH-ci.2: CI 성공 → stdout·stderr 모두 비어 있음 (AC-2, 잡음 금지)
 if [ -f "$CI_SH" ]; then
   D=$(_ci_stub '#!/usr/bin/env bash

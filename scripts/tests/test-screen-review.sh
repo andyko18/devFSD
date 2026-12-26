@@ -31,9 +31,30 @@ post() {  # $1 action  $2 json  [$3 헤더 생략 여부]
 }
 
 # ── 시작 ──
-out=$(run start order-list); rc=$?
+# SR0 이름 조회(역방향 DNS)에 기대지 않고 뜬다 — 느린 네트워크에서 그 조회가 대기 상한을 넘겨 맥 CI 가 세 번 떨어졌다(20261226)
+cat > "$D/nodns.py" <<'PY'
+import os, socket, sys, threading, time
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import review
+def boom(*a): raise RuntimeError("이름 조회를 했다")
+socket.getfqdn = boom
+port = os.path.join(sys.argv[2], "nodns.port")
+t = threading.Thread(target=review.serve, args=(sys.argv[2], port, 1), daemon=True); t.start()
+while t.is_alive() and not os.path.exists(port): time.sleep(0.02)
+print("up" if os.path.exists(port) else "down")
+PY
+[ "$(python3 -I "$D/nodns.py" "$PLUGIN/scripts/_internal/screen-review" "$D" 2>/dev/null)" = up ] && ok "SR0.a ★ 이름 조회 없이 서버가 뜬다" || fail "SR0.a"
+# SR0.b 제때 못 뜨면 사유를 말하고, 띄우던 것을 남기지 않는다
+mkdir -p "$D/bin"; printf '#!/bin/bash\necho "느린 서버" >&2\necho $$ > "%s/slow.pid"\nexec /bin/sleep 60\n' "$D" > "$D/bin/python3"; chmod +x "$D/bin/python3"
+out=$(PATH="$D/bin:$PATH" SCREEN_REVIEW_START_SEC=2 SCREEN_REVIEW_ROOT="$D" bash "$SH" start 2>&1); rc=$?
+for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$(cat "$D/slow.pid" 2>/dev/null)" 2>/dev/null || break; sleep 0.2; done
+[ "$rc" = 2 ] && [ -s "$D/slow.pid" ] && ! kill -0 "$(cat "$D/slow.pid")" 2>/dev/null && [ ! -e "$D/screens/.review/server.pid" ] && case "$out" in *"느린 서버"*) true ;; *) false ;; esac \
+  && ok "SR0.b 제때 못 뜨면 사유를 말하고 띄우던 프로세스를 끈다" || fail "SR0.b rc=$rc $out"
+
+out=$(run start order-list 2>"$D/start.err"); rc=$?
 [ $rc -eq 0 ] && echo "$out" | grep -qE '^REVIEW-URL: http://127\.0\.0\.1:[0-9]+/review/order-list$' \
-  && ok "SR1 start 가 127.0.0.1 주소를 낸다" || fail "SR1 start: rc=$rc $out"
+  && ok "SR1 start 가 127.0.0.1 주소를 낸다" || fail "SR1 start: rc=$rc $out $(tr '\n' ' ' < "$D/start.err")"
 BASE=$(echo "$out" | sed -E 's#^REVIEW-URL: (http://127\.0\.0\.1:[0-9]+)/.*#\1#')
 out2=$(run start order-list)
 [ "$out2" = "$out" ] && ok "SR1.b 이미 떠 있으면 재사용" || fail "SR1.b $out2"

@@ -33,7 +33,7 @@ user-invocable: false
 
 - **HARD GATE**: plan-reviewer 가 `FAIL` 이고 Critical≥1 이면 `decomposing-ko` 로 가지 않는다. plan.md 를 고쳐 2회차를 부른다.
 - 리뷰를 부모의 자체 검토로 대신하지 않는다. 생략은 `procedure.md` 가 정한 경우(`§batch` DEFER · 작은 변경)뿐이다.
-- plan.md 에 `## 7. 자체 검토`·`## 8. Advisor 협의 기록` 이 있어야 한다(없으면 R-5 가 걸린다).
+- plan.md 에 `## 7. 자체 검토`·`## 8. 자문 기록` 이 있어야 한다(없으면 R-5 가 걸린다).
 
 ## 5원칙 주입 (specops-ko 고유)
 

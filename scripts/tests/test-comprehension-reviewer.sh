@@ -40,7 +40,7 @@ o2=$(grep -n '^2\. \*\*재진술을 먼저 쓴다' "$A" | head -1 | cut -d: -f1)
 has "$A" '코드·`\.specops/memory/\*`·`intent\.md`·다른 FID·README 포함' && ok "A2.i 열지 않을 파일 예시(코드·memory·intent·다른 FID·README)" || nope "A2.i" "금지 예시 문구 누락"
 
 # ══ README 개수·모델 표 (AC-6 일부) ══
-grep -qE 'agents/ .*← 16건' README.md && grep -qE '^│ +design-reviewer · comprehension-reviewer' README.md && ok "R.a README agents 16건 + 이름(다음 줄 이어짐)" || nope "R.a" "README agents 줄"
+grep -qE 'agents/ .*← 17건' README.md && grep -qE '^│ +design-reviewer · comprehension-reviewer' README.md && ok "R.a README agents 17건 + 이름(다음 줄 이어짐)" || nope "R.a" "README agents 줄"
 grep -qE '^\| comprehension-reviewer-ko .*\| sonnet · high \|' docs/agents.md && ok "R.b docs/agents.md 모델 표 행(sonnet · high)" || nope "R.b" "docs/agents.md 모델 표 행 없음"
 
 # ══ AC-3·AC-5: planning-ko 합류·제외·기록·반영 규칙 ══

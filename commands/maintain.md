@@ -6,7 +6,7 @@ description: "[유지보수·대화형] devFSD 한국어 자율 Lifecycle 유지
 triggers:
   - "/maintain"
 mode: ask
-specops_version: 5.47.1
+specops_version: 5.47.2
 specops_layer: Lifecycle
 reference_upstream: specops-ko 독자 추가
 ---
@@ -75,4 +75,4 @@ reference_upstream: specops-ko 독자 추가
 
 ---
 
-*specops-ko v5.47.1 · 2026-04-27 · 유지보수 진입 슬래시 (자연어 진입과 동등)*
+*specops-ko v5.47.2 · 2026-04-27 · 유지보수 진입 슬래시 (자연어 진입과 동등)*

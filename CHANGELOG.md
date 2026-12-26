@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.2] — 2026-12-26
+
 ### Fixed
 - **git 저장소가 아닌 폴더에서 `/start` 를 하면** 없는 브랜치를 재사용한다는 엉뚱한 경고와 빈 폴더를 남기고 실패하던 것 — 아무것도 만들지 않고 `git init` 을 안내한다.
 - **하위 폴더에서 처음 시작하면** 그 폴더에 `.specops` 가 생겨 저장소 최상위에서 연 세션의 커밋 검사가 꺼지던 것 — 최상위에 만들고, 하위 폴더에서 연 세션의 커밋 검사·재개 안내·계기판도 최상위의 기록을 본다.
@@ -1202,7 +1204,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.1...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.2...HEAD
+[5.47.2]: https://github.com/andyko18/devFSD/compare/v5.47.1...v5.47.2
 [5.47.1]: https://github.com/andyko18/devFSD/compare/v5.47.0...v5.47.1
 [5.47.0]: https://github.com/andyko18/devFSD/compare/v5.46.3...v5.47.0
 [5.46.3]: https://github.com/andyko18/devFSD/compare/v5.46.2...v5.46.3

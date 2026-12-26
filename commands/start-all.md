@@ -27,6 +27,8 @@ reference_upstream: specops-ko 독자 추가
 
 ### Phase 0 — 준비
 
+> 점검 스크립트는 아래에 적힌 형태 그대로 전체 경로로 **한 호출에 하나씩** 실행한다. 변수에 담은 경로나 반복문으로 묶으면 다른 플러그인의 훅이 무엇을 실행하는지 읽지 못해 막을 수 있다(실주행 20261226).
+
 1. **batch-id 결정 — 재개 키는 날짜가 아니라 `ACTIVE` 마커다**
 
    구 규약은 `batch-<YYYYMMDD>` 여서 **날짜가 곧 재개 키**였다. 같은 날 두 번째 `/start-all` 을
@@ -139,7 +141,7 @@ reference_upstream: specops-ko 독자 추가
 
 `mode: 일괄` 이 아니면(`--step`·`/start-all-auto`) 건너뛴다. `questions.md` 에 `## 1a` 절이 이미 있으면(재진입) 건너뛴다.
 
-1. PENDING FR 전체 행과 `.specops/memory/*` 를 읽고(결정 원장 확정 주제는 `check-decisions-ledger.sh` 로 확인해 뺀다), 답에 따라 FR 의 설계·AC 가 달라지는 질문만 고른다. **미룬 결정이 먼저다** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/fr-done.sh deferred .specops/$BATCH_ID/queue.md` 가 낸 FR 의 미룬 결정을 앞자리에 두고, 남는 자리에 나머지를 넣는다(넘친 미룬 결정은 ASSUMED 로 정하되 2.5-E 승인 묶음에 이름을 대고 싣는다).
+1. PENDING FR 전체 행과 `.specops/memory/*` 를 읽고(결정 원장 확정 주제는 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/check-decisions-ledger.sh --list` 로 확인해 뺀다 — 출력이 없으면 확정된 것이 없다), 답에 따라 FR 의 설계·AC 가 달라지는 질문만 고른다. **미룬 결정이 먼저다** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/fr-done.sh deferred .specops/$BATCH_ID/queue.md` 가 낸 FR 의 미룬 결정을 앞자리에 두고, 남는 자리에 나머지를 넣는다(넘친 미룬 결정은 ASSUMED 로 정하되 2.5-E 승인 묶음에 이름을 대고 싣는다).
 2. 많아야 4개를 한 메시지로 묻는다(첫 줄은 queue 머리말 `> scope:` 줄 — 있으면) — 질문마다 관련 FR · 선택지와 영향 1줄 · 추천과 근거 1줄을 맨 앞에(AskUserQuestion 이 있으면 그것으로). 넘는 것은 묻지 않고 Phase 1 체인이 ASSUMED 로 정한다. 물을 것이 없으면 건너뛴다.
 3. `.specops/<BATCH_ID>/questions.md` 의 `## 1a` 절에 질문 · 추천 · 답 · 관련 FR 을 적는다. 답은 Phase 1 args 의 `결정:` 줄로 그 FR 에 전한다.
 

@@ -4,6 +4,7 @@
 # Usage:
 #   check-decisions-ledger.sh <주제 regex>   # exit 0 = 확정됨 · 1 = 미확정
 #   check-decisions-ledger.sh --list         # 확정된 주제만 줄단위 출력
+#   인자가 없으면 exit 2(사용법) — '미확정'(1)으로 읽히지 않게 가른다
 #
 # 왜 필요한가: `decisions.md` 소비 규칙(HARD)은 "확정값이 있는 주제는 BLOCKING 재질문 금지"
 #   인데 판정이 모델 눈대중이었다. 그런데 `/init-project` Phase 10 이 만드는 **골격에 예시
@@ -66,7 +67,8 @@ if [ "${1:-}" = "--list" ]; then
   exit 0
 fi
 
-TOPIC="${1:?usage: $0 <주제 regex> | --list}"
+TOPIC="${1:-}"
+[ -n "$TOPIC" ] || { echo "usage: $0 <주제 regex> | --list" >&2; exit 2; }
 if _rows | grep -qE "$TOPIC"; then
   echo "DECISIONS: RESOLVED — $TOPIC"
   _rows 1 | grep -E "$TOPIC" | _note_unattended

@@ -217,4 +217,10 @@ l=$(cd "$TD" && bash "$CHK" --list 2>/dev/null | tr '\n' ','); le=$(cd "$TD" && 
   && ok "T17 무인 수락 → 확정(rc 0) + 고지 · 일괄 승인은 조용 · --list 표준 출력 불변" || nope "T17" "ra=$ra rb=$rb a=[$a] l=[$l] le=[$le]"
 rm -rf "$TD"
 
+# T19: 인자 없이 부르면 사용법 오류(2) — '미확정'(1)으로 읽히지 않는다. 문서는 실행되는 형태로 적는다 (20261226 실주행)
+a=$(bash "$CHK" 2>&1); ra=$?
+{ [ "$ra" = 2 ] && printf '%s' "$a" | grep -q '^usage: ' \
+  && grep -qF 'check-decisions-ledger.sh --list` 로 확인해 뺀다' "$PLUGIN/commands/start-all.md"; } \
+  && ok "T19 인자 없음 → rc 2 · start-all 은 --list 로 부른다" || nope "T19" "ra=$ra a=[$a]"
+
 finish

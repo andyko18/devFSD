@@ -138,6 +138,17 @@ EOF
 # 마커 갱신 — /freework 는 건너뛴다
 _mark_active() { [ "$COMMAND" = "/freework" ] || _upsert_active_fid "$FID" "$TARGET"; }
 
+# 검증 통과 → 이 FID 가 완성한 FR 을 요구사항 표에 적는다 (20261226 — fr-done.sh). 모든 경로가 여기를 지난다.
+#   적을 것이 있을 때만 `FR-DONE:` 줄이 나온다. 실패해도 진행 기록은 그대로다.
+_record_fr() {
+  if [ "$COMMAND" = "/verify" ] && [ "$STATUS" = "PASS" ]; then
+    # 기록이 메인 worktree 로 옮겨졌어도 표가 추적 파일이면 작업 중인 worktree 의 것을 고친다 — 메인의 표를 고치면 PR 에서 빠지고 메인만 더러워진다.
+    local req=".specops/memory/requirements.md"
+    [ -z "${_SR_CWD:-}" ] || [ ! -f "${GIT_WORK_TREE:-/nonexistent}/$req" ] || req="$GIT_WORK_TREE/$req"
+    FR_DONE_REQ="$req" SPECOPS_ROOT=".specops" bash "$_SPA_DIR/_internal/fr-done.sh" record "$FID" 2>/dev/null || true
+  fi
+}
+
 # 파일 부재 시 ensure-session-progress.sh 호출하여 생성
 if [ ! -f "$TARGET" ]; then
   script_dir=$_SPA_DIR
@@ -244,6 +255,7 @@ if FID="$FID" awk '$0 == "## " ENVIRON["FID"] || index($0, "## " ENVIRON["FID"] 
   ' "$TARGET")
   if [ "$already" = "1" ]; then
     echo "already present (idempotent): $FID"
+    _record_fr
     exit 0
   fi
   # awk로 처리: ## <FID> 이후 첫 빈 줄 만나면 LINE 추가, 그 다음 기존 줄들
@@ -273,6 +285,7 @@ if FID="$FID" awk '$0 == "## " ENVIRON["FID"] || index($0, "## " ENVIRON["FID"] 
   ' "$TARGET" > "$TMP" && mv -f "$TMP" "$TARGET" 2>/dev/null || _write_fail
   _mark_active
   echo "appended to existing section: $FID"
+  _record_fr
 else
   # 섹션 없음 — 파일 상단 (구분선 --- 다음 첫 ## 자리) 에 신규 섹션 prepend · `---` 가 없으면 파일 끝에 붙인다
   HEADER="## $FID"
@@ -298,4 +311,5 @@ else
   ' "$TARGET" > "$TMP" && mv -f "$TMP" "$TARGET" 2>/dev/null || _write_fail
   _mark_active
   echo "created new section: $HEADER"
+  _record_fr
 fi

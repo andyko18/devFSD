@@ -8,6 +8,9 @@
 #   batch-state.sh 가 그 줄을 읽어 같은 범위로 분류기를 돌린다(그 SKIP 을 미완으로 세지 않게).
 #   `all` 은 종전 동작(전 마일스톤)이고 그 줄을 쓰지 않는다. 마일스톤이 한 종류뿐이거나 칸이 비면 `first` 도 종전과 같다.
 #
+# 끝난 FR (20261226): 이미 끝난 FR 은 `SKIP (이미 완료 — <FID>)` 행으로 두고 `QUEUE-INIT: DONE —` 1줄로 알린다.
+#   설명에 미룬 결정이 남은 대상 FR 은 `QUEUE-INIT: DEFERRED —` 줄로 알린다(첫 질문 묶음이 먼저 묻는다).
+#
 # 왜: check-fr-table --classify 는 ELIGIBLE/SKIP 을 이미 내지만, queue.md 표는
 #   산문 지시만 있어 모델이 시드·공통을 PENDING 에 넣거나 헤더를 빼먹을 수 있다.
 #   신규 batch 만 작성하고, 기존 queue 는 재개 규약상 덮어쓰지 않는다.
@@ -60,9 +63,9 @@ fi
 }
 
 if [ "$MS_SCOPE" = "all" ]; then
-  classify_raw=$(bash "$CHK" --classify "$REQ" 2>&1)
+  classify_raw=$(bash "$CHK" --classify --skip-done "$REQ" 2>&1)
 else
-  classify_raw=$(bash "$CHK" --classify --milestone "$MS_SCOPE" "$REQ" 2>&1)
+  classify_raw=$(bash "$CHK" --classify --skip-done --milestone "$MS_SCOPE" "$REQ" 2>&1)
 fi
 cls_rc=$?
 if [ "$cls_rc" -ne 0 ]; then
@@ -88,6 +91,25 @@ ms_skip=$(printf '%s' "$summary" | sed -n 's/.*|milestone_skip=\([0-9]*\).*/\1/p
 ms_match=$(printf '%s' "$summary" | sed -n 's/.*|milestone_match=\([0-9]*\).*/\1/p')
 [ -n "$ms_match" ] || ms_match=0
 [ "$ms_name" = "-" ] && ms_name=""
+
+# 끝난 FR 안내 1문장 — 다시 만들 길도 같이 알린다.
+done_ids=$(printf '%s\n' "$classify_raw" | awk -F'|' '$1 == "SKIP" && $3 == "already-done" { printf "%s%s", (n++ ? ", " : ""), $2 }')
+done_n=$(printf '%s\n' "$classify_raw" | grep -c '^SKIP|[^|]*|already-done|' || true)
+done_msg=""
+[ "$done_n" -gt 0 ] && done_msg="이미 끝난 FR ${done_n}건 제외(${done_ids}). 다시 만들려면 requirements.md 에서 그 FR 의 '관련 spec' 칸을 비운다"
+if [ "$done_n" -gt 0 ] && [ "$ms_match" -eq 0 ] && [ "$MS_SCOPE" != "all" ] && [ "$MS_SCOPE" != "first" ] \
+   && printf '%s\n' "$classify_raw" | awk -F'|' -v m="$ms_name" '$3 == "already-done" && $5 == m { f = 1 } END { exit !f }'; then
+  echo "QUEUE-INIT: FAIL — 마일스톤 '$ms_name' 의 기능 FR 이 모두 끝났다. $done_msg"
+  rmdir "$BATCH_DIR" 2>/dev/null || true
+  echo "  $summary"
+  exit 1
+fi
+if [ "$done_n" -gt 0 ] && [ "$eligible" -eq 0 ]; then
+  echo "QUEUE-INIT: FAIL — 남은 기능 FR 0건. $done_msg"
+  rmdir "$BATCH_DIR" 2>/dev/null || true
+  echo "  $summary"
+  exit 1
+fi
 
 # 이름으로 준 마일스톤에 적격 FR 이 없으면 — 오타일 가능성이 높다. 표에 있는 마일스톤을 같이 보인다.
 if [ "$MS_SCOPE" != "all" ] && [ "$MS_SCOPE" != "first" ] && [ "$ms_match" -eq 0 ]; then
@@ -157,6 +179,10 @@ while IFS= read -r line; do
           printf '| %s | — | (다른 마일스톤 — %s) | SKIP |\n' "$id" "$ms" >>"$rows_tmp"
           printf -- '- **%s = SKIP** — later-milestone (%s)\n' "$id" "$ms" >>"$skip_notes"
           ;;
+        already-done)
+          printf '| %s | — | (이미 완료 — %s) | SKIP |\n' "$id" "${ms%%|*}" >>"$rows_tmp"
+          printf -- '- **%s = SKIP** — already-done (%s)\n' "$id" "${ms%%|*}" >>"$skip_notes"
+          ;;
         foundation-scope)
           # original desc may be lost in classify — keep reason suffix only
           printf '| %s | — | (공통부 — /start-foundation 담당) | SKIP |\n' "$id" >>"$rows_tmp"
@@ -192,6 +218,7 @@ HDR
   fi
   # 사용자에게 보내는 묶음 메시지가 그대로 싣는 줄(도구 출력은 접혀 보여 출력만으로는 전달되지 않는다).
   [ -n "$scope_msg" ] && printf '> scope: %s\n\n' "$scope_msg"
+  [ -n "$done_msg" ] && printf '> done: %s\n\n' "$done_msg"
   if [ -n "$unp_list" ]; then
     # 표 행으로 쓰지 않는다(`|` 로 시작하면 batch-state 가 FR 행으로 읽는다) — 머리말 산문 한 줄.
     printf '> **해석하지 못한 FR 행** %s건: %s — requirements 에서 줄 맨 앞 `| FR-<숫자> |` 꼴로 고친 뒤 이 큐에 추가하세요(지금은 batch 대상이 아니다).\n\n' "$unp_n" "$unp_list"
@@ -212,5 +239,8 @@ TBL
 echo "QUEUE-INIT: CREATED ($QUEUE) eligible=$eligible"
 [ -n "$scope_msg" ] && echo "QUEUE-INIT: SCOPE — $scope_msg"
 [ -n "$scope_msg" ] && echo "QUEUE-INIT: SAY — 다음 도구를 부르기 전에 위 SCOPE 문장을 응답 글 1줄로 그대로 적는다(도구 출력은 사용자 화면에 접혀 보인다)"
+[ -n "$done_msg" ] && echo "QUEUE-INIT: DONE — $done_msg"
+deferred=$(bash "$SELF/fr-done.sh" deferred "$QUEUE" 2>/dev/null | awk -F'|' '{ printf "%s%s", (NR > 1 ? ", " : ""), $1 }')
+[ -n "$deferred" ] && echo "QUEUE-INIT: DEFERRED — 설명에 미룬 결정이 남은 FR: $deferred (Phase 1a 질문 묶음에서 먼저 묻는다)"
 [ -n "$unp_list" ] && echo "QUEUE-INIT: WARN — 해석하지 못한 FR 행 ${unp_n}건: ${unp_list} (FR 처럼 보이나 ID 형식이 다르거나 들여쓴 행이라 큐에 넣지 않았다 — queue 머리말에 기록)"
 exit 0

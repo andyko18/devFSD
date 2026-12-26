@@ -11,6 +11,10 @@ if ! grep -Eq '^[A-Za-z0-9._-]+$' <<< "$FID" \
   exit 1
 fi
 BRANCH="feat/$FID"
+# 기본 브랜치 위면 원격 최신으로 당긴 뒤 딴다 (20261226) — GitHub 에서만 머지된 코드가 빠진 채 시작하지 않게. 실패해도 막지 않는다.
+if ! git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+  bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/branch-start.sh" sync || true
+fi
 if git checkout -b "$BRANCH" 2>/dev/null; then
   echo "branch: $BRANCH"
 else

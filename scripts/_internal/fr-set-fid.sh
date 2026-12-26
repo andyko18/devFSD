@@ -2,6 +2,7 @@
 # fr-set-fid.sh — requirements.md FR 행의 `관련 spec` 칸에 FID 를 적는다 (20261009)
 # Usage:
 #   fr-set-fid.sh <FID> <FR-ID> [<FR-ID>...]   그 FR 행들의 마지막 칸에 FID 를 적는다
+#   fr-set-fid.sh --rows                       FR 행의 `ID<US>칸 수<US>마지막 칸`(fr-done.sh 가 읽는다)
 #   fr-set-fid.sh --pending-foundation         공통부 FR(`[공통]`·`foundation-fr`) 중 마지막 칸이 빈 것의 ID 를 한 줄씩
 # Exit: 0 = 전부 처리(이미 적힌 것 포함) · 1 = 일부 FR 을 못 찾음·칸 없음 · 2 = 사용법·파일 부재
 #
@@ -20,7 +21,7 @@
 set -u
 
 SPECOPS="${SPECOPS_ROOT:-.specops}"
-REQ="$SPECOPS/memory/requirements.md"
+REQ="${FR_SET_REQ:-$SPECOPS/memory/requirements.md}"
 PLUGIN=$(cd "$(dirname "$0")/../.." && pwd)
 
 _usage() {
@@ -79,6 +80,8 @@ _rows() {
 _is_empty_cell() {
   case "$1" in ""|"(TBD)"|"TBD"|"tbd"|"-"|"—"|"(미정)") return 0 ;; *) return 1 ;; esac
 }
+
+if [ "$1" = "--rows" ]; then _rows; exit 0; fi
 
 if [ "$1" = "--pending-foundation" ]; then
   CLS="$PLUGIN/scripts/_internal/check-fr-table.sh"

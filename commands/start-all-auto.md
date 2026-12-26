@@ -16,11 +16,11 @@ reference_upstream: specops-ko 독자 추가 (start-all 무인 변형)
 
 `/start-all` 의 **무인 변형**. 한 번 진입하면 `requirements.md` FR 표 전체를 spec→clarify→plan→decompose→implement→verify→review→security→integration→performance 까지 **가역 게이트 자동 통과**, batch PR 직전 가정 다이제스트와 함께 1회만 확인.
 
-**가역 게이트는 자동 통과한다. 정지하는 곳: 비가역 행동(batch PR 생성, 파괴적/덮어쓰기 task, security Critical/High) · plan·design 리뷰 Critical cap · 구현 재시도 실패 · FR 보류(HELD) — 아래 표가 전부다.**
+**가역 게이트는 자동 통과한다. 정지하는 곳: 비가역 행동(batch PR 생성, 파괴적/덮어쓰기 task, security Critical/High) · plan·design 리뷰 Critical cap · 구현 재시도 실패 · FR 보류(HELD) — 아래 「§auto 모드 동작」 표가 전부다.**
 
 ## Process
 
-Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR 파싱·`check-fr-table` / `check-fr-table.sh --classify` 시드·`foundation-scope` SKIP·`check-foundation-present.sh`·`check-foundation-merged.sh`·`init-batch-queue.sh`·`feat/<BATCH_ID>`·`queue.md`)은 **`commands/start-all.md` 와 동일**(시드/`foundation-scope` SKIP·eligible=0·foundation-present HARD·foundation-merged HARD·queue 기계 초기화 포함). Phase 2.5-A `check-foundation-shell-baseline` snapshot→verify(§auto HARD)·`foundation-shell` 불변 · Phase 2.5-B `check-foundation-if-baseline` snapshot→verify(§auto HARD)·`foundation-baseline` 불변도 **동일**. 아래는 §auto 무인 차이점만 명시한다.
+Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR 파싱·`check-fr-table` / `check-fr-table.sh --classify` 시드·`foundation-scope` SKIP·`check-foundation-present.sh`·`check-foundation-merged.sh`·`init-batch-queue.sh`·`feat/<BATCH_ID>`·`queue.md`)은 **`commands/start-all.md` 와 동일**(시드/`foundation-scope` SKIP·eligible=0·foundation-present HARD·foundation-merged HARD·queue 기계 초기화 포함). Phase 2.5-A `check-foundation-shell-baseline` snapshot→verify(§auto HARD)·`foundation-shell` 불변 · Phase 2.5-B `check-foundation-if-baseline` snapshot→verify(§auto HARD)·`foundation-baseline` 불변도 **동일**. 아래는 §auto 무인 차이점만 명시한다. **시작 점검**: `branch-start.sh check` 가 `blocked` 를 내면 머지된 코드 없이 만들게 되므로 **정지**하고 그 줄을 보인다. `other` 를 내면 묻지 않고 지금 브랜치에서 그대로 이어 가고, `fr-done.sh candidates` 가 낸 FR 은 `adopt --all` 로 적고 대상에서 뺀다. 뒤의 둘은 batch PR 다이제스트에 1줄씩 싣는다.
 
 1. **메타 skill 활성 확인** — `skills/using-specops-ko/SKILL.md` 가 세션 시작 시 이미 활성돼 있어야 함.
 2. **인자 선택적** — 인자 없이 `requirements.md` FR 표를 무인 순회한다(`/start-all` 미러). 인자를 주면 추가 맥락으로만 사용. (빈 인자 되물음 없음.) 대상 범위는 `/start-all` 0b 와 같다 — 기본은 적격 FR 이 있는 가장 이른 마일스톤 하나, 인자가 `--milestone <이름>`·`--all` 로 시작하면 그 범위(그 낱말은 맥락에서 뗀다). 무인이라 범위를 묻지 않고, 초기화 직후 `QUEUE-INIT: SCOPE —` 문장을 응답 글 1줄로 적고 queue 머리말 `> scope:` 줄을 batch PR 다이제스트 첫 줄에 싣는다.
@@ -37,7 +37,7 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 4. **Phase 1 무인** — 각 FR clarify BLOCKING 모호점은 spec.md `**§auto**: true` 라벨 기반으로 best-guess 자동응답 + `status: ASSUMED` 기록(clarifying-ko §auto 분기). **단** `.specops/memory/decisions.md` 확정 주제는 ASSUMED 재질문도 금지(원장 우선). 사용자 정지 없음.
 5. **Phase 2** — 전 PLAN_DONE 후 **batch plan-reviewer 1회** → `batch-plan-digest.sh` → 일괄 리뷰 게이트 자동 통과 → Phase 2.5 (Critical plan-review cap은 정지).
 5a. **Phase 3 시간 신호** — `/start-all` Phase 3 과 같이 들어갈 때와 FR 경계마다 `batch-clock.sh` 의 `BATCH-CLOCK:` 줄(경과 · 구현 끝 · 보류 · 남음 · 남은 예상)을 응답 글 1줄로 남긴다. 무인이라 사용자가 나중에 대화를 열었을 때 어디까지 얼마 걸려 왔는지 보이는 유일한 줄이다.
-5b. **Phase 3 의 FR 보류** — implementing-ko 가 `BATCH-FR-HELD: <FID>` 를 내면(비가역 작업의 승인 요청·리뷰어의 판단 요청) 그 FR 만 `HELD` 로 두고 나머지를 계속한다. 무인이라도 대신 승인하지 않는다 — Phase 3 완료의 batch-state 스캔이 미완으로 세어 그 자리에서 정지하고 사용자 답을 기다린다(`commands/start-all.md` Phase 3 스텝 1b). 위 표의 "파괴적/덮어쓰기 task" 정지와 같은 종류의 멈춤이다: batch 에서는 그 자리에서 물을 수 없어 FR 단위로 미뤄 두었다가 여기서 한꺼번에 묻는다.
+5b. **Phase 3 의 FR 보류** — implementing-ko 가 `BATCH-FR-HELD: <FID>` 를 내면(비가역 작업의 승인 요청·리뷰어의 판단 요청) 그 FR 만 `HELD` 로 두고 나머지를 계속한다. 무인이라도 대신 승인하지 않는다 — Phase 3 완료의 batch-state 스캔이 미완으로 세어 그 자리에서 정지하고 사용자 답을 기다린다(`commands/start-all.md` Phase 3 스텝 1b). 아래 「§auto 모드 동작」 표의 "파괴적/덮어쓰기 task" 정지와 같은 종류의 멈춤이다: batch 에서는 그 자리에서 물을 수 없어 FR 단위로 미뤄 두었다가 여기서 한꺼번에 묻는다.
 6. **batch PR 게이트 = 가정 다이제스트** — batch PR 직전 **집계기로** 수집·제시한다:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/collect-assumptions.sh ".specops/$BATCH_ID"
@@ -74,7 +74,7 @@ Phase 0~3 오케스트레이션(batch-id 결정·`requirements.md` 탐색·FR �
 
 | 합리화 | 거절 사유 |
 |---|---|
-| "자연어로 무인 추론 진행" | 진입은 슬래시(`/start-all-auto`)로만 — 메타 skill 신호 감지와 구분 |
+| "자연어로 무인 추론 진행" | 사용자가 "start-all 을 무인으로 돌려줘" 처럼 이 명령과 무인을 **분명히 말했을 때만** 시작한다 — "알아서 다 해줘" 같은 말에서 추론하지 않는다(메뉴에 없는 명령이라 `/start-all-auto` 를 직접 입력해도 실행되지 않는다) |
 | "FR마다 개별 PR 생성" | batch PR 1회 원칙 위반 — 전 FR 일괄 PR |
 | "security Critical/High 도 §auto니 자동통과" | 비가역 불변식 위반 — 무인이어도 차단 보존 |
 | "빈 인자니 기능 설명 되물음" | `/start-all` 미러 — requirements.md FR 표 전체 순회 |

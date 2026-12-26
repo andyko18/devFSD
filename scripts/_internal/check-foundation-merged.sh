@@ -2,7 +2,7 @@
 # check-foundation-merged.sh — /start-all Phase 0 foundation 브랜치 머지 게이트 (20260812)
 # Usage: check-foundation-merged.sh
 # Exit: 0 = PASS | SKIP | WARN(비필수·미머지)
-#       1 = FAIL (필수 KIND + 미머지 feat/<foundation-FID>)
+#       1 = FAIL (필수 KIND + 미머지 feat/<foundation-FID>, 또는 머지됐으나 로컬 기본 브랜치가 원격보다 뒤처짐)
 #
 # 왜: present 는 manifest 문서만 본다. foundation 은 feat/<FID> + PR, start-all 은
 #   feat/batch-* 이중 트랙이라 미머지 상태로 batch 가 들어가면 공통 코드가 base 에 없다.
@@ -84,12 +84,19 @@ if [ -z "$fids" ]; then
   exit 0
 fi
 
-unmerged=""
+unmerged=""; stale=""
 while IFS= read -r fid; do
   [ -n "$fid" ] || continue
   br="feat/$fid"
   git show-ref --verify --quiet "refs/heads/$br" 2>/dev/null || continue
   if _branch_merged_into "$br" "$BASE"; then
+    # GitHub 에서만 머지됐다(로컬 조상이 아니다) — 로컬 기본 브랜치가 원격보다 뒤처졌으면 공통 코드가 아직 여기 없다(20261226).
+    #   기본 브랜치 위일 때만 본다 — 진행 중 batch 는 이미 갈라졌고, 그 뒤 원격이 앞서 간 것은 결함이 아니다.
+    if [ "$(git symbolic-ref --short -q HEAD 2>/dev/null)" = "$BASE" ] \
+       && ! git merge-base --is-ancestor "$br" "$BASE" 2>/dev/null \
+       && [ "$(git rev-list --count "$BASE..refs/remotes/origin/$BASE" 2>/dev/null || echo 0)" -gt 0 ]; then
+      stale="${stale:+$stale }$br"
+    fi
     continue
   fi
   if [ -z "$unmerged" ]; then
@@ -103,6 +110,12 @@ EOF
 
 required=0
 foundation_kind_is_required && required=1
+
+if [ -z "$unmerged" ] && [ -n "$stale" ] && [ "$required" -eq 1 ]; then
+  echo "FOUNDATION-MERGED: FAIL — 머지는 됐지만 로컬 $BASE 가 옛것이다: $stale"
+  echo "  $BASE 를 원격 최신으로 당긴 뒤 /start-all 을 재실행하세요: git switch $BASE && git pull --ff-only origin $BASE"
+  exit 1
+fi
 
 if [ -z "$unmerged" ]; then
   echo "FOUNDATION-MERGED: PASS"

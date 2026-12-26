@@ -30,9 +30,14 @@
 #   마일스톤 칸이 빈 FR 은 범위와 무관하게 ELIGIBLE 이다(거를 근거가 없다). 옵션이 없으면 종전대로 전부 본다.
 #   왜: `/init-project` 는 M1 범위만 설계를 끝내는데 `/start-all` 은 M2·M3 FR("M2 시점에 분해"·`<미확정>`)까지
 #   한 batch 에 넣었다(하류 실측 20261116 — M1 5건을 돌리려는데 대상 10건).
+#
+# 끝난 FR (20261226): `--skip-done` 을 주면 이미 끝난 FR(fr-done.sh list)을 `SKIP|<id>|already-done|<FID,…>|<M>` 으로 내고
+#   SUMMARY 끝에 `|done_skip=N`. 마일스톤 범위보다 먼저 거른다 — `first` 는 **남은** FR 이 있는 가장 이른 마일스톤이 된다.
+#   옵션이 없으면 종전대로 본다(진행 중 batch 의 FR 이 도중에 "완료" 로 바뀌어 드리프트가 되지 않게 — batch-state.sh).
 set -u
 
 CLASSIFY=0
+SKIP_DONE=0
 REQ=""
 MS_SCOPE=""
 _want_ms=0
@@ -40,6 +45,7 @@ for arg in "$@"; do
   if [ "$_want_ms" -eq 1 ]; then MS_SCOPE="$arg"; _want_ms=0; continue; fi
   case "$arg" in
     --classify) CLASSIFY=1 ;;
+    --skip-done) SKIP_DONE=1 ;;
     --milestone) _want_ms=1 ;;
     --milestone=*) MS_SCOPE="${arg#--milestone=}" ;;
     -*) echo "FR-TABLE: unknown option: $arg" >&2; exit 2 ;;
@@ -196,6 +202,8 @@ _has_seed_marker && seed_marker=1
 
 eligible=0; seed_skip=0; seed_ids=""
 foundation_skip=0; foundation_ids=""
+done_skip=0; done_list=""
+[ "$SKIP_DONE" -eq 1 ] && done_list=$(bash "$(cd "$(dirname "$0")" && pwd)/fr-done.sh" list "$REQ" 2>/dev/null)
 while IFS='|' read -r kind id desc ms; do
   if [ "$kind" = "placeholder" ]; then
     echo "SKIP|${id}|placeholder|" >>"$classify_out"
@@ -212,6 +220,14 @@ while IFS='|' read -r kind id desc ms; do
     foundation_ids="${foundation_ids}${foundation_ids:+, }${id}"
     echo "SKIP|${id}|foundation-scope|${ms}" >>"$classify_out"
     continue
+  fi
+  if [ -n "$done_list" ]; then
+    done_fids=$(printf '%s\n' "$done_list" | awk -F'|' -v id="$id" '$1 == id { print $2; exit }')
+    if [ -n "$done_fids" ]; then
+      done_skip=$((done_skip + 1))
+      echo "SKIP|${id}|already-done|${done_fids}|${ms}" >>"$classify_out"
+      continue
+    fi
   fi
   eligible=$((eligible + 1))
   echo "ELIGIBLE|${id}|${desc}|${ms}" >>"$classify_out"
@@ -253,10 +269,11 @@ if [ -n "$MS_SCOPE" ]; then
   ms_sfx="|milestone=${ms_resolved:--}|milestone_skip=${ms_skip}|milestone_match=${ms_match}"
 fi
 
+done_sfx=""; [ "$SKIP_DONE" -eq 1 ] && done_sfx="|done_skip=${done_skip}"
 if [ "$CLASSIFY" -eq 1 ]; then
   cat "$classify_out"
   while IFS= read -r u; do [ -n "$u" ] && echo "UNPARSED|${u}"; done <"$unp_tmp"
-  echo "SUMMARY|real=${real}|eligible=${eligible}|seed_skip=${seed_skip}|placeholder=${ph}|foundation_skip=${foundation_skip}${unp_sfx}${ms_sfx}"
+  echo "SUMMARY|real=${real}|eligible=${eligible}|seed_skip=${seed_skip}|placeholder=${ph}|foundation_skip=${foundation_skip}${unp_sfx}${ms_sfx}${done_sfx}"
   exit 0
 fi
 

@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.1] — 2026-12-26
+
 ### Fixed
 - `/start-all` 이 결정 원장을 확인하는 명령을 그대로 실행하면 사용법 오류가 나던 것을 고쳤다. 인자 없이 부른 경우를 '미확정'과 다른 종료 코드(2)로 가른다.
 - `/start`·`/maintain` 이 기본 경로로 갈 때 건너뛰는 단계를 분명히 적었다(대화 크기 고지까지 실행하던 것).
@@ -1192,7 +1194,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.0...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.1...HEAD
+[5.47.1]: https://github.com/andyko18/devFSD/compare/v5.47.0...v5.47.1
 [5.47.0]: https://github.com/andyko18/devFSD/compare/v5.46.3...v5.47.0
 [5.46.3]: https://github.com/andyko18/devFSD/compare/v5.46.2...v5.46.3
 [5.46.2]: https://github.com/andyko18/devFSD/compare/v5.46.1...v5.46.2

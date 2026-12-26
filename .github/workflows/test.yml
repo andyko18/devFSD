@@ -35,7 +35,7 @@ jobs:
     # Intel 맥 서버를 쓴다 (20261226) — macos-latest(arm64)는 빈 서버가 없어 최근 88번 중 약 40번이 15분 뒤 시작도 못 하고 취소됐다.
     #   이 스위트는 셸·BSD 도구 경로를 보는 것이라 CPU 종류와 무관하고, arm64 는 개발 환경(로컬 전체 스위트)이 본다.
     runs-on: macos-26-intel
-    # 20261226 실측 22~24분(arm64 서버) — Intel 서버는 미실측이라 한도를 2배로 둔다
+    # 20261226 실측 — arm64 서버 22~24분 · Intel 서버 33분
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
         run: python3 -m pip install --user --break-system-packages 'pyyaml==6.0.2'
       - name: Run full test suite (macOS smoke)
         env:
-          SPECOPS_SUITE_TIMEOUT: 1200   # 스위트 하나의 상한 — arm64 에서 이미 323초(test-pretool)라 느린 서버에서 기본 600초를 넘길 수 있다
+          SPECOPS_SUITE_TIMEOUT: 1200   # 스위트 하나의 상한 — Intel 서버에서 test-pretool 이 567초라 기본 600초로는 여유가 없다
         run: bash scripts/tests/run-all.sh --quiet
 
   shellcheck:

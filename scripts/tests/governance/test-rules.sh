@@ -399,7 +399,7 @@ make_r5_transcript() {
 # 협의를 **주장**하면 transcript 의 실호출 증거를 요구한다.
 # advisor 는 서버사이드 도구라 `server_tool_use`(name=advisor) ↔ `advisor_tool_result`
 # 로 기록된다(실측 — 일반 tool_use/tool_result 가 아니다).
-_r5_transcript() {  # $1=대상 파일 $2=출력 $3=증거모드(none|advisor|advisor-error|critic)
+_r5_transcript() {  # $1=대상 파일 $2=출력 $3=증거모드(none|advisor|advisor-error|critic|critic-skip|critic-fail|agent|agent-error|agent-other)
   local fp="$1" out="$2" mode="${3:-none}"
   printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Edit","input":{"file_path":"%s","old_string":"x","new_string":"y"}}]}}\n' "$fp" > "$out"
   case "$mode" in
@@ -413,7 +413,19 @@ _r5_transcript() {  # $1=대상 파일 $2=출력 $3=증거모드(none|advisor|ad
       ;;
     critic)
       printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Bash","id":"tu_C1","input":{"command":"bash scripts/critic-ask.sh templates/critic-prompt-plan.md --files .specops/x/plan.md"}}]}}\n' >> "$out"
-      printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_C1","content":"CRITIC: OK"}]}}\n' >> "$out"
+      printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_C1","content":"CRITIC[claude]:\\n- 의견 1"}]}}\n' >> "$out"
+      ;;
+    critic-skip|critic-fail)
+      local _cr="CRITIC: SKIP (외부 CLI 부재)"; [ "$mode" = critic-fail ] && _cr="CRITIC: FAIL (provider rc=1)"
+      printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Bash","id":"tu_C2","input":{"command":"bash scripts/critic-ask.sh templates/critic-prompt-plan.md --files .specops/x/plan.md"}}]}}\n' >> "$out"
+      printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_C2","content":[{"type":"text","text":"%s"}]}]}}\n' "$_cr" >> "$out"
+      ;;
+    agent|agent-error|agent-other)
+      local _at="devfsd:fresh-advisor-ko" _er=false
+      [ "$mode" = agent-other ] && _at="devfsd:implementer-ko"
+      [ "$mode" = agent-error ] && _er=true
+      printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Agent","id":"tu_G1","input":{"subagent_type":"%s","prompt":"질문"}}]}}\n' "$_at" >> "$out"
+      printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_G1","is_error":%s,"content":[{"type":"text","text":"권고"}]}]}}\n' "$_er" >> "$out"
       ;;
   esac
 }
@@ -606,6 +618,32 @@ if [ -z "$out" ]; then
   PASS=$((PASS+1)); echo "PASS T10.k data row + critic-ask 실행 → 미매칭"
 else
   FAIL=$((FAIL+1)); echo "FAIL T10.k (out=$out)"
+fi
+rm -rf "$tmp"
+
+# T10.k2~k6 advisor 도구가 꺼진 뒤의 증거 — 자문 담당(fresh-advisor-ko) dispatch 만 인정하고, 의견을 못 받은 critic-ask 는 인정하지 않는다
+for _c in "k2 agent pass" "k3 agent-error warn" "k4 agent-other warn" "k5 critic-skip warn" "k6 critic-fail warn"; do
+  read -r _id _mode _want <<< "$_c"
+  tmp=$(mktemp -d); cp "$FIXTURES/r5-with-data-row.md" "$tmp/spec.md"
+  _r5_transcript "$tmp/spec.md" "$tmp/transcript.jsonl" "$_mode"
+  out=$(apply_advisor_section_rule "$rule_r5" "$tmp/transcript.jsonl")
+  _got=pass; [ -n "$out" ] && _got=warn
+  if [ "$_got" = "$_want" ]; then
+    PASS=$((PASS+1)); echo "PASS T10.$_id 증거 $_mode → $_want"
+  else
+    FAIL=$((FAIL+1)); echo "FAIL T10.$_id 증거 $_mode (want=$_want got=$_got out=$out)"
+  fi
+  rm -rf "$tmp"
+done
+
+# T10.k7 새 절 이름(자문 기록)도 같은 규칙을 받는다 — 옛 이름(Advisor 협의 기록)은 하류 문서에 남아 있어 함께 인정한다
+tmp=$(mktemp -d); sed 's/Advisor 협의 기록/자문 기록/' "$FIXTURES/r5-with-data-row.md" > "$tmp/spec.md"
+_r5_transcript "$tmp/spec.md" "$tmp/t1.jsonl" agent; out=$(apply_advisor_section_rule "$rule_r5" "$tmp/t1.jsonl")
+_r5_transcript "$tmp/spec.md" "$tmp/t2.jsonl" none; out2=$(apply_advisor_section_rule "$rule_r5" "$tmp/t2.jsonl")
+if grep -q '^## 9. 자문 기록' "$tmp/spec.md" && [ -z "$out" ] && printf '%s' "$out2" | grep -q '실호출 증거 없음'; then
+  PASS=$((PASS+1)); echo "PASS T10.k7 새 절 이름 인정 + 증거 요구 동일"
+else
+  FAIL=$((FAIL+1)); echo "FAIL T10.k7 (out=$out out2=$out2)"
 fi
 rm -rf "$tmp"
 

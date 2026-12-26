@@ -146,7 +146,7 @@ fi
 # T2.c advisor-ko — 외부 위탁 경로 문서화 (세션 미접근 한계 포함) (AC-7)
 AD="$PLUGIN/skills/advisor-ko/SKILL.md"
 if grep -q 'critic-ask.sh' "$AD" && grep -q 'conversation' "$AD" \
-   && grep -qE '(advisor disabled|disabled 환경)' "$AD"; then
+   && grep -q '자동으로 부르지 않는다' "$AD"; then
   PASS=$((PASS+1)); echo "PASS T2.c advisor-ko 문서화"
 else
   FAIL=$((FAIL+1)); echo "FAIL T2.c"

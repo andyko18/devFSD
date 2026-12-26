@@ -348,7 +348,7 @@ flowchart LR
 | R-2 | `gh pr create` 전 verify 미호출 | 사전 차단 + 감사 |
 | R-3 | 스킬 호출 전 "Using …" 선언 부재 | 감사 |
 | R-4 | 성공 주장 + 테스트 러너 미실행 | 감사 (Stop) |
-| R-5 | spec/plan 수정 + Advisor 협의 기록 누락 | 감사 (Stop) |
+| R-5 | spec/plan 수정 + 자문 기록 누락 | 감사 (Stop) |
 | R-6 | verify 후 gbrain-append 부재 | **비활성** (manual-only 설계) |
 
 **실행-근거 gate** — verify 면제는 자기보고만으로 열리지 않는다. transcript 의 `tool_use ↔ tool_result` 를 join 해 러너가 실제로 `VERIFY: PASS` 를 출력했는지 확인한다.
@@ -421,8 +421,8 @@ devFSD/
 │                       + rules.jsonl(규칙) · chain.yaml(chain edge 단일 SoT)
 ├── skills/             flat: skills/<name>/SKILL.md × 26
 │                       layer 1 메타 · layer 2 Engine(lifecycle) · layer 3 E2E (원칙 5종은 docs/harness-principles.md)
-├── agents/             ← 16건  implementer · req-designer · ui-designer · db-designer · arch-designer · api-designer · security-designer · test-designer · spec-reviewer · code-reviewer · plan-reviewer
-│                              design-reviewer · comprehension-reviewer · red-team · blue-team · auditor
+├── agents/             ← 17건  implementer · req-designer · ui-designer · db-designer · arch-designer · api-designer · security-designer · test-designer · spec-reviewer · code-reviewer · plan-reviewer
+│                              design-reviewer · comprehension-reviewer · red-team · blue-team · auditor · fresh-advisor
 ├── templates/          ← 44건 (lifecycle 23 + /init-project 산출 14 + 기타 7)
 ├── scripts/            doctor · release · gbrain · security-scan · dag/ · tests/ · _internal/
 ├── docs/               설계 노트 · 갭 분석 · upstream drift log · audit/(자기 평가·제안 스냅샷) · adoption-notes(도입 전 알아둘 것 상세) · agents(전문가·모델) · gauge(계기판) · assets/(히어로·설명 그림 SVG)

@@ -1,18 +1,25 @@
 ---
 name: advisor-ko
-description: 기획·분석·설계·개발 중 스스로 확신이 없거나 모르는 지점이 생길 때, 또는 사용자가 결정을 맡기며 불확실함을 드러내거나 판단 근거의 검증을 요청할 때 호출 — advisor 도구로 외부 자문을 받아 단정·합리화·circular 검증을 차단
+description: 기획·분석·설계·개발 중 스스로 확신이 없거나 모르는 지점이 생길 때, 또는 사용자가 결정을 맡기며 불확실함을 드러내거나 판단 근거의 검증을 요청할 때 호출 — 독립된 자문을 받아 단정·합리화·circular 검증을 차단
 layer: 2
 reference_upstream: specops-ko 독자 추가
 specops_version: 5.29.2
-used_by: using-specops-ko (cross-cutting 상시 — 기획·분석·설계·구현 중 애매성 발생 시 ambient 적용), planning-ko (advisor() 실호출)
+used_by: using-specops-ko (cross-cutting 상시 — 기획·분석·설계·구현 중 애매성 발생 시 ambient 적용), clarifying-ko · planning-ko · analyzing-ko · verifying-evidence-ko (자문 절차 참조)
 user-invocable: false
 ---
 
 # Advisor 활용 원칙
 
-`advisor` 는 본 세션의 전체 conversation 을 자동 전송받는 외부 reviewer 모델. 단정·합리화·자기-편향 (self-confirmation bias) 을 차단해 specops-ko 의 5 원칙 (특히 원칙 1 투명성 · 원칙 5 한계 고백) 을 강화한다.
+자문은 **결정한 사람과 다른 눈**에게 묻는 일이다. 단정·합리화·자기-편향 (self-confirmation bias) 을 차단해 specops-ko 의 5 원칙 (특히 원칙 1 투명성 · 원칙 5 한계 고백) 을 강화한다.
 
-**트레이드오프:** advisor 호출은 latency + 토큰 비용을 발생시킨다. 자명한 작업 (typo fix, 단순 rename, 1 줄 변경 등) 은 호출하지 않는다. **애매성 / 미확신 / 결정 갈래** 가 있을 때만 호출.
+**자문 경로는 도구 유무로만 고른다** (날짜·버전·모델로 추측하지 않는다):
+
+| 세션 도구 목록 | 경로 |
+|---|---|
+| `advisor` 가 있다 | `advisor()` — 아래 원칙 1~4 |
+| 없다 | 아래 「advisor 도구가 없을 때」 — 주 세션이 `devfsd:fresh-advisor-ko` 1회 |
+
+**트레이드오프:** 자문은 latency + 토큰 비용을 발생시킨다. 자명한 작업 (typo fix, 단순 rename, 1 줄 변경 등) 은 호출하지 않는다. **애매성 / 미확신 / 결정 갈래** 가 있을 때만 호출.
 
 ---
 
@@ -26,34 +33,24 @@ user-invocable: false
 - **접근 변경 고려 시** — 다른 방향 검토 의도 발생 시
 - **circular 검증 위험** — 본 세션이 작성한 산출물을 본 세션이 검증하는 패턴 감지 시
 
-**specops-ko 연결:** 원칙 5 한계 고백 + 단계별 HARD GATE 보강
-
 ---
 
 ## 원칙 2 — 단계별 호출 시점 (Where)
 
-| 단계 | skill | advisor 호출 시점 | 산출물 반영 |
+| 단계 | skill | 자문 시점 (도구가 없으면 아래 세 조건에 들 때만) | 산출물 반영 |
 |---|---|---|---|
 | **기획** | `specifying-ko` | spec.md §유형 분류 모호 / NFR 미확신 / YAGNI 경계 모호 | spec.md §N 메모 |
 | **분석** | `analyzing-ko` | impact 5 항목 작성 중 외부 영향 범위 모호 / 회귀 위험 미확신 | impact-analysis.md §N 메모 |
-| **설계** | `planning-ko` | (이미 강제) bite-sized task 분해 중 의존 관계 모호 | **plan.md §8 Advisor 협의 기록** (의무) |
+| **설계** | `planning-ko` | (이미 강제) bite-sized task 분해 중 의존 관계 모호 | **plan.md §8 자문 기록** (의무) |
 | **개발** | `implementing-ko` | 서브에이전트 dispatch 전 task 의도 모호 / DAG 분기 결정 | dispatch-log.md 섹션 |
-| **검증** | `verifying-evidence-ko` | structural-only 검증의 circular 위험 감지 시 | evidence.md §advisor 외부 검증 |
+| **검증** | `verifying-evidence-ko` | structural-only 검증의 circular 위험 감지 시 | evidence.md §자문 기록 |
 | **§auto 무인** | `clarifying-ko` · `planning-ko` · `verifying-evidence-ko` | best-guess 자동응답·cap 자동통과 시 고영향 가정 보조 자문 (결정 대행 아님 — 보조 입력) | 가정 근거·dispatch-log·escalations + **ASSUMED 유지(사용자 최종 확인)** |
-
-**specops-ko 연결:** planning-ko §8 패턴을 다른 단계로 일반화
 
 ---
 
 ## 원칙 3 — 호출 형식 (How)
 
-**파라미터 없음.** `advisor()` 호출 시 본 세션의 전체 conversation 이 자동 전송된다 — task 설명, 모든 tool call 과 result, 사고 과정 모두 포함.
-
-```
-advisor()
-```
-
-추가 prompt 작성 불필요. advisor 가 직접 보고 판단한다.
+**`advisor()` 는 파라미터가 없다.** 호출 시 본 세션의 전체 conversation 이 자동 전송된다 — task 설명, 모든 tool call 과 result, 사고 과정 모두 포함.
 
 **호출 후 처리:**
 - advisor 권고를 진지하게 수용. 단순 self-test 통과는 advisor 권고 반박 근거 아님
@@ -81,20 +78,21 @@ advisor()
 
 ## 기계 검증 — R-5 실호출 증거 게이트 (20260806)
 
-`## N. Advisor 협의 기록` 에 **표를 쓰는 것만으로는 통과하지 않는다.** R-1/R-2 의 실행-근거 게이트와 동형으로, 협의를 **주장**하면 transcript 의 실호출 증거를 요구한다 (`governance-lib.sh:_advisor_exec_evidence`).
+`## N. 자문 기록`(옛 문서의 `Advisor 협의 기록` 도 같다) 에 **표를 쓰는 것만으로는 통과하지 않는다.** 협의를 **주장**하면 transcript 의 실호출 증거를 요구한다 (`governance-lib.sh:_advisor_exec_evidence`).
 
 | 섹션 상태 | transcript 증거 | R-5 판정 |
 |---|---|---|
 | `해당 없음` (정직 선언) | 불요 | 통과 — 원칙 5 한계 고백 |
 | data row 1+ | `server_tool_use`(name=advisor) ↔ `advisor_tool_result`(비-error) | 통과 |
-| data row 1+ | `critic-ask.sh` Bash 실행 + 성공 결과 | 통과 — advisor 미연결 공식 fallback |
+| data row 1+ | `Agent`(`devfsd:fresh-advisor-ko`) dispatch + 비-error 결과 | 통과 |
+| data row 1+ | `critic-ask.sh` 실행 + 의견 수신(`CRITIC: SKIP`·`FAIL` 은 불인정) | 통과 |
 | data row 1+ | 없음 | **위반 기록** — 자기발급 면제표 |
 | 섹션 부재·빈 섹션 | — | 위반 (기존) |
 
-- advisor 는 서버사이드 도구라 일반 `tool_use`/`tool_result` 가 **아니다** — `server_tool_use`/`advisor_tool_result` 로 기록된다(실측 확인). 일반 tool_use 만 보는 검사로는 영원히 0건이다.
+- advisor 는 서버사이드 도구라 일반 `tool_use`/`tool_result` 가 **아니다** — `server_tool_use`/`advisor_tool_result` 로 기록된다(실측 확인).
 - **fail-open**: transcript 부재·jq 실패·content 블록 0건은 판정 불가로 두고 기존 관대 동작 유지.
 - 강도는 `Stop` 훅 **warn**(friction-log 기록) — 커밋·PR 을 막지 않는다. advisor 는 비용·latency 트레이드오프가 있어 hard block 대상이 아니다.
-- 함의: **advisor 를 못 부르는 세션이면 표를 쓰지 말고 `해당 없음` + 사유를 쓴다.** 아래 연결 진단 4원인 안내가 그 경로다.
+- 함의: **자문을 받지 않았으면 표를 쓰지 말고 `해당 없음` + 사유를 쓴다.** dispatch 기록은 물었다는 증거일 뿐 권고를 반영했다는 증거가 아니다 — 채택 여부 칸을 사실대로 적는다.
 
 ---
 
@@ -102,45 +100,46 @@ advisor()
 
 | 원칙 | 본 skill 적용 |
 |---|---|
-| 1 **투명성** | advisor 호출 결과를 plan.md §8 또는 spec.md §협의 기록에 명시 |
-| 2 **문지기** | 애매성이 있는 substantive work 전 advisor 미호출 = 원칙 2 위반 (자명한 작업은 원칙 4 로 제외) |
+| 1 **투명성** | 자문 결과를 plan.md §8 또는 spec.md §9 자문 기록에 명시 |
+| 2 **문지기** | 자문 시점에 해당하는데 묻지 않음 = 원칙 2 위반 (자명한 작업은 원칙 4 로 제외) |
 | 3 **깊이** | advisor 의견과 자체 근거 충돌 시 reconcile call 의무 |
 | 4 **주권** | advisor 판단이 사용자 결정과 충돌 시 사용자 개입 요청 |
-| 5 **한계 고백** | "advisor 미호출 = 자체검토만" 상태 명시 |
+| 5 **한계 고백** | 자문을 받지 않았으면 "자체검토만" 상태 명시 |
 
-## 연결 진단 — advisor 도구가 안 보일 때 (미연결 fallback 전 필수 1회)
+## advisor 도구가 없을 때
 
-advisor 는 **서버사이드 도구**다 (Anthropic 인프라 실행 — `/advisor <model>` 로 설정, 세션 도구 목록에 `advisor`/`Advising` 으로 노출). 호출 시점인데 도구가 목록에 없으면, "자체검토만" fallback 으로 넘어가기 **전에** 아래 4원인을 진단하고 **사용자에게 재연결 방법을 1줄 안내**한다 (조용한 공회전 금지 — 협의 의무 체계가 도구 부재로 무음 무력화되는 것이 최악):
+Claude Code 의 `advisor` 도구는 2027년 1월에 꺼진다(구독·Console 계정 1월 5일 UTC — 공식 문서). **도구가 없는 것이 정상이다** — 사용자에게 `/advisor` 를 켜라거나 모델을 바꾸라고 안내하지 않는다. 사용자가 계속 쓰고 싶다고 물으면 그때만 사용자 설정의 `CLAUDE_CODE_ENABLE_DEPRECATED_ADVISOR=1`(2.1.353 이상)을 알려 준다.
 
-| # | 원인 | 판별 | 사용자 안내 |
-|---|---|---|---|
-| 1 | **pairing 무효** — advisor 는 main 과 **동급 이상** 모델이어야 함 (main 을 상향하면 기존 advisor 설정이 조용히 깨진다) | 세션의 main 모델 ≥ advisor 모델? | 지원 advisor 모델은 세대마다 바뀐다(20260716 실측: opus·sonnet·off 만 유효, fable 은 미지원) — `/advisor` 로 현재 목록을 확인하고, 불가하면 `/advisor off` + critic-ask fallback(공식 대체) 또는 main 하향 중 사용자 선택 안내 |
-| 2 | main 모델이 advisor 를 지원하지 않음 | main 모델 확인 (`/advisor` 지원 목록) | main 모델 변경 또는 advisor 포기 |
-| 3 | 비-Anthropic API (Bedrock·Vertex·게이트웨이 — server tool 미지원) | 실행 플랫폼 확인 | 플랫폼 제약 고지 (해법 없음) |
-| 4 | `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` 환경변수 | env 확인 | 변수 해제 안내 |
+**부르는 때 — 셋 중 하나일 때만, 사안당 1회.** "작업 시작 전"·"끝내기 전" 이라는 이유로는 부르지 않는다(그 자리는 plan·스펙·코드 리뷰어가 맡는다).
 
-- 진단 결과와 무관하게 해당 단계 진행은 fallback(아래 critic-ask 또는 자체검토 + 원칙 5 "자체검토만" 명시)으로 계속한다 — 진단은 **차단이 아니라 안내**다.
-- 안내는 세션당 1회면 충분 (매 호출 시점마다 반복 금지 — 노이즈).
+1. **되돌리기 어려운 결정**이 근거 없이 갈린다 — 아키텍처·저장소·프로토콜·데이터 구조·외부 계약
+2. **같은 실패가 2회 이상** 이어지거나 결과가 가설과 맞지 않는다
+3. 사용자가 판단 근거의 검증이나 다른 의견을 요청했다
 
-## 외부 모델 위탁 경로 (multimodel-critic)
+**부르는 법** — `Agent`(`subagent_type: devfsd:fresh-advisor-ko`, 포그라운드). 이 대화를 보지 못하므로 프롬프트에 **질문 1개 · 볼 파일 절대경로 · 배제한 방법과 근거(출력 원문)** 를 적는다. **내가 기운 답은 적지 않는다** — 적으면 그 답이 확인되어 돌아온다. 비밀(키·토큰·`.env` 값)은 싣지 않는다.
 
-advisor disabled 환경 또는 동종 모델 편향 차단이 필요할 때, **파일 기반 산출물 검증** 은 외부 모델로 위탁 가능:
+- **주 세션만** 부른다. 서브에이전트는 불확실한 점을 자기 보고에 적어 부모에게 넘긴다.
+- 권고는 1 의견이다. 실행 결과·파일과 충돌하면 다시 부르지 말고 1차 근거를 따르며 이유를 적고, 사용자 결정과 충돌하면 사용자에게 묻는다.
+- 실패·미응답이면 다시 부르지 말고 자체검토로 진행하며 원칙 5 로 "자체검토만" 을 적는다.
+
+## 외부 모델 위탁 (선택 — 자동으로 부르지 않는다)
+
+동종 모델 편향이 걱정될 때 **파일 기반 산출물**을 다른 모델에 물을 수 있다. 산출물이 외부 CLI 로 나가므로, 아래 연결 지점의 절차가 시키거나 사용자가 요청할 때만 쓴다 — advisor 가 없다는 이유로 대신 부르지 않는다.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}"/scripts/critic-ask.sh "${CLAUDE_PLUGIN_ROOT}"/templates/critic-prompt-plan.md --files .specops/<FID>/plan.md
 ```
 
-- 한계: 외부 CLI 는 본 세션의 conversation 에 접근 불가 — `advisor()` (세션 전체 자동 전송) 의 **대체가 아니라 산출물 검증 보강**. 세션 맥락 의존 자문은 critic-ask 부적합(파일 기반만).
-- CLI (codex/gemini/ollama) 부재·실패 시 `CRITIC: SKIP/FAIL` — graceful (chain 비차단, 자기추론 fallback)
-- **자동 fallback 트리거**: advisor() 호출이 미연결/실패(graceful)이고 검증 대상이 산출물(`.specops/<FID>/*.md`)이면, 해당 단계는 critic-ask.sh 를 보조 검증 경로로 **자동 시도**한다(수동 선택 불요). 의견은 advisory — Claude 가 비판적 평가, 판정 권한 없음.
-- 연결 지점: planning-ko (plan.md) · clarifying-ko (clarifications.md) · verifying-evidence-ko (evidence.md) · analyzing-ko (impact-analysis.md) · requesting-code-review-ko (diff) — 모두 advisory (판정 권한 없음)
+- 한계: 외부 CLI 는 본 세션의 conversation 에 접근할 수 없다(파일 기반만).
+- CLI 부재·실패면 `CRITIC: SKIP/FAIL` — chain 을 막지 않고, 자문 증거로도 치지 않는다.
+- 연결 지점: planning-ko (plan.md) · requesting-code-review-ko (diff) — 모두 advisory (판정 권한 없음)
 
 ## 참조
 
-- `skills/karpathy-ko/SKILL.md` — 동일한 cross-cutting skill 패턴
-- `skills/planning-ko/SKILL.md` — `## 8. Advisor 협의 기록` 섹션 (이미 강제)
+- `skills/planning-ko/SKILL.md` — `## 8. 자문 기록` 섹션 (이미 강제)
+- `agents/fresh-advisor-ko.md` — 도구가 없을 때의 자문 담당 (읽기 전용)
 - `skills/using-specops-ko/SKILL.md` — 메타 skill cross-cutting 주입 위치
 
 ---
 
-*v1.47.1 · 2026-07-16 · specops-ko 독자 추가 (advisor 활용 패턴 + critic-ask fallback + 연결 진단 4원인)*
+*2026-12-26 · specops-ko 독자 추가 (자문 활용 패턴 · advisor 도구 종료 대응)*

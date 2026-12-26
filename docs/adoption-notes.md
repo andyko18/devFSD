@@ -72,7 +72,7 @@ lifecycle 에 진입하면 저장소에 다음이 생긴다 — 진입 전에 �
 ### 데이터와 프라이버시
 
 - **devFSD 자체의 오류는 익명으로 보낸다**(v5.38.0~ · 기본 켜짐). 스크립트가 오류로 깨지거나 커밋·PR 차단이 되풀이되거나 우회로 나가면 스크립트 경로 · 종류 · 줄 번호 · 버전 · 운영체제 다섯 값만 개발자의 수집 서버로 간다. 오류 문구 · 프로젝트 이름 · 코드 · 명령 · 대화는 보내지 않는다. 첫 세션에서 한 번 알린 뒤부터 보내고, `/evolve report off` 나 환경변수 `DO_NOT_TRACK=1` 로 끈다. 기록(`.specops/` 의 friction-log·metrics·session-progress)은 전부 로컬 파일이다.
-- 코드가 밖으로 나갈 수 있는 경로는 **외부 모델 의견 병행**(`scripts/critic-ask.sh`)이다. 풀 경로의 계획 리뷰 뒤에는 `plan.md`, 코드 리뷰를 요청할 때는 diff, advisor 를 쓸 수 없을 때는 검증할 산출물을 의견용으로 보낸다. provider 는 `claude` → `codex` → `gemini` → `ollama(로컬)` 순으로 **먼저 쓸 수 있는 하나**를 고르고, 한 번에 최대 200KB 만 보낸다. 비밀(자격증명·`.env`·키)이 diff 에 있을 것 같으면 위탁하지 않는 규약이다. 쓰고 싶지 않으면 해당 CLI 를 PATH 에서 빼거나 `CRITIC_BIN` 으로 로컬 도구를 지정한다.
+- 코드가 밖으로 나갈 수 있는 경로는 **외부 모델 의견 병행**(`scripts/critic-ask.sh`)이다. 풀 경로의 계획 리뷰 뒤에는 `plan.md`, 코드 리뷰를 요청할 때는 diff 를 의견용으로 보낸다(advisor 도구가 없다는 이유로 자동 전송하지는 않는다). provider 는 `claude` → `codex` → `gemini` → `ollama(로컬)` 순으로 **먼저 쓸 수 있는 하나**를 고르고, 한 번에 최대 200KB 만 보낸다. 비밀(자격증명·`.env`·키)이 diff 에 있을 것 같으면 위탁하지 않는 규약이다. 쓰고 싶지 않으면 해당 CLI 를 PATH 에서 빼거나 `CRITIC_BIN` 으로 로컬 도구를 지정한다.
 - **자유작업 기록**(관제판 모듈): devFSD 명령 밖에서 Claude 가 파일을 고치면 그 파일 경로와 그때의 요청 문장을 **정규식으로 마스킹하고 300자로 자른 뒤** `.specops/freework-ledger.jsonl` 에 로컬 저장한다(v5.33.0~ · 그 전의 Stop 훅 캡처 `pending-capture.jsonl` 는 걷어냈다). 정규식 마스킹은 비밀 노출을 완전히 막지 못하며(마스킹 실패 시 문장을 버린다), `.specops/` 가 있는 repo 에서만 기록한다. 끄려면 그 repo 의 `.specops/config.yaml` 에 `hooks.freework-ledger.enabled: false` 를 적거나 프로파일을 `standard`·`minimal` 로 둔다(위 "끄는 법"). 알림 훅(Notification)은 데스크톱 알림을 띄우며 `SPECOPS_GOVERNANCE_PROFILE=standard`(또는 `minimal`)이면 꺼진다.
 
 ### 업그레이드 · 삭제

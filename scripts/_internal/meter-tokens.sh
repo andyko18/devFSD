@@ -196,7 +196,7 @@ if [ "$MODE" = report ]; then
                     m+=$4; i+=$5; o+=$6; cr+=$7; cw+=$8 }
                   END { printf "TOTAL  -  -  %d  %d  %d  %d  %d\n", m,i,o,cr,cw }'
   echo "※ 중복 제거: message.id 별 최댓값(max-per-message-id) — 줄 합산이 아님"
-  echo "※ advisor 도구 호출 토큰은 usage 에 나타나지 않아 미포함"
+  echo "※ advisor 도구 호출 토큰은 usage 합계에 들어 있지 않아 미포함"
   echo "※ 포함 세션: $(jq -r 'select(.status==null)|.session[0:8]' "$f" | sort -u | paste -sd, -)"
   ov=$(jq -r 'select(.overlap_other_sessions!=null)|.overlap_other_sessions' "$f" | sort -n | tail -1)
   [ "${ov:-0}" -gt 0 ] && echo "※ 구간과 겹치는 다른 세션 ${ov}개 미포함 (--session <uuid> 로 추가)"

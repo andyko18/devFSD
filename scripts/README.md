@@ -531,7 +531,7 @@ main 행에는 `overlap_other_sessions`·`synthetic_excluded`(제외한 `<synthe
 **신뢰 한계** — 근사치이며 청구서가 아니다:
 
 1. **중복 제거는 message.id 별 최댓값**(`max-per-message-id`, 4필드 각각). transcript 는 한 응답을 여러 줄로 남기므로 줄을 그대로 합하면 실측 약 2.95배 과대가 된다.
-2. **advisor 도구 토큰은 미포함** — advisor 호출의 소비는 transcript `usage` 에 나타나지 않는다.
+2. **advisor 도구 토큰은 미포함** — advisor 호출의 소비는 transcript `usage` 의 최상위 합계에 들어 있지 않고 `usage.iterations` 에 따로 적힌다(집계기는 읽지 않는다).
 3. **자동은 현재 세션만** — 이전 세션·다른 터미널 세션은 `--session <uuid>` 로 직접 추가해야 한다. report 가 `구간과 겹치는 다른 세션 N개 미포함` 으로 알린다.
 4. **겹침 세션 수는 근사치** — `find -mmin` 으로 구간 동안 수정된 같은 프로젝트 디렉토리의 다른 `*.jsonl` 수를 센다. (a) 분 단위 올림이라 **최대 1분 오차**, (b) **macOS(BSD find)에서만 실측 검증**(GNU find 의 `-mmin` 경계는 미검증), (c) 같은 프로젝트의 **무관한 작업 세션도 센다**, (d) 레코드에 세션 id 목록이 없어 이미 `--session` 으로 포함한 세션도 다시 셀 수 있다 — 다중 세션이면 report 의 "미포함 N개" 는 과대일 수 있다.
 5. **transcript 는 비공개 내부 형식** — 필드명·경로가 바뀌면 대개 `unmeasured`(`no-messages-in-window`·`transcript-not-found`)로 떨어진다. 그러나 **탐지하지 못하는 변경**도 있다: 같은 필드명에 의미만 바뀌면(예: `usage` 가 누적값이 되거나 id 재사용 규칙이 바뀜) max-per-id 가 조용히 틀린 숫자를 내고, `subagents/` 배치만 바뀌면 main 은 측정된 채 서브에이전트 행만 조용히 빠진다.

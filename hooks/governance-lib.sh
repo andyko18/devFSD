@@ -1671,8 +1671,8 @@ apply_assertion_without_test_rule() {
 # 실측 기록 형태: assistant 메시지의 `server_tool_use`(name="advisor", id=srvtoolu_*) ↔
 #   `advisor_tool_result`(tool_use_id 동일). 일반 tool_use 만 보던 코드로는 영원히 0건이라
 #   이 형태를 직접 join 한다.
-# critic-ask.sh 도 인정한다 — advisor 미연결 시의 **공식 fallback**(advisor-ko §외부 모델 위탁)이라
-#   이를 불인정하면 정직한 미연결 세션이 위반으로 찍힌다.
+# 자문 담당(fresh-advisor-ko) dispatch 와 의견을 받은 critic-ask.sh 도 인정한다(advisor-ko 가 정한 대체 경로) —
+#   이를 불인정하면 도구가 없는 세션의 정직한 기록이 위반으로 찍힌다.
 # 반환: 0=실호출 증거 있음 / 1=없음 / 2=판정 불가(fail-open)
 _advisor_exec_evidence() {
   local transcript="$1"
@@ -1688,12 +1688,18 @@ _advisor_exec_evidence() {
         ([ $blk[] | select(.type=="server_tool_use" and .name=="advisor") | .id ]) as $calls
         | ([ $blk[] | select(.type=="advisor_tool_result" and (.is_error != true)) | .tool_use_id ]) as $oks
         | ([ $calls[] | select(. as $c | $oks | index($c)) ] | length) as $adv
-        # critic-ask 공식 fallback
+        # 자문 담당 dispatch — advisor 도구가 없는 세션의 대체 경로(advisor-ko 「advisor 도구가 없을 때」)
+        | ([ $blk[] | select(.type=="tool_use" and (.name=="Agent" or .name=="Task")
+                             and ((.input.subagent_type // "") | test("^(devfsd:)?fresh-advisor-ko$"))) | .id ]) as $acalls
+        # critic-ask — 항상 exit 0 이라 의견을 못 받은 실행(SKIP·FAIL)은 결과 글로 가른다
         | ([ $blk[] | select(.type=="tool_use" and .name=="Bash"
                              and ((.input.command // "") | test("critic-ask\\.sh"))) | .id ]) as $ccalls
         | ([ $blk[] | select(.type=="tool_result" and (.is_error != true)) | .tool_use_id ]) as $coks
-        | ([ $ccalls[] | select(. as $c | $coks | index($c)) ] | length) as $crit
-        | if ($adv + $crit) > 0 then "HIT" else "MISS" end
+        | ([ $blk[] | select(.type=="tool_result" and (.is_error != true))
+                    | select((.content | tostring) | (test("CRITIC: (SKIP|FAIL)") and (test("CRITIC\\[") | not)) | not) | .tool_use_id ]) as $copin
+        | ([ $acalls[] | select(. as $c | $coks | index($c)) ] | length) as $agt
+        | ([ $ccalls[] | select(. as $c | $copin | index($c)) ] | length) as $crit
+        | if ($adv + $agt + $crit) > 0 then "HIT" else "MISS" end
       end
   ' "$transcript" 2>/dev/null) || return 2
   case "$out" in
@@ -1703,10 +1709,10 @@ _advisor_exec_evidence() {
   esac
 }
 
-# R-5 매처 — 세션 중 수정된 spec/plan/analysis md 의 Advisor 협의 기록 섹션 검사
+# R-5 매처 — 세션 중 수정된 spec/plan/analysis md 의 자문 기록(옛 이름 Advisor 협의 기록) 섹션 검사
 # usage: apply_advisor_section_rule <rule_json> <transcript>
 # PASS 조건: (a) 섹션 내 "해당 없음"(정직 선언 — 원칙 5) 또는
-#            (b) data row 1+ **이면서** transcript 에 advisor/critic-ask 실호출 증거
+#            (b) data row 1+ **이면서** transcript 에 자문 실호출 증거(_advisor_exec_evidence)
 # 매칭 조건: target_files 중 하나라도 위 PASS 조건 미충족
 # 자기보고 봉합(20260806): 종전엔 data row 존재만으로 통과해 모델이 표를 쓰면 스스로 면제됐다.
 #   R-1/R-2 실행-근거 게이트와 동형으로 "협의했다" 주장에는 실호출 증거를 요구한다.
@@ -1773,7 +1779,7 @@ EOF_T
     if [ "$data_rows" -gt 0 ] && [ "$has_hae" -eq 0 ]; then
       _advisor_exec_evidence "$transcript"
       case $? in
-        1) match_result="협의 기록 있으나 advisor 실호출 증거 없음: $fp"; break ;;
+        1) match_result="자문 기록 있으나 실호출 증거 없음: $fp"; break ;;
         *) : ;;   # 0=증거 있음 · 2=판정 불가(fail-open)
       esac
     fi

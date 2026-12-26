@@ -165,7 +165,7 @@ PR 생성                                                   ★ 멈춤
 | 버전 | `.claude-plugin/plugin.json` 의 `version` (여기에 숫자를 적지 않는다 — 낡는다) |
 | 슬래시 커맨드 | 27건 <!-- doc-lock: count:commands --> |
 | 스킬 | 26건 <!-- doc-lock: count:skills --> |
-| 서브에이전트 | 16건 <!-- doc-lock: count:agents --> |
+| 서브에이전트 | 17건 <!-- doc-lock: count:agents --> |
 | 템플릿 | 40건 (`templates/*.md`) <!-- doc-lock: count:templates --> |
 | **테스트** | **251 스위트** (스위트 수는 run-all 수집 기준) <!-- doc-lock: suite-count --> |
 

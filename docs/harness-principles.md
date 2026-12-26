@@ -262,7 +262,7 @@ escalations: []
 | 이해 검사 | `planning-ko` (메인 세션) | plan.md | `comprehension-reviewer-ko` | 이해 검사 보고 (Minor 경고 — `COMPREHENSION-RESULT`) |
 | self-config 감사 | — | (플러그인 자기 번들) | `red-team-ko` → `blue-team-ko` → `auditor-ko` | risk 등급 리포트 |
 
-**실재 에이전트는 `agents/` 16종뿐**: Generator 8 (`implementer-ko`·`req-designer-ko`·`ui-designer-ko`·`db-designer-ko`·`arch-designer-ko`·`api-designer-ko`·`security-designer-ko`·`test-designer-ko`) / Evaluator 8 (`spec-reviewer-ko`·`code-reviewer-ko`·`plan-reviewer-ko`·`design-reviewer-ko`·`red-team-ko`·`blue-team-ko`·`auditor-ko`·`comprehension-reviewer-ko`). 이 표에 없는 에이전트를 dispatch 하지 마라 — 존재하지 않는다.
+**실재 에이전트는 `agents/` 17종뿐**: Generator 8 (`implementer-ko`·`req-designer-ko`·`ui-designer-ko`·`db-designer-ko`·`arch-designer-ko`·`api-designer-ko`·`security-designer-ko`·`test-designer-ko`) / Evaluator 9 (`spec-reviewer-ko`·`code-reviewer-ko`·`plan-reviewer-ko`·`design-reviewer-ko`·`red-team-ko`·`blue-team-ko`·`auditor-ko`·`comprehension-reviewer-ko`·`fresh-advisor-ko`). 이 표에 없는 에이전트를 dispatch 하지 마라 — 존재하지 않는다.
 
 ### 엄격 규칙
 

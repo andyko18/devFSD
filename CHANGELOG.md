@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.4] — 2026-12-27
+
 ### Fixed
 - **화면 촬영(`screen-shot.sh`)이 응답 없는 Chrome 을 끝없이 기다리던 것** — 촬영은 장마다 60초(`SCREEN_SHOT_TIMEOUT`), 배치 계측은 180초에 끊고 찍지 못했다고 알린다. 시간 제한 도구(`run-bounded.sh`)는 종료 신호를 무시하는 프로그램도 5초 뒤 강제로 끝낸다.
 
@@ -1224,7 +1226,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.4...HEAD
+[5.47.4]: https://github.com/andyko18/devFSD/compare/v5.47.3...v5.47.4
 [5.47.3]: https://github.com/andyko18/devFSD/compare/v5.47.2...v5.47.3
 [5.47.2]: https://github.com/andyko18/devFSD/compare/v5.47.1...v5.47.2
 [5.47.1]: https://github.com/andyko18/devFSD/compare/v5.47.0...v5.47.1

@@ -512,6 +512,12 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/pr-gate.sh decide-batch "$BATCH_ID"
 
 `/start-all-auto` 는 이 판정을 쓰지 않는다 — 가정 다이제스트 + [y/n] 1회(`commands/start-all-auto.md`). 위 Phase 3 의 미완·드리프트 확인은 이 판정과 별개로 묻는다. **머지는 자동으로 하지 않는다** — PR 주소를 알리고 멈춘다.
 
+**기능별 끝맺음 (필수 · `/start-all-auto` 와 PR 없이 닫는 경우도 같다)** — 끝난 기능마다 `/lifecycle DONE` 을 남긴다. 빠지면 닫은 뒤 계기판·관제판이 그 기능을 `답변 대기` 로 보인다. 아래 진행 기록 커밋보다 먼저 부른다:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/batch-close.sh ".specops/$BATCH_ID"
+```
+
 push 전에 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/progress-stage.sh` 를 실행한다 — `STAGE:` 줄에 파일이 나오면 `git add` 하고 따로 `git commit -m "chore: 진행 기록"` 한다(남기면 PR 뒤 브랜치를 못 바꾼다).
 
 ```bash

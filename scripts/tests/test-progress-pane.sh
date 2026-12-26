@@ -144,7 +144,8 @@ if want mod; then
   _q " FR-7 " " $BF " " MERGED ";               [ "$(_bpg)" = "batch-20261114-0900 1 3" ] && ok "BP-5 MERGED 도 끝난 것" || ng "BP-5 [$(_bpg)]"
   _q "FR-7" "$BF" "PLAN_DONE";                  [ "$(_bpg)" = "batch-20261114-0900 0 3" ] && ok "BP-6 ★ 칸에 공백이 없어도 FID 를 찾는다 · PLAN_DONE 은 끝난 것이 아니다" || ng "BP-6 [$(_bpg)]"
   _q " FR-7 " " $BF " " IMPL_DONE ";            [ -z "$(_bpg 20261114-fr-zzz)" ] && ok "BP-7 큐에 없는 FID → 출력 없음" || ng "BP-7 [$(_bpg 20261114-fr-zzz)]"
-  rm -f "$bq/.specops/batch-20261114-0900/ACTIVE"; [ -z "$(_bpg)" ] && ok "BP-8 ★ 끝난 묶음(ACTIVE 없음) → 출력 없음" || ng "BP-8 [$(_bpg)]"
+  rm -f "$bq/.specops/batch-20261114-0900/ACTIVE"; [ "$(_bpg)" = "ENDED batch-20261114-0900" ] && ok "BP-8 ★ 끝난 묶음(ACTIVE 없음)의 끝난 FR → ENDED" || ng "BP-8 [$(_bpg)]"
+  _q " FR-7 " " $BF " " PLAN_DONE "; rm -f "$bq/.specops/batch-20261114-0900/ACTIVE"; [ -z "$(_bpg)" ] && ok "BP-8b ★ 끝난 묶음이라도 끝나지 않은 FR → 출력 없음" || ng "BP-8b [$(_bpg)]"
   [ -z "$(_bpg 'x; rm -rf /')" ] && ok "BP-9 FID 형식이 아니면 아무것도 하지 않는다" || ng "BP-9"
 fi
 

@@ -1546,19 +1546,19 @@ test('devFSD: baseline — idle and working text on every width and placement', 
   for (const cols of [40, 86]) {
     for (const make of [pane, inline]) {
       const ui = await $.ui.mount({ ...make(cols), surface: 'terminal' })
-      expect(await ui.findAll({ type: 'Text', text: /○ idle/ })).toHaveLength(make === pane ? 1 : 2) // 실측: 메인 패널 Text 1개 · 미니는 조각 Text 와 그 부모 Text 2개(중첩)
+      expect(await ui.findAll({ type: 'Text', text: /○ 대기/ })).toHaveLength(make === pane ? 1 : 2) // 실측: 메인 패널 Text 1개 · 미니는 조각 Text 와 그 부모 Text 2개(중첩)
       await ui.unmount()
     }
   }
   await $.turn.start({ text: 'go', turnId: 'B1' })
   const ui = await $.ui.mount({ ...pane(86), surface: 'terminal' })
-  expect(await ui.find({ type: 'Text', text: /● working/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /WORKS/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /● 수동 작업 중/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^수동 작업 중/ })).toBeDefined()
   await ui.unmount()
   await $.turn.complete(finished('B1'))
   await clock.advance(600_000)
   const idle = await $.ui.mount({ ...pane(86), surface: 'terminal' })
-  expect(await idle.find({ type: 'Text', text: /IDLE/ })).toBeDefined()
+  expect(await idle.find({ type: 'Text', text: /^대기/ })).toBeDefined()
   expect(await idle.find({ type: 'Text', text: /BG \d|정체 의심/ })).toBeUndefined() // BG 0 이면 10분 뒤에도 배지 없음
   await idle.unmount()
 })
@@ -1588,21 +1588,21 @@ test('devFSD: jobs show as a count that follows the running list down to idle', 
   await $.turn.start({ text: 'go', turnId: 'J1' })
   await $.tool.call(bg('j1')); await $.tool.call(bg('j2'))
   await clock.advance(30_000)
-  expect(await shows($, 86, /● working/)).toBeDefined()
+  expect(await shows($, 86, /● 수동 작업 중/)).toBeDefined()
   expect((await shows($, 86, /BG 2 · /))?.text).toContain('BG 2 · 30초 경과 · 마지막 활동 30초 전')
   expect(await headerAt($, 86)).toMatch(/BG 2/) // 턴이 도는 중에도 헤더 BG 는 보인다
   await $.turn.complete(finished('J1'))
-  // 턴은 끝났지만 작업이 도는 중 — 완전한 idle 이 아니라 대기, 헤더에 BG 개수
-  expect(await shows($, 86, /◌ 대기/)).toBeDefined()
-  expect(await shows($, 86, /○ idle/)).toBeUndefined()
+  // 턴은 끝났지만 작업이 도는 중 — 계기판과 같은 말(수동 작업 중)이고 표시만 ◌, 헤더에 BG 개수
+  expect(await shows($, 86, /◌ 수동 작업 중/)).toBeDefined()
+  expect(await shows($, 86, /○ 대기/)).toBeUndefined()
   expect((await shows($, 86, /BG 2/))?.text).toContain('· BG 2')
   await $.session.append(taskDone('j1')); expect(await shows($, 86, /BG 1 · /)).toBeDefined()
   expect((await shows($, 86, /BG 1/))?.text).toContain('· BG 1')
   await $.session.append(taskDone('j2'))
   expect(await shows($, 86, /BG \d · /)).toBeUndefined() // 배지
   expect(await headerAt($, 86)).not.toMatch(/BG/) // 헤더 — 배지 finder 와 따로 본다
-  expect(await shows($, 86, /◌ 대기/)).toBeUndefined()
-  expect(await shows($, 86, /○ idle/)).toBeDefined()
+  expect(await shows($, 86, /◌ 수동 작업 중/)).toBeUndefined()
+  expect(await shows($, 86, /○ 대기/)).toBeDefined()
 })
 
 test('every panel with a background job fits the pane and keeps its badge free of edge spaces, before and after a stall', { timeoutMs: 60_000 }, async ($, on) => {
@@ -1697,8 +1697,8 @@ test('devFSD: the badge never takes pieces away from a narrow line (AC-R-1)', as
     await ui.unmount()
     return rows
   }
-  // 작업이 도는 동안 idle 조각은 대기 표시로 바뀐다(의도) — 그 밖의 조각은 그대로여야 한다.
-  const whileWaiting = (piece: string) => piece.replace('○ idle', '◌ 대기').replace('IDLE', '◌ 대기')
+  // 작업이 도는 동안 대기 조각은 수동 작업 중으로 바뀐다(의도 — 좁으면 짧은 말) — 그 밖의 조각은 그대로여야 한다.
+  const whileWaiting = (piece: string, cols: number) => piece.replace('○ 대기', cols < 40 ? '◌ 수동' : '◌ 수동 작업 중').replace(/^대기$/, '수동 작업 중')
   const widths = [24, 26, 27, 40, 59, 60, 86]
   const base: Record<string, string[]> = {}
   for (const cols of widths) for (const make of [pane, inline]) base[`${make === pane ? 'dock' : 'inline'}-${cols}`] = await rowsFor(cols, make)
@@ -1711,7 +1711,7 @@ test('devFSD: the badge never takes pieces away from a narrow line (AC-R-1)', as
       for (const make of [pane, inline]) {
         const key = `${make === pane ? 'dock' : 'inline'}-${cols}`
         const rows = await rowsFor(cols, make)
-        for (const piece of base[key].filter(r => /(Opus|Sonnet|idle|IDLE|ctx|\$|architect)/i.test(r))) expect(rows).toContain(whileWaiting(piece)) // 기준선 조각(모델·상태·ctx·비용·architect) 보존
+        for (const piece of base[key].filter(r => /(Opus|Sonnet|대기|ctx|\$|architect)/i.test(r))) expect(rows.filter(r => r.startsWith(whileWaiting(piece, cols)))).not.toHaveLength(0) // 기준선 조각(모델·상태·ctx·비용·architect) 보존
         if (cols >= 40) expect(base[key].some(r => /ctx/.test(r))).toBe(true) // 양성 대조: 시드가 실제로 ctx 조각을 만들었다
         const badge = rows.find(r => /BG 1 · /.test(r))
         if (make === pane && cols < 40) expect(badge).toBeUndefined() // dock 은 40 미만에서 배지 없음
@@ -1896,7 +1896,7 @@ const subtree = (n: unknown, key: string): Drawn | undefined => {
 const PROG_IMPLEMENT = '# p\n<!-- active-fid: 20261106-x -->\n\n## 20261106-x · y\n\n- 2026-11-06 10:00 /implement 진행 (x)\n'
 
 /** 활성 FID 가 있는 세계: progress 는 넘긴 문자열, verification-state.sh 는 verify 낱말, hasFid:false 는 FID 없는 progress. */
-const fidWorld = (on: On, o: { progress?: string; verify?: string; hasFid?: () => boolean; gh?: () => unknown; mode?: () => string; noSurface?: boolean; panes?: () => unknown; exists?: (path: string) => boolean; open?: (rows: number | undefined) => unknown; toasts?: string[] } = {}) => {
+const fidWorld = (on: On, o: { progress?: string; live?: () => string; verify?: string; hasFid?: () => boolean; gh?: () => unknown; mode?: () => string; noSurface?: boolean; panes?: () => unknown; exists?: (path: string) => boolean; open?: (rows: number | undefined) => unknown; toasts?: string[] } = {}) => {
   const clock = engine(on)
   const progress = o.progress ?? PROG_IMPLEMENT
   const hasFid = o.hasFid ?? (() => true)
@@ -1906,7 +1906,7 @@ const fidWorld = (on: On, o: { progress?: string; verify?: string; hasFid?: () =
   on('ui.toast', (_$, e) => (o.toasts?.push(e.text), { value: undefined }))
   on('ui.panes', () => ({ value: (o.panes ? o.panes() : [{ id: 'devfsd-console', title: 'devFSD 관제판', isShown: true, isFocused: false, isPlaced: true }]) as never }))
   on('fs.exists', (_$, e) => ({ value: o.exists ? o.exists(e.path) : true }))
-  on('fs.read', () => ({ value: hasFid() ? progress : '# p\n' }))
+  on('fs.read', () => ({ value: hasFid() ? (o.live?.() ?? progress) : '# p\n' }))
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
     if (argv.some(a => a.endsWith('verification-state.sh'))) return { value: { exitCode: 0, stdout: `${o.verify ?? 'PASS'}\n`, stderr: '' } }
@@ -1924,6 +1924,13 @@ const fidWorld = (on: On, o: { progress?: string; verify?: string; hasFid?: () =
 }
 const startFid = async ($: Parameters<TestBody>[0]) => {
   await $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: true })
+  await settle()
+}
+
+/** 이 세션이 devFSD 작업을 하고 있는 상태 — 신호(skill 호출)가 있어야 화면이 그 기록을 지금 일로 그린다. */
+const startOwn = async ($: Parameters<TestBody>[0]) => {
+  await startFid($)
+  await $.tool.call({ tool: 'Skill', tool_use_id: 'toolu_own', skill: 'devfsd:implementing-ko' } as never)
   await settle()
 }
 
@@ -2006,22 +2013,22 @@ const headerAt = async ($: Parameters<TestBody>[0], cols: number) => {
 
 test('devFSD: AC-3 the header sums up status, stage, verification and background work in one line', async ($, on) => {
   fidWorld(on, { verify: 'STALE' })
-  await startFid($)
+  await startOwn($)
   await $.turn.start({ text: 'go', turnId: 'H1' })
   await $.tool.call(bg('h1')); await $.tool.call(bg('h2'))
   // (a) 턴 진행 · 구현 단계 · 검증 STALE · BG 2
   const a = await headerAt($, 80)
-  expect(a).toMatch(/DEVFSD/); expect(a).toMatch(/WORKS/); expect(a).toMatch(/구현/); expect(a).toMatch(/STALE/); expect(a).toMatch(/BG 2/)
+  expect(a).toMatch(/DEVFSD/); expect(a).toMatch(/자율주행 중/); expect(a).toMatch(/구현/); expect(a).toMatch(/STALE/); expect(a).toMatch(/BG 2/)
   expect(a).not.toMatch(/OPUS|SONNET|FABLE/i) // 모델명은 main 패널 제목
   // (b) 턴 끝 · BG 1
   await $.turn.complete(finished('H1'))
   await $.session.append(taskDone('h1'))
   const b = await headerAt($, 80)
-  expect(b).toMatch(/◌ 대기/); expect(b).toMatch(/BG 1/); expect(b).not.toMatch(/IDLE/); expect(b).not.toMatch(/WORKS/)
+  expect(b).toMatch(/자율주행 중/); expect(b).toMatch(/BG 1/)
   // (c) 턴 끝 · BG 0
   await $.session.append(taskDone('h2'))
   const c = await headerAt($, 80)
-  expect(c).toMatch(/IDLE/); expect(c).not.toMatch(/BG/); expect(c).not.toMatch(/◌ 대기/)
+  expect(c).toMatch(/재검증 필요/); expect(c).not.toMatch(/BG/); expect(c).not.toMatch(/자율주행/)
   // 단계·검증 조각은 FID 가 있는 동안 남는다(양성 대조 — (d) 의 부재 단언과 같은 정규식)
   expect(c).toMatch(/구현|STALE/)
 })
@@ -2034,22 +2041,22 @@ test('devFSD: AC-3 with no FID the header has no stage or verification piece', a
   hasFid = false
   await startFid($)
   const d = await headerAt($, 80)
-  expect(d).toMatch(/IDLE/)
+  expect(d).toMatch(/대기/)
   expect(d).not.toMatch(/구현|검증|STALE|완료/)
 })
 
 test('devFSD: AC-3 a narrow header drops verification and background first, the status and stage stay', async ($, on) => {
   fidWorld(on, { verify: 'STALE' })
-  await startFid($)
+  await startOwn($)
   await $.turn.start({ text: 'go', turnId: 'H2' })
   await $.tool.call(bg('n1')); await $.tool.call(bg('n2'))
   // 검증 조각은 40칸 이상에서만 그린다(DEVFSD 조각과 같은 문턱) — 검증 정보는 devFSD 카드 배지에 계속 있다.
-  //   40칸 이상: `DEVFSD ·` `WORKS` `· 구현` `· STALE` `· BG 2` 전부. 25~39: DEVFSD·검증이 빠진다. 24: BG 도 빠져 `WORKS` `· 구현` 만 남는다.
-  for (const cols of [40, 80]) expect(await headerAt($, cols)).toMatch(/WORKS.*구현.*STALE.*BG 2/)
+  //   40칸 이상: `DEVFSD ·` `자율주행 중` `· 구현` `· STALE` `· BG 2` 전부. 25~39: DEVFSD·검증이 빠진다. 24: BG 도 빠져 `자율주행 중` `· 구현` 만 남는다.
+  for (const cols of [40, 80]) expect(await headerAt($, cols)).toMatch(/자율주행 중.*구현.*STALE.*BG 2/)
   const w39 = await headerAt($, 39)
-  expect(w39).toMatch(/WORKS.*구현.*BG 2/); expect(w39).not.toMatch(/STALE/)
+  expect(w39).toMatch(/자율주행 중.*구현.*BG 2/); expect(w39).not.toMatch(/STALE/)
   const narrow = await headerAt($, 24) // dock 하한 — 검증(40 미만)과 BG(24 이하)가 모두 빠지고 상태·단계만 남는다
-  expect(narrow).toMatch(/WORKS/); expect(narrow).toMatch(/구현/); expect(narrow).not.toMatch(/STALE/); expect(narrow).not.toMatch(/BG/)
+  expect(narrow).toMatch(/자율주행 중/); expect(narrow).toMatch(/구현/); expect(narrow).not.toMatch(/STALE/); expect(narrow).not.toMatch(/BG/)
 })
 
 // AC-4: 오로라 선 — 헤더 바로 아래 Client 1개, 상태별 흐름
@@ -2153,7 +2160,7 @@ const GAUGE_ON = /^[█▏▎▍▌▋▊▉]+$/
 const fullMainWorld = async ($: Parameters<TestBody>[0], on: On) => {
   fidWorld(on)
   on('session.measure', (_$, e) => ({ changed: e.changed }))
-  await startFid($)
+  await startOwn($)
   await $.turn.start({ text: 'go', turnId: 'R1' })
   await $.tool.call(bg('r1'))
   await $.turn.complete(finished('R1'))
@@ -2176,7 +2183,7 @@ test('devFSD: AC-5 the main panel is four rows — title and state, context gaug
   const rows = rowsOf(main)
   expect(rows.every(r => r.type === 'Box')).toBe(true) // 행당 자식 하나
   expect(rows).toHaveLength(4)
-  expect(textOf(rows[0])).toMatch(/◌ 대기/)
+  expect(textOf(rows[0])).toMatch(/◌ 자율주행 중/)
   expect(textOf(rows[1])).toMatch(/ctx .*72%/)
   expect(textOf(rows[1])).toMatch(/effort/)
   expect(textOf(rows[2])).toMatch(/5h.*40%.*resets 3h29m/)
@@ -2220,16 +2227,16 @@ test('devFSD: on the desktop app the bars use whole cells only — part blocks a
 
 test('devFSD: AC-5 a running turn shows its clock on the last row, and an idle session has no empty rows', async ($, on) => {
   fidWorld(on)
-  await startFid($)
+  await startOwn($)
   const idle = await $.ui.mount({ ...pane(80), surface: 'terminal' })
   const idleRows = rowsOf(subtree(await idle.drawn(), 'panel-main')).map(textOf)
   await idle.unmount()
-  expect(idleRows[0]).toMatch(/○ idle/)
+  expect(idleRows[0]).toMatch(/● 답변 대기/)
   expect(idleRows.join('')).not.toMatch(/last turn|turn \d/)
   await $.turn.start({ text: 'go', turnId: 'R2' })
   const ui = await $.ui.mount({ ...pane(80), surface: 'terminal' })
   const rows = rowsOf(subtree(await ui.drawn(), 'panel-main'))
-  expect(textOf(rows[0])).toMatch(/● working/)
+  expect(textOf(rows[0])).toMatch(/● 자율주행 중/)
   expect(textOf(rows[rows.length - 1])).toMatch(/● turn/)
   await ui.unmount()
 })
@@ -2267,10 +2274,10 @@ for (const [label, options] of [
   })
 }
 
-test('devFSD: FR-18 the inline summary says ◌ 대기 and BG N, colours its gauge by level, and shows the gate strip only when panels names gate', async ($, on) => {
+test('devFSD: FR-18 the inline summary says ◌ 자율주행 중 and BG N, colours its gauge by level, and shows the gate strip only when panels names gate', async ($, on) => {
   fidWorld(on)
   on('session.measure', (_$, e) => ({ changed: e.changed }))
-  await startFid($)
+  await startOwn($)
   for (let i = 0; i < 3; i += 1) await $.tool.check({ tool: 'Read', input: { file_path: `/f${i}.ts` }, tool_use_id: `c${i}` })
   await $.turn.start({ text: 'go', turnId: 'R4' })
   await $.tool.call(bg('i1'))
@@ -2281,7 +2288,7 @@ test('devFSD: FR-18 the inline summary says ◌ 대기 and BG N, colours its gau
     await measure(tokens)
     const ui = await $.ui.mount({ ...inline(80), surface: 'terminal' })
     const color = (await ui.find({ type: 'Text', text: GAUGE_ON }))?.props.color
-    const status = [await ui.find({ text: /◌ 대기/ }), await ui.find({ text: /BG 1/ }), await ui.find({ text: /allowed/ })]
+    const status = [await ui.find({ text: /◌ 자율주행 중/ }), await ui.find({ text: /BG 1/ }), await ui.find({ text: /allowed/ })]
     await ui.unmount()
 
     return { color, status }
@@ -2308,7 +2315,7 @@ test('devFSD: FR-18 the inline gate strip comes back when panels names gate', { 
 // devFSD 2+3(제목·진행 줄·단계 막대) · agents 카드 모드 1+1+7+1) + 패널 사이 빈 줄 3 = 25 에 로그 테두리·제목 3 을 더한 28 을 bodyRows 에서 뺀다.
 test('devFSD: the log takes the rows the other panels leave, 4 to 8, counted from the new fixed layout', async ($, on) => {
   fidWorld(on)
-  await startFid($)
+  await startOwn($)
   for (let i = 0; i < 3; i += 1) await $.agent.spawn(spawn('general-purpose', `Task ${i}`)) // 80칸에 카드 3장 — 카드 모드
   for (let i = 0; i < 12; i += 1) await $.turn.start({ text: `ask ${i}`, turnId: `U${i}` })
   const logCount = async (bodyRows: number) => {
@@ -3110,7 +3117,7 @@ test('devFSD: 미리보기 — /devfsd demo 는 실제 진행 대신 예시 구�
 test('devFSD: 명령별 구성 — 칸이 커진 만큼 로그 줄이 줄어든다(화면 줄 수 계산이 새 높이를 쓴다)', async ($, on) => {
   let out = ''
   fidWorld(on, { progress: PROG_B, mode: () => out })
-  await startFid($)
+  await startOwn($)
   for (let i = 0; i < 12; i += 1) await $.turn.start({ text: `ask ${i}`, turnId: `V${i}` })
   const measure = async (bodyRows: number) => {
     const props = { ...pane(80).props, scroll: { offset: 0, bodyRows } }
@@ -3399,7 +3406,7 @@ test('devFSD: 열기 안내 — 기본 설정(게이트 없음)의 /devfsd 는 f
   expect(text).not.toMatch(/f\/s\/o/)
 })
 
-test('devFSD: 대기 중 main 첫 줄은 작업 경과를 한 번만 쓴다 — 배지가 말하면 상태 글자는 `◌ 대기` 뿐이다', async ($, on) => {
+test('devFSD: 대기 중 main 첫 줄은 작업 경과를 한 번만 쓴다 — 배지가 말하면 상태 글자에는 시간이 없다', async ($, on) => {
   const clock = engine(on)
   on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }))
   on('tool.call', () => ({ result: {}, text: 'ok' }))
@@ -3408,7 +3415,7 @@ test('devFSD: 대기 중 main 첫 줄은 작업 경과를 한 번만 쓴다 — 
   await $.tool.call(bg('w1'))
   await $.turn.complete(finished('W1'))
   await clock.advance(14_000)
-  // 헤더에도 `◌ 대기` 가 있으므로 main 패널 안의 글자만 본다
+  // 헤더에도 상태 글자가 있으므로 main 패널 안의 글자만 본다
   const mainAt = async (cols: number) => {
     const ui = await $.ui.mount({ ...pane(cols), surface: 'terminal' })
     const leaves = leavesOf(subtree(await ui.drawn(), 'panel-main'))
@@ -3417,11 +3424,11 @@ test('devFSD: 대기 중 main 첫 줄은 작업 경과를 한 번만 쓴다 — 
     return leaves
   }
   const wide = await mainAt(66)
-  expect(wide).toContain('◌ 대기') // 종전: `◌ 대기 14s` + 배지 `14초 경과` — 제목이 밀려 상태에 붙어 잘렸다
-  expect(wide.join('|')).not.toContain('대기 14s')
+  expect(wide).toContain('◌ 수동 작업 중') // 종전: 상태 글자 `14s` + 배지 `14초 경과` — 제목이 밀려 상태에 붙어 잘렸다
+  expect(wide.join('|')).not.toContain('작업 중 14s')
   expect(wide.join('|')).toContain('14초 경과')
   // 배지를 그리지 않는 좁은 폭(40칸 미만)에서는 상태 글자가 시간을 맡는다
-  expect(await mainAt(36)).toContain('◌ 대기 14s')
+  expect(await mainAt(36)).toContain('◌ 수동 14s')
 })
 
 test('devFSD: compact·wide 를 고르면 입력창 위에서도 전체를 그릴 줄 수를 청한다 — 요약(auto·mini)은 8줄 그대로', async ($, on) => {
@@ -3498,4 +3505,53 @@ test('devFSD: a session log name that fills its column keeps a gap before the te
     for (const b of boxes) expect(b.props?.paddingRight).toBe(1)
     await ui.unmount()
   }
+})
+
+// ---------------------------------------------------------------- devFSD: 계기판과 같은 말 (20261226)
+
+test('devFSD: 관제판 머리는 계기판과 같은 말을 쓴다 — 자율주행 · 답변 대기 · 완료 · 수동', async ($, on) => {
+  let progress = PROG_B
+  fidWorld(on, { live: () => progress })
+  const both = async () => {
+    const band = await $.ui.mount({ plugin: 'devfsd', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 20, bodyColumns: 100, scroll: { offset: 0, bodyRows: 20 }, view: {} } } as never)
+    const gauge = textOf(await band.drawn())
+    await band.unmount()
+
+    return { gauge, console: await headerAt($, 80) }
+  }
+  const says = async (word: string) => {
+    const now = await both()
+    expect(now.gauge).toContain(word)
+    expect(now.console).toContain(word)
+  }
+  await startOwn($)
+  await says('답변 대기') // 종전 관제판: IDLE
+  await $.turn.start({ text: 'go', turnId: 'S1' })
+  await says('자율주행 중')
+  await $.tool.call(bg('same1'))
+  await $.turn.complete(finished('S1'))
+  await says('자율주행 중') // 종전 관제판: ◌ 대기
+  await $.session.append(taskDone('same1'))
+  await says('답변 대기')
+  progress = progOf(['/lifecycle DONE (x)', '/implement 완료 (x)', '/specify 완료 (x)'])
+  await $.tool.call({ tool: 'Edit', tool_use_id: 'toolu_same', file_path: '/w/a.md', old_string: 'a', new_string: 'b' } as never)
+  await settle()
+  await says('완료')
+  expect((await headerAt($, 80)).match(/완료/g)).toHaveLength(1) // 단계·검증 조각이 같은 말을 되풀이하지 않는다
+})
+
+test('devFSD: 화면 댓글을 기다리는 동안은 두 화면 모두 답변 대기이고 BG·정체로 세지 않는다', async ($, on) => {
+  const clock = fidWorld(on)
+  await startOwn($)
+  await $.turn.start({ text: 'go', turnId: 'C1' })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'cw1', command: 'bash "/p/scripts/screen-review.sh" wait login', description: '댓글 기다리기', run_in_background: true } as never)
+  await $.turn.complete(finished('C1'))
+  const head = await headerAt($, 80)
+  expect(head).toMatch(/답변 대기/)
+  expect(head).not.toMatch(/BG/)
+  await clock.advance(600_000)
+  expect(await shows($, 86, /정체 의심/)).toBeUndefined()
+  // 다른 작업이 함께 돌면 일하는 중이다
+  await $.tool.call(bg('cw2'))
+  expect(await headerAt($, 80)).toMatch(/자율주행 중.*BG 1/)
 })

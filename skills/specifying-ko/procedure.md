@@ -25,6 +25,8 @@
    FID="YYYYMMDD-<slug>"
    mkdir -p .specops/$FID
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/git-branch-create.sh $FID
+   # 첫 기록 — 계기판·관제판이 앞 작업 대신 이 작업을 보인다(명세가 끝날 때까지 기다리면 10~20분 옛 작업이 보였다)
+   bash "${CLAUDE_PLUGIN_ROOT}"/scripts/session-progress-append.sh $FID /specify 진행 "명세 시작" "<기능명>"
    # 단계 소요 측정의 기준점 — 실패해도 chain 을 막지 않는다(graceful).
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/record-metric.sh --fid $FID --phase fid-start >/dev/null 2>&1 || true
    ```

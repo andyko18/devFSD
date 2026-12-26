@@ -91,7 +91,7 @@ if [ -z "$WALL_NA" ]; then
     split($2, D, "-"); split($3, T, ":")
     t = (dn(D[1] + 0, D[2] + 0, D[3] + 0) - dn(1970, 1, 1)) * 86400 + (T[1] + 0) * 3600 + (T[2] + 0) * 60
     if (min == "" || $2 < min) min = $2
-    if ($4 == "/specify" && (sp[fid] == "" || t < sp[fid])) sp[fid] = t
+    if ($4 == "/specify" && $5 != "진행" && (sp[fid] == "" || t < sp[fid])) sp[fid] = t
     if ($4 == "/clarify" && (cl[fid] == "" || t < cl[fid])) cl[fid] = t
     if ($4 == "/plan" && (pl[fid] == "" || t > pl[fid])) pl[fid] = t
   }

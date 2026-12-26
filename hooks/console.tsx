@@ -103,6 +103,7 @@ const SVG_LABEL = '#888780'
 // devFSD: 진행 기록(FID·단계·verify)은 progress-pane 이 채우는 board 를 읽기만 한다.
 import { notificationOf, progressStart, textOf, workTop } from './progress-pane'
 import { gaugeRecheck, gaugeStart, stopsOf, turnOf } from './gauge'
+import { workJobs } from './bg-tasks'
 import { ciLine, ciPending } from './ci-watch'
 import type { Board, CmdSeg, StageMark } from '../types'
 
@@ -796,12 +797,21 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     // The body's own width, down to the narrowest dock Claude Code seats (24): a wider drawing is cut off at the frame.
     const W = Math.max(24, e.props.bodyColumns)
     // 메인 턴은 쉬지만 백그라운드 작업(또는 CI 대기)이 도는 중 — 완전한 idle 과 구분해 보인다.
-    const bgTotal = b.running.length + ciPending(b.ci)
+    //   사용자를 기다리기만 하는 명령(화면 댓글 대기)은 세지 않는다 — 세면 한 시간 뒤 `정체 의심` 이 뜬다.
+    const jobs = workJobs(b.running)
+    const bgTotal = jobs.length + ciPending(b.ci)
     // 배지의 BG N 도 헤더·카드와 같은 개수(실행 중 작업 + CI 대기)를 센다.
-    const badge = activityBadge({ jobs: bgTotal, isRunning: m.isRunning, activityAt: b.activityAt, now, compact: W < 60, since: oldestStart(b.running) })
+    const badge = activityBadge({ jobs: bgTotal, isRunning: m.isRunning, activityAt: b.activityAt, now, compact: W < 60, since: oldestStart(jobs) })
     const isWaiting = !m.isRunning && bgTotal > 0
     // 계기판과 같은 판정 — 수동 작업 중이거나 지난·중단된 작업이면 devFSD 기록을 지금 일처럼 그리지 않고 `최근` 으로 낮춘다.
-    const isManualNow = (b.isManual === true || b.isStalled === true) && turnOf(b, m.isRunning, stopsOf(b.stages)).tone === 'free'
+    //   상태 글자도 계기판의 판정을 그대로 쓴다 — 종전에는 따로 정해 같은 순간에 계기판은 `답변 대기`, 관제판은 `IDLE` 이었다(20261226).
+    const note = turnOf(b0, m.isRunning, stopsOf(b0.stages))
+    const statusWord = note.text.split(' · ')[0] ?? note.text // 뒤 조각(재검증·백그라운드 건수)은 검증·BG 자리가 말한다
+    const shortWord = W < 40 ? statusWord.replace(/( 작업)? 중$/, '') : statusWord // 좁은 줄에서 뒤 조각을 밀어내지 않게
+    const isMine = note.tone === 'me' || note.tone === 'bad'
+    const statusMark = m.isRunning ? '●' : isWaiting ? '◌' : isMine ? '●' : '○'
+    const turnColor = isMine ? C.warn : m.isRunning || isWaiting ? C.main : C.dim
+    const isManualNow = !isDemo && b.fid !== undefined && note.tone === 'free'
     const isAside = isManualNow || b.isPast === true || b.isStalled === true
     const asideName = `${isAside ? '최근 ' : ''}${b.fid ?? ''}${b.isStalled ? ' · 중단' : ''}`
     // 끝난 지 1분 안의 백그라운드 명령(bash)만 — 에이전트 종료는 agents 패널의 몫이다.
@@ -945,20 +955,20 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     const ctxFill = contextFill(u)
     const ctxGauge = ctxFill.pct !== null ? gauge(ctxFill.pct, 10, isTerminal) : null
     const ctxColor = ctxFill.pct !== null ? gaugeColor(ctxFill.pct, C) : C.main
-    const waitSince = oldestStart(b.running)
+    const waitSince = oldestStart(jobs)
     const mainRows = (w: number) => {
       // 비용 증분: 턴 진행 중이면 시작 이후 쌓인 값, 끝났으면 마지막 턴의 값.
       const delta = m.isRunning ? (u.costUsd !== null && t.costAtStart !== null && u.costUsd - t.costAtStart >= 0.005 ? u.costUsd - t.costAtStart : null) : (r?.costDelta ?? null)
       // 배지가 옆에서 작업 경과(`14초 경과`)를 말할 때는 상태 글자에 같은 시간을 또 쓰지 않는다 — 두 번 쓰면 제목이 밀려 상태에 붙어 잘렸다.
       const waitTime = badge && W >= 40 ? '' : waitSince !== undefined && waitSince > 0 ? ` ${fmtDuration(now - waitSince)}` : ''
-      const state = m.isRunning ? '● working' : isWaiting ? `◌ 대기${waitTime}` : '○ idle'
+      const state = `${statusMark} ${shortWord}${isWaiting ? waitTime : ''}`
       return [
         <Box justifyContent="space-between" columnGap={1}>
           <Text color={C.main} bold wrap="truncate">
             {modelName} · main
           </Text>
           <Box flexShrink={0} columnGap={1}>
-            <Text color={m.isRunning || isWaiting ? C.main : C.dim} bold={m.isRunning}>{state}</Text>
+            <Text color={turnColor} bold={m.isRunning || isMine}>{state}</Text>
             {badge && W >= 40 ? <Text color={badgeColor}>{`· ${badge.text}`}</Text> : null}
           </Box>
         </Box>,
@@ -1660,7 +1670,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
               {
                 spans: [
                   { text: modelName, color: C.main, bold: true },
-                  { text: m.isRunning ? ' ● working' : isWaiting ? ' ◌ 대기' : ' ○ idle', color: m.isRunning || isWaiting ? C.main : C.dim },
+                  { text: ` ${statusMark} ${shortWord}`, color: turnColor },
                 ],
               },
               mg
@@ -1716,7 +1726,6 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     }
 
     // ---- 헤더: 한 줄 요약 `DEVFSD · 상태 · 단계 · 검증 · BG N` (좁으면 뒤 조각부터 빠진다)
-    const status = isManualNow ? '수동 작업 중' : m.isRunning ? 'WORKS' : isWaiting ? '◌ 대기' : 'IDLE'
     const sp = stageProgress(b.stages ?? [])
     // 단계가 없는 작업(직접 수정)은 단계 낱말을 쓰지 않는다 — 빈 목록은 "모두 끝남"이 아니다.
     const stageWord = b.fid && !isAside && sp.total > 0 ? sp.current ?? (sp.isDone ? '완료' : null) : null
@@ -1731,11 +1740,11 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
           {line(
             [
               W >= 40 ? { spans: [{ text: 'DEVFSD', bold: true }, { text: ' ·', color: C.dim, bold: true }] } : null,
-              { spans: [{ text: status, color: C.main, bold: true }] },
-              stageWord ? { spans: [{ text: '· ', color: C.dim, bold: true }, { text: stageWord, color: C.text, bold: true }] } : null,
+              { spans: [{ text: statusWord, color: isMine ? C.warn : C.main, bold: true }] },
+              stageWord && stageWord !== statusWord ? { spans: [{ text: '· ', color: C.dim, bold: true }, { text: stageWord, color: C.text, bold: true }] } : null,
               // 단계가 이미 `완료` 면 같은 낱말을 두 번 쓰지 않는다.
               // 검증은 40칸 이상에서만(DEVFSD 와 같은 문턱) — 좁은 폭의 검증 정보는 devFSD 카드 배지가 맡는다.
-              W >= 40 && verifyWord && !(stageWord === '완료' && verifyWord === '완료')
+              W >= 40 && verifyWord && !(verifyWord === '완료' && (stageWord === '완료' || statusWord === '완료'))
                 ? { spans: [{ text: '· ', color: C.dim, bold: true }, { text: verifyWord, color: verifyColor, bold: verifyColor !== C.gate }] }
                 : null,
               // 맨 뒤 — 좁은 폭에서는 다른 조각을 밀어내지 않고 이 조각이 먼저 빠진다. 가장 좁은 24칸(dock 하한)에서는 상태·단계만 남긴다(AC-3).

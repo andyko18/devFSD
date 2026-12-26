@@ -718,10 +718,9 @@ if [ -n "$_l_db3" ] && [ -n "$_l_apiend" ] && [ -n "$_l_sec3" ] && [ -n "$_l_tst
    && [ "$(printf '%s\n' "$_api_body" | sed 1d | grep -c '^#')" -eq 0 ] \
    && ! printf '%s\n' "$_api_body" | grep -E '^\| [^|]*\| [^|]*\| api-expert \|' | grep -qE 'DONE|IMPL' \
    && ! printf '%s\n' "$_api_body" | grep -oE '`\| [^|`]* \| [^|`]* \| api-expert \|[^`]*`' | grep -qE 'DONE|IMPL' \
-   && sed -n "${_l_sec3},$((_l_tst3-1))p" "$_PL" | grep -q 'API 전문가 패스 뒤' && ! sed -n "${_l_sec3},$((_l_tst3-1))p" "$_PL" | grep -q 'DB 전문가 패스 뒤' \
    && _l_dbend3=$(awk -v s="$_l_db3" 'NR>s && /^### /{print NR; exit}' "$_PL") && [ -n "$_l_dbend3" ] \
    && sed -n "${_l_db3},$((_l_dbend3-1))p" "$_PL" | grep -qF '뒤의 전문가 패스(구조·API·보안·테스트)' \
-   && sed -n "$((_l_api+1)),$((_l_apiend-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^구조 전문가 패스 뒤, plan-reviewer 를 부르기'; then
+   && sed -n "$((_l_api+1)),$((_l_apiend-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^경계 대조 뒤, plan-reviewer 를 부르기'; then
   ok "planning-ko API 전문가 패스 — DB → API → 보안 → 테스트 순 · 절 범위 문구 · 재검사 한 번 · 기록 3종 · batch 제외 · 앞뒤 절 순서 문구"
 else
   nope "planning-ko API 전문가 패스" "위치(db=$_l_db3 api=$_l_api end=$_l_apiend sec=$_l_sec3 tst=$_l_tst3 pr=$_l_pr3) · 절 범위 문구 · 순서 문구 · DONE 행 중 문제"
@@ -1029,7 +1028,7 @@ if [ -n "$_l_db6" ] && [ -n "$_l_ar" ] && [ -n "$_l_api6" ] && [ -n "$_l_sec6" ]
         '^- \*\*반영\*\*: `\.specops/<FID>/experts/arch\.md` 의 지적' '마지막 전문가 패스 뒤에 한 번만' \
         '부모가 대신 검토하지 않는다\)\. `experts/arch\.md` 가 만들어지지 않았으면 1회 다시 부르고, 그래도 없으면 dispatch-log 에 ' \
         '\| arch-expert \| arch-designer-ko \| 반영 \|' '\| arch-expert \| - \| SKIP \| 구조 표면 없음 \|' '\| arch-expert \| arch-designer-ko \| 산출 없음 \|' \
-   && printf '%s\n' "$_ar_body" | sed -n 3p | grep -q '^DB 전문가 패스 뒤, plan-reviewer 를 부르기' \
+   && printf '%s\n' "$_ar_body" | sed -n 3p | grep -q '^경계 대조 뒤, plan-reviewer 를 부르기' \
    && [ "$(printf '%s\n' "$_ar_body" | sed 1d | grep -c '^ *#')" -eq 0 ] \
    && ! printf '%s\n' "$_ar_body" | grep -E '^ *\| [^|]*\| [^|]*\| arch-expert \|' | grep -qE 'DONE|IMPL' \
    && ! printf '%s\n' "$_ar_body" | grep -oE '`\| [^|`]* \| [^|`]* \| arch-expert \|[^`]*`' | grep -qE 'DONE|IMPL'; then
@@ -1056,7 +1055,7 @@ _l_ts9=$(grep -n '^### 테스트 전문가 패스' "$_PL" | head -1 | cut -d: -f
 _l_pr9=$(grep -n '^### 비-batch — plan-reviewer dispatch' "$_PL" | head -1 | cut -d: -f1)
 _par=""; { [ -n "$_l_par" ] && [ -n "$_l_db9" ]; } && _par=$(sed -n "$((_l_par+1)),$((_l_db9-1))p" "$_PL")
 _miss=""
-for _n in '**발동 판단**은 각 절 기준 그대로 먼저 끝내고' '발동한 패스는 **한 메시지에서 동시에 dispatch** 한다' '읽는 순서이지 실행 순서가 아니다' '`check-security-design.sh` 를 먼저 1회' \
+for _n in '**발동 판단**은 각 절 기준 그대로 먼저 끝내고' '발동한 패스는 **한 메시지에서 동시에 dispatch** 한다' '`check-security-design.sh` 를 먼저 1회' \
   '모두 돌아오면 DB → 구조 → API → 보안 순서로 반영' '하나로 합쳐 쓰고 두 파일의 `## 반영` 에 같은 1줄' '그 패스만 각 절 규칙대로 다시 부른다' \
   '`| <N> | <ISO-8601> | expert-parallel | - | 동시 dispatch | <발동한 패스 목록> |` 1행' \
   '그 결과를 기다리지 않고 진행하고, 다시 부른 패스는 돌아온 뒤 맨 뒤에 반영한다' '한쪽을 `기각(근거)` 으로 적는다' \
@@ -1072,9 +1071,9 @@ grep -qx '### 전문가 패스 병렬 실행 (DB·구조·API·보안 — 202610
 printf '%s\n' "$_par" | grep -oE '`\| [^|`]* \| [^|`]* \| expert-parallel \|[^`]*`' | grep -qE 'DONE|IMPL' && _miss="$_miss [expert-parallel 행에 DONE·IMPL]"
 _l_dbe9=$(awk -v s="$_l_db9" 'NR>s && /^### /{print NR; exit}' "$_PL"); _l_tse9=$(awk -v s="$_l_ts9" 'NR>s && /^### /{print NR; exit}' "$_PL")
 _l_sc9=$(grep -n '^### 보안 전문가 패스' "$_PL" | head -1 | cut -d: -f1); _l_sce9=$(awk -v s="$_l_sc9" 'NR>s && /^### /{print NR; exit}' "$_PL")
-sed -n "$((_l_sc9+1)),$((_l_sce9-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^API 전문가 패스 뒤, plan-reviewer 를 부르기 \*\*전에\*\* 판단한다' || _miss="$_miss [보안 절 첫 줄]"
+sed -n "$((_l_sc9+1)),$((_l_sce9-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^경계 대조 뒤, plan-reviewer 를 부르기 \*\*전에\*\* 판단한다' || _miss="$_miss [보안 절 첫 줄]"
 sed -n "$((_l_db9+1)),$((_l_dbe9-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^경계 대조 뒤, plan-reviewer 를 부르기 \*\*전에\*\* 판단한다' || _miss="$_miss [DB 절 첫 줄]"
-sed -n "$((_l_ts9+1)),$((_l_tse9-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^보안 전문가 패스 뒤, plan-reviewer 를 부르기 \*\*전에\*\* 판단한다' || _miss="$_miss [테스트 절 첫 줄]"
+sed -n "$((_l_ts9+1)),$((_l_tse9-1))p" "$_PL" | grep -m1 -v '^$' | grep -q '^경계 대조 뒤, plan-reviewer 를 부르기 \*\*전에\*\* 판단한다' || _miss="$_miss [테스트 절 첫 줄]"
 if [ "$(grep -c '^### 전문가 패스 병렬 실행' "$_PL")" = 1 ] && [ -n "$_l_bd9" ] && [ -n "$_l_ts9" ] && [ -n "$_l_pr9" ] \
    && [ "$_l_bd9" -lt "$_l_par" ] && [ "$_l_par" -lt "$_l_db9" ] && [ "$_l_db9" -lt "$_l_ts9" ] && [ "$_l_ts9" -lt "$_l_pr9" ] && [ -z "$_miss" ]; then
   ok "planning-ko 전문가 패스 병렬 실행 — 동시 dispatch · 반영 순서 · 합침 · 실패 · 테스트 전문가∥plan-reviewer 1회차 · 기록 · DB·보안·테스트 첫 줄"

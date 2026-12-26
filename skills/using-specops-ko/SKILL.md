@@ -1,6 +1,6 @@
 ---
 name: using-specops-ko
-description: 모든 대화 시작 시 활성 — specops-ko 한국어 자율 Lifecycle 메타 skill. 사용자 입력에서 기능 요청 신호 감지 시 devfsd:specifying-ko 자동 호출 강제 (5원칙 주입)
+description: 모든 대화 시작 시 활성 — specops-ko 한국어 자율 Lifecycle 메타 skill. 기능 요청 신호 감지 시 갈래 판정 뒤 기본·풀 경로 진입 강제 (5원칙 주입)
 layer: 1
 reference_upstream: specops-ko 독자 추가
 specops_version: 5.44.1
@@ -54,7 +54,7 @@ user-invocable: false
 | 신규 | `devfsd:specifying-ko` | 원본 그대로 |
 | 유지보수 | `devfsd:analyzing-ko` 먼저(★ HARD GATE) → specifying-ko | 첫 줄 `<!-- entry: maintain -->` prepend 후 원본 |
 
-announce: "Using specifying-ko|analyzing-ko (maintenance) to <purpose>". 이후 chain 은 각 skill 본문 `## 다음 skill` 이 강제한다(Conductor 없음). skill 은 `Skill` 도구로 호출(`devfsd:` namespace) — SKILL.md 를 `Read` 로 직접 읽지 않는다.
+announce: "Using specifying-ko|analyzing-ko (maintenance) to <purpose>". 이후 chain 은 각 skill 본문 `## 다음 skill` 이 강제한다(Conductor 없음). skill 은 `Skill` 도구로 호출(`devfsd:` namespace) — SKILL.md 를 `Read` 로 직접 읽지 않는다(압축 뒤 안내 때는 예외).
 
 > **기본 동작 `§일괄`**: 질문 묶음 → 승인 1회 → PR 까지 무정지. 단계별 확인은 `--step` — 사용자가 직접 말해도 같다(판정 요청 끝에 `--step` · args 의 `entry` 줄 다음에 `<!-- step: true -->`). "꼼꼼히"로는 추론하지 않는다.
 

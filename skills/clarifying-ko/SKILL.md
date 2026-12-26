@@ -84,7 +84,7 @@ BLOCKING 항목을 **best-guess 자동 응답**으로 처리한다:
 
 - BLOCKING 재질문 **금지** · §열린질문에 다시 올리기 **금지**
 - `status: ASSUMED` 우회 재질문 **금지** (확정값을 가정으로 덮지 않음)
-- **예외**: spec과 확정값이 **충돌**하거나 `DECISIONS-NOTE`(무인 수락) 값이 설계를 가를 때만 1회 재확인 → RESOLVED 후 표 행 upsert(`출처=clarify <FID>`)
+- **예외**: spec과 확정값이 **충돌**하거나 `DECISIONS-NOTE`(무인 수락·승인 대기) 값이 설계를 가를 때만 1회 재확인 → RESOLVED 후 표 행 upsert(`출처=clarify <FID>`)
 
 `.specops/memory/project-context.md` §2 스택·제약은 위 표의 요약이다 — 표에 행이 있으면 컨텍스트만으로 재묻지 않는다.
 

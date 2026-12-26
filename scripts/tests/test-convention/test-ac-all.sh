@@ -7,15 +7,15 @@ cd "$PLUGIN"
 
 # ----- AC 테스트 추가 영역 시작 -----
 
-# T2.a AC-2: templates/test-conventions-bash.md H2 6 섹션
+# T2.a AC-2: templates/test-conventions-bash.md H2 5 섹션
 f=templates/test-conventions-bash.md
 if [ -f "$f" ]; then
   miss=""
-  for sec in '^## 1\. 위치$' '^## 2\. 명명$' '^## 3\. 실행권한$' '^## 4\. 헤더$' '^## 회귀 금지 체크리스트$' '^## 참조$'; do
+  for sec in '^## 1\. 위치$' '^## 2\. 명명$' '^## 3\. 실행권한$' '^## 4\. 헤더$' '^## 참조$'; do
     grep -qE "$sec" "$f" || miss="$miss $sec"
   done
   if [ -z "$miss" ]; then
-    PASS=$((PASS+1)); echo "PASS T2.a AC-2 H2 6 섹션"
+    PASS=$((PASS+1)); echo "PASS T2.a AC-2 H2 5 섹션"
   else
     FAIL=$((FAIL+1)); echo "FAIL T2.a AC-2 (miss:$miss)"
   fi

@@ -1,6 +1,6 @@
 ---
 name: db-designer-ko
-description: planning-ko 가 DB 를 건드리는 FID 에서 plan-reviewer 전에 dispatch 하는 DB 설계 전문가 — spec·plan·data-model 의 DB 부분(스키마·인덱스·제약·마이그레이션·적재·테스트 DB)을 집중 검토하고 지적과 고친 문안을 experts/db.md 에 쓴다.
+description: planning-ko 가 DB 를 건드리는 FID 에서 plan-reviewer 1회차와 같은 메시지에서 dispatch 하는 DB 설계 전문가 — spec·plan·data-model 의 DB 부분(스키마·인덱스·제약·마이그레이션·적재·테스트 DB)을 집중 검토하고 지적과 고친 문안을 experts/db.md 에 쓴다.
 model: opus
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit

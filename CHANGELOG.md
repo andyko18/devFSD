@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.3] — 2026-12-27
+
 ### Fixed
 - **계기판과 관제판이 같은 순간에 다른 말을 하던 것** — 에이전트가 일하는 동안 계기판은 `자율주행 중`, 관제판은 `◌ 대기` 였고, 사용자 차례에는 `답변 대기` 와 `IDLE` 로 갈렸다. 관제판도 계기판의 판정과 말을 그대로 쓴다.
 - **`/start-all` 이 끝난 뒤 끝난 기능이 `답변 대기` 로 되살아나던 것** — 일괄을 닫을 때 기능마다 완료 기록을 남긴다. 이미 닫은 옛 일괄의 기능도 완료로 보인다.
@@ -1216,7 +1218,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.2...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.3...HEAD
+[5.47.3]: https://github.com/andyko18/devFSD/compare/v5.47.2...v5.47.3
 [5.47.2]: https://github.com/andyko18/devFSD/compare/v5.47.1...v5.47.2
 [5.47.1]: https://github.com/andyko18/devFSD/compare/v5.47.0...v5.47.1
 [5.47.0]: https://github.com/andyko18/devFSD/compare/v5.46.3...v5.47.0

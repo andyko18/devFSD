@@ -27,6 +27,7 @@ source "$script_dir/governance-lib.sh" 2>/dev/null || safe_exit "governance-lib.
 if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "${CLAUDE_PROJECT_DIR:-}" ]; then
   cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || true
 fi
+! declare -F specops_top_enter >/dev/null || specops_top_enter || true   # 하위 폴더에서 연 세션 — 관할은 작업 트리 최상위의 .specops 다(20261226)
 
 # 관할 한정 — `.specops/` 가 없는 저장소에서는 판정도 기록도 하지 않는다(pretool 의 `.specops/` 부재 면제와 같은 경계).
 #   기록(log_friction)이 `.specops/` 를 만들면 그 저장소가 관할로 편입돼 다음 커밋부터 R-1 이 막는다.
@@ -42,6 +43,7 @@ fi
 transcript=$(echo "$input" | jq -r '.transcript_path // empty')
 tool_name=$(echo "$input" | jq -r '.tool_name // empty')
 tool_cmd=$(echo "$input" | jq -r '.tool_input.command // .tool_input.skill // empty')
+_GOV_RAW_CMD=$tool_cmd   # --head 값 판독용 원문(_gov_pr_head_elsewhere)
 
 [ -n "$transcript" ] && [ -f "$transcript" ] || { echo '{"continue":true}'; exit 0; }
 
@@ -82,7 +84,8 @@ while IFS= read -r rule; do
       # 감사 스코프 = 방금 일어난 액션의 범위 (R-1: HEAD~1..HEAD, R-2: base...HEAD) —
       # working-tree 기준(is_docs_only_change)은 커밋 직후 .specops 잔여 dirty 에 걸려 감사 침묵 (T8.e)
       # quick 경로의 봉인 그대로인 커밋(R-1)은 verify 부재가 아니다 — 영수증으로 열린 경로다 (_quick_commit_sealed)
-      if ! is_docs_only_audit_scope "$local_id" \
+      _scan_plain=$(_strip_quoted_strings "$(_join_line_continuations "$(_strip_heredoc_bodies "$tool_cmd")")")   # pretool 의 tool_cmd_scan 과 같은 꼴
+      if ! is_docs_only_audit_scope "$local_id" "$_scan_plain" \
          && ! { [ "$local_id" = R-1 ] && _quick_commit_sealed "$fid" "$tool_cmd"; }; then
         result=$(apply_lookback_rule "$rule" "$transcript" "$tool_name" "$tool_cmd" 2>/dev/null || true)
       fi
@@ -103,7 +106,7 @@ while IFS= read -r rule; do
     #   R-3 등 커밋 범위 축이 없는 규칙은 _audit_scope_class 가 무출력 → 필드 자체가 생략된다.
     #   posttool 은 면제(docs-only) 시 애초에 여기 도달하지 않으므로 실제 값은 code|empty|무출력이다.
     log_friction "$fid" "$local_id" "$principle" "$snippet" "$offset" \
-      "$(_audit_scope_class "$local_id")" 2>/dev/null || true
+      "$(_audit_scope_class "$local_id" "$_scan_plain")" 2>/dev/null || true
     matches="${matches}[governance] ${local_id}: ${desc}"$'\n'
   fi
 done < <(load_rules "$rules_path" "posttool" 2>/dev/null || true)

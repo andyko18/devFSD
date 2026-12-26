@@ -70,6 +70,7 @@ if [ -z "$cmd" ]; then
   fi
 fi
 
+_GOV_RAW_CMD=$cmd   # --head 값 판독용(_gov_pr_head_elsewhere)
 if _commit_scope_is_staged "$cmd"; then scope=staged; else scope=conservative; fi
 if is_docs_only_change "$cmd"; then exempt=yes; else exempt=no; fi
 files=${_SPECOPS_SCOPE_FILES:-}

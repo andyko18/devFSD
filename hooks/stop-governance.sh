@@ -24,6 +24,7 @@ source "$script_dir/governance-lib.sh" 2>/dev/null || safe_exit "governance-lib.
 if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "${CLAUDE_PROJECT_DIR:-}" ]; then
   cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || true
 fi
+! declare -F specops_top_enter >/dev/null || specops_top_enter || true   # 하위 폴더에서 연 세션 — 관할은 작업 트리 최상위의 .specops 다(20261226)
 
 # 관할 한정 — `.specops/` 가 없는 저장소에서는 판정도 기록도 하지 않는다(pretool 의 `.specops/` 부재 면제와 같은 경계).
 #   기록(log_friction)이 `.specops/` 를 만들면 그 저장소가 관할로 편입돼 다음 커밋부터 R-1 이 막는다.

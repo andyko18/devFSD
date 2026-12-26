@@ -21,6 +21,7 @@ import {
   latestStamp,
   notificationOf,
   projectRoot,
+  workTop,
   stageOf,
   stagesOf,
   verifyWord,
@@ -2578,4 +2579,14 @@ test('devFSD: files named only in the task list count, and a finished task\'s do
   await $.tool.call(editCall('toolu_t3', { file_path: '/repo/src/header.css' }))
   await ends($, 'W2')
   expect(boardNow().isManual).toBe(true)
+})
+
+const homeWith = (...paths: string[]) => ({ fs: { exists: async (p: string) => paths.includes(p) } }) as never
+
+test('하위 폴더에서 연 세션은 작업 트리 최상위의 기록을 본다 — 자기 기록이 있거나 저장소가 아니면 그대로', async () => {
+  expect(await workTop(homeWith('/repo/.git', '/repo/.specops'), '/repo/backend/api')).toBe('/repo')
+  expect(await workTop(homeWith('/repo/.git'), '/repo/backend')).toBe('/repo') // 관할은 세션 도중에 열릴 수 있다
+  expect(await workTop(homeWith('/repo/.git', '/repo/.specops', '/repo/backend/.specops'), '/repo/backend')).toBe('/repo/backend')
+  expect(await workTop(homeWith('/repo/.git', '/repo/.specops'), '/repo')).toBe('/repo')
+  expect(await workTop(homeWith(), '/plain/dir')).toBe('/plain/dir')
 })

@@ -410,6 +410,23 @@ export function projectRoot(cwd: string): string {
   return cuts.length > 0 ? cwd.slice(0, Math.min(...cuts)) : cwd
 }
 
+/**
+ * 기록을 찾을 폴더 — 하위 폴더에서 연 세션이면 작업 트리 최상위다(훅의 specops_top_enter 와 같은 기준 · 20261226).
+ * 그 폴더에 `.specops` 가 있거나 git 저장소가 아니면 그대로다.
+ */
+export async function workTop($: EngineInterface, dir: string): Promise<string> {
+  try {
+    if (await $.fs.exists(`${dir}/.specops`)) return dir
+    for (let at = dir; at.length > 1; at = at.slice(0, at.lastIndexOf('/'))) {
+      if (await $.fs.exists(`${at}/.git`)) return at
+    }
+  } catch {
+    // 판정 불가 — 종전 폴더.
+  }
+
+  return dir
+}
+
 /** devFSD 관할: cwd 또는 그 worktree 의 프로젝트 폴더에 `.specops/` 가 있다. */
 export async function isGoverned($: EngineInterface, cwd: string): Promise<boolean> {
   for (const dir of [cwd, projectRoot(cwd)]) {

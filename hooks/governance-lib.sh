@@ -706,6 +706,8 @@ is_docs_only_change() {
   _SPECOPS_SCOPE_FILES=""; _GOV_HELD_FILES=""
   # 명령이 다른 작업 트리로 옮겨 커밋하면 면제하지 않는다 (20261016-docs-exempt-moved-target — 함수 머리 참조)
   _gov_cmd_moves_elsewhere "${1:-}" && return 1
+  # `gh pr create --head <다른 브랜치>` — PR 에 실리는 것은 HEAD 가 아니라 그 브랜치다 (20261226)
+  _gov_pr_head_elsewhere "${1:-}" && return 1
   local files
   # PR 생성은 **이미 커밋된 base...HEAD** 가 판정 대상이다 — 작업트리는 PR 에 실리지 않는다.
   #   종전엔 아래 작업트리 분기를 타서, 추적 중인 .specops/session-progress.md 하나만 dirty 여도 all-docs 로
@@ -979,6 +981,7 @@ is_docs_only_audit_scope() {
   case "$rule_id" in
     R-1) files=$(git -c core.quotePath=false diff HEAD~1..HEAD --name-only --no-renames 2>/dev/null) || files="" ;;
     R-2) local base
+         _gov_pr_head_elsewhere "${2:-}" && return 1   # 다른 브랜치의 PR — HEAD 범위로 면제하지 않는다
          base=$(_detect_base_branch) || return 1
          files=$(git -c core.quotePath=false diff "$base"...HEAD --name-only --no-renames 2>/dev/null) ;;
     *) return 1 ;;
@@ -1005,6 +1008,7 @@ _audit_scope_class() {
   case "$rule_id" in
     R-1) files=$(git -c core.quotePath=false diff HEAD~1..HEAD --name-only --no-renames 2>/dev/null) || return 0 ;;
     R-2) local base
+         _gov_pr_head_elsewhere "${2:-}" && return 0   # 다른 브랜치의 PR — HEAD 범위로 분류하지 않는다
          base=$(_detect_base_branch) || return 0
          files=$(git -c core.quotePath=false diff "$base"...HEAD --name-only --no-renames 2>/dev/null) || return 0 ;;
     *)   return 0 ;;
@@ -2095,6 +2099,7 @@ _note_governance_disabled() {
   if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "${CLAUDE_PROJECT_DIR:-}" ]; then cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || return 0; fi
   [ "$(printf '%s' "$input" | jq -r '.tool_name // empty' 2>/dev/null)" = "Bash" ] || return 0
   cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null)
+  ! declare -F specops_top_enter >/dev/null || specops_top_enter || true
   re=$(jq -rs '[.[]|select(.id=="R-1" or .id=="R-2")|.trigger_pattern|select(.!=null)]|join("|")' "$root/hooks/rules.jsonl" 2>/dev/null)
   [ -n "$cmd" ] && [ -n "$re" ] || return 0
   grep -Eq "$re" <<< "$(_trigger_scan_text "$(_strip_heredoc_bodies "$cmd")")" || return 0
@@ -2501,4 +2506,67 @@ _receipt_invalid_reason() {
     *)
       printf '   %s 의 영수증: %s' "$rtask" "$why" ;;
   esac
+}
+
+# ── `gh pr create --head <브랜치>` 가 지금 브랜치가 아닌가 (20261226) ─────────────
+# 왜: 문서 면제는 base...HEAD 를 보는데 PR 에 실리는 것은 --head 가 가리키는 브랜치다. 문서만 바꾼 브랜치에 서서
+#   `--head <미검증 코드 브랜치>` 를 주면 검사와 감사 기록을 모두 빠져나갔다(재현).
+# $1 = 인용을 걷은 명령. 따옴표 안의 값은 원문(_GOV_RAW_CMD)에서 읽는다. `소유자:브랜치` 는 브랜치만 본다.
+# → 0 = 다른 브랜치이거나 값을 읽을 수 없다(변수·치환·분리된 HEAD) · 1 = --head 가 없거나 지금 브랜치다.
+# 한계: 면제만 거둔다 — 이 작업 트리의 검증 증거로 다른 브랜치의 PR 이 열리는 것은 그대로다.
+_gov_pr_head_elsewhere() {
+  local scan="${1:-}" raw="${_GOV_RAW_CMD:-${1:-}}" cur now='@CURRENT@' c seg v vals
+  local flag='(--head[=[:space:]]|-[A-Za-z]*H)'
+  grep -Eq "$_PR_CREATE_RE" <<< "$scan" || return 1
+  for c in '$(git branch --show-current)' '$(git rev-parse --abbrev-ref HEAD)' '$(git symbolic-ref --short HEAD)' \
+           '`git branch --show-current`' '`git rev-parse --abbrev-ref HEAD`' '`git symbolic-ref --short HEAD`'; do
+    scan=${scan//"$c"/$now}; raw=${raw//"$c"/$now}
+  done
+  seg=$(printf '%s\n' "$scan" | sed -E 's/([<>])[&|]/\1/g; s/&>/>/g' | tr ';&|' '\n\n\n' | grep -E "$_PR_CREATE_RE")
+  grep -Eq "(^|[[:space:]])$flag" <<< "$seg" || return 1
+  vals=$(grep -oE "(^|[[:space:]])${flag}[=[:space:]]*[^[:space:]]*" <<< "$seg" | sed -E "s/^[[:space:]]*${flag}[=[:space:]]*//; s/[)<>\`].*//")   # 묶음 괄호·붙여 쓴 출력 돌리기는 값이 아니다
+  if grep -Eq "^(''|\"\")\$" <<< "$vals"; then
+    vals=$(printf '%s\n' "$vals" | grep -Ev "^(''|\"\")\$"
+      grep -oE "(^|[[:space:]])${flag}[=[:space:]]*(\"[^\"]*\"|'[^']*')" <<< "$raw" | sed -E "s/^[[:space:]]*${flag}[=[:space:]]*//")
+  fi
+  cur=$(git symbolic-ref --short -q HEAD 2>/dev/null) || return 0
+  [ -n "$vals" ] || return 0
+  while IFS= read -r v; do
+    v=${v#[\"\']}; v=${v%[\"\']}; v=${v#*:}
+    [ "$v" = "$cur" ] || [ "$v" = "$now" ] || return 0
+  done <<< "$vals"
+  return 1
+}
+
+# ── 커밋 검사를 끈 것이 이 세션의 모델인가 (20261226) ─────────────────────────
+# 왜: `.specops/config.yaml` 로 검사를 끄는 것은 사용자의 기능인데, 그 파일은 모델도 쓸 수 있어 막힌 뒤 스스로 끄고 커밋할 수 있었다.
+#   사용자가 끈 것(편집기·이전 세션)은 그대로 듣고, 이 세션 기록에 모델이 그 파일을 고친 흔적이 있을 때만 이 세션에 적용하지 않는다.
+# $1 = 훅 입력 JSON → 0 = 모델이 고쳤다 · 1 = 흔적 없음·판정 불가(종전대로 끈 설정을 듣는다).
+# 한계: 서브에이전트가 고친 것·스크립트 파일 안에서 고친 것은 이 기록에 없다. 읽기만 한 명령은 세지 않는다.
+_gov_off_by_model() {
+  local tr
+  tr=$(jq -r '.transcript_path // empty' <<< "${1:-}" 2>/dev/null)
+  [ -n "$tr" ] && [ -f "$tr" ] || return 1
+  grep -E 'config\.ya?ml' "$tr" 2>/dev/null | jq -Rn '
+    def cfg: "config\\.ya?ml\\\\?[\"\u0027]?";
+    # 명령 구분자를 만나기 전까지의 인자 한 글자 — 따옴표 안의 | ; & 는 구분자가 아니다(sed 의 s|a|b|)
+    def arg: "([^;|&\"\u0027]|\"[^\"]*\"|\u0027[^\u0027]*\u0027)";
+    def wrote:
+      if .name == "Bash" then (.input.command // "") as $c
+        # 고친 대상이 그 파일이어야 한다 — 밖으로 복사·출력한 것은 읽기다. `cd .specops` 뒤에는 폴더 없이 적는다.
+        | (if ($c | test("(^|[\\s;&|(])cd\\s[^;|&]*\\.specops")) then cfg else "\\.specops/" + cfg end) as $t
+        | ($c | contains(".specops")) and (
+            ($c | test(">[|&]?\\s*[\"\u0027]?[^\\s;|&<>]*" + $t))
+            or ($c | test("(^|[\\s;&|(])tee\\s[^;|&]*" + $t))
+            or ($c | test("(^|[\\s;&|(])(sed|perl)\\s(" + arg + "*\\s)?-[a-zA-Z]*i" + arg + "*" + $t))
+            or ($c | test("(^|[\\s;&|(])(cp|mv|install|ln)\\s[^;|&]*\\s[^\\s;|&]*" + $t + "\\s*($|[;|&\\n])"))
+            or (($c | test("python|ruby|node")) and ($c | test("write_text|writeFile|File\\.write|open\\([^)]*,\\s*\\\\?[\"\u0027][wa]"))))
+      else (.input.file_path // "") as $f
+        | ($f | test("(^|/)\\.specops/config\\.ya?ml$")) and (
+            (.name == "Write" and ((.input.content // "") | test("pretool-governance|enforce_all_disabled|profile")))
+            or ((.name == "Edit" or .name == "MultiEdit") and ([.input.new_string, (.input.edits[]?.new_string)] | map(. // "") | join("\n") | test("pretool-governance|enabled|enforce_all_disabled|profile"))))
+      end;
+    [inputs | fromjson? | select(.type == "assistant") | .message.content[]? | select(type == "object" and .type == "tool_use") | select(wrote)]
+    | if length > 0 then empty else error("none") end
+  ' >/dev/null 2>&1
 }

@@ -32,6 +32,9 @@ else
   meta_content="⚠️ using-specops-ko/SKILL.md 누락 — 플러그인 설치 불완전"
 fi
 
+# 하위 폴더에서 연 세션 — 아래의 $(pwd)/.specops 가 작업 트리 최상위의 것이 되게 옮긴다(20261226)
+. "$PLUGIN_ROOT/scripts/_internal/specops-root.sh" 2>/dev/null && { specops_top_enter || true; }
+
 # 2) session-progress.md 상위 1 블록 (선택)
 progress_block=""
 target="$(pwd)/.specops/session-progress.md"

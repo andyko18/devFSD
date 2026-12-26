@@ -62,6 +62,20 @@ specops_top_enter() {
   cd "$wt" 2>/dev/null
 }
 
+# 관할을 **처음 여는** 쪽만 부른다 (20261226) — 작업 트리 어디에도 .specops 가 없으면 만들 자리는 최상위다.
+#   종전엔 하위 폴더에서 `/start` 를 처음 부르면 backend/.specops 가 생겨, 최상위에서 연 세션의 커밋 검사·재개 안내가 꺼져 있었다.
+#   현재 폴더에 .specops 가 있거나(하위 프로젝트의 자기 관할) 위치를 이미 정했으면 옮기지 않는다. 읽기만 하는 쪽은 specops_top_enter 를 쓴다.
+specops_open_enter() {
+  local wt
+  [ -z "${SPECOPS_ROOT:-}" ] || return 1
+  [ ! -e .specops ] && [ ! -L .specops ] || return 1
+  [ -z "${GIT_DIR:-}${GIT_WORK_TREE:-}" ] || return 1
+  wt=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  # 홈 폴더 자체가 저장소(dotfiles)면 그 아래 폴더의 관할을 홈에 열지 않는다
+  [ -n "$wt" ] && ! [ "$wt" -ef "${HOME:-/}" ] || return 1
+  cd "$wt" 2>/dev/null || return 1
+}
+
 specops_root_enter() {
   local gd cd main wt here=0
   specops_top_enter || true   # 하위 폴더면 먼저 이 작업 트리 최상위로 — 아래 linked worktree 판정은 그 뒤에 그대로 돈다

@@ -41,6 +41,9 @@ stamp=""
 root="$cwd"
 if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "${CLAUDE_PROJECT_DIR}/.specops" ]; then
   root="$CLAUDE_PROJECT_DIR"
+elif [ -n "$root" ] && [ -d "$root" ] && [ ! -e "$root/.specops" ]; then
+  # 하위 폴더에서 연 세션 — 작업 트리 최상위의 .specops 를 본다(20261226)
+  _nt_top=$(. "$(dirname "${BASH_SOURCE[0]}")/../scripts/_internal/specops-root.sh" 2>/dev/null && _sr_top_dir "$root") && root="${_nt_top%/.specops}"
 fi
 
 # 사람이 마지막으로 말한 때(epoch 초). 모르면 빈 값.

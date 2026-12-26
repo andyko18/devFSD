@@ -56,7 +56,7 @@ lifecycle 에 진입하면 저장소에 다음이 생긴다 — 진입 전에 �
     freework-ledger:         { enabled: false }   # 자유작업 기록(고친 파일 + 요청 문장 저장)
     ensure-session-progress: { enabled: false }   # 진행 기록 파일의 자동 생성(Stop 훅) — lifecycle 이 직접 쓰는 기록은 그대로다
   ```
-  차단 훅을 끈 채 커밋·PR 이 나가면 `.specops/friction-log.jsonl` 에 `GOVERNANCE-DISABLED` 가 남는다. 이 파일을 읽으려면 `python3` + `pyyaml` 이 있어야 한다(없으면 설정이 무시되고 훅은 켜진 채다 — doctor 의 `deps` 가 알린다).
+  차단 훅을 끈 채 커밋·PR 이 나가면 `.specops/friction-log.jsonl` 에 `GOVERNANCE-DISABLED` 가 남는다. **차단 훅은 사용자가 직접 끈다**(편집기로 고친다) — Claude 가 이 파일을 고쳐 끈 것은 그 세션의 커밋·PR 에 적용되지 않는다. 하위 폴더에서 세션을 열어도 저장소 최상위의 이 파일을 읽는다. 이 파일을 읽으려면 `python3` + `pyyaml` 이 있어야 한다(없으면 설정이 무시되고 훅은 켜진 채다 — doctor 의 `deps` 가 알린다).
 - **세션 하나에서 줄인다**: `claude` 를 띄우기 **전에** 셸에서 `export SPECOPS_GOVERNANCE_PROFILE=<값>` (세션 안에서 export 하면 훅에 닿지 않는다) — `strict`(기본, 전부) · `standard`(차단·감사·Stop 점검·세션 시작 주입) · `minimal`(차단과 세션 시작 주입만). 괄호 안에 없는 훅은 그 프로파일에서 전부 꺼진다 — `standard` 면 자유작업 기록·알림·진행 기록 자동 생성·리뷰 보고서 자동 저장이 꺼진다(진행 기록은 lifecycle 이 직접 쓰므로 계속 남는다).
 - **커밋 한 건만 넘긴다**: 명령 앞에 붙인다 — `SPECOPS_GOVERNANCE_BYPASS=1 SPECOPS_BYPASS_BY=user SPECOPS_BYPASS_REASON='<사유>' git commit …` (사유와 누가 정했는지가 기록되고, 우회하지 않아도 통과했을 커밋이면 그렇게 표시된다).
 - **아예 쓰지 않는다**: `claude plugin disable devfsd`.

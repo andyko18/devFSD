@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- **화면 촬영(`screen-shot.sh`)이 응답 없는 Chrome 을 끝없이 기다리던 것** — 촬영은 장마다 60초(`SCREEN_SHOT_TIMEOUT`), 배치 계측은 180초에 끊고 찍지 못했다고 알린다. 시간 제한 도구(`run-bounded.sh`)는 종료 신호를 무시하는 프로그램도 5초 뒤 강제로 끝낸다.
+
+### Changed
+- 느린 맥 서버에서 속도 테스트(`test-stage-timing-split.sh` T7.c)가 틀린 실패를 내지 않게, 기준을 넘으면 1/4 입력과 견줘 판정한다.
+
 ## [5.47.3] — 2026-12-27
 
 ### Fixed

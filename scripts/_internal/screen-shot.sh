@@ -4,8 +4,9 @@
 #   → <접두>@1280.png (1280×1000) · <접두>@390.png (390×1400) 를 만들고 경로를 한 줄씩 낸다.
 # 출력:
 #   SCREEN-SHOT: <경로>                       (장마다)
-#   SCREEN-SHOT: SKIP (찍지 못함 — <사유>)      (Chrome 을 찾지 못함 — 통과로 위장하지 않는다)
+#   SCREEN-SHOT: SKIP (찍지 못함 — <사유>)      (Chrome 을 찾지 못함·응답 없음 — 통과로 위장하지 않는다)
 # rc: 0 = 두 장 다 찍음 · 3 = 찍지 못함(SKIP) · 2 = 인자 오류
+# 시간 제한: 촬영은 장마다 60초(SCREEN_SHOT_TIMEOUT) · 배치 계측은 그 3배. 넘으면 끊고 SKIP 으로 알린다(0 = 제한 없음).
 # 불변식: <접두>.probe.txt 는 직전 촬영과 같은 시점의 결과이거나 없다(시작할 때 지운다).
 # 배치 계측: 두 장을 찍은 뒤 ui-probe.cjs 로 가로 잘림·글자 겹침을 재서 <접두>.probe.txt 에 남긴다(찍을 때마다 덮어쓴다).
 #   내용은 셋 중 하나 — 경고 줄들 · "배치 경고 0건 …" · "UI-PROBE: SKIP (…)". 계측은 rc 를 바꾸지 않는다. 끄려면 SCREEN_SHOT_PROBE=0.
@@ -19,6 +20,11 @@
 # 브라우저: $SCREEN_SHOT_CHROME → macOS Google Chrome → PATH 의 google-chrome·chromium·chromium-browser → /opt/pw-browsers.
 #   촬영 자체는 Playwright·Node 가 필요 없다(Chrome 헤드리스 스크린샷). 배치 계측(아래)만 Node + Playwright 를 쓰며 없으면 SKIP 한 줄로 남기고 촬영 rc 는 바꾸지 않는다. 웹폰트 로딩을 위해 virtual-time-budget 을 준다.
 set -u
+# shellcheck source=/dev/null
+. "$(cd "$(dirname "$0")" && pwd)/run-bounded.sh"
+LIMIT="${SCREEN_SHOT_TIMEOUT:-60}"; case "$LIMIT" in ''|*[!0-9]*) LIMIT=60 ;; esac
+# 끊긴 촬영이 남긴 이미지가 온전한가 — PNG 는 IEND 조각으로 끝난다(Chrome 이 다 찍고 종료만 못 한 경우를 살린다)
+_whole_png() { [ -s "$1" ] && tail -c 12 "$1" | LC_ALL=C grep -aq IEND; }
 SRC="${1:-}"; OUT="${2:-}"
 [ -n "$SRC" ] && [ -n "$OUT" ] || { echo "usage: $0 <html 파일|URL> <출력 접두 경로>" >&2; exit 2; }
 case "$SRC" in
@@ -51,7 +57,7 @@ fi
 MIN_W=500
 TMPD=$(mktemp -d "${TMPDIR:-/tmp}/specops.XXXXXX" 2>/dev/null || echo "/tmp/screen-shot-$$"); mkdir -p "$TMPD"
 trap 'rm -rf "$TMPD"' EXIT   # 프로필·계측 산출물(전체 높이 PNG 포함)을 남기지 않는다 — 필요한 것은 끝나기 전에 꺼낸다
-rc=0
+rc=0; hung=0
 for spec in "1280 1000" "390 1400"; do
   set -- $spec; w=$1; h=$2; png="${OUT}@${w}.png"; target="$URL"; win=$w
   rm -f "$png" 2>/dev/null
@@ -60,9 +66,14 @@ for spec in "1280 1000" "390 1400"; do
       "$URL" "$w" "$h" > "$TMPD/wrap-$w.html"
     target="file://$TMPD/wrap-$w.html"; win=$MIN_W
   fi
-  "$CHROME" --headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check \
+  if [ "$hung" = 1 ]; then echo "SCREEN-SHOT: SKIP (찍지 못함 — 앞 촬영에서 Chrome 이 응답하지 않아 ${w} 폭은 시도하지 않았다)"; continue; fi
+  bounded_run "$LIMIT" "$CHROME" --headless=new --disable-gpu --hide-scrollbars --no-first-run --no-default-browser-check \
     --allow-file-access-from-files --user-data-dir="$TMPD/profile-$w" \
-    --window-size="${win},${h}" --virtual-time-budget=3000 --screenshot="$png" "$target" >/dev/null 2>&1
+    --window-size="${win},${h}" --virtual-time-budget=3000 --screenshot="$png" "$target" </dev/null >/dev/null 2>&1
+  if bounded_timed_out $? && ! _whole_png "$png"; then
+    rm -f "$png"; hung=1; rc=3
+    echo "SCREEN-SHOT: SKIP (찍지 못함 — ${w} 폭에서 Chrome 이 ${LIMIT}초 안에 끝나지 않아 끊었다. SCREEN_SHOT_TIMEOUT 으로 늘릴 수 있다)"; continue
+  fi
   if [ -s "$png" ] && [ "$win" != "$w" ] && command -v sips >/dev/null 2>&1; then
     sips --cropToHeightWidth "$h" "$w" "$png" >/dev/null 2>&1 || true
   fi
@@ -72,7 +83,8 @@ done
 if [ "$rc" -eq 0 ] && [ "${SCREEN_SHOT_PROBE:-1}" != 0 ]; then
   PROBE_TXT="${OUT}.probe.txt"; PROBE_JS="$(cd "$(dirname "$0")" && pwd)/ui-probe.cjs"
   if ! command -v node >/dev/null 2>&1; then raw="UI-PROBE: SKIP (NO_TOOL — node 를 찾지 못했다)"
-  else raw=$(node "$PROBE_JS" --out "$TMPD/probe" --widths 390,1280 "$URL" 2>"$TMPD/probe.err"); fi   # stdout 만 — stderr 경고가 판정 줄 앞에 끼지 않게
+  else raw=$(bounded_run $((LIMIT * 3)) node "$PROBE_JS" --out "$TMPD/probe" --widths 390,1280 "$URL" 2>"$TMPD/probe.err" </dev/null)
+    if bounded_timed_out $?; then raw="UI-PROBE: SKIP (TIMEOUT — 계측이 $((LIMIT * 3))초 안에 끝나지 않아 끊었다)"; fi; fi   # stdout 만 — stderr 경고가 판정 줄 앞에 끼지 않게
   first=$(printf '%s\n' "$raw" | grep -m1 '^UI-PROBE: ' || true)
   case "$first" in
     "UI-PROBE: SKIP"*) printf '%s\n' "$first" > "$PROBE_TXT" ;;

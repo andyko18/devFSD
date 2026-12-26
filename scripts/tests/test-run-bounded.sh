@@ -65,6 +65,12 @@ el=$(( $(date +%s) - s ))
 [ -z "$_cap" ] && ok "T5.c 시간초과 출력은 빈 값 (부분 출력 오집계 없음)" || nope "T5.c" "out=$_cap"
 rm -rf "$sb"
 
+# ── T5.d: TERM 을 무시하는 대상도 끊는다 (20261227 — 응답 없는 Chrome 을 끝없이 기다린 맥 CI 20분 정지) ──
+s=$(date +%s)
+_cap=$(bounded_run 1 bash -c 'trap "" TERM; n=0; while [ $n -lt 40 ]; do sleep 1; n=$((n + 1)); done' 2>/dev/null); _caprc=$?
+el=$(( $(date +%s) - s ))
+[ "$_caprc" -eq 124 ] && [ "$el" -lt 20 ] && ok "T5.d ★ TERM 을 무시해도 강제로 끊는다 (${el}s)" || nope "T5.d" "rc=$_caprc ${el}s"
+
 # ── T6: stderr 무오염 (AC-6) ──
 # 왜 계약인가: 워치독을 신호로 정리하면 bash 가 다음 명령 경계에서 "Terminated: 15 ( sleep … )"
 #   을 stderr 로 흘린다(개발 중 실측). run-all 은 스위트마다 bounded_run 을 부르므로 그 한 줄이

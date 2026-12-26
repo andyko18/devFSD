@@ -72,6 +72,15 @@ bounded_run() {
     [ -e "$flag" ] || exit 0
     kill -TERM -- "-$pid" 2>/dev/null
     kill -TERM "$pid" 2>/dev/null
+    # TERM 을 무시하는 대상(응답 없는 브라우저 등)은 5초 뒤 강제로 끝낸다 — 이것이 없으면 아래 wait 가 영원히 기다린다(20261227)
+    n=0
+    while [ "$n" -lt 5 ]; do
+      sleep 1
+      [ -e "$flag" ] || exit 0
+      n=$((n + 1))
+    done
+    kill -KILL -- "-$pid" 2>/dev/null
+    kill -KILL "$pid" 2>/dev/null
   ) >/dev/null 2>&1 &
 
   wait "$pid" 2>/dev/null; rc=$?

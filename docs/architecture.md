@@ -167,7 +167,7 @@ PR 생성                                                   ★ 멈춤
 | 스킬 | 26건 <!-- doc-lock: count:skills --> |
 | 서브에이전트 | 17건 <!-- doc-lock: count:agents --> |
 | 템플릿 | 40건 (`templates/*.md`) <!-- doc-lock: count:templates --> |
-| **테스트** | **251 스위트** (스위트 수는 run-all 수집 기준) <!-- doc-lock: suite-count --> |
+| **테스트** | **253 스위트** (스위트 수는 run-all 수집 기준) <!-- doc-lock: suite-count --> |
 
 개수는 `scripts/_internal/check-doc-numbers.sh` 가 실측과 대조한다(틀리면 pre-commit·run-all 이 실패한다). 줄 수·릴리즈 횟수처럼 대조하지 않는 수치는 이 표에 두지 않는다.
 
@@ -177,7 +177,7 @@ PR 생성                                                   ★ 멈춤
 - `validate-structure.sh` — 구조 무결성 19항목 (카운트·frontmatter·chain 정합·에이전트 도구 권한·상호참조 실재성)
 - git hook 2단 — `pre-commit`(구조, ~5초) + `pre-push`(전체, 병렬 ~382초)
 - **mutation 테스트** — 테스트가 실제로 결함을 잡는지 측정. 현재 `governance-lib.sh` 60% (기준 55%)
-- `/security-scan --self-config` — 자기 설정을 red team → blue team → auditor 순으로 적대감사
+- "보안 스캔을 `--self-config` 로 돌려줘"(메뉴에 없는 기능 — 말로 요청) — 자기 설정을 red team → blue team → auditor 순으로 적대감사
 
 > mutation 테스트를 자기 훅 코드에 걸어 두는 프로젝트는 드물다. "테스트가 있다"와 "테스트가 결함을 잡는다"는 다른 주장이고, 이 프로젝트는 후자를 수치로 관리한다.
 

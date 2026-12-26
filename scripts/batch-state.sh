@@ -111,6 +111,12 @@ if [ -n "$cls_out" ]; then
   skip_ok_ids=$(printf '%s\n' "$cls_out" | awk -F'|' '$1=="SKIP" {print $2}' \
     | while IFS= read -r id; do [ -n "$id" ] && ! printf '%s\n' "$_elig" | grep -qx "$id" && printf '%s\n' "$id"; done | sort -u)
 fi
+# 이미 끝난 FR(20261226) — queue 를 만들 때 `SKIP (이미 완료 — <FID>)` 로 둔 행이다. 위 분류는 `--skip-done` 없이 하므로
+#   (진행 중 batch 의 FR 이 도중에 "완료" 로 바뀌지 않게) 여기서만 따로 더한다. 근거는 같은 판정기(fr-done.sh)다 — SKIP 글자가 아니다.
+if [ -f "$_chk" ]; then
+  _done_ids=$(bash "$_chk" --classify --skip-done "$REQ" 2>/dev/null | awk -F'|' '$1 == "SKIP" && $3 == "already-done" { print $2 }')
+  [ -n "$_done_ids" ] && skip_ok_ids=$(printf '%s\n%s\n' "$skip_ok_ids" "$_done_ids" | sed '/^$/d' | sort -u)
+fi
 excluded_ph=""
 drift=$(printf '%s\n' "$req_ids" | while IFS= read -r id; do
   [ -z "$id" ] && continue
@@ -163,7 +169,7 @@ if [ -n "$queue_rows" ]; then
     st = ""
     for (i = NF; i >= 1; i--) { if (qnorm($i) != "") { st = qnorm($i); break } }
     id = qnorm($2)
-    if (st ~ /^SKIP([^A-Za-z0-9_]|$)/ && index(ENVIRON["SKIP_OK"], " " id " ")) print "  - " id ": SKIP (시드·공통부·다른 마일스톤 — 분류기 판정)"
+    if (st ~ /^SKIP([^A-Za-z0-9_]|$)/ && index(ENVIRON["SKIP_OK"], " " id " ")) print "  - " id ": SKIP (시드·공통부·다른 마일스톤·이미 완료 — 분류기 판정)"
   }')
 fi
 if [ -n "$skipped" ] || [ -n "$excluded_ph" ]; then

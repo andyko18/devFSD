@@ -42,7 +42,9 @@ reference_upstream: specops-ko 독자 추가
      ACTIVE 가 있으면 그대로 재개된다 — **하위호환**. 디렉토리명을 바꾸지 않는다.)
    - **2개 이상** → **모호**. 목록을 제시하고 사용자에게 선택받는다(자동 선택 금지 — 주권).
      `"진행 중 batch 가 여러 개입니다. 어느 것을 이어서 진행할까요? [번호 / new=새 batch]"`
-   - **0개** → 신규 생성:
+   - **0개** → 신규 생성. 만들기 전에 시작 점검 둘을 한다:
+     - `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/branch-start.sh check` — `blocked`·`other` 면 `ASK` 줄의 질문을 1회 하고 답을 받을 때까지 아래 게이트로 가지 않는다(묻지 않고 옮기지 않는다). 이어서 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/branch-start.sh sync` 로 기본 브랜치를 원격 최신으로 당긴다(기본 브랜치 위일 때만 움직인다). `BRANCH-START:` 줄은 그대로 보인다.
+     - `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/fr-done.sh candidates` — 표에는 비어 있으나 진행 기록으로는 끝난 것으로 보이는 FR(`FR-ID|FID`)이다. 나오면 목록을 보이고 "이미 끝난 기능으로 적고 이번 대상에서 뺄까요?" 를 1회 묻는다. 그렇다고 한 것만 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/fr-done.sh adopt <FR-ID…>`(전부면 `--all`)로 적는다. 나오지 않으면 말하지 않는다.
      ```
      BATCH_ID = "batch-<YYYYMMDD>-<HHMM>"   예: batch-20260806-1430
      ```
@@ -74,6 +76,7 @@ reference_upstream: specops-ko 독자 추가
    - `SKIP|<id>|seed-decomposed|<M>` → Status=`SKIP`, 설명에 `(마일스톤 시드 — 세부 FR로 분해됨)`
    - `SKIP|<id>|later-milestone|<M>` → Status=`SKIP`, 설명에 `(다른 마일스톤 — <M>)` — 위 0b 의 범위를 준 분류(`--classify --milestone <first|이름>`)에서만 나온다. 이 스텝의 맨 `--classify` 출력에는 없다(범위는 스텝 5 의 초기화 스크립트가 건다)
    - `SKIP|<id>|foundation-scope|<M>` → Status=`SKIP`, 설명에 `(공통부 — /start-foundation 담당)` — 설명 선두 `[공통]`/`**[공통]**` 또는 `<!-- foundation-fr: FR-N,… -->`
+   - `SKIP|<id>|already-done|<FID>|<M>` → Status=`SKIP`, 설명에 `(이미 완료 — <FID>)` — 스텝 5 의 초기화 스크립트가 `--skip-done` 으로 부를 때만 나온다. 끝난 것의 판정은 `fr-done.sh`(관련 spec 칸의 FID 가 전부 검증 통과)다
    - `SUMMARY|…|eligible=0|…` 이고 실 FR≥1 이면 → "batch 대상 FR 0건"(시드·공통부만 남음) 안내 후 **중단**. 공통만이면 `/start-foundation` 완주(또는 기능 FR 추가) 후 재실행.
    - 시드·공통부 SKIP ≥1 이면 queue 상단에 사유 2–3줄 기재(하류 queue 헤더 패턴)
    - **기존 `queue.md` 재사용 시 재분류 금지** (재개 규약 — PENDING/PLAN_DONE 보존)
@@ -119,6 +122,9 @@ reference_upstream: specops-ko 독자 추가
    # 0b 의 인자가 있을 때만: --milestone <이름> 또는 --milestone all 을 batch-dir 앞에 준다(기본 = first)
    ```
    - `QUEUE-INIT: SCOPE — …` → 범위와 제외 건수(바로 뒤 `QUEUE-INIT: SAY —` 줄이 같은 지시를 출력으로 되풀이한다). **다음 도구를 부르기 전에** `SCOPE —` 뒤 문장을 응답 글 1줄로 그대로 적는다 — 도구 출력은 사용자 화면에 접혀 보여, 글로 옮기지 않으면 범위가 줄어든 것을 사용자가 모른다(하류 실측 20261116: 출력에만 있고 글에는 없었다). 같은 문장이 queue 머리말 `> scope:` 줄에 남는다 — 이 batch 에서 사용자에게 보내는 묶음 메시지(1a 질문 · 1c 확인 · Phase 2 게이트 · 2.5-E 승인 · batch PR 확인)는 **첫 줄에 그 줄을 매번 그대로** 싣는다(재진입·긴 턴 뒤에도 queue 에서 읽는다 · 줄이 없으면 싣지 않는다).
+   - `QUEUE-INIT: DONE — …` → 이미 끝나 뺀 FR 과 다시 만드는 방법이다. SCOPE 문장과 함께 응답 글로 그대로 적는다.
+   - `QUEUE-INIT: DEFERRED — …` → 설명에 미룬 결정("착수 때 정한다" 등)이 남은 대상 FR 이다. Phase 1a 가 먼저 묻는다.
+   - `QUEUE-INIT: FAIL — … 모두 끝났다`·`남은 기능 FR 0건` → 할 일이 없다는 뜻이다. 문장을 그대로 보이고 **중단**.
    - `QUEUE-INIT: FAIL — 마일스톤 '<이름>' 에 batch 대상 FR 0건` → 이름이 표에 없다. 출력의 마일스톤 목록을 보이고 **중단**.
    - `QUEUE-INIT: CREATED` → 신규 표(ELIGIBLE→PENDING · seed-decomposed/foundation-scope/later-milestone→SKIP · placeholder 행 생략).
    - `QUEUE-INIT: REUSE` → 기존 `queue.md` **불변**(재개 — PENDING/PLAN_DONE 보존). 재분류·덮어쓰기 금지.
@@ -133,7 +139,7 @@ reference_upstream: specops-ko 독자 추가
 
 `mode: 일괄` 이 아니면(`--step`·`/start-all-auto`) 건너뛴다. `questions.md` 에 `## 1a` 절이 이미 있으면(재진입) 건너뛴다.
 
-1. PENDING FR 전체 행과 `.specops/memory/*` 를 읽고(결정 원장 확정 주제는 `check-decisions-ledger.sh` 로 확인해 뺀다), 답에 따라 FR 의 설계·AC 가 달라지는 질문만 고른다.
+1. PENDING FR 전체 행과 `.specops/memory/*` 를 읽고(결정 원장 확정 주제는 `check-decisions-ledger.sh` 로 확인해 뺀다), 답에 따라 FR 의 설계·AC 가 달라지는 질문만 고른다. **미룬 결정이 먼저다** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/fr-done.sh deferred .specops/$BATCH_ID/queue.md` 가 낸 FR 의 미룬 결정을 앞자리에 두고, 남는 자리에 나머지를 넣는다(넘친 미룬 결정은 ASSUMED 로 정하되 2.5-E 승인 묶음에 이름을 대고 싣는다).
 2. 많아야 4개를 한 메시지로 묻는다(첫 줄은 queue 머리말 `> scope:` 줄 — 있으면) — 질문마다 관련 FR · 선택지와 영향 1줄 · 추천과 근거 1줄을 맨 앞에(AskUserQuestion 이 있으면 그것으로). 넘는 것은 묻지 않고 Phase 1 체인이 ASSUMED 로 정한다. 물을 것이 없으면 건너뛴다.
 3. `.specops/<BATCH_ID>/questions.md` 의 `## 1a` 절에 질문 · 추천 · 답 · 관련 FR 을 적는다. 답은 Phase 1 args 의 `결정:` 줄로 그 FR 에 전한다.
 
@@ -546,6 +552,8 @@ PR 생성이 **성공하면** 진행 표시를 지운다 — 이 batch 는 끝�
 ```bash
 rm -f ".specops/$BATCH_ID/ACTIVE"
 ```
+
+**다음 안내**: `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/fr-done.sh next` 를 실행해 `NEXT:` 줄을 끝 보고의 마지막에 그대로 싣는다 — 다음 마일스톤의 명령과 남은 기능이 나온다(`/start-all-auto` 도 같다).
 
 **머지 전 필수 검사 안내** (차단 아님 · `/start-all-auto` 도 같다): PR 을 만든 뒤 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/merge-check.sh status` 를 1회 실행한다. `OPEN` 이면 끝 보고에 걸 수 있는 검사를 적고(`NOTE:` 줄이 있으면 함께) "GitHub 에서 이 검사들을 통과해야 머지되도록 켤까요? 관리자는 그대로 지나갈 수 있고, 다른 사람이 기본 브랜치에 바로 push 하는 것은 막힐 수 있습니다" 를 **따로** 묻는다. `APPLY:` 줄의 명령은 **사용자가 켜라고 답한 뒤에만** 실행한다 — 저장소 설정을 바꾸는 일이라, 설계 승인이나 PR 생성의 `y` 는 이 답이 아니다. `OK`·`LATER` 면 말하지 않고, `MANUAL`·`SKIP` 이면 사유 1줄만 전한다(`SKIP` 을 "걸려 있다" 로 말하지 않는다).
 

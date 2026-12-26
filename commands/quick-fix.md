@@ -30,7 +30,8 @@ reference_upstream: specops-ko 독자 추가 (commands/maintain.md 보다 작은
 
 FID 는 `YYYYMMDD-<kebab-slug>` (인자에서 슬러그를 뽑는다 — 정식 경로와 같은 규칙).
 
-1. **시작** — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh start <FID> "<한 줄 설명>"`
+1. **시작** — 먼저 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/_internal/branch-start.sh check` 를 1회 실행한다. `BRANCH-START:` 줄이 나오면 그대로 보인다 — `behind` 는 브랜치를 만들 때 스크립트가 당기므로 묻지 않고, `blocked`(당길 수 없음)·`other`(앞 작업의 브랜치) 면 멈추고 바로 아래 `ASK` 줄의 질문을 1회 하고 답대로 한다(묻지 않고 브랜치를 옮기지 않는다).
+   이어서 `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/quick-fix.sh start <FID> "<한 줄 설명>"`
    FID 폴더와 진행 기록을 연다. 기본 브랜치(main·master·origin/HEAD 가 가리키는 develop 등) 위면 브랜치를 만든다.
 2. **고친다** — 동작이 바뀌는 수정이면 **실패하는 테스트를 먼저** 쓰고 실패를 확인한 뒤 고친다(`devfsd:tdd-ko`). 문구·주석·오타처럼 동작이 바뀌지 않으면 테스트 추가는 생략한다. 결함이면 고치기 전에 그 꼴을 저장소 전체에서 `grep` 해 같은 결함의 다른 자리를 함께 고치거나(범위 안일 때) 남기는 자리를 보고에 적는다.
 3. **스테이징** — 이번 수정에 넣을 파일만 `git add <파일…>` (별도 호출). 스테이징된 것이 곧 이 수정의 범위다.

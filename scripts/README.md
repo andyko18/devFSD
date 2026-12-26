@@ -199,6 +199,17 @@ bash scripts/_internal/record-batch-gate.sh <batch-dir> status   # 읽기 전용
 
 queue 의 FID 칸은 `queue-set-status.sh <queue.md> <FR-ID> <STATUS> [FID]` 가 채웁니다 — 게이트가 그 칸으로 FR 의 산출물을 찾으므로, FID 칸이 빈 행은 `IMPL_DONE` 이 될 수 없고 `batch-state.sh` 는 그런 완료 행을 `[FID 미기재]` 로 차단합니다. FR 표는 `check-fr-table.sh` 가 읽습니다(굵게·백틱으로 감싼 ID 와 접미 ID 도 FR · 못 읽은 FR 꼴 행은 `UNPARSED` 로 알림). `batch-state.sh` 는 `SKIP` 행(시드·공통부)과 requirements 의 placeholder FR 을 batch 대상에서 빼고 `[제외]` 로 밝힙니다 — 미완·드리프트로 세지 않습니다(`HELD`·`BLOCKED` 는 미완). 빼는 기준은 queue 의 SKIP 글자가 아니라 `check-fr-table.sh --classify` 입니다: 분류기가 적격이라는 FR 을 SKIP 으로 둔 행은 미완이고, 분류기를 못 돌리면 아무것도 빼지 않습니다. `record-batch-gate.sh` 는 batch 레벨 게이트 판정을 전 IMPL_DONE FID 의 evidence.md 로 전파합니다. SKIP 근거는 spec 섹션명+줄 번호 인용이 없으면 거부하고(RELEASE_READY 가 인용 없는 SKIP 을 차단하므로), 이미 기록된 인용 없는 SKIP 은 인용 있는 근거로 다시 부르면 보완합니다. `status` 는 FID·게이트별 현황(`PASS`·`SKIP`·`SKIP(BARE)`·`MISSING`)을 내고 빠진 것이 있으면 rc 1 입니다 — batch PR 게이트는 `gh pr create` 에서만 돌아, PR 없이 닫는 batch 는 이 명령이 유일한 확인 수단입니다.
 
+### 끝난 FR 과 시작 브랜치
+
+```bash
+bash scripts/_internal/fr-done.sh list                # 끝난 FR — 관련 spec 칸의 FID 가 전부 검증 통과
+bash scripts/_internal/fr-done.sh candidates          # 표에는 비었으나 진행 기록으로는 끝난 것으로 보이는 FR
+bash scripts/_internal/fr-done.sh next                # 다음에 할 마일스톤 안내 1줄
+bash scripts/_internal/branch-start.sh check          # 시작 브랜치 점검(원격보다 뒤처짐 · 앞 작업의 브랜치 위)
+```
+
+`session-progress-append.sh` 가 `/verify PASS` 를 적을 때 `fr-done.sh record` 로 spec 의 `**§FR**` 줄(과 batch queue 의 FID 칸)에 있는 FR 을 요구사항 표에 적고, `init-batch-queue.sh` 가 끝난 FR 을 `SKIP (이미 완료 — <FID>)` 로 뺍니다. `branch-start.sh` 는 기본 브랜치 위에서만 원격 최신으로 당기고(fast-forward), 다른 브랜치 위에서는 알리기만 합니다 — 원격 확인은 약 8초를 넘기면 포기하고 막지 않습니다(`SPECOPS_NO_FETCH=1` 이면 확인하지 않음).
+
 ## pr-gate.sh — PR 생성 단계에서 물을지 판정 (읽기 전용)
 
 ```bash

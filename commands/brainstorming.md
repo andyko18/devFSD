@@ -66,7 +66,7 @@ Startup 모드(YC 6 forcing questions 기반 수요 검증)와 Builder 모드(�
 
 | 상황 | 권장 진입 |
 |---|---|
-| 아이디어가 있지만 방향 불확실 | `/brainstorming <아이디어>` → `/init-project` |
+| 아이디어가 있지만 방향 불확실 | "브레인스토밍 하자" 라고 말한다 → `/init-project` |
 | 무엇을 만들지 이미 앎 | `/init-project` 직행 |
 | 프로젝트 초기화됨, 기능 구현 시작 | `/start <기능>` 직행 |
 

@@ -365,6 +365,8 @@ case "$ACTION" in
     echo "ENTRY: $BP_ROOT/commands/$KIND.md"
     echo "OPTIONS:${opts:- (없음)}"
     echo "REQUEST: $req"
+    # 어느 브랜치에서 시작하는가 — 문제가 있을 때만 `BRANCH-START:` 줄이 나온다(20261226).
+    bash "$BP_ROOT/scripts/_internal/branch-start.sh" check 2>/dev/null || true
     # devFSD 밖에서 고친 파일(자유작업 기록)이 있으면 따라잡기 방향을 덧붙인다 — 보여 주기만 한다(20261217).
     bash "$BP_ROOT/scripts/freework-ledger.sh" show 2>/dev/null || true
     ;;
@@ -418,7 +420,16 @@ case "$ACTION" in
     # 이미 spec 이 있는데 사본이 없는 FID(이 기능 이전에 시작) — 지금 뜨면 이미 고친 문서가 기준이 된다. 모른다고 둔다(CONTRACT: unknown).
     [ -f "$SPECOPS/$FID/spec.md" ] || cd_snapshot "$SPECOPS" "$FID" || _die "계약 문서 사본을 만들 수 없다"
     if [ ! -f "$SPECOPS/$FID/spec.md" ]; then
-      sed "s|{{FID}}|$FID|g" "$BP_ROOT/templates/spec-basic.md" > "$SPECOPS/$FID/spec.md" || _die "spec 골격을 쓸 수 없다"
+      # §FR — 이 작업이 완성하는 요구사항. 검증을 통과하면 요구사항 표에 완료로 적힌다(fr-done.sh).
+      #   표가 있으면 자리표시로 두어 정하게 한다(approve 가 남은 자리표시를 거부한다) — 요청에 번호가 없다고 "없음" 으로 두면
+      #   끝난 기능이 다시 대상이 되고, 요청에 나온 번호를 그대로 옮기면 언급만 한 FR 이 완료로 적힌다.
+      #   유지보수 요청의 FR 번호는 고칠 대상이지 새로 완성하는 것이 아니라 옮기지 않는다.
+      frs=""
+      if [ "$MODE" != maintain ] && [ -f "$SPECOPS/memory/requirements.md" ]; then
+        frs=$(printf '%s' "$ARG" | grep -oE 'FR-[0-9]+[A-Za-z]?' | sort -u | paste -sd, - | sed 's/,/, /g')
+        frs="{{완성하는 FR 번호만 — 없으면 없음${frs:+ · 요청에 나온 번호 $frs}}}"
+      fi
+      sed "s|{{FID}}|$FID|g; s|{{FR}}|${frs:-없음}|g" "$BP_ROOT/templates/spec-basic.md" > "$SPECOPS/$FID/spec.md" || _die "spec 골격을 쓸 수 없다"
       if [ "$MODE" = maintain ]; then
         # 유지보수 — 분석 단계(analyzing-ko) 대신 spec 1장이 현재 동작과 "기존 동작 유지" 수용 기준(AC-R-1)을 받는다. approve 가 둘을 검사한다.
         awk '

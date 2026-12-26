@@ -17,5 +17,15 @@ for f in session-progress.md freelog.md .gitignore "$@"; do
   [ -n "$(git status --porcelain -- "$SPECOPS/$f" 2>/dev/null)" ] || continue
   list="$list $SPECOPS/$f"
 done
+# 요구사항 표 — 검증 통과 때 스크립트가 적은 `관련 spec` 칸(fr-done.sh). FR 행만 바뀌었을 때 싣는다(사용자가 고치던 글은 섞지 않는다).
+r="$SPECOPS/memory/requirements.md"
+d=$(git diff HEAD -- "$r" 2>/dev/null | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ')
+note=""
+if [ -n "$d" ] && ! printf '%s\n' "$d" | grep -qvE '^[-+]\|[ *`]*FR-[0-9]'; then
+  case " $list " in *" $r "*) ;; *) list="$list $r" ;; esac
+elif printf '%s\n' "$d" | grep -qE '^\+\|[ *`]*FR-[0-9]'; then
+  note="NOTE: $r 에 다른 수정이 섞여 있어 뺐다 — 완료 기록(관련 spec 칸)을 이 PR 에 넣으려면 내용을 확인하고 직접 git add 한다"
+fi
 if [ -n "$list" ]; then echo "STAGE:$list"; else echo "STAGE: none — 커밋할 기록이 없다"; fi
+[ -z "$note" ] || echo "$note"
 exit 0

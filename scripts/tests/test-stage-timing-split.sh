@@ -574,7 +574,15 @@ awk 'BEGIN {
 }' > "$SB/td11r/big.jsonl"
 TIMEFORMAT='%3U %3S'; { time TZ=UTC "$BASH_BIN" "$TT" "$SB/td11r/big.jsonl" > "$SB/td11r.out"; } 2>"$SB/cpu"; unset TIMEFORMAT
 cpu_read "$SB/cpu" 6
-ck "T11.o A 6만 줄 + H·E 각 1줄(turn_duration 없음): CPU 6초 이내(cpu=${CPU}s) · 출력 정확히 3줄 H·A·E" "$CPU_OK|$(wc -l < "$SB/td11r.out" | tr -d ' ')|$(cut -f2 "$SB/td11r.out" | tr '\n' ' ')" "1|3|H A E "
+#   느린 서버는 정상이어도 6초를 넘는다(Intel 맥 CI 실측 6.2초 · 개발 맥 1.1초 · 20261226). 넘으면 1/4 줄(1만 5천)과 견줘 판정한다 —
+#   줄 수에 비례하면 4배, 접기를 빼면 약 11배 이상이다. 7배가 경계다.
+if [ "$CPU_OK" != 1 ]; then
+  big=$CPU; mkdir -p "$SB/td11s"; { sed -n '1,15001p' "$SB/td11r/big.jsonl"; tail -1 "$SB/td11r/big.jsonl"; } > "$SB/td11s/q.jsonl"
+  TIMEFORMAT='%3U %3S'; { time TZ=UTC "$BASH_BIN" "$TT" "$SB/td11s/q.jsonl" > /dev/null; } 2>"$SB/cpu"; unset TIMEFORMAT
+  cpu_read "$SB/cpu" 6
+  CPU_OK=$(awk -v b="$big" -v q="$CPU" 'BEGIN { print (q > 0 && b <= q * 7) ? 1 : 0 }'); CPU="$big · 1/4 줄 $CPU"
+fi
+ck "T11.o A 6만 줄 + H·E 각 1줄(turn_duration 없음): CPU 6초 이내이거나 줄 수에 비례(cpu=${CPU}s) · 출력 정확히 3줄 H·A·E" "$CPU_OK|$(wc -l < "$SB/td11r.out" | tr -d ' ')|$(cut -f2 "$SB/td11r.out" | tr '\n' ' ')" "1|3|H A E "
 
 # ══ AC-7: 읽기 전용 · 정적 규약 · 성능 ══
 BEFORE="$(cksum < "$SB/l3a/session-progress.md")|$(cat "$SB/td1/s1.jsonl" | cksum)|$(ls -A "$SB/tmp" | wc -l | tr -d ' ')"

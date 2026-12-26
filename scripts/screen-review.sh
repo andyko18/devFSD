@@ -54,12 +54,14 @@ case "$cmd" in
     nohup python3 -E -B "$PY" serve "$ROOT" "$PORTF" --idle-min "${SCREEN_REVIEW_IDLE_MIN:-120}" \
       >"$RUN/server.log" 2>&1 &
     echo $! > "$PIDF"
-    for _ in $(seq 1 50); do
+    for _ in $(seq 1 $(( ${SCREEN_REVIEW_START_SEC:-15} * 10 ))); do
       [ -s "$PORTF" ] && { _url "${1:-}"; exit 0; }
       kill -0 "$(cat "$PIDF")" 2>/dev/null || break
       sleep 0.1
     done
-    die "서버를 띄우지 못했다 — $RUN/server.log 를 본다"
+    # 늦게라도 뜨면 아무도 모르는 서버가 남는다 — 이번에 띄운 것을 끈다
+    kill "$(cat "$PIDF")" 2>/dev/null; rm -f "$PIDF" "$PORTF"
+    die "서버를 띄우지 못했다 — $RUN/server.log: $(tail -3 "$RUN/server.log" 2>/dev/null | tr '\n' ' ')"
     ;;
   stop)
     if _ours; then

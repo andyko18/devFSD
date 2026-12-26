@@ -39,15 +39,22 @@ out=$(bash "$BS" check)
 _has "$out" "BRANCH-START: other" && _has "$out" "ASK" && [ "$(git branch --show-current)" = "feat/20261226-next" ] \
   && ok "B1 앞 작업의 브랜치 위면 묻게 하고 옮기지 않는다" || nope "B1" "$out"
 _has "$(SPECOPS_BRANCH_GH_STATE=MERGED bash "$BS" check)" "이미 머지된" && ok "B2 머지된 PR 의 브랜치임을 알린다" || nope "B2"
+out=$(SPECOPS_BRANCH_GH_STATE=OPEN bash "$BS" check)
+_has "$out" "없는 커밋이 1개" && ! _has "$out" "머지된" && ok "B2b 열린 PR 을 머지됐다고 하지 않는다" || nope "B2b" "$out"
 echo dirty >> mine
 bash "$BS" fresh >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 1 ] && [ "$(git branch --show-current)" = "feat/20261226-next" ] && ok "B3 커밋하지 않은 변경이 있으면 옮기지 않는다" || nope "B3" "rc=$rc"
 git checkout -q -- mine
+echo dirty >> base   # 두 브랜치에서 같은 파일이라 git 은 변경을 들고 옮겨 준다 — 막는 것은 이 스크립트뿐이다
+bash "$BS" fresh >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 1 ] && [ "$(git branch --show-current)" = "feat/20261226-next" ] && ok "B3b ★ git 이 옮겨 줄 수 있는 변경이어도 들고 가지 않는다" || nope "B3b" "rc=$rc"
+git checkout -q -- base
 _remote_commit more.ts
 bash "$BS" fresh >/dev/null; rc=$?
 [ "$rc" -eq 0 ] && [ "$(git branch --show-current)" = main ] && [ -f more.ts ] && [ ! -f mine ] && ok "B4 fresh 는 기본 브랜치 최신으로 옮긴다" || nope "B4" "rc=$rc"
-git switch -q -c develop; _commit d
-[ -z "$(bash "$BS" check)" ] && ok "B5 통합 브랜치(develop)에서는 묻지 않는다" || nope "B5" "$(bash "$BS" check)"
+git switch -q -c develop; _commit d; bad=""
+for b in develop dev development trunk staging; do git switch -q -C "$b"; [ -z "$(bash "$BS" check)" ] || bad="$bad $b"; done
+[ -z "$bad" ] && ok "B5 통합 브랜치(develop·dev·development·trunk·staging)에서는 묻지 않는다" || nope "B5" "$bad"
 
 _fx c
 _commit local.ts; _remote_commit remote.ts
@@ -65,6 +72,20 @@ _fx d
 echo mine > remote.ts; _remote_commit remote.ts
 out=$(bash "$BS" check)
 _has "$out" "BRANCH-START: blocked" && ok "D1 커밋하지 않은 변경이 받을 파일과 겹치면 blocked" || nope "D1" "$out"
+
+_fx e
+git switch -q -c feat/side; _remote_commit far.ts; at=$(git rev-parse HEAD)
+bash "$BS" sync >/dev/null
+[ "$at" = "$(git rev-parse HEAD)" ] && ok "E1 sync 는 기본 브랜치 위에서만 당긴다" || nope "E1"
+git switch -q main; git fetch -q; git remote set-url origin "$ROOT/none.git"
+out=$(bash "$BS" check)
+_has "$out" "behind" && _has "$out" "원격을 확인하지 못해" && ok "E2 원격에 닿지 못했으면 마지막으로 받은 상태임을 밝힌다" || nope "E2" "$out"
+#   원격이 응답하지 않을 때 — 기다리는 sleep 만 건너뛰게 해 실제 8초를 쓰지 않는다
+mkdir -p "$ROOT/bin"; printf '#!/bin/bash\n[ "$1" = fetch ] && exec /bin/sleep 30\nexec "%s" "$@"\n' "$(command -v git)" > "$ROOT/bin/git"
+printf '#!/bin/bash\necho >> "%s"\n' "$ROOT/naps" > "$ROOT/bin/sleep"; chmod +x "$ROOT/bin/git" "$ROOT/bin/sleep"
+out=$(PATH="$ROOT/bin:$PATH" bash "$BS" check)
+naps=$(wc -l < "$ROOT/naps")   # 0.1초씩 80번 = 약 8초
+_has "$out" "원격 응답이 없어" && [ "$naps" -ge 50 ] && [ "$naps" -le 100 ] && ok "E3 원격이 응답하지 않으면 기다리다 그만두고 알린다" || nope "E3" "naps=$naps $out"
 
 # worktree — 기본 브랜치를 다른 작업 폴더가 쓰고 있을 때
 _fx w

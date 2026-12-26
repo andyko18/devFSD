@@ -51,7 +51,7 @@ _run_with_timeout() {  # $1=초, $2.. =명령 → 명령의 stdout 통과, rc �
 # 없지만, 없으면 진행 중(in_progress) 실행의 conclusion 이 null 로 나와 판정이 무의미해진다.
 raw=$(_run_with_timeout "$TIMEOUT_S" \
         gh run list --branch main --status completed --limit 1 \
-           --json conclusion,headSha,url 2>/dev/null) || exit 0
+           --json conclusion,headSha,url,databaseId 2>/dev/null) || exit 0
 [ -n "$raw" ] || exit 0
 
 # sentinel 이 "-" 인 이유: 탭은 bash 의 IFS whitespace 라 **연속 구분자가 collapse** 된다.
@@ -59,8 +59,8 @@ raw=$(_run_with_timeout "$TIMEOUT_S" \
 # url 이 sha 칸으로 밀려 경고문이 오염된다 — Phase C 리뷰가 실측 실증했다
 # (`결론: deadbeef00112233` / `커밋: https://exam`). 비어있지 않은 sentinel 이 시프트를 막는다.
 tsv=$(printf '%s' "$raw" \
-      | jq -r '.[0] | [(.conclusion // "-"), (.headSha // "-"), (.url // "-")] | @tsv' 2>/dev/null) || exit 0
-IFS=$(printf '\t') read -r conclusion sha url <<< "$tsv"
+      | jq -r '.[0] | [(.conclusion // "-"), (.headSha // "-"), (.url // "-"), (.databaseId // "-")] | @tsv' 2>/dev/null) || exit 0
+IFS=$(printf '\t') read -r conclusion sha url run_id <<< "$tsv"
 
 # 분류 = allowlist. success 와 "값 없음"만 조용하고, 그 외는 전부 경고한다.
 # 실패 결론을 이름으로 열거하면 GitHub 가 문자열을 추가·개명할 때 조용히 green 이 된다 —
@@ -72,6 +72,23 @@ IFS=$(printf '\t') read -r conclusion sha url <<< "$tsv"
 [ -n "${conclusion:-}" ] || exit 0
 [ "$conclusion" = "-" ] && exit 0
 [ "$conclusion" = "success" ] && exit 0
+
+# 맥 테스트가 **시작도 못 한** 실행은 따로 말한다(20261226) — GitHub 에 빈 맥 서버가 없으면 단계 0개로 15분 뒤 취소되는데,
+#   실행 전체는 failure 로 남아 진짜 실패와 구분되지 않았다(최근 88번 중 약 40번). 통과로 치지는 않는다.
+#   성공·건너뜀이 아닌 job 이 그것 하나뿐일 때만이다. 조회에 실패하면 종전 경고로 간다(실패를 숨기지 않는 쪽).
+case "${run_id:-}" in ''|*[!0-9]*) starved="" ;;
+  *) starved=$(_run_with_timeout "$TIMEOUT_S" gh run view "$run_id" --json jobs 2>/dev/null \
+       | jq -r '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+                | if length == 1 and .[0].name == "run-all-macos" and .[0].conclusion == "cancelled" and ((.[0].steps // []) | length) == 0 then "yes" else "" end' 2>/dev/null) || starved="" ;;
+esac
+if [ "$starved" = yes ]; then
+  cat >&2 <<EOF
+ℹ️  origin/main 최근 CI 의 맥 테스트가 돌지 않았습니다 — GitHub 에 빈 맥 서버가 없어 시작 전에 취소됐습니다(코드 실패 아님 · 나머지 검사는 통과).
+    커밋: ${sha:0:12}
+    다시 돌리기: gh run rerun $run_id --failed
+EOF
+  exit 0
+fi
 
 cat >&2 <<EOF
 ⚠️  origin/main 최근 CI 가 red 입니다 — 결론: $conclusion

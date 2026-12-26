@@ -183,7 +183,7 @@ ev="$D/.specops/$VF/evidence.md"
 { [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "VERIFY: PASS" ] && grep -qx '### import-direction' "$ev" \
   && grep -qF '[역방향] src/domain/new.py:1 → src/adapters/db.py' "$ev" \
   && printf '%s\n' "$err" | grep -qF 'WARN: import 방향·순환 — 경고만(차단 아님)'; } \
-  && ok "D13 run-verification — evidence 절 · 경고 · VERIFY PASS·rc 0 불변" || nope "D13" "rc=$rc out=$out err=$err"
+  && ok "D13 run-verification — evidence 절 · 경고 · VERIFY PASS·rc 0 불변" || nope "D13" "rc=$rc out=$out err=$(printf '%s' "$err" | tr '\n' ' ') 절=$(sed -n '/^### import-direction/,/^### /p' "$ev" 2>/dev/null | tr '\n' ' ')"   # 맥 CI 에서 1회(20261226) — 원인 미확정이라 다음 실패가 이 줄에 남게 한다
 
 # D14: 템플릿 — 허용 의존 칸이 화살표 형식을 안내하고 자리표시자로 남는다(경계 대조의 '칸 자리표시자' 판정 유지)
 TPL="$PLUGIN/templates/plan.md"

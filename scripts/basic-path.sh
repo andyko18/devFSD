@@ -79,8 +79,20 @@ _ko_signals() {  # <말뭉치>
   printf '%s\n' "$c" | grep -qE '운영 ?(배포|반영)|(메일|문자|푸시|알림) ?발송|되돌릴 수 없' && s="$s irreversible_ext"
   # 결제·과금·환불은 낱말만으로는 신호가 아니다 — 돈이 움직이거나 금액이 바뀌는 행위가 가까이 있을 때만이다(20261117 실측:
   #   결제 도메인에서 조회·건수·문구·정렬 9문장이 전부 풀로 갔고, 같은 크기 작업이 기본 2.5분 → 풀 12.1분이 됐다. 과거 spec 377건은 판정 변화 0).
-  #   금액 낱말이 가까우면 읽기 전용이어도 무거운 쪽이다("결제 금액 합계 조회"). `.{0,40}` 은 바이트다 — 한글 13자쯤.
-  printf '%s\n' "$c" | grep -qiE '(결제|과금|환불|청구).{0,40}(PG|호출|요청|승인|취소|연동|전송|API|모듈|교체|금액|수수료|할인|요금|가격|계산|배치|웹훅|webhook)|(정기|자동|부분|일괄|PG) ?(결제|과금|환불|청구)' && s="$s irreversible_ext"
+  #   금액 낱말이 가까우면 무거운 쪽이다("결제 예정 금액 계산"). `.{0,40}` 은 바이트다 — 한글 13자쯤.
+  #   20261226: 보여 주기만 하는 요청은 뺀다 — "환불 요청 목록을 보여준다"·"결제 금액 합계를 조회한다" 가 풀로 갔다(시험 10문장 중 3).
+  #   **허용 목록**이다: 한 줄이 아래 조회·표시 낱말과 조사로만 되어 있을 때만 그 줄을 뺀다. 모르는 낱말이 하나라도 남으면 종전 판정이다
+  #   추가·만든다는 화면·조회에 붙을 때만 뺀다 — "환불 요청 목록에 추가한다" 는 기록을 만드는 일이다.
+  #   (위험 동사를 나열해 되돌리는 방식은 환불한다·지급·송금·확정·재시도 가 샜다 — 리뷰 재현). 금액은 조회·표시 말이 함께 있어야 한다.
+  t=$(printf '%s\n' "$c" | sed -E \
+    -e 'h' -e '/금액/{' -e '/조회|표시|보여|보기/!b' -e '}' \
+    -e 's/(결제|과금|환불|청구) ?((요청|승인|취소) ?(목록|내역|이력|건수|현황)|(총 ?)?금액( ?의)?( ?(합계|총액|총합))?)//g' \
+    -e 's/정렬 ?순서(를)? ?바(꾼다|꿔 ?줘|꾸기)//g' \
+    -e 's/(화면|페이지|보기|조회|표시)( ?기능)?(을|를)? ?(추가(한다|해 ?줘)?|만(든다|들기|들어 ?줘))//g' \
+    -e 's/조회(한다|하는|하기|해 ?줘)?|표시(한다|하는|하기|해 ?줘)?|보여 ?(준다|주는|주기|줘)|보기|센다|세는|정렬(한다|하는|해 ?줘)?|(최신|오래된|날짜|금액|이름)순|(날짜|기간|월|일|상태|사용자|회원)별|화면|페이지|기능|목록|건수|합계//g' \
+    -e 's/으로|에서|을|를|이|가|은|는|의|에|로//g' -e 's/[[:space:][:punct:]0-9]//g' \
+    -e '/^$/!{' -e 'g' -e '}')
+  printf '%s\n' "$t" | grep -qiE '(결제|과금|환불|청구).{0,40}(PG|호출|요청|승인|취소|연동|전송|API|모듈|교체|금액|수수료|할인|요금|가격|계산|배치|웹훅|webhook)|(정기|자동|부분|일괄|PG) ?(결제|과금|환불|청구)' && s="$s irreversible_ext"
   # 운영 대상 배포·대량 발송·청구의 다른 표현 (20261114 — "운영 서버에 배포한다"·"이메일을 발송한다" 가 신호 없이 기본으로 갔다)
   printf '%s\n' "$c" | grep -qiE '(프로덕션|실서버|운영 ?서버|운영 ?환경)[^[:space:]]{0,9} ?(배포|반영|릴리즈)|(deploy|release|ship)[a-z]* (it )?(to|into|on) (prod|production)|production (deploy|release)' && s="$s irreversible_ext"
   printf '%s\n' "$c" | grep -qiE '(메일|문자|푸시|알림)[^[:space:]]{0,9} ?(일괄 |전체 |모두 )?(발송|전송)|send (emails?|push|sms|notifications?|messages?) to|(^|[^a-z])(refund|charge (the|a|an|their) )' && s="$s irreversible_ext"
@@ -365,6 +377,13 @@ case "$ACTION" in
     echo "ENTRY: $BP_ROOT/commands/$KIND.md"
     echo "OPTIONS:${opts:- (없음)}"
     echo "REQUEST: $req"
+    # 시작 폴더가 저장소가 아니거나 하위 폴더면 미리 알린다(20261226) — 풀 경로는 모델이 .specops/<FID> 를 직접 만든다.
+    if [ -z "${SPECOPS_ROOT:-}" ] && [ ! -e "$SPECOPS" ]; then
+      top=$(git rev-parse --show-toplevel 2>/dev/null) || top=""
+      if [ -z "$top" ]; then echo "START-DIR: git 저장소가 아니다($PWD) — 시작 전에 사용자에게 확인하고 \`git init\` 을 실행한다"
+      elif [ "$top" -ef "${HOME:-/}" ] && ! [ "$PWD" -ef "$top" ]; then echo "START-DIR: 홈 폴더 저장소의 하위 폴더다($PWD) — 홈에 .specops 를 만들지 않는다. 이 폴더를 따로 \`git init\` 할지 사용자에게 묻는다"
+      elif ! [ "$PWD" -ef "$top" ]; then echo "START-DIR: 하위 폴더다 — .specops 는 저장소 최상위($top)에 만든다. 최상위로 옮겨서 진행한다"; fi
+    fi
     # 어느 브랜치에서 시작하는가 — 문제가 있을 때만 `BRANCH-START:` 줄이 나온다(20261226).
     bash "$BP_ROOT/scripts/_internal/branch-start.sh" check 2>/dev/null || true
     # devFSD 밖에서 고친 파일(자유작업 기록)이 있으면 따라잡기 방향을 덧붙인다 — 보여 주기만 한다(20261217).
@@ -400,6 +419,10 @@ case "$ACTION" in
     done
     _fid_ok "$FID"
     case "$ARG" in *$'\n'*) _die "요청은 한 줄이어야 한다" ;; esac
+    # git 저장소가 아니면 브랜치를 딸 수 없다 — 파일을 만들기 전에 알린다(20261226).
+    [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ] \
+      || _die "git 저장소가 아니다($PWD) — 사용자에게 확인한 뒤 이 폴더에서 \`git init\` 을 먼저 실행하고 다시 부른다(이미 있는 저장소의 작업이면 그 폴더에서 연다)"
+    [ -z "$OPEN" ] || ! declare -F specops_open_enter >/dev/null || specops_open_enter || true   # 처음 여는 자리는 저장소 최상위다
     # 관할은 여는 쪽(/init-project · 슬래시 명령)만 연다 — 여기서 말없이 .specops 를 만들면 specops 를 쓰지 않는 저장소가 편입된다.
     #   open 은 route 가 슬래시 명시 진입에 낸 `OPEN:` 을 받은 것이다(20261205). 만드는 시점은 아래 mkdir — 풀 신호(rc 3)면 아무것도 만들지 않는다.
     [ -d "$SPECOPS" ] || [ -n "$OPEN" ] || _die "이 저장소에는 $SPECOPS 가 없다 — specops 관할이 아니다(/init-project 또는 슬래시 /start·/maintain 으로 시작한다)"

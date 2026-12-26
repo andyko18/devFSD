@@ -19,6 +19,8 @@ plugin_root_guard=$(dirname "$script_dir_guard")
 if [ ! -e ".specops" ] && [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "${CLAUDE_PROJECT_DIR}/.specops" ]; then
   cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || exit 0
 fi
+# 하위 폴더에서 연 세션 — 작업 트리 최상위의 .specops 를 본다(20261226)
+. "$plugin_root_guard/scripts/_internal/specops-root.sh" 2>/dev/null && { specops_top_enter || true; }
 
 target=".specops/session-progress.md"
 if [ -f "$target" ]; then

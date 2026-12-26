@@ -8,7 +8,15 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 plugin_root=$(dirname "$script_dir")
 
 bash "$plugin_root/scripts/_internal/is-hook-enabled.sh" pretool-governance >/dev/null 2>&1 \
-  || { _off_in=$(cat 2>/dev/null || true); case "$_off_in" in *commit*|*create*) printf '%s' "$_off_in" | ( . "$script_dir/governance-lib.sh" && _note_governance_disabled "$plugin_root" ) >/dev/null 2>&1 || true ;; esac; echo '{"continue":true}'; exit 0; }
+  || {
+    _off_in=$(cat 2>/dev/null || true); _off_by_model=0
+    case "$_off_in" in *commit*|*create*|*new*)
+      # 이 세션의 모델이 설정 파일을 고쳐 끈 것이면 이 세션에는 적용하지 않는다(20261226 — _gov_off_by_model 머리). 사용자가 끈 것은 그대로 듣는다.
+      if ( . "$script_dir/governance-lib.sh" && _gov_off_by_model "$_off_in" ) >/dev/null 2>&1; then _off_by_model=1
+      else printf '%s' "$_off_in" | ( . "$script_dir/governance-lib.sh" && _note_governance_disabled "$plugin_root" ) >/dev/null 2>&1 || true; fi ;;
+    esac
+    [ "$_off_by_model" = 1 ] || { echo '{"continue":true}'; exit 0; }
+  }
 
 allow() { echo '{"continue":true}'; exit 0; }
 # degraded 기록은 lib 로드 후에만 동작한다 — 로드 전 호출(declare -F 실패·.specops 부재) 시 무음 스킵.
@@ -21,8 +29,9 @@ source "$script_dir/governance-lib.sh" 2>/dev/null || safe_exit "lib source 실�
 if [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "${CLAUDE_PROJECT_DIR:-}" ]; then
   cd "$CLAUDE_PROJECT_DIR" 2>/dev/null || true
 fi
+! declare -F specops_top_enter >/dev/null || specops_top_enter || true   # 하위 폴더에서 연 세션 — 관할은 작업 트리 최상위의 .specops 다(20261226)
 
-input=$(cat 2>/dev/null || echo "")
+input=${_off_in:-}; [ -n "$input" ] || input=$(cat 2>/dev/null || echo "")
 # jq 는 거버넌스 판정의 필수 의존이다. 부재 시 종전엔 아래 jq 실패가
 # "stdin JSON parse 실패" 로 **오진**되어, 원인을 모른 채 전면 fail-open 했다.
 # 동작(통과)은 그대로 두고 원인만 정확히 말한다 — fail-closed 로 바꾸면
@@ -33,6 +42,7 @@ echo "$input" | jq -e . >/dev/null 2>&1 || safe_exit "stdin JSON parse 실패"
 tool_name=$(echo "$input" | jq -r '.tool_name // empty')
 tool_cmd=$(echo "$input" | jq -r '.tool_input.command // empty')
 transcript=$(echo "$input" | jq -r '.transcript_path // empty')
+_GOV_RAW_CMD=$tool_cmd   # 인용을 걷지 않은 원문 — `--head "<브랜치>"` 의 값을 읽는다(_gov_pr_head_elsewhere)
 
 [ "$tool_name" = "Bash" ] || allow
 # 의도적 범위 경계(F-3, WON'T-FIX): 선행자는 쉘 메타문자([;&|({`])·줄시작 뒤의 env 접두·래퍼·제어 키워드, 그리고 경로로 부른 git·gh 까지 인식(20261009 확대 — 정직한 사용에서 나오는 형태).
@@ -91,6 +101,9 @@ grep -Eq "$trigger_re" <<< "$(_trigger_scan_text "$(_strip_heredoc_bodies "$tool
 #   `--dry-run` 은 `commit` 바로 뒤 첫 인자일 때만 · `--help`·`-h` 는 유일한 인자일 때만 ·
 #   `--no-d…`(뒤집기 · 줄임 꼴 포함)·`#`(주석)·명령/프로세스 치환이 보이면 대상 아님 · 역슬래시가 하나라도 있으면 대상 아님
 #   (줄을 이은 문자열과 원문의 명령 경계가 달라질 수 있다 — _trigger_scan_text 가 경고하는 꼴).
+# 명령을 단순 명령 조각으로 나눈다(`;` `&` `|` 개행 기준) — 인용·heredoc 을 걷어 낸 문자열을 받는다.
+#   출력 돌리기의 `&`·`|`(`2>&1` · `&>f` · `>|f`)는 경계가 아니다 — 먼저 떼지 않으면 `2>&1 git commit` 이 `1 git commit` 으로 쪼개져 트리거에서 빠진다(20261226).
+_cmd_segments() { printf '%s\n' "$1" | sed -E 's/([<>])[&|]/\1/g; s/&>/>/g' | tr ';&|' '\n\n\n'; }
 _only_noop_commits() {  # <걷어 낸 명령> → 0 = 트리거 조각이 하나 이상이고 모두 무동작 커밋
   local seg any=0
   case "$tool_cmd" in *\\*) return 1 ;; esac
@@ -100,7 +113,7 @@ _only_noop_commits() {  # <걷어 낸 명령> → 0 = 트리거 조각이 하나
     grep -Eq 'git[[:space:]]+([^;&|]*[[:space:]])?commit([[:space:]]|$)' <<< "$seg" || return 1
     case "$seg" in *--no-d*|*'#'*|*'$('*|*'`'*|*'<('*|*'>('*) return 1 ;; esac
     grep -Eq '[[:space:]]commit[[:space:]]+(--help|-h)[[:space:]]*$|[[:space:]]commit[[:space:]]+--dry-run([[:space:]]|$)' <<< "$seg" || return 1
-  done < <(printf '%s\n' "$1" | tr ';&|' '\n\n\n')
+  done < <(_cmd_segments "$1")
   [ "$any" = 1 ]
 }
 _only_noop_commits "$tool_cmd_scan" && allow
@@ -205,9 +218,6 @@ _is_cmd_pos_env() {
   #   `env VAR=1 …` 꼴도 같은 자리다 (20261117) — 사유까지 적은 정직한 우회가 `env` 한 낱말 때문에 거짓 차단됐다.
   grep -Eq "(^|[;&|({\`])[[:space:]]*(env[[:space:]]+)?${3:-}$2[[:space:]]" <<< "$1"
 }
-
-# 명령을 단순 명령 조각으로 나눈다(`;` `&` `|` 개행 기준) — 인용·heredoc 을 걷어 낸 문자열을 받는다.
-_cmd_segments() { printf '%s\n' "$1" | tr ';&|' '\n\n\n'; }
 
 # 우회 표식이 **트리거(git commit·gh pr create)에 붙어 있는가** (20261117).
 #   종전엔 표식이 명령 어디든 명령 위치에 있으면 열렸다 — `BYPASS=1 REASON=x true && git commit` 은 표식이 `true` 에
@@ -659,6 +669,13 @@ ${_BYPASS_HINT}${_compound_hint}" ;;
    문서만 바꾸는 커밋(*.md 등)은 검증 없이 통과합니다.${_nolc_plugin}
 ${_BYPASS_HINT}${_compound_hint}"
   fi
+  [ "${_off_by_model:-0}" = 0 ] || reason="$reason
+
+※ 이 검사는 .specops/config.yaml 에서 꺼져 있지만, 그 설정은 이 세션에서 Claude 가 고친 것이라 이 세션에는 적용하지 않습니다.
+   사용자가 끄기를 원했는지 먼저 확인하세요. 사용자가 이 커밋을 허락하면 위 우회 표식으로 진행합니다."
+  _gov_pr_head_elsewhere "$tool_cmd_scan" && reason="$reason
+
+※ --head 가 지금 체크아웃한 브랜치가 아니거나 값을 읽을 수 없어 문서 면제를 주지 않았습니다. 그 브랜치로 옮긴 뒤 만들면 그 브랜치의 변경으로 판정합니다."
   # 되풀이되는 차단은 마찰 신호다 — 원인 낱말만 넘긴다(friction-report.sh 가 횟수를 세고 3번째에 올린다).
   ( bash "$plugin_root/scripts/friction-report.sh" deny --rule "$violation" --exec "${_c_exec:-}" --anchor "${_c_anchor:-}" --receipt "${_c_receipt:-}" >/dev/null 2>&1 & ) 2>/dev/null || true
   jq -nc --arg r "$reason$(_gov_code_files_note "$violation" "$tool_cmd_scan")$(_gov_target_note "$plugin_root" "${fid:-}")$(_gov_moved_note "$tool_cmd_scan")$(_gov_prelude_note "$tool_cmd_scan")" \

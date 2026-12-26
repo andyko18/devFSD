@@ -34,6 +34,10 @@ if [ -n "$PROFILE_ENV" ]; then
   esac
 fi
 CONFIG=${SPECOPS_CONFIG:-.specops/config.yaml}
+# 하위 폴더에서 연 세션 — 훅이 최상위 .specops 를 관할로 보므로 끄는 설정도 같은 곳에서 읽는다(20261226).
+if [ -z "${SPECOPS_CONFIG:-}" ] && [ ! -e .specops ]; then
+  _IHE_TOP=$(. "$(dirname "${BASH_SOURCE[0]}")/specops-root.sh" 2>/dev/null && _sr_top_dir) && CONFIG="$_IHE_TOP/config.yaml"
+fi
 
 # config 파일 없음 → default enabled (strict 동작 유지)
 if [ ! -f "$CONFIG" ]; then

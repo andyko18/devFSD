@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.0] — 2026-12-26
+
 ### Changed
 - **끝난 기능을 요구사항 표에 자동으로 적는다** — 검증을 통과하면 spec 의 `§FR` 줄에 적힌 요구사항에 작업 번호가 남고, 그 기록이 같은 PR 에 들어간다. `/start-all` 은 끝난 기능을 대상에서 빼고 무엇을 뺐는지 알린다. 예전에 끝냈지만 표에 없는 기능은 시작할 때 1회 확인한다.
 - **새 작업을 시작할 때 브랜치를 점검한다** — 기본 브랜치가 원격보다 뒤처졌으면 당긴 뒤 시작하고, 당길 수 없거나 앞 작업의 브랜치 위면 어떻게 할지 묻는다. 묻지 않고 브랜치를 옮기지 않는다.
@@ -1183,7 +1185,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.46.3...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.0...HEAD
+[5.47.0]: https://github.com/andyko18/devFSD/compare/v5.46.3...v5.47.0
 [5.46.3]: https://github.com/andyko18/devFSD/compare/v5.46.2...v5.46.3
 [5.46.2]: https://github.com/andyko18/devFSD/compare/v5.46.1...v5.46.2
 [5.46.1]: https://github.com/andyko18/devFSD/compare/v5.46.0...v5.46.1

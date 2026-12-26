@@ -3,7 +3,7 @@ name: advisor-ko
 description: 기획·분석·설계·개발 중 스스로 확신이 없거나 모르는 지점이 생길 때, 또는 사용자가 결정을 맡기며 불확실함을 드러내거나 판단 근거의 검증을 요청할 때 호출 — 독립된 자문을 받아 단정·합리화·circular 검증을 차단
 layer: 2
 reference_upstream: specops-ko 독자 추가
-specops_version: 5.29.2
+specops_version: 5.47.0
 used_by: using-specops-ko (cross-cutting 상시 — 기획·분석·설계·구현 중 애매성 발생 시 ambient 적용), clarifying-ko · planning-ko · analyzing-ko · verifying-evidence-ko (자문 절차 참조)
 user-invocable: false
 ---

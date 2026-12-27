@@ -1002,6 +1002,59 @@ out=$(_bp "$rv" seal "$FID" "$VCMD"); rc=$?
 [ "$rc" = 0 ] && ok "V6 판정 줄은 줄 전체가 정확히 일치해야 한다('판정: NEEDS_FIX 아님' 은 판정이 아니다)" || no "V6" "rc=$rc $out"
 FID=$FID_KEEP2
 
+# ── EC 봉인의 위험 판정은 이 작업이 바꾼 파일만 본다 (20261228) ──
+#   한 브랜치에 작업을 이어 쌓으면 기본 브랜치와의 차이에 앞 작업의 커밋이 들어온다. 그 DB 변경이 뒤의 작은 작업을 풀 경로로 올렸다.
+_gc() { ( cd "$1" && git add -A && git -c user.name=t -c user.email=t@e.com commit -qm "$2" ) >/dev/null; }
+_ec_go() {  # <repo> — start 뒤 승인·계획·리뷰 보고서까지
+  _fill_spec "$1"; _bp "$1" approve "$FID" >/dev/null; _bp "$1" plan "$FID" 1 >/dev/null
+  mkdir -p "$1/.specops/$FID/reviews"
+  printf '# B\n**판정**: PASS\n' > "$1/.specops/$FID/reviews/T1-B-report.md"
+  printf '# C\n**Phase B 상태**: PENDING(병렬 dispatch)\n**판정**: READY_TO_MERGE\n' > "$1/.specops/$FID/reviews/T1-C-report.md"
+}
+_ec_repo() {  # <이름> [<앞 작업이 커밋한 경로>] → 앞 작업의 커밋 위에서 시작해 작은 코드 하나를 고친 저장소
+  local d f="${2:-prisma/schema.prisma}"; d=$(_repo "$1")
+  mkdir -p "$d/$(dirname "$f")"; printf 'a\n' > "$d/$f"; _gc "$d" "앞 작업"
+  _bp "$d" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; _ec_go "$d"
+  printf 'x\n' > "$d/scripts/count.sh"
+  printf '%s' "$d"
+}
+_ec_seal() { out=$(_bp "$1" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?; }
+e=$(_ec_repo ec1); _ec_seal "$e"
+[ "$rc" = 0 ] && ok "EC1 ★ 앞 작업이 커밋한 스키마는 뒤 작업의 위험 신호가 아니다 → 봉인 통과" || no "EC1" "rc=$rc $out"
+printf '%s\n' "$out" | grep -q '^EARLIER: .*1개' && ok "EC1b 위험 판정에서 뺀 파일 수를 1줄로 알린다" || no "EC1b" "$out"
+grep -q 'prisma/schema.prisma' "$e/.specops/$FID/tasks.md" 2>/dev/null && ok "EC1c 태스크 문서의 변경 파일 목록은 줄이지 않는다" || no "EC1c"
+e=$(_ec_repo ec2 db/migrations/001_drop.sql); _ec_seal "$e"
+[ "$rc" = 0 ] && ok "EC2 ★ 앞 작업의 마이그레이션 경로도 같다" || no "EC2" "rc=$rc $out"
+e=$(_ec_repo ec3); printf 'b\n' >> "$e/prisma/schema.prisma"; _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC3 ★ 앞 작업이 만든 스키마를 이 작업이 다시 고치면 rc 3" || no "EC3" "rc=$rc $out"
+printf 'a\n' > "$e/prisma/schema.prisma"; printf 'b\n' > "$e/prisma/t"; cat "$e/prisma/t" >> "$e/prisma/schema.prisma"; rm "$e/prisma/t"
+( cd "$e" && git add prisma ); printf 'a\n' > "$e/prisma/schema.prisma"; _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC3b ★ 스테이징에만 남은 수정도 본다 → rc 3" || no "EC3b" "rc=$rc $out"
+e=$(_ec_repo ec4); printf 'x\n' > "$e/db.sql"; _gc "$e" "이 작업"; _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC4 ★ 시작한 뒤에 커밋한 새 스키마 → rc 3" || no "EC4" "rc=$rc $out"
+_bp "$e" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC4b ★ 커밋한 뒤 start 를 다시 불러도 시작점이 옮겨지지 않는다 → rc 3" || no "EC4b" "rc=$rc $out"
+rm -f "$e/.specops/$FID/start-head.txt"; _bp "$e" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC4c ★ 시작점 기록이 없는 FID 를 다시 start 해도 새로 만들지 않는다 → rc 3" || no "EC4c" "rc=$rc $out"
+e=$(_ec_repo ec5); rm -f "$e/.specops/$FID/start-head.txt"; _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC5 시작점 기록이 없으면 종전대로 브랜치 전체를 본다 → rc 3" || no "EC5" "rc=$rc $out"
+e=$(_ec_repo ec6); ( cd "$e" && git -c user.name=t -c user.email=t@e.com commit -q --amend -m "고쳐 쓴 앞 작업" ); _ec_seal "$e"
+[ "$rc" = 3 ] && ok "EC6 시작점이 지금 이력에 없으면(amend·rebase) 종전대로 전체를 본다 → rc 3" || no "EC6" "rc=$rc $out"
+e=$(_ec_repo ec7); _bp "$e" promote "$FID" "확인" >/dev/null
+! grep -q 'prisma/schema.prisma' "$e/.specops/$FID/basic-draft/promoted.md" && grep -q 'scripts/count.sh' "$e/.specops/$FID/basic-draft/promoted.md" \
+  && ok "EC7 승격 기록의 '이미 쓴 코드' 에도 앞 작업의 파일을 넣지 않는다" || no "EC7" "$(cat "$e/.specops/$FID/basic-draft/promoted.md" 2>&1)"
+
+# GD 이름에 guard 가 든 파일 — 연속 누름 방지는 인증이 아니다 (20261228). 모르는 이름과 인증 폴더 안의 것은 그대로 신호다
+g=$(_repo gd); _bp "$g" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; _ec_go "$g"
+for f in src/ui/RapidClickGuard.kt src/ui/double-tap-guard.ts src/ui/submit_guard.py src/ui/LongPressGuards.swift; do
+  mkdir -p "$g/$(dirname "$f")"; printf 'x\n' > "$g/$f"; _ec_seal "$g"; rm -rf "$g/src"
+  [ "$rc" = 0 ] && ok "GD1 ★ $f → 봉인 통과" || no "GD1 $f" "rc=$rc $out"
+done
+for f in src/RolesGuard.ts src/jwt.guard.ts src/guards/x.ts src/ExpressGuard.ts src/express-guard.ts src/click.guard.ts src/auth/ClickGuard.kt src/ClickGuardLogin.kt; do
+  mkdir -p "$g/$(dirname "$f")"; printf 'x\n' > "$g/$f"; _ec_seal "$g"; rm -rf "$g/src"
+  [ "$rc" = 3 ] && ok "GD2 ★ $f → rc 3" || no "GD2 $f" "rc=$rc $out"
+done
+
 # ── BR 기본 브랜치가 main/master 가 아닌 저장소 (20261115) ──
 #   종전엔 `main|master` 일 때만 작업 브랜치를 땄다 — develop·trunk 저장소에서는 기본 브랜치 위에 그대로 커밋했다.
 _dev_repo() {  # <이름> → 기본 브랜치 develop(origin/HEAD 가 가리킨다) 위의 저장소

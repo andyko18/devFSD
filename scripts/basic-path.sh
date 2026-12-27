@@ -161,7 +161,10 @@ _path_signals() {  # <변경 파일 목록(줄 단위)>
   [ -n "$f" ] || return 0
   printf '%s\n' "$f" | grep -qiE '(^|/)schema\.[a-z]+$|\.sql$|(^|/)(models|entities|entity)(/|\.py$)|\.entity\.[a-z]+$|(^|/)models\.py$' && s="$s db_schema"
   # `author`(글쓴이)·`session-progress` 같은 이름은 인증이 아니다 — auth 뒤에 o 가 오면 빼고, session 은 그 이름의 파일·폴더만 친다.
-  printf '%s\n' "$f" | grep -qiE 'auth([^o]|$)|login|(^|/)sessions?(\.|/|$)|permission|password|passwd|guard|rbac' && s="$s auth"
+  # 연속 누름·중복 제출 방지 이름(`RapidClickGuard`)은 그 낱말만 지우고 본다(20261228) — 모르는 `XxxGuard` 는 그대로 신호다.
+  #   `press` 앞의 ex 는 뺀다(ExpressGuard 는 인증 미들웨어다). 점으로 이은 `click.guard.ts` 는 틀의 접근 제어 파일 이름이라 지우지 않는다.
+  printf '%s\n' "$f" | tr '[:upper:]' '[:lower:]' | sed -E 's/(click|tap|submit|double|duplicate|debounce|reentr(y|ancy|ant)|(^|[^x])press)[-_]?guards?/_/g' \
+    | grep -qE 'auth([^o]|$)|login|(^|/)sessions?(\.|/|$)|permission|password|passwd|guard|rbac' && s="$s auth"
   printf '%s' "$s"
 }
 
@@ -261,6 +264,23 @@ _changed_files() {
   . "$BP_ROOT/scripts/_internal/risk-profile.sh" 2>/dev/null || return 1
   SPECOPS="$BP_SPECOPS"
   { rp::collect_files; git -c core.quotePath=false ls-files -o --exclude-standard 2>/dev/null; } | sed '/^$/d' | grep -v '^\.specops/' | sort -u
+}
+
+# 변경 파일 중 이 작업이 바꾼 것만(20261228) — 한 브랜치에 작업을 이어 쌓으면 앞 작업이 커밋한 파일까지 이 작업의 위험 신호로 읽혔다.
+#   시작점(start-head.txt — start 가 처음 한 번만 쓴다)과 지금(작업 트리·스테이징·새 파일)이 다른 파일만 남긴다.
+#   앞 작업의 파일을 이 작업이 다시 고쳤으면 남는다. 시작점을 모르거나 지금 이력에 없으면(rebase·amend) 줄이지 않는다.
+#   위험 판정과 승격 기록에만 쓴다 — 태스크 문서·리뷰·관련 스위트의 목록은 줄이지 않는다.
+_own_files() {  # <FID> <변경 파일 목록>
+  local f="$BP_SPECOPS/$1/start-head.txt" sha own
+  sha=$(head -1 "$f" 2>/dev/null) || sha=""
+  case "$sha" in ''|*[!0-9a-f]*) printf '%s' "$2"; return 0 ;; esac
+  git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || { printf '%s' "$2"; return 0; }
+  own=$( { git -c core.quotePath=false diff "$sha" --name-only --no-renames \
+    && git -c core.quotePath=false diff --cached "$sha" --name-only --no-renames \
+    && git -c core.quotePath=false ls-files -o --exclude-standard; } 2>/dev/null ) || { printf '%s' "$2"; return 0; }
+  [ -n "$own" ] || return 0
+  printf '%s\n' "$2" | grep -xF -- "$own"
+  return 0
 }
 
 # 변경 파일에서 "내용이 그대로인 이동" 을 뺀다(20261224) — 옮긴 파일의 경로가 새 위험 신호로 읽혀 풀 경로로 올라가던 것(하류 승격 17건 중 4건).
@@ -443,6 +463,8 @@ case "$ACTION" in
     # 이미 spec 이 있는데 사본이 없는 FID(이 기능 이전에 시작) — 지금 뜨면 이미 고친 문서가 기준이 된다. 모른다고 둔다(CONTRACT: unknown).
     [ -f "$SPECOPS/$FID/spec.md" ] || cd_snapshot "$SPECOPS" "$FID" || _die "계약 문서 사본을 만들 수 없다"
     if [ ! -f "$SPECOPS/$FID/spec.md" ]; then
+      # 시작점 — 봉인이 앞 작업의 커밋을 가려내는 기준(_own_files). 다시 시작할 때 쓰면 그 사이 커밋이 숨는다. 커밋이 없는 저장소는 두지 않는다.
+      [ -e "$SPECOPS/$FID/start-head.txt" ] || ! _sh=$(git rev-parse --verify -q HEAD) || printf '%s\n' "$_sh" > "$SPECOPS/$FID/start-head.txt" || _die "시작점을 기록할 수 없다"
       # §FR — 이 작업이 완성하는 요구사항. 검증을 통과하면 요구사항 표에 완료로 적힌다(fr-done.sh).
       #   표가 있으면 자리표시로 두어 정하게 한다(approve 가 남은 자리표시를 거부한다) — 요청에 번호가 없다고 "없음" 으로 두면
       #   끝난 기능이 다시 대상이 되고, 요청에 나온 번호를 그대로 옮기면 언급만 한 FR 이 완료로 적힌다.
@@ -657,8 +679,10 @@ case "$ACTION" in
     files=$(_changed_files) || _die "변경 파일을 알 수 없다"
     [ -n "$files" ] || _die "변경된 파일이 없다"
     case "$files" in *'"'*|*'\'*) _die "따옴표·역슬래시가 든 파일 이름은 다룰 수 없다" ;; esac
-    lo=$(_lane "" "$FID" "$files"); rc=$?
+    own=$(_own_files "$FID" "$files")
+    lo=$(_lane "" "$FID" "$own"); rc=$?
     printf '%s\n' "$lo"
+    [ "$own" = "$files" ] || echo "EARLIER: 이 작업을 시작하기 전에 커밋된 파일 $(( $(printf '%s\n' "$files" | grep -c .) - $(printf '%s\n' "$own" | grep -c .) ))개는 위험 판정에서 뺐다"
     [ "$rc" = 0 ] || { _full_msg "$FID"; exit 3; }
     if _unified; then
       # 통합 절차의 안전망 둘 — ① 계획 때 없던 위험 신호가 바뀐 파일에서 나왔으면 그 신호의 전문가 검토 없이 구현된 것이다 → 풀 경로로.
@@ -676,10 +700,10 @@ case "$ACTION" in
       _new_signals() { local w out=""; for w in $(printf '%s\n' "$lo" | sed -n 's/^SIGNALS: //p'); do case " $seen " in *" $w "*) ;; *) out="${out:+$out }$w" ;; esac; done; printf '%s' "$out"; }
       new=$(_new_signals)
       if [ -n "$new" ]; then
-        rest=$(_without_pure_moves "$files")
-        if [ "$rest" != "$files" ]; then
+        rest=$(_without_pure_moves "$own")
+        if [ "$rest" != "$own" ]; then
           lo=$(_lane "" "$FID" "$rest"); new=$(_new_signals)
-          [ -n "$new" ] || echo "MOVED: 내용이 그대로인 이동 $(( ($(printf '%s\n' "$files" | grep -c .) - $(printf '%s\n' "$rest" | grep -c .)) / 2 ))개는 새 위험 신호로 보지 않았다"
+          [ -n "$new" ] || echo "MOVED: 내용이 그대로인 이동 $(( ($(printf '%s\n' "$own" | grep -c .) - $(printf '%s\n' "$rest" | grep -c .)) / 2 ))개는 새 위험 신호로 보지 않았다"
         fi
       fi
       if [ -n "$new" ]; then
@@ -778,6 +802,7 @@ case "$ACTION" in
       grep -q '^\*\*§기본\*\*' "$D/spec.md" || _die "$FID 는 기본 경로의 FID 가 아니다"
       [ ! -f "$D/tasks.md" ] || grep -q '(/basic)' "$D/tasks.md" || _die "$FID 의 태스크 문서는 기본 경로 것이 아니다 — 다루지 않는다"
       files=$(_changed_files) || files=""
+      files=$(_own_files "$FID" "$files")
       stage=spec; [ -z "$files" ] || stage=code
       kind=new; ! grep -qE '^\*\*§유형\*\*:[[:space:]]*유지보수' "$D/spec.md" || kind=maintain
       sig=$(_lane "" "$FID" "$files" | head -1); sig="${sig#LANE: }"

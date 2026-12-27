@@ -367,7 +367,7 @@ bash scripts/basic-path.sh design-scope <화면 수> [new|flow] # 화면 설계 
 bash scripts/basic-path.sh done <FID> "<한 줄 요약>"        # 커밋 전: 종결 기록 + `STAGE:` 줄(같은 커밋에 넣을 기록 파일)
 ```
 
-`seal` 은 계획 때 없던 신호가 바뀐 파일 경로에서 나오면 rc 3 이다. 그때만 `scripts/_internal/pure-moves.sh` 로 내용이 그대로인 이동(패키지 이름만 바뀐 JVM·C#·Swift 소스)을 골라 빼고 다시 판정하며, 뺐으면 `MOVED:` 1줄을 낸다.
+`seal` 은 계획 때 없던 신호가 바뀐 파일 경로에서 나오면 rc 3 이다. 그때만 `scripts/_internal/pure-moves.sh` 로 내용이 그대로인 이동(패키지 이름만 바뀐 JVM·C#·Swift 소스)을 골라 빼고 다시 판정하며, 뺐으면 `MOVED:` 1줄을 낸다. 위험 판정은 이 작업이 바꾼 파일만 본다 — `start` 가 `start-head.txt` 에 적은 커밋보다 앞서 커밋되고 그 뒤 바뀌지 않은 파일은 빼고 `EARLIER:` 1줄로 알린다(시작점을 모르면 브랜치 전체를 본다).
 
 풀 신호는 `risk-profile.sh` 의 `rp::detect_strict_signals`(영문 낱말·경로)에 한글 낱말 5종을 더해 본다. 이 경로의 FID 는 spec + AC + tasks 를 가진 정식 구조라 커밋·PR 은 기존 R-1·R-2 가 그대로 판정한다(`run-verification.sh` 의 `VERIFY: PASS` 필요).
 

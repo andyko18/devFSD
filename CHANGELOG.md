@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.5] — 2026-12-28
+
 ### Fixed
 - **한 브랜치에 작업을 이어 하면 앞 작업의 DB 변경 때문에 뒤의 작은 작업이 풀 경로로 올라가던 것** — 봉인의 위험 판정은 이 작업을 시작한 뒤 바뀐 파일만 본다. 앞 작업의 파일을 다시 고치면 종전처럼 신호다. 뺀 파일 수는 `EARLIER:` 1줄로 알린다.
 - **연속 누름 방지 같은 이름의 파일(`RapidClickGuard`)을 인증 변경으로 읽던 것** — 누름·중복 제출 방지 이름만 뺀다. `RolesGuard`·`*.guard.ts`·`guards/` 와 인증 폴더 안의 파일은 그대로 신호다.
@@ -1230,7 +1232,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.4...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.5...HEAD
+[5.47.5]: https://github.com/andyko18/devFSD/compare/v5.47.4...v5.47.5
 [5.47.4]: https://github.com/andyko18/devFSD/compare/v5.47.3...v5.47.4
 [5.47.3]: https://github.com/andyko18/devFSD/compare/v5.47.2...v5.47.3
 [5.47.2]: https://github.com/andyko18/devFSD/compare/v5.47.1...v5.47.2

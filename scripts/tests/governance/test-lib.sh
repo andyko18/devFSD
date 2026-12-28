@@ -482,6 +482,23 @@ _infer_case "T-task.1 명시 Task: 가 제목 산문보다 우선" $'feat: 출�
 _infer_case "T-task.2 명시 선언 단독" $'fix: something\n\nTask: T7' T7
 _infer_case "T-task.3 산문 T# fallback 보존" 'feat: T3 구현' T3
 _infer_case "T-task.4 선언·산문 모두 없으면 빈값" 'feat: 그냥 커밋' ''
+# 메시지를 파일로 넘긴 커밋 (20261228 하류 실측) — 파일에 `Task: T8` 이 있는데 명령 글자만 봐서 번호 없음으로 막았다.
+_mfd=$(mktemp -d)
+printf 'feat: 창 (T1~T3 집약)\n\nTask: T8\n' > "$_mfd/T5-msg.txt"; cp "$_mfd/T5-msg.txt" "$_mfd/빈 칸.txt"
+printf 'feat: 창 (T6)\n' > "$_mfd/prose.txt"; printf 'x\n\nTask: T1a\n' > "$_mfd/suffix.txt"
+_infer_case "T-task.5 ★ -F <파일> 의 Task: 를 읽는다(파일 이름의 T5 보다 우선)" "git commit -F $_mfd/T5-msg.txt" T8
+_infer_case "T-task.6 --file=<파일>" "git commit --file=$_mfd/T5-msg.txt" T8
+_infer_case "T-task.7 따옴표 경로 · 묶은 플래그 · 뒤따르는 파이프" "git commit -qF '$_mfd/빈 칸.txt' 2>&1 | tail -3" T8
+_infer_case "T-task.8 선언 없는 파일은 산문 T#" "git commit -F \"$_mfd/prose.txt\"" T6
+_infer_case "T-task.9 명령에 선언이 있으면 그것이 먼저" "git commit -m 'x' -m 'Task: T2' # -F $_mfd/T5-msg.txt" T2
+_infer_case "T-task.10 없는 파일·변수 경로는 읽지 않는다" "git commit -F \"\$MSG\"" ''
+_infer_case "T-task.11 표준 입력(-F -)은 종전대로 본문을 본다" $'git commit -F - <<\'EOF\'\nfeat: x\n\nTask: T4\nEOF' T4
+_infer_case "T-task.12 커밋보다 앞 명령의 -F 는 메시지 파일이 아니다" "grep -F $_mfd/T5-msg.txt log; git commit -m 'feat: x'" T5
+printf 'docs: git commit -F %s 설명\n' "$_mfd/self.txt" > "$_mfd/self.txt"
+_infer_case "T-task.14 본문이 자기 경로를 가리켜도 되부르지 않고 끝난다" "git commit -F $_mfd/self.txt" ''
+_mft=$(_declared_task_token "git commit -F $_mfd/suffix.txt")
+if [ "$_mft" = T1a ]; then PASS=$((PASS+1)); echo "PASS T-task.13 진단용 선언 토큰도 파일에서 읽는다"; else FAIL=$((FAIL+1)); echo "FAIL T-task.13 got '$_mft'"; fi
+rm -rf "$_mfd"
 
 # T-cls.a~h: _commit_scope_class 분류 (20260813-friction-staged-record)
 _cls_case() {  # $1 expect  $2 label  $3 files(인자, 생략 시 무인자 호출)

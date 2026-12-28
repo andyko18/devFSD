@@ -74,14 +74,21 @@ _FC_JQ_DEF='
 _VS_VERDICT_CACHE=""; _VS_VERDICT_CACHE_FID=""   # verdict 캐시 **무조건** 초기화 — env 선주입 무음 우회 차단(20261123: 한 줄 주석 안으로 들어가 꺼졌던 것을 되살림)
 
 # 커밋 메시지에서 태스크 ID 추론 — `T12` 또는 `Task: T12`. 없으면 빈 문자열.
+#   순서: 명령의 선언 → 메시지 파일(`-F <경로>` — _commit_msg_file_text)의 선언·산문 → 명령의 산문(파일 이름의 T# 에 속지 않게 마지막).
 _infer_commit_task() {
-  local cmd="${1:-}" hit
+  local cmd="${1:-}" hit body
   # ① 명시 선언 `Task: T#` 우선 — 산문보다 앞선다.
   #    구 구현은 `Task:...|T[0-9]+` 교대(alternation)를 한 번에 스캔해 **문서 순서상 먼저 나온
   #    쪽**을 집었다. 그래서 제목이 "출력층 (T1~T4 집약)" 이고 본문에 `Task: T4` 인 커밋이
   #    T1 으로 오인돼, 훅이 안내한 receipt 탈출구가 열리지 않았다
   #    (20260807 실사용 검증 — FID 20260807-specops-doctor 에서 실측).
   hit=$(printf '%s' "$cmd" | grep -oE 'Task:[[:space:]]*T[0-9]+' | head -1 | grep -oE 'T[0-9]+' | head -1)
+  if [ -z "$hit" ]; then
+    body=$(_commit_msg_file_text "$cmd")
+    # 이 함수를 되부르지 않는다 — 본문에 `commit -F <자기 경로>` 가 적혀 있으면 끝없이 돈다
+    hit=$(grep -oE 'Task:[[:space:]]*T[0-9]+' <<< "$body" | head -1 | grep -oE 'T[0-9]+')
+    [ -n "$hit" ] || hit=$(grep -oE 'T[0-9]+' <<< "$body" | head -1)
+  fi
   # ② 명시 선언이 없을 때만 산문 T# fallback (기존 동작 보존)
   [ -n "$hit" ] || hit=$(printf '%s' "$cmd" | grep -oE 'T[0-9]+' | head -1)
   printf '%s' "${hit:-}"
@@ -1899,7 +1906,20 @@ apply_gbrain_absence_rule() {
 #   잘리기 전 원문을 본다. 마침표는 토큰에서 제외(`T12.`). 없으면 빈 문자열. 진단 전용.
 #   한계: 첫 `Task:` 토큰만 집는다(두 번 선언하면 첫 값 기준 — 진단 전용이라 피해는 문안에 한정).
 _declared_task_token() {
-  printf '%s' "${1:-}" | grep -oE 'Task:[[:space:]]*[A-Za-z0-9_-]+' | head -1 | sed -E 's/^Task:[[:space:]]*//'
+  { printf '%s\n' "${1:-}"; _commit_msg_file_text "${1:-}"; } | grep -oE 'Task:[[:space:]]*[A-Za-z0-9_-]+' | head -1 | sed -E 's/^Task:[[:space:]]*//'
+}
+# 커밋 메시지를 파일로 넘긴 명령(`git commit -F <경로>` · `--file=<경로>`)의 그 파일 내용. 없거나 못 읽으면 빈 출력.
+#   왜 (20261228 하류 실측): 파일에 `Task: T8` 이 있는데 명령 글자만 봐서, 유효한 영수증이 있는 커밋을 "번호를 넣으라" 며 막았다.
+#   얻는 것은 **어느 영수증을 볼지**뿐이다 — 통과 여부는 check-task-receipt.sh 가 정하므로 파일 내용이 게이트를 열지 못한다.
+#   글자 그대로 적힌 경로의 일반 파일만 읽는다(변수·치환·`~`·표준 입력 `-` 은 읽지 않는다) · 앞 64KB · `commit` 뒤에 있는 것만.
+#   한계: 상대 경로는 훅이 도는 폴더 기준이다 — 셸이 다른 폴더면 못 찾아 종전처럼 번호 없음이 된다.
+_commit_msg_file_text() {
+  local cmd="${1:-}" p
+  case "$cmd" in *commit*F*|*commit*--file*) ;; *) return 0 ;; esac
+  p=$(grep -oE "(^|[[:space:]])(-[A-Za-z]*F[[:space:]]*|--file(=|[[:space:]]+))('[^']+'|\"[^\"\$\`\\]+\"|[^][:space:]'\"\$\`\\;&|<>()*?~[]+)" <<< "${cmd#*commit}" | head -1 \
+    | sed -E "s/^[[:space:]]*(-[A-Za-z]*F[[:space:]]*|--file(=|[[:space:]]+))//; s/^['\"]//; s/['\"]\$//")
+  [ -n "$p" ] && [ -f "$p" ] && [ -r "$p" ] || return 0
+  head -c 65536 "$p" 2>/dev/null | tr -d '\000'
 }
 # tasks.md 에 해당 task id 줄이 있는가 — 0=있음 · 1=id 줄은 있으나 이 id 없음 · 2=판정불가(파일 부재/읽기 불가/id 줄 0건)
 #   id 는 `_infer_commit_task` 반환값(T숫자)만 들어오므로 정규식에 안전하다. YAML 파서 대신 grep —

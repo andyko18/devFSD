@@ -50,11 +50,15 @@ rec_hash=$(jq -r '.test_command_hash // empty' "$receipt")
 # staged ⊆ outputs (공집합 staged 거부). bash 3.2 호환 — mapfile 미사용.
 # 비ASCII 경로(한글 파일 이름)를 따옴표·8진 이스케이프 없이 받는다 — 영수증 outputs 는 실제 경로다(20261115 실주행:
 #   한글 문서 커밋이 "staged outside outputs" 로 막혀 세션이 사용자 저장소의 core.quotepath 를 바꿔 통과했다).
+# 진행 기록은 devFSD 가 태스크를 끝낼 때마다 스스로 고친다(record-task-done.sh) — 함께 실어도 막지 않는다(20261228 하류 실측).
+#   이 파일 하나의 정확 경로만 목록에서 뺀다. 빼고 남은 것이 없으면 아래 "empty" 로 막힌다 — 진행 기록만 스테이징하고
+#   `commit -a` 로 outputs 밖의 코드를 싣는 길을 열지 않는다(진행 기록만의 커밋은 문서 면제가 따로 연다).
+_no_progress() { grep -vxF '.specops/session-progress.md' || true; }
 if [ -n "$COMMITTED" ]; then
-  staged=$(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r --root --no-renames HEAD 2>/dev/null || true)
+  staged=$(git -c core.quotePath=false diff-tree --no-commit-id --name-only -r --root --no-renames HEAD 2>/dev/null | _no_progress)
   [ -n "$staged" ] || { echo "check-task-receipt: committed empty" >&2; exit 1; }
 else
-  staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null || true)
+  staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null | _no_progress)
   [ -n "$staged" ] || { echo "check-task-receipt: staged empty" >&2; exit 1; }
 fi
 outs=$(jq -r '.outputs[]?' "$receipt" 2>/dev/null)

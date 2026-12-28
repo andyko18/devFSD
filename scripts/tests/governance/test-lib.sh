@@ -1010,9 +1010,17 @@ _hdq "T-hdq.28 ★ ) 바로 뒤의 # 도 주석이다" keep "$C" $'(echo)# <<EOF
 _hdq "T-hdq.29 산술 뒤의 진짜 heredoc" gone "$B" $'echo $((1<<2)) ; cat <<EOF\n'"$B"$'\nEOF'
 _hdq "T-hdq.30 \${#x}·\${x#y} 의 # 는 주석이 아니다 — 그 뒤 heredoc 은 진짜다" gone "$B" $'echo ${#x} ${x#y} ; cat <<EOF\n'"$B"$'\nEOF'
 # 긴 한 줄에서도 느려지지 않는다 — 글자마다 substr 를 부르던 초안은 BSD awk 에서 이차였다(200KB 한 줄 2.5초)
+#   초가 아니라 1/4 길이와의 CPU 시간 비율로 본다(20261228) — 절대 3초는 느린 맥 CI 에서 정상 코드를 떨어뜨렸고(6초), 빠른 맥에서는
+#   그 이차 초안(2.5초)을 통과시켰다. 길이에 비례하면 4배, 이차면 16배에 가깝다. 8배가 경계다. 각 3번 중 가장 빠른 값(경합 제거).
+_hdq_cpu() {  # <명령> → CPU 밀리초(user+sys · 3번 중 최솟값)
+  local i TIMEFORMAT='%3U %3S'
+  for i in 1 2 3; do { time _strip_heredoc_bodies "$1" >/dev/null 2>&1; } 2>&1; done \
+    | tr ',' '.' | awk '{ v = ($1 + $2) * 1000; if (NR == 1 || v < m) m = v } END { printf "%d", m }'
+}
 _long=$(printf 'echo a; %.0s' $(seq 1 25000)); _long="$_long cat <<EOF"$'\n'"$B"$'\nEOF'
-_t0=$(date +%s); _got=$(_strip_heredoc_bodies "$_long"); _t1=$(date +%s)
-if [ $((_t1 - _t0)) -le 3 ] && ! printf '%s\n' "$_got" | grep -qxF -- "$B"; then PASS=$((PASS+1)); echo "PASS T-hdq.31 200KB 한 줄도 3초 안(${_t0:+$((_t1 - _t0))}s)"; else FAIL=$((FAIL+1)); echo "FAIL T-hdq.31 — $((_t1 - _t0))s"; fi
+_quarter=$(printf 'echo a; %.0s' $(seq 1 6250)); _quarter="$_quarter cat <<EOF"$'\n'"$B"$'\nEOF'
+_got=$(_strip_heredoc_bodies "$_long"); _big=$(_hdq_cpu "$_long"); _small=$(_hdq_cpu "$_quarter")
+if [ "${_small:-0}" -gt 0 ] && [ "$_big" -le $((_small * 8)) ] && ! printf '%s\n' "$_got" | grep -qxF -- "$B"; then PASS=$((PASS+1)); echo "PASS T-hdq.31 200KB 한 줄의 CPU 시간이 1/4 길이의 8배 안(${_big}ms · ${_small}ms)"; else FAIL=$((FAIL+1)); echo "FAIL T-hdq.31 — 200KB ${_big}ms · 1/4 길이 ${_small}ms"; fi
 # 실행자 판정 — 본문이 실제로 실행되는 시작 줄이면 본문을 지우지 않는다 (독립 리뷰가 재현한 회피 꼴)
 #   변이: SHRE 를 종전(앞에 공백류 · 뒤에 공백)으로 되돌리면 .32~.37 이, DOTRE·VARRE·TRAILRE·줄 연속을 빼면 각각 .38·.39~.41·.42·.43 이 떨어진다.
 _hdq "T-hdq.32 ★ 경로로 부른 셸 /bin/bash" keep "$C" $'/bin/bash <<EOF\n'"$C"$'\nEOF'

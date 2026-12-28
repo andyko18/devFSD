@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.7] — 2026-12-28
+
 ### Fixed
 - **따로 만든 작업 폴더(worktree)에서 검증을 통과한 커밋이 다른 작업의 기록으로 막히던 것** — `/init-project` 로 만든 저장소처럼 진행 기록을 git 이 관리해도, 그 작업 폴더에 자기 기록이 있으면 그것으로 판정한다.
 - **여러 단계 작업 도중에 다른 브랜치를 합치면 커밋할 길이 없던 것** — 새로 쓴 코드가 없는 합치기는 바로 커밋된다. 충돌을 풀며 코드를 고쳤으면 `merge-commit.sh verify` 로 합친 상태의 전체 테스트를 통과하면 열린다. PR 은 종전대로 검증이 필요하다.
@@ -1247,7 +1249,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.6...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.7...HEAD
+[5.47.7]: https://github.com/andyko18/devFSD/compare/v5.47.6...v5.47.7
 [5.47.6]: https://github.com/andyko18/devFSD/compare/v5.47.5...v5.47.6
 [5.47.5]: https://github.com/andyko18/devFSD/compare/v5.47.4...v5.47.5
 [5.47.4]: https://github.com/andyko18/devFSD/compare/v5.47.3...v5.47.4

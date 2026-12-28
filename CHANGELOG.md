@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.6] — 2026-12-28
+
 ### Fixed
 - **커밋 메시지를 파일로 넘기면 태스크 번호를 못 찾아 커밋을 막던 것** — `git commit -F <경로>` 의 파일에서 `Task: T#` 를 읽는다. 종전에는 파일에 번호가 있어도 "번호를 넣으세요" 라고 안내했다. 테스트 통과 기록과 파일 범위 검사는 그대로다.
 - **devFSD 가 스스로 고친 진행 기록 때문에 태스크 커밋이 막히던 것** — `.specops/session-progress.md` 하나는 태스크 산출물 밖이어도 함께 커밋할 수 있다.
@@ -1239,7 +1241,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.5...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.6...HEAD
+[5.47.6]: https://github.com/andyko18/devFSD/compare/v5.47.5...v5.47.6
 [5.47.5]: https://github.com/andyko18/devFSD/compare/v5.47.4...v5.47.5
 [5.47.4]: https://github.com/andyko18/devFSD/compare/v5.47.3...v5.47.4
 [5.47.3]: https://github.com/andyko18/devFSD/compare/v5.47.2...v5.47.3

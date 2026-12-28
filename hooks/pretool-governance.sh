@@ -601,7 +601,7 @@ if [ -n "$violation" ]; then
         _receipt_hint="
 ▶ 지금 열려 있는 경로 — receipt (R-1 implement 창):
    bash '${plugin_root}'/scripts/_internal/record-task-receipt.sh ${fid:-<FID>} <T#>
-   그리고 커밋 메시지에 T#/Task: T# 를 넣으세요 (staged ⊆ task outputs, receipt 이후 코드 변경 없음)." ;;
+   그리고 커밋 메시지에 T#/Task: T# 를 넣으세요 (staged ⊆ task outputs, receipt 이후 코드 변경 없음 · 메시지를 파일로 넘기면 \`-F\` 뒤에 절대 경로를 그대로 적으세요)." ;;
       open-invalid)
         _receipt_hint="
 ▶ receipt 경로는 열려 있으나 **기록된 receipt 가 유효하지 않습니다**:

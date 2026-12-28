@@ -349,7 +349,7 @@ bash scripts/_internal/record-task-receipt.sh <FID> <task-id>   # test_command P
 bash scripts/_internal/check-task-receipt.sh <FID> <task-id>    # 0=면제 · 1=무효 · 2=부재 · 3=quick 범위 초과 · 4=quick 리뷰 미충족
 ```
 
-`.specops/<FID>/receipts/<task>.json`에 `tree_hash`·`outputs`·`test_command_hash`를 저장합니다. R-1은 receipt가 유효하고 staged ⊆ outputs이며 커밋 메시지에 `T#`가 있으면 FID 전체 verify 없이 커밋을 허용합니다. R-2(PR)는 receipt로 열리지 않습니다. receipt 부재 FID는 기존 implement/verify 면제 경로를 유지합니다.
+`.specops/<FID>/receipts/<task>.json`에 `tree_hash`·`outputs`·`test_command_hash`를 저장합니다. R-1은 receipt가 유효하고 staged ⊆ outputs(진행 기록 `.specops/session-progress.md` 는 예외)이며 커밋 메시지(`-m` 또는 `-F <경로>` 의 파일)에 `T#`가 있으면 FID 전체 verify 없이 커밋을 허용합니다. R-2(PR)는 receipt로 열리지 않습니다. receipt 부재 FID는 기존 implement/verify 면제 경로를 유지합니다.
 
 ## basic-path.sh — `/basic` 경로 (spec 1장 · 주 세션 구현 · 1-태스크 FID)
 

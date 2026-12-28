@@ -540,4 +540,33 @@ _r=$(_td_case "./" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR5 ./ 단독(저장소 
 _r=$(_td_case "docs-old/" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR6 이름 앞부분만 같은 다른 폴더는 아니다" || nope "TR-DIR6" "rc=$_r"
 _r=$(_td_case "../" docs/a.md); [ "$_r" = 1 ] && ok "TR-DIR7 저장소 밖(../)은 열지 않는다" || nope "TR-DIR7" "rc=$_r"
 
+# TR-SP 진행 기록 (20261228 하류 실측) — `record-task-done.sh` 가 스스로 고친 session-progress.md 를 함께 스테이징하면 막혔다.
+#   그 파일 하나만 통과한다. 이름이 비슷한 파일·다른 기록·코드는 종전대로 막는다.
+_r=$(_td_case "src/new.sh" src/new.sh .specops/session-progress.md); [ "$_r" = 0 ] && ok "TR-SP1 ★ 산출물 + 진행 기록 → rc 0" || nope "TR-SP1" "rc=$_r"
+_r=$(_td_case "src/new.sh" src/new.sh .specops/session-progress.md src/x.sh); [ "$_r" = 1 ] && ok "TR-SP2 진행 기록이 있어도 outputs 밖 코드는 막는다" || nope "TR-SP2" "rc=$_r"
+_r=$(_td_case "src/new.sh" src/new.sh sub/.specops/session-progress.md); [ "$_r" = 1 ] && ok "TR-SP3 하위 폴더의 같은 이름은 아니다" || nope "TR-SP3" "rc=$_r"
+_r=$(_td_case "src/new.sh" src/new.sh .specops/session-progress.md.sh); [ "$_r" = 1 ] && ok "TR-SP4 이름이 이어진 다른 파일은 아니다" || nope "TR-SP4" "rc=$_r"
+_r=$(_td_case "src/new.sh" .specops/session-progress.md); [ "$_r" = 1 ] && ok "TR-SP5 ★ 진행 기록만 스테이징하면 산출물이 없으므로 막는다" || nope "TR-SP5" "rc=$_r"
+
+# TR-MF 하류에서 막힌 꼴 그대로 — 메시지 파일로 커밋 + 진행 기록 스테이징이 R-1 을 통과하고, outputs 밖 코드가 섞이면 여전히 막힌다.
+_MF=$(mktemp -d) || exit 1
+_mf_fid=20261228-msg-file
+_setup_fid "$_MF" "$_mf_fid"
+printf 'updated\n' > "$_MF/src/foo.sh"
+(cd "$_MF" && bash "$REC" "$_mf_fid" T1 && git add src .specops/session-progress.md) >/dev/null 2>&1
+printf 'feat: x\n\nTask: T1\n' > "$_MF/.git/msg.txt"
+_mf_r1() { (cd "$_MF" && apply_lookback_rule "$rule_r1" "$FIX/exec-evidence-absent.jsonl" Bash "$1"); }
+_o=$(_mf_r1 "git commit -F $_MF/.git/msg.txt"); [ -z "$_o" ] && ok "TR-MF1 ★ 유효 영수증 + 메시지 파일 + 진행 기록 → 통과" || nope "TR-MF1" "$_o"
+printf 'y\n' > "$_MF/src/other.sh"; (cd "$_MF" && git add src/other.sh)
+_o=$(_mf_r1 "git commit -F $_MF/.git/msg.txt" | jq -r .cause.receipt); [ "$_o" = open-invalid ] && ok "TR-MF2 ★ outputs 밖 코드가 섞이면 막고, 원인을 번호 없음이 아니라 영수증 무효로 말한다" || nope "TR-MF2" "$_o"
+(cd "$_MF" && git reset -q src/other.sh && rm src/other.sh); printf 'later\n' > "$_MF/src/foo.sh"
+_o=$(_mf_r1 "git commit -F $_MF/.git/msg.txt" | jq -r .cause.receipt); [ "$_o" = open-invalid ] && ok "TR-MF3 영수증 뒤 코드가 바뀌면 막는다" || nope "TR-MF3" "$_o"
+# 진행 기록만 스테이징하고 `-a` 로 outputs 밖의 추적 코드를 함께 싣는 꼴 — 예외가 이 길을 열면 안 된다
+(cd "$_MF" && printf 'z\n' > src/tracked.sh && git add src && git -c user.name=t -c user.email=t@e.com commit -qm base && bash "$REC" "$_mf_fid" T1) >/dev/null 2>&1
+printf 'changed\n' > "$_MF/src/tracked.sh"; printf -- '- 2026-08-03 11:00 /implement 진행 (T1)\n' >> "$_MF/.specops/session-progress.md"
+(cd "$_MF" && git add .specops/session-progress.md)
+[ "$(cd "$_MF" && git diff --cached --name-only)" = .specops/session-progress.md ] || nope "TR-MF4 준비" "진행 기록만 스테이징되지 않았다"
+_o=$(_mf_r1 'git commit -am "x (T1)"' | jq -r .cause.receipt); [ "$_o" = open-invalid ] && ok "TR-MF4 ★ 진행 기록만 스테이징 + commit -am → 막는다" || nope "TR-MF4" "$_o"
+rm -rf "$_MF"
+
 finish

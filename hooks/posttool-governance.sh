@@ -86,7 +86,7 @@ while IFS= read -r rule; do
       # quick 경로의 봉인 그대로인 커밋(R-1)은 verify 부재가 아니다 — 영수증으로 열린 경로다 (_quick_commit_sealed)
       _scan_plain=$(_strip_quoted_strings "$(_join_line_continuations "$(_strip_heredoc_bodies "$tool_cmd")")")   # pretool 의 tool_cmd_scan 과 같은 꼴
       if ! is_docs_only_audit_scope "$local_id" "$_scan_plain" \
-         && ! { [ "$local_id" = R-1 ] && _quick_commit_sealed "$fid" "$tool_cmd"; }; then
+         && ! { [ "$local_id" = R-1 ] && { _quick_commit_sealed "$fid" "$tool_cmd" || bash "$_MERGE_COMMIT_SH" committed >/dev/null 2>&1; }; }; then
         result=$(apply_lookback_rule "$rule" "$transcript" "$tool_name" "$tool_cmd" 2>/dev/null || true)
       fi
       ;;

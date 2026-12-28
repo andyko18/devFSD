@@ -15,6 +15,7 @@
 #
 # ★ 커밋 게이트 증거가 아니다. `VERIFY:` 줄을 내지 않고 판정 상태(verification-state)·evidence.md 를 건드리지 않는다.
 #   커밋 전 검증은 lifecycle 의 verify(run-verification.sh)가 한다 — 증거 경로를 둘로 만들면 우회 구멍이 된다.
+#   예외 하나: 합치기 커밋의 검증(merge-commit.sh verify)이 이 실행기를 **직접 불러** 통과(rc 0)일 때만 자기 기록을 남긴다.
 # 기록: `.specops/test-runs/<시각>.md`(전체·바뀐것) · `.specops/<FID>/test-runs/<시각>.md`(FID) + 같은 이름 폴더에 명령별 로그.
 #   `.specops/` 가 없는 저장소에서는 돌리기만 하고 아무것도 만들지 않는다(관할 밖).
 # 상한: 명령마다 DEVFSD_TEST_TIMEOUT_SEC (기본 900초).

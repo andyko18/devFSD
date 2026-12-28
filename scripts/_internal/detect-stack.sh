@@ -16,7 +16,7 @@ _emit() { printf '%s=%s\t%s\n' "$1" "$2" "$3"; }
 
 # 깊이 3 · 의존성·빌드 산출 폴더 제외
 _find() {
-  find . -maxdepth 3 \( -name node_modules -o -name .git -o -name build -o -name dist -o -name target -o -name .gradle -o -name Pods -o -name .venv -o -name venv \) -prune -o -type f -name "$1" -print 2>/dev/null | sed 's|^\./||' | sort
+  find . -maxdepth 3 \( -name node_modules -o -name .git -o -name .worktrees -o -name build -o -name dist -o -name target -o -name .gradle -o -name Pods -o -name .venv -o -name venv \) -prune -o -type f -name "$1" -print 2>/dev/null | sed 's|^\./||' | sort
 }
 
 # package.json 의 의존성 이름 — jq 없이 `"이름":` 꼴만 본다(값은 해석하지 않는다)
@@ -141,7 +141,7 @@ done <<EOF
 $(_find pubspec.yaml)
 EOF
 
-IOS=$(find . -maxdepth 3 \( -name node_modules -o -name .git -o -name Pods \) -prune -o -type d -name '*.xcodeproj' -print 2>/dev/null | sed 's|^\./||' | sort | head -1)
+IOS=$(find . -maxdepth 3 \( -name node_modules -o -name .git -o -name .worktrees -o -name Pods \) -prune -o -type d -name '*.xcodeproj' -print 2>/dev/null | sed 's|^\./||' | sort | head -1)
 if [ -n "$IOS" ]; then
   # React Native·Flutter 의 ios/ 폴더는 네이티브 프로젝트가 아니다 — 크로스플랫폼으로 이미 읽혔으면 적지 않는다.
   case "$IOS" in ios/*|*/ios/*) ;; *)

@@ -425,6 +425,13 @@ if is_docs_only_change "$tool_cmd_scan"; then
   allow
 fi
 
+# 합치기 커밋 — 새로 쓴 코드가 없거나, 합친 상태에서 전체 테스트를 통과한 기록이 있으면 연다 (merge-commit.sh 머리 참조)
+if _gov_merge_commit_open "$tool_cmd_scan" "$tool_cmd"; then
+  _scope_fid=$(detect_fid 2>/dev/null || echo "")
+  [ -z "$_scope_fid" ] || log_friction_sev "$_scope_fid" "R-1-SCOPE" 1 "합치기 커밋: ${tool_cmd:0:120}" 0 "info" 2>/dev/null || true
+  allow
+fi
+
 # $fid 는 아래 log_friction_sev(위반 기록)·deny 메시지에서 재사용된다 — 삭제 금지.
 #   set -uo pipefail 하에서 unbound "$fid" 는 스크립트를 즉사시켜 deny 경로가 JSON 을 못 뱉는다(무출력 = fail-open).
 fid=$(detect_fid)
@@ -668,6 +675,11 @@ ${_BYPASS_HINT}${_compound_hint}" ;;
    (둘 다 위험 신호가 없으면 가벼운 기본 경로를 자동으로 고릅니다)
    문서만 바꾸는 커밋(*.md 등)은 검증 없이 통과합니다.${_nolc_plugin}
 ${_BYPASS_HINT}${_compound_hint}"
+  fi
+  if [ "$violation" = "R-1" ] && [ "${_c_exec:-}" != moved ] && _merge_hint=$(_gov_merge_hint); then
+    reason="$act 차단 — $_merge_hint
+
+${_BYPASS_HINT}"
   fi
   [ "${_off_by_model:-0}" = 0 ] || reason="$reason
 

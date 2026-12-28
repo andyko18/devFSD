@@ -13,6 +13,7 @@ _VERIFICATION_STATE_SH="$_GOV_LIB_DIR/../scripts/_internal/verification-state.sh
 _RECORD_METRIC_SH="$_GOV_LIB_DIR/../scripts/_internal/record-metric.sh"
 _CHECK_TASK_RECEIPT_SH="$_GOV_LIB_DIR/../scripts/_internal/check-task-receipt.sh"
 _QUICK_SCOPE_SH="$_GOV_LIB_DIR/../scripts/_internal/quick-scope.sh"
+_MERGE_COMMIT_SH="$_GOV_LIB_DIR/../scripts/_internal/merge-commit.sh"
 # 파일 분류 단일 SoT (20260912-verify-stale-docs-scope) — 면제 판정과 무효화 판정이 같은 기준을 쓴다.
 #   부재 시 fail-safe: 전건 비문서(코드) 취급 = 면제 축소·지문 확대. 무음으로 두지 않고 stderr 로 알린다
 #   (v1.88.0 이 고친 "강제층이 조용히 사라지는 경로" 계열).
@@ -965,7 +966,7 @@ EOF
     if [ "$skip" -eq 1 ]; then skip=0; continue; fi
     case "$tok" in
       -m|--message|-F|--file) skip=1 ;;
-      --message=*|--file=*|-q|--quiet) ;;
+      --message=*|--file=*|-q|--quiet|--no-edit) ;;   # --no-edit 는 메시지만 정한다(합치기 커밋의 흔한 꼴)
       *) return 1 ;;
     esac
   done
@@ -1970,6 +1971,36 @@ _quick_commit_sealed() {  # <fid> <커밋 명령>
   [ -f "$_CHECK_TASK_RECEIPT_SH" ] || return 1
   bash "$_CHECK_TASK_RECEIPT_SH" "$fid" "$task" --committed >/dev/null 2>&1
 }
+# 합치기 커밋 (20261228) — 판정은 merge-commit.sh 한 곳이다. 스테이징된 것만 커밋하는 맨 명령일 때만 연다
+#   (판정이 보는 것은 지금의 인덱스다 — `-a`·compound 는 그 밖의 것을 싣는다).
+#   이동과 "커밋보다 먼저 바뀌나" 는 **원문**으로 본다 — 인용을 벗기면 따옴표 속 경로·메시지 치환 안의 명령이 안 보인다.
+_gov_merge_commit_open() {  # <커밋 명령(인용을 벗긴 것)> <원문>
+  local c="${1:-}" re q='""'
+  # `-m "$(cat <<'EOF' … EOF)"` 는 메시지일 뿐이다 — 본문이 지워진 이 꼴만 빈 메시지로 읽는다. 다른 치환은 그대로 거부된다
+  #   (본문에 치환이 있으면 _strip_heredoc_bodies 가 본문을 남겨 이 꼴이 되지 않는다).
+  re=$'"\\$\\(cat[ ]+<<[\'"]?([A-Za-z_][A-Za-z0-9_]*)[\'"]?\n([A-Za-z_][A-Za-z0-9_]*)\n[ ]*\\)"'
+  if [[ $c =~ $re ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]; then c=${c/"${BASH_REMATCH[0]}"/$q}; fi
+  _commit_scope_is_staged "$c" || return 1
+  if _gov_cmd_moves_elsewhere "${2:-}" || _gov_cmd_mutates_before_commit "${2:-}"; then return 1; fi
+  bash "$_MERGE_COMMIT_SH" check >/dev/null 2>&1
+}
+# 막힌 커밋이 합치기 커밋이면 그 길만 안내한다 — FID 전체 검증 안내는 태스크가 남은 FID 에서 닫힌 길이다.
+#   합치는 중이 아니면 빈 출력(rc 1).
+_gov_merge_hint() {
+  local files rc
+  files=$(bash "$_MERGE_COMMIT_SH" check 2>/dev/null); rc=$?
+  case "$rc" in
+    0) printf '%s' "이 합치기는 열려 있습니다. 다만 명령에 다른 것이 섞여(파이프·&&·-a·경로 인자 등) 무엇이 커밋될지 확인할 수 없습니다.
+   git commit -m \"…\" (또는 git commit --no-edit) 만 따로 실행하세요." ;;
+    1) printf '%s' "합치기 커밋입니다. 합치면서 직접 고친 코드가 있어, 합친 상태에서 전체 테스트를 통과해야 열립니다:
+$(printf '%s\n' "$files" | head -5 | sed 's/^/   · /')
+$([ "$(printf '%s\n' "$files" | grep -c .)" -le 5 ] || printf '   · 그 밖에 %s개\n' "$(($(printf '%s\n' "$files" | grep -c .) - 5))")
+▶ 충돌을 모두 풀고 git add 한 뒤:
+   bash '${_MERGE_COMMIT_SH}' verify
+   MERGE-VERIFY: PASS 가 나오면 git commit -m \"…\" (또는 --no-edit) 만 따로 실행하세요. 테스트가 길면 백그라운드로 돌립니다. 남은 태스크나 FID 전체 검증은 필요 없습니다." ;;
+    *) return 1 ;;
+  esac
+}
 # pretool deny 안내의 receipt 원인 문안 — $1=cause 코드 $2=tool_cmd. 알 수 없는 cause(n/a 등)는 빈 출력.
 #   pretool 의 `*)` case 한 줄이 부른다 — 문안 본체를 여기(파일 끝)에 두어 pretool·lib 의 줄번호 핀을 보존한다.
 #   ★ 실제로 일어난 일만 말한다(거짓 원인 → 재시도 낭비·BYPASS): 절단은 선언이 해석 id 로 **시작**할 때만이다.
@@ -2241,6 +2272,9 @@ _gov_batch_marker_here() {
 # 셸이 자기 기록을 가진 다른 작업 트리면 판정·기록 루트를 그쪽으로 (20261106-worktree-specops-root)
 #   기록 스크립트(specops-root.sh)는 자기 기록 worktree 에 쓴다 — 훅이 프로젝트 폴더를 읽으면 다른 FID 로 판정했다
 #   (데스크톱 worktree 세션 실측: 커밋 우회 21건). 자기 기록이 없으면(없음·빈 폴더·추적 사본·링크) 종전 판정이고,
+#   자기 기록인지는 `_sr_wt_owns_record`(그 FID 폴더에 git 추적 안 된 파일이 있음) 하나로 본다 — 기록 스크립트와 같은 기준이다.
+#   종전엔 session-progress.md 가 git 추적이면 여기서 멈췄는데, /init-project 기본 구조가 그 파일을 추적하므로 하류 worktree 는
+#   검증을 통과하고도 늘 프로젝트 폴더의 다른 FID 로 막혔다(20261228 하류 실측). 추적 사본뿐인 worktree 는 이 기준이 거른다.
 #   프로젝트 폴더가 관할 밖이면 옮기지 않는다 — 판정을 옮겨 관할을 넓히거나 "없음 → allow" 구멍을 만들지 않는다.
 #   배치 마커가 현재 루트에 있으면 옮기지 않는다(_gov_batch_marker_here) — 배치 게이트가 프로젝트 폴더의 마커를 읽는다.
 #   호출자 셸에서 직접 부른다(cd 가 살아야 한다). $1 = 작업 트리 최상위(기본 _GOV_TARGET_WT). 항상 rc 0.
@@ -2251,7 +2285,6 @@ _gov_apply_record_root() {
   [ -n "$wt" ] && [ -d "$wt/.specops" ] && [ ! -L "$wt/.specops" ] || return 0
   ! [ "$wt/.specops" -ef "$PWD/.specops" ] || return 0
   declare -F _sr_wt_owns_record >/dev/null 2>&1 || return 0
-  git -C "$wt" ls-files --error-unmatch -- .specops/session-progress.md >/dev/null 2>&1 && return 0
   fid=$(cd "$wt" 2>/dev/null && detect_fid 2>/dev/null) || return 0
   [ -n "$fid" ] || return 0
   _sr_wt_owns_record "$fid" "$wt" || return 0
@@ -2271,14 +2304,8 @@ _gov_target_note() {
   printf '\n   이 판정과 같은 값으로 조회하려면: cd %q && GIT_DIR=%q GIT_WORK_TREE=%q bash %q current %s' \
     "$PWD" "${GIT_DIR:-}" "$_GOV_TARGET_WT" "$root/scripts/_internal/verification-state.sh" "${fid:-<FID>}"
   if [ -d "$_GOV_TARGET_WT/.specops" ] && ! [ "$_GOV_TARGET_WT/.specops" -ef "$PWD/.specops" ]; then
-    local _wfid
-    _wfid=$(cd "$_GOV_TARGET_WT" 2>/dev/null && detect_fid 2>/dev/null)
-    # 링크 가드(_gov_apply_record_root 첫 줄)로 안 옮긴 경우엔 'git 추적' 사유가 거짓이다 — 가드 c 검사를 함께 본다
     if [ "${_GOV_RECORD_ROOT_HELD:-}" = batch ]; then
       printf '\n⚠️ 프로젝트 폴더에 이 브랜치의 배치 마커가 있어 worktree 기록으로 옮기지 않고 프로젝트 폴더 기록으로 판정했습니다.'
-    elif [ -n "$_wfid" ] && git -C "$_GOV_TARGET_WT" ls-files --error-unmatch -- .specops/session-progress.md >/dev/null 2>&1 \
-       && declare -F _sr_wt_owns_record >/dev/null 2>&1 && _sr_wt_owns_record "$_wfid" "$_GOV_TARGET_WT"; then
-      printf '\n⚠️ worktree .specops/<FID> 에 추적 안 된 기록이 있지만 session-progress.md 가 git 추적 파일이라 프로젝트 폴더 기록으로 판정했습니다 — 기록 스크립트는 worktree 에 씁니다(추적 안 된 파일을 지우면 둘 다 메인 기록을 씁니다).'
     else
       printf '\n⚠️ worktree 에 .specops 가 있지만 이 FID 의 자기 기록이 없어(없음·빈 폴더·링크·추적 사본) 프로젝트 폴더 기록으로 판정했습니다.'
     fi

@@ -294,7 +294,20 @@ printf '<!-- active-fid: %s -->\n## %s\n' "$FIDX" "$FIDX" > "$M3F/.specops/sessi
 (cd "$M3F" && git add .specops/session-progress.md ".specops/$FIDX/intent.md" && _g commit -qm sp)
 printf '<!-- active-fid: %s -->\n## %s\n- 2026-11-06 08:00 /verify PASS\n' "$FIDM" "$FIDM" > "$M3F/.specops/session-progress.md"
 w=$(_mkwt "$M3F" w4f); mkdir -p "$w/.specops/$FIDX/receipts"; printf x > "$w/.specops/$FIDX/receipts/T1.json"
-_chk4 4f "$M3F" "$w" "$FIDX"; R4F=$R4; W4F=$w; M3FP=$(cd "$M3F" && pwd -P)
+# 4f (20261228 뒤집음): session-progress 가 git 추적이어도 추적 안 된 FID 기록이 있으면 worktree 기준이다 — /init-project 기본 구조가 이 꼴이라
+#   종전 판정은 하류 worktree 의 통과한 커밋을 늘 메인의 다른 FID 로 막았다. 기록 스크립트도 이 worktree 에 쓴다(RR-P 로 일치 확인).
+r=$(_prem "$M3F" "$C1" "$w" "$TR"); R4F=$(_why "$r"); W4F=$w
+[ "$(_dec "$r")" = "deny" ] && printf '%s' "$R4F" | grep -qF "$FIDX" && ! printf '%s' "$R4F" | grep -qF "$FIDM" \
+  && ok "RR-4f ★ 추적 session-progress + 추적 안 된 기록 → worktree $FIDX 기준" || nope "RR-4f" "dec=$(_dec "$r") $(printf '%s' "$R4F" | head -3)"
+# 4g ★ 하류 실제 꼴: 진행 기록·intent 는 추적, 나머지 FID 산출물은 무시 — 메인은 다른 FID, worktree 는 자기 영수증 → allow
+M3G="$TD/main3g"; _mkmain "$M3G" 0
+printf '*/*\n!*/intent.md\n' > "$M3G/.specops/.gitignore"
+(cd "$M3G" && git add .specops && _g commit -qm sp)
+w=$(_mkwt "$M3G" w4g); _ownrec "$w"; printf 'i\n' > "$w/.specops/$FIDW/intent.md"
+(cd "$w" && git add .specops && _g commit -qm intent -- .specops && git add src/foo.sh scripts/tests/test-foo.sh && bash "$REC" "$FIDW" T1) >/dev/null 2>&1
+r=$(_prem "$M3G" "$C1" "$w" "$TR")
+git -C "$w" ls-files --error-unmatch -- .specops/session-progress.md >/dev/null 2>&1 && [ -f "$w/.specops/$FIDW/receipts/T1.json" ] && [ "$(_dec "$r")" = "allow" ] \
+  && ok "RR-4g ★ 하류 구조 worktree 의 유효 영수증 → allow" || nope "RR-4g" "dec=$(_dec "$r") $(_why "$r" | head -4)"
 
 # RR-5 ★ 명령이 git 대상을 옮기면 종전(메인) — 자기 기록 worktree 에서도
 n=0; nf=0
@@ -314,9 +327,6 @@ printf '%s' "$R2A" | grep -qF "판정 기준 worktree: $W2P" && printf '%s' "$R2
   && ! printf '%s' "$R2A" | grep -qF "기록·관할은 $M2P/.specops" && ! printf '%s' "$R2A" | grep -qF '사본을 지우면' \
   && printf '%s' "$R4C" | grep -qF '자기 기록이 없어' \
   && ok "RR-6 안내: 자기 기록 worktree 는 판정 루트 명시 · 자기 기록 없으면 '자기 기록이 없어'" || nope "RR-6" "$(printf '%s' "$R2A" | tail -3) // $(printf '%s' "$R4C" | tail -2)"
-# RR-6f 추적 session-progress + 추적 안 된 FID 기록 → 안내가 사실대로 (자기 기록이 없다고 말하지 않는다)
-printf '%s' "$R4F" | grep -qF 'session-progress.md 가 git 추적' && ! printf '%s' "$R4F" | grep -qF '자기 기록이 없어' \
-  && ok "RR-6f 안내: 추적 session-progress + 추적 안 된 기록 → 'git 추적' 사유 · '자기 기록이 없어' 아님" || nope "RR-6f" "$(printf '%s' "$R4F" | tail -2)"
 # RR-6L 프로젝트 .specops 가 링크(가드 a 로 루트 안 옮김) + 추적 안 된 session-progress 의 자기 기록 → 'git 추적' 사유를 말하지 않는다
 M6L="$TD/main6l"; _mkmain "$M6L"; mv "$M6L/.specops" "$TD/ext6L"; ln -s "$TD/ext6L" "$M6L/.specops"
 (cd "$M6L" && bash "$VS" record "$FIDM" PASS >/dev/null 2>&1); printf 'z\n' > "$M6L/src/foo.sh"
@@ -460,12 +470,12 @@ mkdir -p "$W11P/.specops"; : > "$W11P/.specops/.DS_Store"
 r=$(_prem "$M11" "$GHPR" "$W11P" "$TR"); w=$(_why "$r")
 [ -n "$r" ] && [ "$(_dec "$r")" = deny ] && printf '%s' "$w" | grep -q '자기 기록이 없어' && ! printf '%s' "$w" | grep -q '배치 마커' \
   && ok "RR-B6 ★ 자기 기록 없음 + 마커 일치 → 안내는 '자기 기록이 없어' (배치 마커 아님)" || nope "RR-B6" "dec=$(_dec "$r") why=$w"
-# RR-B6b session-progress 가 git 추적(하류 형태) + 자기 기록 + 마커 일치 → 안내는 'git 추적'
+# RR-B6b session-progress 가 git 추적(하류 형태) + 자기 기록 + 마커 일치 → 배치 가드가 막은 것이라고 말한다
 M12="$TD/main12"; _mkmain "$M12" 0; (cd "$M12" && git add .specops/session-progress.md && _g commit -qm sp)
 _mkbatch "$M12"; W12P=$(_mkwt "$M12" batch-p); _ownrec "$W12P"
 r=$(_prem "$M12" "$GHPR" "$W12P" "$TR"); w=$(_why "$r")
-[ -n "$r" ] && [ "$(_dec "$r")" = deny ] && printf '%s' "$w" | grep -q 'git 추적' && ! printf '%s' "$w" | grep -q '배치 마커' \
-  && ok "RR-B6b session-progress 추적 + 마커 일치 → 안내는 'git 추적' (배치 마커 아님)" || nope "RR-B6b" "dec=$(_dec "$r") why=$w"
+[ -n "$r" ] && [ "$(_dec "$r")" = deny ] && printf '%s' "$w" | grep -q '배치 마커' \
+  && ok "RR-B6b session-progress 추적 + 마커 일치 → 옮기지 않고 '배치 마커' 사유" || nope "RR-B6b" "dec=$(_dec "$r") why=$w"
 # RR-B7 게이트 경계 — (a) queue.md 없는 마커는 게이트가 꺼진 상태 → 가드 불작용(루트 이동) → receipt 로 allow
 M13="$TD/main13"; _mkmain "$M13"; _mkbatch "$M13"; rm -f "$M13/.specops/batch-p/queue.md"; _stale "$M13"
 W13P=$(_mkwt "$M13" batch-p); _ownrec "$W13P"; _wtrec "$W13P"
@@ -507,13 +517,10 @@ _par() {  # $1=이름 $2=프로젝트 $3=입력 cwd
 _par "W2P" "$M2" "$W2P"; _par "W2P/sub" "$M2" "$W2P/sub"
 _par "4a" "$M2" "$(cd "$M2/.claude/worktrees/w4a" && pwd -P)"; _par "4b" "$M2" "$(cd "$M2/.claude/worktrees/w4b" && pwd -P)"
 _par "4b'" "$M2" "$(cd "$M2/.claude/worktrees/w4bp" && pwd -P)"; _par "4c" "$M2" "$W4C"; _par "4d" "$M2" "$W4D"
-_par "4e" "$M3" "$W4E"
+_par "4e" "$M3" "$W4E"; _par "4f(추적 session-progress + 자기 기록)" "$M3F" "$W4F"
 _par "프로젝트=W2P 자신" "$W2P" "$W2P"; _par "메인 cwd" "$M2" "$M2P"; _par "프로젝트=W2P · cwd=메인" "$W2P" "$M2P"
-for t in "4d'(의도된 불일치: 링크 .specops — 가드 a)|$M2|$W4DP|$M2P" "4f(의도된 불일치: 추적 session-progress — 가드 c)|$M3F|$W4F|$M3FP"; do
-  IFS='|' read -r nm pj cw want <<< "$t"
-  H=$( (source "$PLUGIN/hooks/governance-lib.sh"; cd "$pj"; _gov_apply_git_target "$cw"; _gov_apply_record_root; pwd -P) )
-  [ "$H" = "$want" ] && ok "RR-P $nm → 프로젝트 폴더 고정" || nope "RR-P $nm" "H=$H want=$want"
-done
+H=$( (source "$PLUGIN/hooks/governance-lib.sh"; cd "$M2"; _gov_apply_git_target "$W4DP"; _gov_apply_record_root; pwd -P) )
+[ "$H" = "$M2P" ] && ok "RR-P 4d'(의도된 불일치: 링크 .specops — 가드 a) → 프로젝트 폴더 고정" || nope "RR-P 4d'" "H=$H want=$M2P"
 
 # ── 이동한 커밋의 검증 면제 (20261109-verify-moved-commit · 11회차 E-8) ────────────────────
 #   메인 FIDM 이 검증 PASS(지문 일치·러너 실행 증거)인 채 `cd <다른 worktree> && git commit` 이면, 판정은 메인의 기록을 보는데

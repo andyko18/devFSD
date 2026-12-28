@@ -1759,6 +1759,10 @@ _has 'frontend.mobile.os=ios' mobile/App.xcodeproj && _has 'frontend.mobile.type
   && ok "T40.c Xcode 프로젝트 → 모바일 네이티브 iOS" || nope "T40.c" "$(printf '%s' "$OUT" | grep mobile | tr '\n\t' '| ')"
 { _has 'test.command=cd backend && ./gradlew test' backend/gradlew && _has 'test.command=cd frontend && pnpm test' frontend/package.json; } \
   && ok "T40.g 테스트 명령 — 래퍼·test 스크립트가 있을 때 하위 폴더 접두와 패키지 관리자까지" || nope "T40.g" "$(printf '%s' "$OUT" | grep test.command | tr '\n\t' '| ')"
+mkdir -p .worktrees/other; printf '{"scripts":{"test":"vitest"}}' > .worktrees/other/package.json
+OUT=$(bash "$DETECT")
+{ printf '%s\n' "$OUT" | grep -q '^test.command=' && ! printf '%s\n' "$OUT" | grep -q 'worktrees'; } \
+  && ok "T40.h 다른 작업 폴더(.worktrees) 안은 읽지 않는다" || nope "T40.h" "$(printf '%s' "$OUT" | grep test.command | tr '\n\t' '| ')"
 teardown_fixture
 setup_fixture
 mkdir -p app/ios/Runner.xcodeproj; printf 'name: x\ndependencies:\n  flutter:\n    sdk: flutter\n' > app/pubspec.yaml

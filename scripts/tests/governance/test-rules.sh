@@ -339,6 +339,30 @@ else
   FAIL=$((FAIL+1)); echo "FAIL T9.a (out=$out)"
 fi
 
+# T9.a2 러너 인식 — 하류에서 헛경고가 난 형태(Gradle 래퍼 스크립트·devFSD 러너)는 러너다 · 읽기·빌드 명령은 아니다 (20261228)
+_r4re=$(printf '%s' "$rule_r4" | jq -r '.test_runner_pattern'); _r4bad=""
+while IFS= read -r c; do [ -z "$c" ] || grep -Eq "$_r4re" <<< "$c" || _r4bad="$_r4bad|miss:$c"; done <<'EOF'
+bash scripts/unit-test-all.sh
+bash "/a b/scripts/_internal/run-verification.sh" 20261228-x
+cd android && ./gradlew :app:testDevDebugUnitTest --rerun-tasks
+mvn -q test
+pnpm --filter web test
+npx vitest run
+./scripts/server-test.sh
+EOF
+while IFS= read -r c; do [ -z "$c" ] || ! grep -Eq "$_r4re" <<< "$c" || _r4bad="$_r4bad|extra:$c"; done <<'EOF'
+./gradlew assembleDebug
+bash scripts/build.sh
+pnpm -r build
+git status
+npm install; ls test
+npm install foo@latest
+pnpm add x@latest
+bash scripts/fetch-latest.sh
+./gradlew copyLatest
+EOF
+if [ -z "$_r4bad" ]; then PASS=$((PASS+1)); echo "PASS T9.a2 R-4 러너 형태 인식"; else FAIL=$((FAIL+1)); echo "FAIL T9.a2 ($_r4bad)"; fi
+
 # T9.b R-4 성공 주장 + bats 실행 있음 → 미매칭
 out=$(apply_assertion_without_test_rule "$rule_r4" "$FIXTURES/transcripts/r4-claim-with-runner.jsonl")
 if [ -z "$out" ]; then

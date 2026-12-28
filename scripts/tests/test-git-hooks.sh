@@ -37,19 +37,25 @@ _iso_before=$(iso::fingerprint $_iso_paths)
   && ok "GH-2 .githooks/pre-push 존재+실행권한" \
   || nope "GH-2" "부재 또는 비실행"
 
-# GH-3: pre-commit 은 빠른 게이트 2종 — 정적 구성 + **실측 소요**로 확인한다.
-#       (문구 grep 은 안내문 안의 run-all 언급과 실제 호출을 구분하지 못한다.
-#        전체 스위트를 돌지 '않음'은 시간으로 증명하는 게 맞다.)
+# GH-3: pre-commit 은 빠른 게이트 2종 — 훅을 실제로 돌려 **띄운 bash 프로그램 목록**으로 확인한다.
+#       (문구 grep 은 안내문 안의 run-all 언급과 실제 호출을 구분하지 못한다. 종전에는 "60초 안" 으로 봤는데,
+#        느린 맥 CI 에서 정상 훅이 60초가 걸려 떨어졌다 — 20261228. 목록은 기계 속도와 무관하고, 게이트가 안에서 부른 것까지 본다.)
 if [ -x "$PRE_COMMIT" ]; then
-  grep -q 'validate-structure.sh' "$PRE_COMMIT" && grep -q 'check-propagation.sh' "$PRE_COMMIT" \
-    && gate_ok=1 || gate_ok=0
+  _gh3=$(mktemp -d)
+  printf 'ps -o args= -p $$ >> "%s/log"\n' "$_gh3" > "$_gh3/env"   # BASH_ENV — 뒤따르는 모든 bash 자식이 시작할 때 자기 명령줄을 남긴다
   _s=$(date +%s)
-  (cd "$PLUGIN" && bash "$PRE_COMMIT" >/dev/null 2>&1) || true
-  _e=$(date +%s)
-  _d=$((_e - _s))
-  [ "$gate_ok" -eq 1 ] && [ "$_d" -lt 60 ] \
-    && ok "GH-3 pre-commit = 빠른 게이트 2종 (${_d}s < 60s — run-all 미실행)" \
-    || nope "GH-3" "gate_ok=$gate_ok 소요=${_d}s"
+  (cd "$PLUGIN" && BASH_ENV="$_gh3/env" bash "$PRE_COMMIT" >/dev/null 2>&1) || true
+  _d=$(( $(date +%s) - _s ))
+  _ran=$(cat "$_gh3/log" 2>/dev/null)
+  # 구조 검사가 원래 부르는 작은 스위트 하나만 허용한다 — run-all 이나 다른 스위트가 끼면 커밋마다 그만큼 기다린다
+  _suites=$(grep -E 'tests/([^ ]*/)?[^ /]+\.sh' <<< "$_ran" | grep -vE ' scripts/tests/test-skill-conventions\.sh$')
+  if grep -qF 'scripts/_internal/validate-structure.sh' <<< "$_ran" && grep -qF 'scripts/_internal/check-propagation.sh' <<< "$_ran" \
+     && [ -z "$_suites" ]; then
+    ok "GH-3 pre-commit = 빠른 게이트 2종 (${_d}s · run-all·다른 스위트를 띄우지 않는다)"
+  else
+    nope "GH-3" "소요=${_d}s · 띄우면 안 되는 스위트: ${_suites:-없음} · 띄운 프로그램: $(sort -u <<< "$_ran" | tr '\n' ';')"
+  fi
+  rm -rf "$_gh3"
 else
   nope "GH-3" "pre-commit 부재"
 fi
@@ -488,7 +494,7 @@ else
 fi
 
 # GH-ci.R1: 면제 4경로에서 gh 미호출 + run-all 미실행 (AC-R-1)
-#   sentinel = "gh 안 불렸다" / 경과시간 = "run-all 안 돌았다" (GH-3 관용구)
+#   sentinel = "gh 안 불렸다" / 경과시간 = "run-all 안 돌았다"
 if [ -x "$PRE_PUSH" ]; then
   D=$(mktemp -d); SENT="$D/called"
   printf '#!/usr/bin/env bash\ntouch "%s"\n' "$SENT" > "$D/gh"; chmod +x "$D/gh"

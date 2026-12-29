@@ -544,6 +544,17 @@ out=$(cd "$c" && bash "$BP" lane "x" "$FID" 2>&1); rc=$?
 ( cd "$c" && git reset -q && git clean -fdq -e .specops && mkdir -p src/routes scripts && printf 'x\n' > src/routes/authors.ts && printf 'x\n' > scripts/session-progress-append.sh && git add src scripts )
 out=$(_bp "$c" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
 [ "$rc" != 3 ] && ok "C12 ★ 봉인: authors.ts · session-progress-append.sh 는 풀 신호가 아니다" || no "C12" "rc=$rc $out"
+# C13 화면 설계 문서(루트 screens/ 의 스펙·미리보기·댓글 기록)는 이름에 login·auth 가 있어도 인증 코드가 아니다. 앱 코드의 screens 폴더는 종전대로 본다.
+for pth in screens/login.md screens/login.html screens/auth.md screens/.review/login.json; do
+  ( cd "$c" && git reset -q && git clean -fdq -e .specops && mkdir -p "$(dirname "$pth")" && printf 'x\n' > "$pth" && git add "$pth" )
+  out=$(_bp "$c" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+  [ "$rc" != 3 ] && ok "C13 ★ 봉인: 화면 설계 문서 $pth 는 풀 신호가 아니다" || no "C13 $pth" "rc=$rc $out"
+done
+for pth in src/screens/login.tsx screens/login.ts; do
+  ( cd "$c" && git reset -q && git clean -fdq -e .specops && mkdir -p "$(dirname "$pth")" && printf 'x\n' > "$pth" && git add "$pth" )
+  out=$(_bp "$c" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+  [ "$rc" = 3 ] && ok "C13b ★ 봉인: 화면 폴더의 코드 $pth → rc 3" || no "C13b $pth" "rc=$rc $out"
+done
 
 # K2 판정기를 읽을 수 없으면 가벼운 쪽으로 열리지 않는다 — route 는 풀, lane 은 rc 1 (변이: 판정 불가 가지 삭제)
 mkdir -p "$TMP/plug/scripts"; cp "$BP" "$TMP/plug/scripts/basic-path.sh"

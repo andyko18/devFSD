@@ -697,6 +697,8 @@ case "$ACTION" in
         echo "CONTRACT: revised $ct — 끝 보고와 PR 에 싣는다"
       fi
       seen=$(sed -n 's/^signals=//p' "$D/steps.txt" | head -1)
+      # db_schema(spec 낱말·스키마 경로)와 db_migration(마이그레이션 경로)은 같은 DB 위험·같은 전문가다 — 하나를 검토했으면 다른 하나는 새 신호가 아니다.
+      case " $seen " in *" db_schema "*|*" db_migration "*) seen="$seen db_schema db_migration" ;; esac
       _new_signals() { local w out=""; for w in $(printf '%s\n' "$lo" | sed -n 's/^SIGNALS: //p'); do case " $seen " in *" $w "*) ;; *) out="${out:+$out }$w" ;; esac; done; printf '%s' "$out"; }
       new=$(_new_signals)
       if [ -n "$new" ]; then

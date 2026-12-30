@@ -204,6 +204,8 @@ _signals() {  # <요청 문장> [<FID>] [<변경 파일 목록>]
   . "$BP_ROOT/scripts/_internal/risk-profile.sh" 2>/dev/null || return 1
   command -v cd_signals >/dev/null 2>&1 || return 1
   SPECOPS="$BP_SPECOPS"
+  # 화면 설계 문서(루트 screens/ 의 스펙·미리보기·댓글 기록)는 코드가 아니다 — 이름의 login·auth 를 경로 신호로 읽지 않는다.
+  files=$(printf '%s\n' "$files" | grep -vE '^screens/(\.review/|.*\.(md|html)$)')
   corpus="$text"
   [ -n "$fid" ] && corpus="$corpus
 $(_spec_corpus "$SPECOPS/$fid/spec.md")"

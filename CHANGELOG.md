@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.8] — 2026-12-30
+
 ### Fixed
 - **DB 전문가 검토까지 받은 작업이 마이그레이션 파일 때문에 봉인에서 막히던 것** — 계획 때 DB 스키마 신호가 있었으면, 구현에서 생긴 마이그레이션 `.sql` 을 새 위험 신호로 보지 않는다.
 - 화면 설계 문서(`screens/`) 이름에 `login`·`auth` 가 있으면 문구만 바꿔도 인증 신호로 잡혀 봉인이 풀 경로를 요구하던 것을 고쳤다.
@@ -1253,7 +1255,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.7...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.8...HEAD
+[5.47.8]: https://github.com/andyko18/devFSD/compare/v5.47.7...v5.47.8
 [5.47.7]: https://github.com/andyko18/devFSD/compare/v5.47.6...v5.47.7
 [5.47.6]: https://github.com/andyko18/devFSD/compare/v5.47.5...v5.47.6
 [5.47.5]: https://github.com/andyko18/devFSD/compare/v5.47.4...v5.47.5

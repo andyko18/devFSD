@@ -204,6 +204,8 @@ _signals() {  # <요청 문장> [<FID>] [<변경 파일 목록>]
   . "$BP_ROOT/scripts/_internal/risk-profile.sh" 2>/dev/null || return 1
   command -v cd_signals >/dev/null 2>&1 || return 1
   SPECOPS="$BP_SPECOPS"
+  # 화면 설계 문서(루트 screens/ 의 스펙·미리보기·댓글 기록)는 코드가 아니다 — 이름의 login·auth 를 경로 신호로 읽지 않는다.
+  files=$(printf '%s\n' "$files" | grep -vE '^screens/(\.review/|.*\.(md|html)$)')
   corpus="$text"
   [ -n "$fid" ] && corpus="$corpus
 $(_spec_corpus "$SPECOPS/$fid/spec.md")"
@@ -697,6 +699,8 @@ case "$ACTION" in
         echo "CONTRACT: revised $ct — 끝 보고와 PR 에 싣는다"
       fi
       seen=$(sed -n 's/^signals=//p' "$D/steps.txt" | head -1)
+      # db_schema(spec 낱말·스키마 경로)와 db_migration(마이그레이션 경로)은 같은 DB 위험·같은 전문가다 — 하나를 검토했으면 다른 하나는 새 신호가 아니다.
+      case " $seen " in *" db_schema "*|*" db_migration "*) seen="$seen db_schema db_migration" ;; esac
       _new_signals() { local w out=""; for w in $(printf '%s\n' "$lo" | sed -n 's/^SIGNALS: //p'); do case " $seen " in *" $w "*) ;; *) out="${out:+$out }$w" ;; esac; done; printf '%s' "$out"; }
       new=$(_new_signals)
       if [ -n "$new" ]; then

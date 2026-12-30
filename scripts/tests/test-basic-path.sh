@@ -544,6 +544,17 @@ out=$(cd "$c" && bash "$BP" lane "x" "$FID" 2>&1); rc=$?
 ( cd "$c" && git reset -q && git clean -fdq -e .specops && mkdir -p src/routes scripts && printf 'x\n' > src/routes/authors.ts && printf 'x\n' > scripts/session-progress-append.sh && git add src scripts )
 out=$(_bp "$c" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
 [ "$rc" != 3 ] && ok "C12 ★ 봉인: authors.ts · session-progress-append.sh 는 풀 신호가 아니다" || no "C12" "rc=$rc $out"
+# C13 화면 설계 문서(루트 screens/ 의 스펙·미리보기·댓글 기록)는 이름에 login·auth 가 있어도 인증 코드가 아니다. 앱 코드의 screens 폴더는 종전대로 본다.
+for pth in screens/login.md screens/login.html screens/auth.md screens/.review/login.json; do
+  ( cd "$c" && git reset -q && git clean -fdq -e .specops && mkdir -p "$(dirname "$pth")" && printf 'x\n' > "$pth" && git add "$pth" )
+  out=$(_bp "$c" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+  [ "$rc" != 3 ] && ok "C13 ★ 봉인: 화면 설계 문서 $pth 는 풀 신호가 아니다" || no "C13 $pth" "rc=$rc $out"
+done
+for pth in src/screens/login.tsx screens/login.ts; do
+  ( cd "$c" && git reset -q && git clean -fdq -e .specops && mkdir -p "$(dirname "$pth")" && printf 'x\n' > "$pth" && git add "$pth" )
+  out=$(_bp "$c" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+  [ "$rc" = 3 ] && ok "C13b ★ 봉인: 화면 폴더의 코드 $pth → rc 3" || no "C13b $pth" "rc=$rc $out"
+done
 
 # K2 판정기를 읽을 수 없으면 가벼운 쪽으로 열리지 않는다 — route 는 풀, lane 은 rc 1 (변이: 판정 불가 가지 삭제)
 mkdir -p "$TMP/plug/scripts"; cp "$BP" "$TMP/plug/scripts/basic-path.sh"
@@ -949,6 +960,32 @@ mv "$n/.specops/$FID/steps.txt" "$n/.specops/$FID/steps.bak"
 out=$(_bp "$n" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'steps.txt' && ok "N9d ★ plan 을 건너뛴 seal → rc 1" || no "N9d" "rc=$rc $out"
 mv "$n/.specops/$FID/steps.bak" "$n/.specops/$FID/steps.txt"
+
+# 계획 때 db_schema(spec 낱말) → 구현에서 마이그레이션 .sql 이 생겨 db_migration 이 더 잡힌다. 둘은 같은 DB 위험·같은 전문가라 새 신호가 아니다.
+_dbm_go() {  # <이름> <범위 줄> → DB 전문가 보고서·리뷰 보고서까지 갖추고 마이그레이션 파일을 만든 저장소
+  local r; r=$(_repo "$1")
+  _bp "$r" start "$FID" "$2" >/dev/null; _fill_spec "$r" "$2"
+  printf '\n### AC-R-2: 데이터 보존\n\n**우선순위**: must\n**Given** 기존 행\n**When** 변경 적용\n**Then** 그대로 읽힌다\n**검증 방법**: bash scripts/tests/test-count.sh\n' >> "$r/.specops/$FID/spec.md"
+  _bp "$r" approve "$FID" >/dev/null; _bp "$r" plan "$FID" 1 >/dev/null
+  [ ! -f "$r/.specops/$FID/plan.md" ] || { sed 's/{{[^}]*}}/x/g' "$r/.specops/$FID/plan.md" > "$r/.specops/$FID/plan.t" && mv "$r/.specops/$FID/plan.t" "$r/.specops/$FID/plan.md"; }
+  mkdir -p "$r/.specops/$FID/reviews" "$r/.specops/$FID/experts" "$r/db/migrations"
+  printf '# B\n**판정**: PASS\n' > "$r/.specops/$FID/reviews/T1-B-report.md"
+  printf '# C\n**Phase B 상태**: PENDING(병렬 dispatch)\n**판정**: READY_TO_MERGE\n' > "$r/.specops/$FID/reviews/T1-C-report.md"
+  printf '# DB\n## 반영\n- 반영\n' > "$r/.specops/$FID/experts/db.md"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$r/scripts/tests/test-count.sh"
+  printf 'SELECT 1;\n' > "$r/db/migrations/001_memo.sql"
+  printf '%s' "$r"
+}
+m=$(_dbm_go dbm "orders 에 메모 컬럼을 더한다")
+out=$(_bp "$m" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+grep -qx 'signals=db_schema' "$m/.specops/$FID/steps.txt" && [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^SIGNALS: .*db_migration' \
+  && ok "N9e ★ 계획 때 db_schema → 마이그레이션 .sql 의 db_migration 은 새 신호가 아니다" || no "N9e" "rc=$rc $out"
+rm -f "$m/.specops/$FID/experts/db.md" "$m/.specops/$FID/tasks.md"
+out=$(_bp "$m" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q '전문가 보고서가 없다: experts/db.md' && ok "N9e2 ★ 그래도 DB 전문가 보고서는 있어야 한다" || no "N9e2" "rc=$rc $out"
+m=$(_dbm_go dbm2 "scripts/count.sh 에 옵션을 더한다")
+out=$(_bp "$m" seal "$FID" "bash scripts/tests/test-count.sh"); rc=$?
+[ "$rc" = 3 ] && printf '%s' "$out" | grep -q '계획 때 없던 위험 신호' && ok "N9e3 ★ 계획 때 DB 신호가 없었으면 마이그레이션은 여전히 새 신호" || no "N9e3" "rc=$rc $out"
 
 # 스위치
 unset SPECOPS_UNIFIED_PATH

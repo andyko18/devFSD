@@ -483,7 +483,9 @@ _infer_case "T-task.2 명시 선언 단독" $'fix: something\n\nTask: T7' T7
 _infer_case "T-task.3 산문 T# fallback 보존" 'feat: T3 구현' T3
 _infer_case "T-task.4 선언·산문 모두 없으면 빈값" 'feat: 그냥 커밋' ''
 # 메시지를 파일로 넘긴 커밋 (20261228 하류 실측) — 파일에 `Task: T8` 이 있는데 명령 글자만 봐서 번호 없음으로 막았다.
+#   폴더의 무작위 이름에 T<숫자> 가 들면 그것이 태스크 번호로 읽혀 T-task.12·14 가 가끔 틀리게 실패했다(20261230 CI) — 그런 이름은 버린다.
 _mfd=$(mktemp -d)
+while [[ "${_mfd##*/}" =~ T[0-9] ]]; do rmdir "$_mfd"; _mfd=$(mktemp -d) || exit 2; done
 printf 'feat: 창 (T1~T3 집약)\n\nTask: T8\n' > "$_mfd/T5-msg.txt"; cp "$_mfd/T5-msg.txt" "$_mfd/빈 칸.txt"
 printf 'feat: 창 (T6)\n' > "$_mfd/prose.txt"; printf 'x\n\nTask: T1a\n' > "$_mfd/suffix.txt"
 _infer_case "T-task.5 ★ -F <파일> 의 Task: 를 읽는다(파일 이름의 T5 보다 우선)" "git commit -F $_mfd/T5-msg.txt" T8

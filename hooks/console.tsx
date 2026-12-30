@@ -102,8 +102,8 @@ const SVG_LABEL = '#888780'
 
 // devFSD: 진행 기록(FID·단계·verify)은 progress-pane 이 채우는 board 를 읽기만 한다.
 import { notificationOf, progressStart, textOf, workTop } from './progress-pane'
-import { gaugeRecheck, gaugeStart, stopsOf, turnOf } from './gauge'
-import { workJobs } from './bg-tasks'
+import { gaugeRecheck, gaugeStart, haltOf, stopsOf, turnOf } from './gauge'
+import { activeJobs, workJobs } from './bg-tasks'
 import { ciLine, ciPending } from './ci-watch'
 import type { Board, CmdSeg, StageMark } from '../types'
 
@@ -173,15 +173,21 @@ async function getRoster($: EngineInterface): Promise<Roster> {
   return { architectTypes: listOf(r.architectTypes) }
 }
 
+/** 이번 메인 턴이 부딪힌 API 오류의 종류 — classic.StopFailure 가 적고 turn.complete 가 읽는다. */
+let failKind: 'limit' | 'error' | undefined
+
 /** 활동 시각을 올리고(선택) 메인 턴 열림 표시를 바꾼다. 관찰만 하므로 어떤 실패도 삼킨다. */
 const touch = async ($: EngineInterface, working?: boolean): Promise<void> => {
   try {
     const at = await $.clock.now()
     const b = await read($, board)
     const next = withActivity(b, at)
-    if (next === b && (working === undefined || b.working === working)) return
+    const isHaltOver = working === true && b.halt !== undefined // 새 턴이 열렸다 — 한도·오류로 멈춘 표시를 지운다
+    if (next === b && !isHaltOver && (working === undefined || b.working === working)) return
     await update($, board, cur => {
       const raised = withActivity(cur, at)
+
+      if (working === true && cur.halt !== undefined) return { ...raised, working, halt: undefined }
 
       return working === undefined || cur.working === working ? raised : { ...raised, working }
     })
@@ -419,6 +425,7 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
   on('turn.start', async ($, e, next) => {
     // A subagent's turn (its spawn, or a resume by SendMessage) is its card's, not the main turn's.
     if (e.agentId !== undefined) return next(e)
+    failKind = undefined
     await touch($, true)
     const [now, cost] = await Promise.all([$.clock.now(), costNow($)])
     await update($, turn, () => ({ ...DEFAULT_TURN, startedAt: now, costAtStart: cost }))
@@ -713,6 +720,12 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     return started
   }).catch(($, e, next) => next(e)) // devFSD: 관제판은 관찰만 한다 — 처리기가 던져도 도구 호출·프롬프트는 통과한다
 
+  // devFSD: 턴이 API 오류로 끝난 까닭 — 엔진은 Stop 대신 이 훅을 부르고 곧 turn.complete(reason: error) 가 온다. 표시는 그때 확정한다.
+  on('classic.StopFailure', async ($, e, next) => {
+    if (e.agent_id === undefined) failKind = e.error === 'rate_limit' ? 'limit' : 'error'
+    return next(e)
+  }).catch(($, e, next) => next(e)) // devFSD: 관제판은 관찰만 한다 — 처리기가 던져도 도구 호출·프롬프트는 통과한다
+
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     await gaugeRecheck($) // devFSD: 도구 훅이 못 본 쓰기로 관할이 된 경우의 안전망
@@ -729,6 +742,10 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
       await update($, receipt, () => r)
       await update($, main, m => ({ ...normalize(DEFAULT_MAIN, m), isRunning: false }))
       await touch($, false)
+      if (e.reason === 'error') {
+        const halt = failKind ?? 'error'
+        await update($, board, b => ({ ...b, halt }))
+      }
       await update($, board, b => (b.isPrompted === true ? { ...b, isPrompted: false } : b))
       await refreshStatus($, cfg)
       return done
@@ -801,8 +818,10 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     const jobs = workJobs(b.running)
     const bgTotal = jobs.length + ciPending(b.ci)
     // 배지의 BG N 도 헤더·카드와 같은 개수(실행 중 작업 + CI 대기)를 센다.
-    const badge = activityBadge({ jobs: bgTotal, isRunning: m.isRunning, activityAt: b.activityAt, now, compact: W < 60, since: oldestStart(jobs) })
-    const isWaiting = !m.isRunning && bgTotal > 0
+    //   한도·오류로 멈췄거나 오래 조용한 명령(켜 둔 서버)만 남았으면 기다리는 중이 아니다 — 건수(BG N)만 보이고 움직임·정체 표시는 끈다.
+    const halt = haltOf(b0, m.isRunning)
+    const isWaiting = !m.isRunning && halt === undefined && activeJobs(b.running).length + ciPending(b.ci) > 0
+    const badge = activityBadge({ jobs: m.isRunning || isWaiting ? bgTotal : 0, isRunning: m.isRunning, activityAt: b.activityAt, now, compact: W < 60, since: oldestStart(jobs) })
     // 계기판과 같은 판정 — 수동 작업 중이거나 지난·중단된 작업이면 devFSD 기록을 지금 일처럼 그리지 않고 `최근` 으로 낮춘다.
     //   상태 글자도 계기판의 판정을 그대로 쓴다 — 종전에는 따로 정해 같은 순간에 계기판은 `답변 대기`, 관제판은 `IDLE` 이었다(20261226).
     const note = turnOf(b0, m.isRunning, stopsOf(b0.stages))
@@ -810,8 +829,8 @@ export function registerConsole(on: Parameters<Register>[0], options: Parameters
     const shortWord = W < 40 ? statusWord.replace(/( 작업)? 중$/, '') : statusWord // 좁은 줄에서 뒤 조각을 밀어내지 않게
     const isMine = note.tone === 'me' || note.tone === 'bad'
     const statusMark = m.isRunning ? '●' : isWaiting ? '◌' : isMine ? '●' : '○'
-    const turnColor = isMine ? C.warn : m.isRunning || isWaiting ? C.main : C.dim
-    const isManualNow = !isDemo && b.fid !== undefined && note.tone === 'free'
+    const turnColor = isMine ? C.warn : halt !== undefined ? C.amber : m.isRunning || isWaiting ? C.main : C.dim
+    const isManualNow = !isDemo && b.fid !== undefined && (note.tone === 'free' || (halt !== undefined && b.isManual === true))
     const isAside = isManualNow || b.isPast === true || b.isStalled === true
     const asideName = `${isAside ? '최근 ' : ''}${b.fid ?? ''}${b.isStalled ? ' · 중단' : ''}`
     // 끝난 지 1분 안의 백그라운드 명령(bash)만 — 에이전트 종료는 agents 패널의 몫이다.

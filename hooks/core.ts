@@ -673,22 +673,32 @@ export const elapsedOf = (c: AgentCard, now: number) => (c.endedAt ?? now) - c.s
 /** 마지막 활동 후 이 시간이 지나면 정체 의심 (5분). */
 export const STALL_MS = 300_000
 
-/** 출력 파일들의 수정 시각(epoch 초, 줄마다). 종료 코드는 마지막 파일 기준이라 `; true` 로 무시하고 stdout 만 읽는다. */
-export const STAT_SCRIPT = 'for f in "$@"; do stat -c %Y "$f" 2>/dev/null || stat -f %m "$f" 2>/dev/null; done; true'
+/** 출력 파일들의 수정 시각(줄마다 `epoch초 경로`). 종료 코드는 마지막 파일 기준이라 `; true` 로 무시하고 stdout 만 읽는다. */
+export const STAT_SCRIPT = 'for f in "$@"; do stat -c "%Y %n" "$f" 2>/dev/null || stat -f "%m %N" "$f" 2>/dev/null; done; true'
 
 /** 도구 결과 문구에서 백그라운드 작업 출력 파일 경로(`…/tasks/<id>.output`)를 뽑는다. */
 export const outputPathOf = (text: string | undefined): string | undefined =>
   text?.match(/(\/[^\s"'<>]+\/tasks\/[A-Za-z0-9_-]+\.output)/)?.[1]
 
-/** `stat` 출력(줄마다 epoch 초)에서 가장 늦은 시각을 ms 로. 읽을 수 있는 줄이 없으면 null. */
+/** `stat` 출력(줄마다 epoch 초, 뒤에 경로가 올 수 있다)에서 가장 늦은 시각을 ms 로. 읽을 수 있는 줄이 없으면 null. */
 export const latestMtimeMs = (stdout: string): number | null => {
   const secs = stdout
     .split('\n')
-    .map(line => Number(line.trim()))
+    .map(line => Number(line.match(/^\s*(\d+)(?:\s|$)/)?.[1]))
     .filter(n => Number.isFinite(n) && n > 0)
 
   return secs.length > 0 ? Math.max(...secs) * 1000 : null
 }
+
+/** 같은 출력을 `경로 → ms` 로. 경로가 없는 줄은 뺀다. */
+export const mtimesByPath = (stdout: string): Map<string, number> =>
+  new Map(
+    stdout.split('\n').flatMap((line): [string, number][] => {
+      const found = line.match(/^\s*(\d+) (.+)$/)
+
+      return found?.[1] && found[2] ? [[found[2], Number(found[1]) * 1000]] : []
+    }),
+  )
 
 /** 경과를 `방금`·`30초 전`·`2분 전`, 좁은 폭은 `30s`·`2m`. */
 export const agoLabel = (ms: number, compact: boolean): string => {

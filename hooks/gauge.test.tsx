@@ -9,7 +9,7 @@ import { SCENE_NAMES, sceneAt, sceneSettingOf, sceneWordOf } from './gauge-scene
 import { dialHue, dialNow } from './gauge-dial'
 import type { DialTick } from './gauge-dial'
 import { HELP_SECTIONS } from './gauge-help'
-import { isUserWaitCommand, reconcileJobs } from './bg-tasks'
+import { QUIET_MS, isChildRunCommand, isUserWaitCommand, markQuiet, reconcileJobs } from './bg-tasks'
 import { currentStageKey, isResumingFlow, stagesOf, withVerifyMark } from './progress-pane'
 
 const BAND = {
@@ -1655,4 +1655,97 @@ test('일괄을 닫는 동안 — 기능의 끝맺음이 먼저 적혀도 PR 을
   expect(turnOf(b as never, true, []).text).toBe('자율주행 중')
   expect(turnOf({ ...b, running: [{ id: 'x', kind: 'agent', label: 'x', startedAt: 0 }] } as never, false, []).text).toBe('자율주행 중')
   expect(turnOf(b as never, false, []).text).toBe('완료')
+})
+
+// ---------------------------------------------------------------- 한도·오류로 멈춤 · 조용한 백그라운드 명령 (20261231)
+
+const quietJob = { id: 'q', kind: 'bash', label: '임시 서버', detail: '백그라운드', startedAt: 1, isQuiet: true } as const
+
+test('a quiet server leaves the verdict to the record and only adds its count', () => {
+  const live = { fid: '20261101-a', activityAt: 1, isManual: false } as const
+  const some = [{ key: 'implement', label: '구현', state: 'now' }] as const
+  const say = (more: object, isRunning = false) => turnOf(board({ ...live, running: [quietJob], ...more } as never), isRunning, some)
+  expect(say({})).toEqual({ tone: 'me', text: '답변 대기 · 백그라운드 1건' })
+  expect(say({ verify: '완료' })).toEqual({ tone: 'idle', text: '완료 · 백그라운드 1건' })
+  expect(say({ verify: '검증 FAIL' }).tone).toBe('bad')
+  expect(say({}, true).text).toBe('자율주행 중') // 본체가 일하면 그대로
+  expect(say({ running: [quietJob, workJob] }).text).toBe('자율주행 중') // 다른 작업이 함께 돈다
+  expect(say({ running: [quietJob, waitJob] })).toEqual({ tone: 'me', text: '답변 대기 · 백그라운드 1건' })
+  // 승인을 기다리는 동안 서버가 켜져 있어도 눈금은 승인을 가리킨다
+  const stages = stagesOf(APPROVAL_RECORD, '20261127-x').map(s => (s.key === 'plan' ? { ...s, isCurrent: true } : s))
+  const b = board({ fid: '20261127-x', stages, activityAt: 900, running: [quietJob] } as never)
+  const note = turnOf(b, false, stopsOf(stages))
+  expect(note.text).toBe('승인 대기 · 백그라운드 1건')
+  expect(dialModelOf(b, stopsOf(stages), note, [], 0).ticks.find(t => t.state === 'now')?.label).toBe('승인')
+})
+
+test('a halt comes before every other verdict and tells the person how to go on', () => {
+  const halted = { fid: '20261101-a', activityAt: 1, isManual: false, halt: 'limit', running: [workJob] } as const
+  const limit = turnOf(board(halted as never), false, [])
+  expect(limit).toEqual({ tone: 'hold', text: '한도로 멈춤' })
+  expect(turnOf(board({ ...halted, verify: '완료' } as never), false, []).text).toBe('한도로 멈춤')
+  expect(turnOf(board(halted as never), true, []).text).toBe('자율주행 중') // 새 턴이 열렸다
+  expect(guideOf(limit, [], 0, null)).toContain('한도가 풀린 뒤')
+  expect(helpLead(limit)).toContain('한도가 풀린 뒤')
+  const error = turnOf(board({ ...halted, halt: 'error' } as never), false, [])
+  expect(error.text).toBe('오류로 멈춤')
+  expect(guideOf(error, [], 0, null)).toContain('이어서 해줘')
+  expect(helpLead(error)).toContain('이어서 해줘')
+})
+
+test('the band stops the wheel when the limit ends a turn', async ($, on) => {
+  freeSetup(on, () => 1_000, 'Command running in background with ID: bsrv. Output is being written to: /tmp/tasks/bsrv.output.')
+  on('classic.StopFailure', () => ({ value: {} }) as never)
+  await $.session.start({ cwd: '/repo', ...START })
+  await $.turn.start({ text: 'go', turnId: 'T1' })
+  await $.tool.call({ tool: 'Bash', tool_use_id: 'bg1', command: 'node stub.mjs', description: '임시 서버', run_in_background: true })
+  await $.classic.StopFailure({ session_id: 's1', transcript_path: '/t.jsonl', cwd: '/repo', hook_event_name: 'StopFailure', error: 'rate_limit' } as never)
+  await $.turn.complete({ answer: '', durationMs: 10, isAborted: false, turnId: 'T1', reason: 'error' })
+  await flush()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ type: 'Text', text: /한도로 멈춤/ }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /한도가 풀린 뒤/ }))?.text).toBeDefined()
+  const alts = (await ui.findAll({ type: 'Svg' })).map(one => String(one.props?.alt))
+  expect(alts.some(a => a.includes('핸들'))).toBe(false)
+  await ui.unmount()
+})
+
+test('markQuiet only marks commands whose output time is known', () => {
+  const at = QUIET_MS + 10_000
+  const job = { id: 'b', kind: 'bash', label: 'x', detail: '', startedAt: 1_000, outputPath: '/o/b.output' } as const
+  const isQuiet = (more: object, outputs: [string, number][] = [['/o/b.output', 5_000]]) => markQuiet([{ ...job, ...more }], new Map(outputs), at)[0]?.isQuiet === true
+  expect(isQuiet({})).toBe(true)
+  expect(isQuiet({}, [['/o/b.output', 10_001]])).toBe(false)
+  expect(isQuiet({ startedAt: 10_001 })).toBe(false)
+  expect(isQuiet({}, [])).toBe(false)
+  expect(isQuiet({ kind: 'agent' })).toBe(false)
+  expect(isQuiet({ outputPath: undefined })).toBe(false)
+  expect(isQuiet({ isChildRun: true })).toBe(false)
+  const same = [{ ...job, isQuiet: true }]
+  expect(markQuiet(same, new Map([['/o/b.output', 5_000]]), at)).toBe(same) // 바뀐 것이 없으면 다시 쓰지 않는다
+  expect(isChildRunCommand('bash "/x/scripts/split-session.sh" run 20261231-a')).toBe(true)
+  expect(isChildRunCommand('bash /x/scripts/split-session.sh warn-size')).toBe(false)
+})
+
+test('driving without a stage record still moves in every picture', () => {
+  const going = { ticks: [], isAlert: false, isMoving: true }
+  const still = { ticks: [], isAlert: false, isMoving: false }
+  expect(realitySvg(going)).toContain('class="rz"')
+  expect(realitySvg(going)).toContain('class="rbob"')
+  expect(realitySvg(still)).not.toContain('class="rz"')
+  expect(roadSvg(going)).toContain('class="bob"')
+  expect(roadSvg(still)).not.toContain('class="bob"')
+  expect(realityAlt(going)).toContain('자율주행 중')
+  expect(realityAlt(still)).toContain('대기')
+  expect(clusterSvg({ ...going, limits: [] } as never)).toContain('class="nd"')
+  expect(clusterAlt({ ...going, limits: [] } as never)).toContain('자율주행 중')
+})
+
+test('a record that only holds a direct verify reads as manual work, unless a devFSD step started', () => {
+  const direct = { fid: '20261230-x', lane: '직접 수정', verify: '검증 PASS', activityAt: 900, isManual: false } as const
+  expect(turnOf(board(direct as never), true, []).text).toBe('수동 작업 중')
+  expect(turnOf(board({ ...direct, running: [workJob] } as never), false, []).tone).toBe('free')
+  expect(turnOf(board({ ...direct, starting: { sig: 's', left: 1 } } as never), true, []).tone).toBe('run') // 시작 명령 직후
+  expect(turnOf(board({ ...direct, stage: '구현' } as never), true, []).tone).toBe('run') // 단계 skill 을 불렀다
+  expect(turnOf(board({ ...direct, batchAt: 1 } as never), true, []).tone).toBe('run')
 })

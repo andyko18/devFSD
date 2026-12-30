@@ -151,13 +151,14 @@ function body(m: RoadModel, lw: number, phase: DayPhase, place: SceneName): stri
   const vx = lw / 2
   const back = backdropOf(place, lw, vx, phase)
   const lit = SKIES[phase].isLit
-  const isIdle = m.ticks.length === 0 && m.isFree !== true
+  const isPathless = m.isFree === true || (m.isMoving && m.ticks.length === 0) // 정해진 길이 없다 — 일반 작업이거나 아직 단계 기록이 없는 자율주행
+  const isIdle = m.ticks.length === 0 && !isPathless
   const lanes = (isMoving: boolean) => (isMoving ? driving(vx) : staticLanes(vx))
   if (isIdle) return back + lanes(false) + traffic(vx, lit) + car(vx, EGO_Y, EGO_S, '#C7D0DA', false, true, lit, PLATE)
 
   const ego = (brake: boolean) =>
     m.isMoving ? `<g class="rbob">${car(vx, EGO_Y, EGO_S, '#EEF1F5', false, false, lit, PLATE)}</g>` : car(vx, EGO_Y, EGO_S, '#EEF1F5', brake, false, lit, PLATE)
-  if (m.isFree === true) return back + lanes(m.isMoving) + traffic(vx, lit) + ego(false)
+  if (isPathless) return back + lanes(m.isMoving) + traffic(vx, lit) + ego(false)
 
   const now = dialNow(m.ticks)
   const cur = m.ticks[now]

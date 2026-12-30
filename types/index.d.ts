@@ -136,6 +136,8 @@ export type Job = {
   outputPath?: string // 백그라운드 출력 파일 — 수정 시각이 활동 신호
   taskId?: string // 엔진 작업 id(실행 결과문의 `ID:`·`agentId:`) — 턴 끝 작업 목록(Stop background_tasks)과 맞출 때 쓴다
   isUserWait?: boolean // 사용자가 할 일을 기다리기만 하는 명령(화면 댓글 대기) — 일하는 중으로 세지 않는다
+  isChildRun?: boolean // 분리 자식 세션을 돌리는 명령 — 출력 파일이 조용해도 일하는 중이다
+  isQuiet?: boolean // 오래(30분) 출력이 없는 명령(켜 둔 서버 등) — 5초 틱이 켜고 끈다. 이것만 남으면 일하는 중으로 세지 않는다
 }
 
 export type StageMark = {
@@ -179,6 +181,8 @@ export type Board = {
   cmd?: CmdBoard
   activityAt?: number // 마지막 활동 시각(ms) — 훅 이벤트·출력 파일 중 늦은 쪽
   working?: boolean // 메인 턴이 열려 있는 동안 true (시계가 계속 돌게)
+  /** devFSD: 메인 턴이 API 오류로 끝났다 — limit 은 사용 한도, error 는 그 밖. 다음 메인 턴이 열리면 지운다. */
+  halt?: 'limit' | 'error'
   /** devFSD: 세션을 열 때 이미 오래돼 있던 활성 작업의 기록 서명 — 서명이 그대로면 지난 작업이다. 빈 문자열은 "지금 작업". */
   baseline?: string
   /** devFSD: 이 세션이 처음 읽은 활성 작업의 기록 서명(`-` 는 그때 작업 없음). 빈 문자열은 "이 세션이 devFSD 작업을 했다", undefined 는 아직 못 잡음. */

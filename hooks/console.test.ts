@@ -58,6 +58,7 @@ import {
   jobRow,
   oldestStart,
   latestMtimeMs,
+  mtimesByPath,
   outputPathOf,
   withActivity,
   gauge,
@@ -308,6 +309,8 @@ test('devFSD: latestMtimeMs takes the newest stat line and ignores junk', () => 
   expect(latestMtimeMs('')).toBeNull()
   expect(latestMtimeMs('stat: no such file\nabc\n')).toBeNull()
   expect(latestMtimeMs('abc\n2000\n')).toBe(2_000_000)
+  expect(latestMtimeMs('1000 /t/a b.output\n3000 /t/9.output\n')).toBe(3_000_000)
+  expect([...mtimesByPath('1000 /t/a b.output\njunk\n2000\n')]).toEqual([['/t/a b.output', 1_000_000]])
 })
 
 test('devFSD: agoLabel reads seconds, then minutes, at every boundary', () => {

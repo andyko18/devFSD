@@ -5,6 +5,7 @@ import type { Board } from '../types'
 import { BATCH_GRACE_MS, BATCH_SEEN, batchAtNow, isBatchCommand, isBatchDoc } from './batch-flow'
 import { isLifecycleCommand, isWorkCommand, personText, requestOf } from './session-request'
 import { scriptFaultOf } from './defect-watch'
+import { stopsOf, turnOf } from './gauge'
 import { isCodeFile, isNoCodeStage, isOwnCode, isPlannedFile } from './talk-resume'
 import {
   activeFid,
@@ -2619,4 +2620,110 @@ test('하위 폴더에서 연 세션은 작업 트리 최상위의 기록을 본
   expect(await workTop(homeWith('/repo/.git', '/repo/.specops', '/repo/backend/.specops'), '/repo/backend')).toBe('/repo/backend')
   expect(await workTop(homeWith('/repo/.git', '/repo/.specops'), '/repo')).toBe('/repo')
   expect(await workTop(homeWith(), '/plain/dir')).toBe('/plain/dir')
+})
+
+// ---------------------------------------------------------------- 한도·오류로 멈춤 · 조용한 백그라운드 명령 (20261231)
+
+/** 턴 하나를 열고 닫는 세계 — 출력 시각은 `mtime`(초)으로 정한다. undefined 면 읽지 못한 것이다. */
+const haltWorld = async ($: Pane$, on: PaneOn, mtime: { sec: number | undefined }) => {
+  const clock = clockWorld(on, (_, e) => {
+    const call = e as { tool: string; tool_use_id: string }
+
+    return call.tool === 'Agent' ? { result: {}, text: `Async agent launched successfully\nagentId: ${call.tool_use_id}` } : launched(call.tool_use_id)
+  })
+  on('process.run', (_, e) => {
+    const argv = (e as unknown as { argv: string[] }).argv
+    const stdout = isScan(argv) && mtime.sec !== undefined ? argv.slice(4).map(p => `${mtime.sec} ${p}`).join('\n') : ''
+
+    return { value: { exitCode: 0, stdout, stderr: '' } }
+  })
+  on('ui.status', () => ({ value: undefined }))
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  on('session.append', (_$, e, next) => next(e))
+  on('classic.StopFailure', () => ({ value: {} }) as never)
+  await startedClock($, clock)
+  await $.session.append({ door: 'prompt', origin: { kind: 'unclassified' }, uuid: 'h0', message: { type: 'user', content: [{ type: 'text', text: 'rename this variable' }] } } as never)
+  await $.turn.start({ text: 'go', turnId: 'H1' })
+
+  return clock
+}
+
+const failTurn = async ($: Pane$, error: string) => {
+  await $.classic.StopFailure({ session_id: 's1', transcript_path: '/t.jsonl', cwd: '/repo', hook_event_name: 'StopFailure', error } as never)
+  await $.turn.complete({ ...mainDone('H1'), reason: 'error' })
+}
+
+const haltBoard = () => writtenValue<Board>('devfsd.board', { running: [], recent: [] })
+const saysNow = () => turnOf(haltBoard(), false, stopsOf(haltBoard().stages)).text
+const consoleShows = async ($: Pane$, text: RegExp): Promise<boolean> => {
+  const ui = await $.ui.mount({ ...CONSOLE, surface: 'desktop' })
+  const found = await ui.find({ type: 'Text', text })
+  await ui.unmount()
+
+  return found !== undefined
+}
+
+test('a turn ended by the usage limit says so on both screens even while a server keeps running, until the next turn', async ($, on) => {
+  await haltWorld($, on, { sec: 1 })
+  await $.tool.call(bgBash('srv'))
+  await failTurn($, 'rate_limit')
+  expect(haltBoard().running.length).toBe(1)
+  expect(saysNow()).toBe('한도로 멈춤')
+  expect(await consoleShows($, /한도로 멈춤/)).toBe(true)
+  expect(await consoleShows($, /◌/)).toBe(false) // 기다리는 움직임도 없다
+  expect(await consoleShows($, /BG 1/)).toBe(true) // 건수는 남는다
+  await $.turn.start({ text: '이어서 해줘', turnId: 'H2' })
+  expect(haltBoard().halt).toBeUndefined()
+  await $.turn.complete(mainDone('H2'))
+  expect(haltBoard().halt).toBeUndefined()
+})
+
+test('another API error reads as stopped by an error, and a subagent failing alone changes nothing', async ($, on) => {
+  await haltWorld($, on, { sec: 1 })
+  await $.classic.StopFailure({ session_id: 's1', transcript_path: '/t.jsonl', cwd: '/repo', hook_event_name: 'StopFailure', error: 'rate_limit', agent_id: 'a1' } as never)
+  await $.turn.complete({ ...mainDone('A1'), agentId: 'a1', reason: 'error' })
+  expect(haltBoard().halt).toBeUndefined()
+  await failTurn($, 'server_error')
+  expect(saysNow()).toBe('오류로 멈춤')
+})
+
+test('a background command silent for 30 minutes no longer counts as work, and new output brings it back', async ($, on) => {
+  const mtime: { sec: number | undefined } = { sec: 1 }
+  const clock = await haltWorld($, on, mtime)
+  await $.tool.call(bgBash('srv'))
+  await $.turn.complete(mainDone('H1'))
+  await clock.advance(29 * 60_000)
+  expect(saysNow()).toBe('수동 작업 중')
+  expect(await consoleShows($, /◌/)).toBe(true) // 양성 대조
+  await clock.advance(2 * 60_000)
+  expect(saysNow()).toBe('대기 · 백그라운드 1건')
+  expect(await consoleShows($, /◌|정체 의심/)).toBe(false)
+  expect(await consoleShows($, /BG 1/)).toBe(true)
+  mtime.sec = 31 * 60
+  await clock.advance(5_000)
+  expect(saysNow()).toBe('수동 작업 중')
+})
+
+test('the split child session stays busy after 30 quiet minutes', async ($, on) => {
+  const clock = await haltWorld($, on, { sec: 1 })
+  await $.tool.call(bgBash('child', { command: 'bash "/p/scripts/split-session.sh" run 20261231-x' }))
+  await $.turn.complete(mainDone('H1'))
+  await clock.advance(31 * 60_000)
+  expect(haltBoard().running[0]?.isQuiet === true).toBe(false)
+  expect(saysNow()).not.toContain('백그라운드 1건')
+})
+
+test('agents and commands whose output cannot be read stay busy after 30 quiet minutes', async ($, on) => {
+  const mtime: { sec: number | undefined } = { sec: 1 }
+  const clock = await haltWorld($, on, mtime)
+  await $.tool.call(agentCall('ag'))
+  await $.turn.complete(mainDone('H1'))
+  await clock.advance(31 * 60_000)
+  expect(saysNow()).toBe('수동 작업 중')
+  await notify($, 'ag', 'completed')
+  mtime.sec = undefined
+  await $.tool.call(bgBash('unknown'))
+  await clock.advance(31 * 60_000)
+  expect(saysNow()).toBe('수동 작업 중')
 })

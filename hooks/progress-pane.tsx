@@ -2,10 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Board, CmdBoard, CmdFr, CmdSeg, CmdStep, Job, StageMark } from '../types'
-import { isMovedToBackground, isUserWaitCommand, reconcileJobs, taskIdOf } from './bg-tasks'
+import { activeJobs, isChildRunCommand, isMovedToBackground, isUserWaitCommand, markQuiet, reconcileJobs, taskIdOf } from './bg-tasks'
 import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
-import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, redact, withActivity } from './core'
+import { STAT_SCRIPT, autoOpenHint, outputPathOf, latestMtimeMs, mtimesByPath, redact, withActivity } from './core'
 import { BATCH_SEEN, batchAtNow, hasActiveBatch, isBatchCommand, isBatchDoc } from './batch-flow'
 import { isAskingRequest, isAskingSkill, isBatchRequest, isLifecycleCommand, isWorkCommand, personText, requestOf } from './session-request'
 import { reportFault, resetFaults } from './defect-watch'
@@ -861,8 +861,11 @@ async function followRecord($: EngineInterface): Promise<void> {
   if (record && record.progress !== seenRecord) void refreshStatus($, cwd, gate)
 }
 
-/** 사용자를 기다리기만 하는 명령이라는 표시 — 라벨은 설명글이라 명령을 볼 수 있는 시작 때 붙인다. */
-const userWait = (command: string): Pick<Job, 'isUserWait'> => (isUserWaitCommand(command) ? { isUserWait: true } : {})
+/** 명령을 보고 붙이는 표시(사용자를 기다리기만 한다 · 자식 세션을 돌린다) — 라벨은 설명글이라 명령을 볼 수 있는 시작 때 붙인다. */
+const commandMarks = (command: string): Pick<Job, 'isUserWait' | 'isChildRun'> => ({
+  ...(isUserWaitCommand(command) ? { isUserWait: true } : {}),
+  ...(isChildRunCommand(command) ? { isChildRun: true } : {}),
+})
 
 function startJob($: EngineInterface, job: Job): Promise<unknown> {
   return update($, board, b => ({
@@ -924,11 +927,17 @@ async function safe(work: () => Promise<unknown>): Promise<void> {
   }
 }
 
-/** 백그라운드 출력 파일들의 수정 시각을 읽어 활동 시각에 반영한다. 종료 코드는 보지 않고 stdout 만 해석한다. 던지면 호출자의 safe 가 삼킨다. */
+/** 백그라운드 출력 파일들의 수정 시각을 읽어 활동 시각과 조용한 명령 표시에 반영한다. 종료 코드는 보지 않고 stdout 만 해석한다. 던지면 호출자의 safe 가 삼킨다. */
 async function scanOutputs($: EngineInterface, paths: readonly string[], at: number): Promise<void> {
   const r = await $.process.run(['bash', '-c', STAT_SCRIPT, '_', ...paths], { timeoutMs: 3_000 })
   const ms = latestMtimeMs(r.stdout)
   if (ms !== null) await update($, board, b => withActivity(b, Math.min(ms, at))) // 미래 시각은 지금으로 자른다
+  const outputs = mtimesByPath(r.stdout)
+  await update($, board, b => {
+    const running = markQuiet(b.running, outputs, at)
+
+    return running === b.running ? b : { ...b, running: [...running] }
+  })
 }
 
 /** 시작한 작업에 출력 경로와 엔진 작업 id 를 적는다. 둘 다 없으면 아무것도 하지 않는다. */
@@ -1076,7 +1085,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
       if (isMovedToBackground(done.text)) {
         await safe(async () => {
           const startedAt = await $.clock.now()
-          await startJob($, { id: e.tool_use_id, kind: 'bash', label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), detail: '백그라운드', startedAt, ...userWait(e.command) })
+          await startJob($, { id: e.tool_use_id, kind: 'bash', label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), detail: '백그라운드', startedAt, ...commandMarks(e.command) })
           await noteOutput($, e.tool_use_id, done.text)
         })
       }
@@ -1094,7 +1103,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         label: e.description === undefined ? redact(e.command).slice(0, 40) : redact(e.description), // 비밀은 자르기 전에 가린다 — 카드·로그가 이 라벨을 그대로 쓴다
         detail: '백그라운드',
         startedAt,
-        ...userWait(e.command),
+        ...commandMarks(e.command),
       })
     })
     const ran = await next(e)
@@ -1202,7 +1211,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
             const isFirst = b.isPrompted !== true
             // 백그라운드 작업이 도는 중의 말은 그 작업에 끼어든 것으로 두되, 작업이 이미 끝났으면(/lifecycle DONE) 남은 것은 띄워 둔 서버 같은
             //   것이라 새 요청으로 판정한다 — 종전에는 서버가 도는 동안 무슨 말을 해도 자율주행이 풀리지 않았다(20261218).
-            if ((b.running.length > 0 && b.verify !== '완료') || (!isFirst && b.working === true)) {
+            if ((activeJobs(b.running).length > 0 && b.verify !== '완료') || (!isFirst && b.working === true)) {
               reading = 'kept'
 
               return b

@@ -171,7 +171,7 @@ if want mod; then
   tmp=$(mktemp -d)
   TZ=UTC touch -t 202601010000.00 "$tmp/a"; TZ=UTC touch -t 202601020000.00 "$tmp/b"
   want_ts=$(TZ=UTC date -u -j -f '%Y%m%d%H%M%S' 20260102000000 +%s 2>/dev/null || date -u -d '2026-01-02 00:00:00' +%s)
-  [ -n "$SCRIPT" ] && [ "$(bash -c "$SCRIPT" _ "$tmp/a" "$tmp/b" | sort -n | tail -1)" = "$want_ts" ] && ok "PP-S1a stat 최댓값" || ng "PP-S1a stat 최댓값"
+  [ -n "$SCRIPT" ] && [ "$(bash -c "$SCRIPT" _ "$tmp/a" "$tmp/b" | sort -n | tail -1)" = "$want_ts $tmp/b" ] && ok "PP-S1a stat 최댓값과 경로" || ng "PP-S1a stat 최댓값과 경로"
   [ -n "$SCRIPT" ] && [ -n "$(bash -c "$SCRIPT" _ "$tmp/a" "$tmp/none")" ] && ok "PP-S1b 일부 부재여도 유효 값" || ng "PP-S1b 일부 부재"
   [ -n "$SCRIPT" ] && [ -z "$(bash -c "$SCRIPT" _ "$tmp/none1" "$tmp/none2")" ] && ok "PP-S1c 전부 부재면 빈 출력" || ng "PP-S1c 전부 부재"
   [ -n "$SCRIPT" ] && bash -c "$SCRIPT" _ "$tmp/a" "$tmp/none" >/dev/null 2>&1; rc=$?

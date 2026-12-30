@@ -8,13 +8,13 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Board, CmdBoard, CmdStep, GaugeMode, GaugeScene, GaugeView, Main, StageMark, Usage } from '../types'
 import { DEFAULT_MAIN, DEFAULT_TURN, DEFAULT_USAGE, fmtDuration, fmtResetIn, fmtUsd, limitLabel, prettyModel } from './core'
 import type { DialModel, DialTick, DialTickState } from './gauge-dial'
-import { workJobs } from './bg-tasks'
+import { activeJobs, workJobs } from './bg-tasks'
 import { CLUSTER_H, CLUSTER_W, clusterAlt, clusterBand, clusterSvg } from './gauge-cluster'
 import { SCENE_BG } from './gauge-road'
 import { phaseAt, REAL_H, REAL_W, realityAlt, realityBand, realitySvg } from './gauge-reality'
 import { SCENE_LABEL, sceneAt, sceneSettingOf, sceneWordOf } from './gauge-scenes'
 import { HELP_SECTIONS } from './gauge-help'
-import { isGoverned } from './progress-pane'
+import { DIRECT_LANE, isGoverned } from './progress-pane'
 
 const HELP_PANE = 'devfsd-help'
 const HELP_TITLE = 'devFSD 도움말'
@@ -70,6 +70,8 @@ export function guideOf(note: TurnNote, ticks: readonly DialTick[], agents: numb
   }
   if (note.tone === 'me') return note.text.includes('승인') ? '명세를 읽고 "승인"이라고 답한다' : '질문에 답한다 — 모르겠으면 "추천대로"'
   if (note.tone === 'bad') return '대화창의 설명을 읽는다 — 모르겠으면 "어떻게 하면 돼?"'
+  if (note.text === HALT_TEXT.limit) return '한도가 풀린 뒤 "이어서 해줘" 라고 말한다'
+  if (note.text === HALT_TEXT.error) return '"이어서 해줘" 라고 말한다 — 또 멈추면 대화창의 오류를 읽는다'
   if (note.tone === 'hold') return note.text.includes('재검증') ? '검증 결과가 낡았다 — 다시 돌린다' : '대화창에 질문이 있으면 답한다'
 
   return note.text.startsWith('완료') ? 'PR 을 읽고 직접 병합한다' : '/start "만들 것" 으로 출발'
@@ -197,14 +199,33 @@ export function noteTint(note: TurnNote): string | undefined {
   return note.text.startsWith('완료') ? ACCENT : undefined
 }
 
-/** 지금 누구 차례인가 — 계기판과 관제판이 함께 쓰는 유일한 판정이다. 사용자를 기다리기만 하는 명령(화면 댓글 대기)뿐이면 사용자 차례다. */
-export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
-  const jobs = workJobs(b.running)
-  if (jobs.length === b.running.length) return judge(b, isRunning, stops)
-  const note = judge({ ...b, running: jobs }, isRunning, stops)
-  const isUserTurn = !isRunning && b.working !== true && jobs.length === 0
+const HALT_TEXT = { limit: '한도로 멈춤', error: '오류로 멈춤' } as const
 
-  return isUserTurn && note.tone !== 'me' && note.tone !== 'bad' ? { tone: 'me', text: '답변 대기' } : note
+/** 메인 턴이 한도·오류로 끝나 멈춰 있는가 — 두 화면이 함께 쓴다. 남은 백그라운드 작업이 있어도 멈춘 것이다. */
+export function haltOf(b: Board, isRunning: boolean): Board['halt'] {
+  return isRunning || b.working === true ? undefined : b.halt
+}
+
+/** 활성 기록이 지금 하던 일이 아니다(끝났거나 지난 작업 · 수동 작업) — 멈춤·댓글 대기 화면이 그 이름을 지금 작업으로 적지 않게 한다. */
+export function isOldRecord(b: Board): boolean {
+  return b.verify === '완료' || b.isPast === true || b.isUntouched === true || b.isStalled === true || b.isManual === true
+}
+
+/**
+ * 지금 누구 차례인가 — 계기판과 관제판이 함께 쓰는 유일한 판정이다. 한도·오류로 멈췄으면 그 말을 먼저 한다.
+ * 사용자를 기다리기만 하는 명령(화면 댓글 대기)뿐이면 사용자 차례다. 오래 조용한 명령(켜 둔 서버)뿐이면 도는 작업이 없을 때의 판정에 건수만 붙인다.
+ */
+export function turnOf(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
+  const halt = haltOf(b, isRunning)
+  if (halt) return { tone: 'hold', text: HALT_TEXT[halt] }
+  const active = activeJobs(b.running)
+  const note = judge({ ...b, running: active }, isRunning, stops)
+  if (isRunning || b.working === true || note.tone === 'run' || note.tone === 'free') return note
+  const left = workJobs(b.running).length
+  const isWait = active.length === 0 && left < b.running.length && note.tone !== 'me' && note.tone !== 'bad'
+  const text = isWait ? '답변 대기' : note.text
+
+  return { tone: isWait ? 'me' : note.tone, text: left > 0 ? `${text} · 백그라운드 ${left}건` : text }
 }
 
 function judge(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
@@ -222,9 +243,11 @@ function judge(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
   const isMainBusy = isRunning || b.working === true
   //   일괄 중이면 끝난 것은 FR 하나(또는 앞 작업)뿐이다 — 도는 에이전트가 다음 FR 을 하고 있다(20261222).
   if (!isMainBusy && b.running.length > 0 && b.fid && !b.isPast && b.verify === '완료' && b.batchAt === undefined) {
-    return { tone: 'idle', text: `완료 · 백그라운드 ${b.running.length}건` }
+    return { tone: 'idle', text: '완료' } // 건수는 turnOf 가 붙인다
   }
-  if (isBusy && b.isManual === true) return { tone: 'free', text: '수동 작업 중' }
+  // 직접 고치고 검증만 남긴 기록은 devFSD 흐름이 아니다 — 그 기록을 남긴 것만으로 자율주행이 되지 않는다(시작 명령·단계 skill·일괄이면 예외).
+  const isDirect = b.lane === DIRECT_LANE && stops.length === 0 && b.starting === undefined && b.stage === undefined && b.batchAt === undefined
+  if (isBusy && (b.isManual === true || isDirect)) return { tone: 'free', text: '수동 작업 중' }
   if (isBusy && b.isManual === false && !b.isPast && !b.isUntouched) {
     const isStaleRun = b.fid !== undefined && b.verify !== undefined && /STALE|PARTIAL/.test(b.verify)
 
@@ -306,7 +329,7 @@ export function dialModelOf(b: Board, stops: readonly Stop[], note: TurnNote, li
     ? []
     : steps.length > 0
       ? steps.map(st => ({ label: st.label, state: TICK_OF_STEP[st.mark] }))
-      : note.text === '승인 대기'
+      : note.text.startsWith('승인 대기')
         ? stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key }))
         : alignCurrent(
             stops.map(st => ({ label: st.label, state: TICK_OF_STOP[st.state], key: st.key })),
@@ -342,6 +365,8 @@ export async function togglePane($: EngineInterface, args: PaneArgs): Promise<vo
 export function helpLead(note: TurnNote): string {
   if (note.tone === 'free') return '지금은 할 일이 없다. 끝나면 대화창에 결과를 알려 준다.'
   if (note.tone === 'run') return '지금은 할 일이 없다. 끝나면 결과와 PR 을 보여 준다.'
+  if (note.text === HALT_TEXT.limit) return '사용 한도에 닿아 멈췄다. 한도가 풀린 뒤 "이어서 해줘" 라고 말하면 이어 간다.'
+  if (note.text === HALT_TEXT.error) return '오류로 멈췄다. "이어서 해줘" 라고 말하고, 또 멈추면 대화창의 오류를 읽는다.'
   if (note.tone === 'hold') return '대화창에 질문이 있으면 답한다. 모르겠으면 "추천대로" 라고 답한다.'
   if (note.tone === 'bad') return '문제가 생겼다. 대화창의 설명을 읽고, 모르겠으면 "어떻게 하면 돼?" 라고 묻는다.'
   if (note.tone === 'me') return note.text.includes('승인') ? '명세를 읽고 "승인" 이라고 답한다. 고칠 곳은 말로 고쳐 달라고 한다.' : '질문에 답한다. 모르겠으면 "추천대로" 라고 답한다.'
@@ -498,10 +523,11 @@ export function registerGauge(on: Parameters<Register>[0]): void {
     const lead = tint ?? 'inactive'
 
     const isFree = note.tone === 'free'
-    const jobs = workJobs(b.running)
-    const isCommentWait = note.tone === 'me' && jobs.length < b.running.length
-    // 댓글을 기다리는 동안에도 활성 기록은 끝났거나 지난 작업일 수 있다 — 그 이름을 지금 작업으로 적지 않는다.
-    const isOldTask = isCommentWait && (b.verify === '완료' || b.isPast === true || b.isUntouched === true || b.isStalled === true || b.isManual === true)
+    const jobs = activeJobs(b.running)
+    const isCommentWait = note.tone === 'me' && b.running.some(j => j.isUserWait === true)
+    // 댓글을 기다리거나 한도·오류로 멈춘 동안에도 활성 기록은 끝났거나 지난 작업일 수 있다 — 그 이름과 단계를 지금 작업으로 적지 않는다.
+    const isOldHalt = haltOf(b, m.isRunning) !== undefined && isOldRecord(b)
+    const isOldTask = isOldHalt || (isCommentWait && isOldRecord(b))
     const work = isFree || isOldTask ? '' : [b.cmd?.title, b.fid && note.tone !== 'idle' ? shortFid(b.fid) : undefined].filter(Boolean).join(' · ')
     const recent = b.fid && note.tone === 'idle' ? ` · 최근 ${shortFid(b.fid)}` : ''
 
@@ -522,7 +548,8 @@ export function registerGauge(on: Parameters<Register>[0]): void {
     if (e.surface !== 'terminal') {
       const { Svg } = $.ui.resolve(e)
       const mode = v.mode ?? 'ev'
-      const dial = dialModelOf(b, stops, note, u.limits, at)
+      const model0 = dialModelOf(b, stops, note, u.limits, at)
+      const dial = isOldHalt ? { ...model0, ticks: [] } : model0
       const cmd = commandOf(b)
       // 일반 작업은 시작한 지 얼마나 됐는지를 곁에 적는다 — 대화 턴이 열려 있으면 그 턴의 시작, 턴이 끝났으면 큰 글자가 가리키는 백그라운드 작업(가장 최근에 시작한 것)의 시작.
       //   종전에는 가장 오래된 작업의 시작이라 큰 글자와 다른 작업을 셌고, 끊긴 작업이 남으면 몇 시간짜리 시계가 됐다(README 계기판 절).
@@ -541,7 +568,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
       const isIdle = note.tone === 'idle'
       const agents = jobs.filter(j => j.kind === 'agent').length
       const freeBig = job === undefined ? 'AI 작업 중' : job.kind === 'agent' ? '에이전트 실행 중' : '백그라운드 명령 중'
-      const big = isIdle ? undefined : isFree ? freeBig : isCommentWait ? '화면 댓글' : (cur?.label ?? note.text)
+      const big = isIdle ? undefined : isFree ? freeBig : isCommentWait ? '화면 댓글' : (cur?.label ?? (haltOf(b, m.isRunning) ? '멈춤' : note.text))
       const guide = isFree
         ? [job ? job.label.trim() || job.detail : '끝나면 알려 준다', jobs.length > 1 ? `백그라운드 ${jobs.length}건` : undefined].filter(Boolean).join(' · ')
         : isCommentWait ? COMMENT_GUIDE : guideOf(note, dial.ticks, agents, u.costUsd)
@@ -704,7 +731,7 @@ export function registerGauge(on: Parameters<Register>[0]): void {
           </Text>
           {buttons}
         </Box>
-        {stops.length > 0 && note.tone !== 'idle' && !isFree && (
+        {stops.length > 0 && note.tone !== 'idle' && !isFree && !isOldHalt && (
           <Text>
             {stops.map((s, i) => (
               <Text>

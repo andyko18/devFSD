@@ -111,7 +111,7 @@ function driving(color: string): string {
 }
 
 function roadBody(m: RoadModel): string {
-  const isIdle = m.ticks.length === 0 && m.isFree !== true
+  const isIdle = m.ticks.length === 0 && m.isFree !== true && !m.isMoving
   const now = dialNow(m.ticks)
   const cur = m.ticks[now]
   const isGateStop = m.isAlert && isHumanGate(cur)
@@ -126,7 +126,8 @@ function roadBody(m: RoadModel): string {
   if (isIdle) return head + `<g transform="translate(${VX},${ROAD_H - 22})">${car(false, true)}</g>`
 
   // 일반 작업 — 정해진 길이 없다: 흐르는 파란 차선과 달리는 차만.
-  if (m.isFree === true) return withTraffic + (m.isMoving ? driving(FREE) : '') + `<g transform="translate(${VX},${ROAD_H - 24})"><g class="bob">${car(false, false)}</g></g>`
+  //   단계 기록이 아직 없는 자율주행도 길은 없지만 달린다(차선은 흰색).
+  if (m.isFree === true || m.ticks.length === 0) return withTraffic + (m.isMoving ? driving(m.isFree === true ? FREE : '#FFFFFF') : '') + `<g transform="translate(${VX},${ROAD_H - 24})"><g class="bob">${car(false, false)}</g></g>`
 
   // 경로 띠 — 사람 앞에서 멈췄으면 톨게이트 앞에서 끊긴다.
   const stopY = 52
@@ -215,7 +216,7 @@ export function roadBand(m: RoadModel, w: number, h: number): string {
 /** 그림을 못 보는 독자를 위한 설명. */
 export function roadAlt(m: RoadModel): string {
   if (m.isFree === true) return '도로 보기 — 수동 작업 중, 경로 없이 달린다'
-  if (m.ticks.length === 0) return '도로 보기 — 대기, 출발 전'
+  if (m.ticks.length === 0) return m.isMoving ? '도로 보기 — 자율주행 중, 단계 기록 전' : '도로 보기 — 대기, 출발 전'
   const now = dialNow(m.ticks)
   const cur = m.ticks[now]
   const ahead = m.ticks

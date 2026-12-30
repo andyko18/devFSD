@@ -17,6 +17,33 @@ export function workJobs(running: readonly Job[]): Job[] {
   return running.filter(j => j.isUserWait !== true)
 }
 
+/** 분리 자식 세션을 돌리는 명령인가 — 출력은 자기 기록 폴더에 쌓여 백그라운드 출력 파일은 내내 조용하다(실측 94분). */
+export function isChildRunCommand(command: string | undefined): boolean {
+  return /split-session\.sh["']?\s+run/.test(command ?? '')
+}
+
+/**
+ * 이만큼 출력이 없으면 일하는 명령으로 세지 않는다 (30분). 하류 대화 274개의 백그라운드 명령 547건에서 스스로 끝난 442건 중
+ * 433건이 이 안에 끝났고(20~30분에는 진짜 테스트·릴리즈 검사가 있었다), 켜 둔 서버는 16시간까지 남았다(20261231).
+ */
+export const QUIET_MS = 30 * 60_000
+
+/** 출력 시각(`경로 → ms`)으로 조용한 명령에 표시한다. 출력 시각을 모르는 작업과 에이전트에는 붙이지 않는다. 바뀐 것이 없으면 같은 배열. */
+export function markQuiet(running: readonly Job[], outputs: ReadonlyMap<string, number>, now: number): readonly Job[] {
+  const isQuiet = (j: Job): boolean => {
+    const at = j.outputPath === undefined ? undefined : outputs.get(j.outputPath)
+
+    return j.kind === 'bash' && j.isChildRun !== true && at !== undefined && now - Math.max(at, j.startedAt) >= QUIET_MS
+  }
+
+  return running.some(j => isQuiet(j) !== (j.isQuiet === true)) ? running.map(j => ({ ...j, isQuiet: isQuiet(j) })) : running
+}
+
+/** 지금 일하고 있다고 볼 백그라운드 작업 — 사용자를 기다리는 명령과 오래 조용한 명령을 뺀다. */
+export function activeJobs(running: readonly Job[]): Job[] {
+  return workJobs(running).filter(j => j.isQuiet !== true)
+}
+
 // 실행 결과문에 엔진이 적는 작업 id — 백그라운드 명령 · 시간 초과로 옮겨진 명령 · 백그라운드 에이전트(실측 2.1.337).
 const TASK_ID_RES: readonly RegExp[] = [
   /running in background with ID: ([\w-]+)/,

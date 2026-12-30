@@ -109,7 +109,7 @@ function tach(m: ClusterModel): string {
     .join('')
   const progress = now > 0 ? `<path d="${arc(CX, CY, R, A0, deg(now))}" fill="none" stroke="${hue}" stroke-width="6" stroke-linecap="round"/>` : ''
   const tip = pt(0, 0, R - 8, now >= 0 ? deg(now) : A0)
-  const needleColor = m.isFree === true ? NEEDLE : m.ticks.length === 0 ? '#5B6675' : m.isAlert ? ALERT : NEEDLE // 대기 중 바늘은 흐리게
+  const needleColor = m.isFree === true ? NEEDLE : m.ticks.length === 0 && !m.isMoving ? '#5B6675' : m.isAlert ? ALERT : NEEDLE // 대기 중 바늘은 흐리게
   const cur = m.ticks[now]
 
   return (
@@ -172,7 +172,7 @@ export function clusterAlt(m: ClusterModel): string {
   const cur = m.ticks[now]
   const lamps = lampsOf(m)
   const on = [lamps.approve ? '승인' : '', lamps.redo ? '재검증' : '', lamps.fail ? '실패' : ''].filter(Boolean)
-  const head = cur ? `계기반 — 회전계 ${m.ticks.length}단계 중 ${now + 1}번째 ${cur.label}` : '계기반 — 대기'
+  const head = cur ? `계기반 — 회전계 ${m.ticks.length}단계 중 ${now + 1}번째 ${cur.label}` : m.isMoving ? '계기반 — 자율주행 중' : '계기반 — 대기'
 
   return [head, ...(on.length > 0 ? [`경고등 ${on.join(' · ')}`] : [])].join(', ')
 }

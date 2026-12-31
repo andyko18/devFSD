@@ -6,6 +6,7 @@ import { BATCH_GRACE_MS, BATCH_SEEN, batchAtNow, isBatchCommand, isBatchDoc } fr
 import { isLifecycleCommand, isWorkCommand, personText, requestOf } from './session-request'
 import { scriptFaultOf } from './defect-watch'
 import { stopsOf, turnOf } from './gauge'
+import { projectRoot, workTop } from './work-dir'
 import { isCodeFile, isNoCodeStage, isOwnCode, isPlannedFile } from './talk-resume'
 import {
   activeFid,
@@ -22,8 +23,6 @@ import {
   laneLabel,
   latestStamp,
   notificationOf,
-  projectRoot,
-  workTop,
   stageOf,
   stagesOf,
   verifyWord,

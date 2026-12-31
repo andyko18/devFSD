@@ -242,7 +242,9 @@ function judge(b: Board, isRunning: boolean, stops: readonly Stop[]): TurnNote {
   //   종전에는 백그라운드 작업도 "일하는 중"으로 세어, 꺼지지 않는 서버가 있으면 완료된 작업이 계속 자율주행 중으로 보였다(20261218 하류 실주행).
   const isMainBusy = isRunning || b.working === true
   //   일괄 중이면 끝난 것은 FR 하나(또는 앞 작업)뿐이다 — 도는 에이전트가 다음 FR 을 하고 있다(20261222).
-  if (!isMainBusy && b.running.length > 0 && b.fid && !b.isPast && b.verify === '완료' && b.batchAt === undefined) {
+  //   에이전트는 켜 둔 서버가 아니라 일하는 중이다 — 하나라도 돌면 끝났다고 말하지 않는다(20261231).
+  const isAgentBusy = b.running.some(j => j.kind === 'agent')
+  if (!isMainBusy && !isAgentBusy && b.running.length > 0 && b.fid && !b.isPast && b.verify === '완료' && b.batchAt === undefined) {
     return { tone: 'idle', text: '완료' } // 건수는 turnOf 가 붙인다
   }
   // 직접 고치고 검증만 남긴 기록은 devFSD 흐름이 아니다 — 그 기록을 남긴 것만으로 자율주행이 되지 않는다(시작 명령·단계 skill·일괄이면 예외).

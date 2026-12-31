@@ -206,6 +206,8 @@ export type Board = {
    * 켜져 있는 동안의 말은 그 일괄을 이어 가는 말이다(hooks/batch-flow.ts).
    */
   batchAt?: number
+  /** devFSD: 진행 기록을 읽는 작업 트리 — 세션을 연 폴더와 다를 때만 있다(hooks/work-dir.ts). */
+  dir?: string
   /** devFSD: 이 세션에서 움직이지 않은 지난 작업 — fid 만 남기고 단계·검증·경로는 싣지 않는다. */
   isPast?: boolean
   /** 마지막 단계 기록 뒤에 커밋됐고 검증·끝맺음이 없다(또는 닫기만 남기고 커밋됐다) — 흐름을 벗어난 작업이다. */

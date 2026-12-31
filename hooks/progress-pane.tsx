@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Board, CmdBoard, CmdFr, CmdSeg, CmdStep, Job, StageMark } from '../types'
+import { movedTo, PROGRESS_FILE, projectRoot } from './work-dir'
 import { activeJobs, isChildRunCommand, isMovedToBackground, isUserWaitCommand, markQuiet, reconcileJobs, taskIdOf } from './bg-tasks'
 import type { BgTask } from './bg-tasks'
 import { pollCi } from './ci-watch'
@@ -19,7 +20,6 @@ const RECENT_MAX = 5
 // devFSD: 세션 시작 때 여는 패널은 관제판(console.tsx)이다. 이 모듈은 화면을 그리지 않고 자료(board·now)만 모은다 — 관제판과 계기판이 읽는다.
 const CONSOLE_PANE = 'devfsd-console'
 const CONSOLE_TITLE = 'devFSD 관제판'
-const PROGRESS_FILE = '.specops/session-progress.md'
 const VERIFY_TIMEOUT_MS = 10_000
 const REFRESH_TOOLS = /^(Edit|Write|NotebookEdit)$/ // 정규식 한 개 — 문자열 union 은 on() 의 도구별 overload 에 맞지 않는다 · Bash·Agent·Skill 은 각자의 hook 안에서
 
@@ -412,32 +412,6 @@ export function notificationOf(
   return { id: id.trim(), isFailed: /fail|error|kill/i.test(status) }
 }
 
-const WORKTREE_MARKERS = ['/.claude/worktrees/', '/.worktrees/']
-
-/** The project folder a worktree belongs to, or the folder itself. */
-export function projectRoot(cwd: string): string {
-  const cuts = WORKTREE_MARKERS.map(m => cwd.indexOf(m)).filter(at => at >= 0)
-
-  return cuts.length > 0 ? cwd.slice(0, Math.min(...cuts)) : cwd
-}
-
-/**
- * 기록을 찾을 폴더 — 하위 폴더에서 연 세션이면 작업 트리 최상위다(훅의 specops_top_enter 와 같은 기준 · 20261226).
- * 그 폴더에 `.specops` 가 있거나 git 저장소가 아니면 그대로다.
- */
-export async function workTop($: EngineInterface, dir: string): Promise<string> {
-  try {
-    if (await $.fs.exists(`${dir}/.specops`)) return dir
-    for (let at = dir; at.length > 1; at = at.slice(0, at.lastIndexOf('/'))) {
-      if (await $.fs.exists(`${at}/.git`)) return at
-    }
-  } catch {
-    // 판정 불가 — 종전 폴더.
-  }
-
-  return dir
-}
-
 /** devFSD 관할: cwd 또는 그 worktree 의 프로젝트 폴더에 `.specops/` 가 있다. */
 export async function isGoverned($: EngineInterface, cwd: string): Promise<boolean> {
   for (const dir of [cwd, projectRoot(cwd)]) {
@@ -657,6 +631,36 @@ async function claim($: EngineInterface, more: (b: Board) => Board = b => b): Pr
   await update($, board, b => more(claimed(b)))
 }
 
+/** 두 화면이 읽는 폴더를 옮긴다 — 첫 기록 전의 표시(`starting`)는 폴더가 바뀐 것을 진행으로 읽지 않게 새 폴더의 서명으로 바꿔 둔다. */
+async function moveDir($: EngineInterface, dir: string): Promise<void> {
+  const was = await flowNow($)
+  cwd = dir
+  const sig = await flowNow($)
+  await update($, board, b => ({ ...b, dir: dir === home ? undefined : dir, starting: b.starting?.sig === was ? { ...b.starting, sig } : b.starting }))
+}
+
+/**
+ * 셸이 옮겨 간 작업 트리를 따라간다. devFSD 신호가 있던 턴에만 묻는다 — 다른 worktree 를 들여다본 것만으로 그쪽 작업을 말하지 않는다.
+ * 옮긴 뒤 셸이 본 폴더로 돌아와도 그대로 둔다(일하면서 오간다). 옮겨 간 작업 트리가 지워지면 세션을 연 폴더로 돌아온다.
+ */
+async function syncDir($: EngineInterface): Promise<void> {
+  await safe(async () => {
+    if (cwd !== home && !(await $.fs.exists(`${cwd}/.specops`))) await moveDir($, home)
+    if (!isFollowing) return
+    const top = await movedTo($, cwd, await $.session.cwd(), isNewer)
+    if (top !== undefined) await moveDir($, top)
+  })
+}
+
+/**
+ * devFSD 일을 하는 신호가 왔다 — 이 턴이 끝날 때까지 셸을 따라간다. `cd` 한 폴더는 그 명령의 다음 이벤트부터 보인다(실측 2.1.358) —
+ * 그래서 신호가 온 자리에서 한 번 보고 끝내지 않는다.
+ */
+async function follow($: EngineInterface): Promise<void> {
+  isFollowing = true
+  await syncDir($)
+}
+
 /** 지금 활성 작업의 흐름 서명 — 작업이나 기록이 없으면 빈 문자열. */
 async function flowNow($: EngineInterface): Promise<string> {
   const record = await readRecord($, cwd).catch(() => undefined)
@@ -778,7 +782,7 @@ async function isStalledNow($: EngineInterface, cwd: string): Promise<boolean> {
 }
 
 /** 단계 막대·배지를 다시 계산한다. 겹치면 끝난 뒤 1회만 다시. 실패는 `?`. */
-async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate): Promise<void> {
+async function refreshStatus($: EngineInterface, gate: RefreshGate): Promise<void> {
   if (gate.refreshing) {
     gate.again = true
 
@@ -788,6 +792,7 @@ async function refreshStatus($: EngineInterface, cwd: string, gate: RefreshGate)
   try {
     do {
       gate.again = false
+      await syncDir($) // 폴더는 돌 때마다 다시 정한다 — 겹쳐서 미뤄 둔 갱신이 옮기기 전 폴더를 읽지 않게
       await settleBatch($, cwd)
       const record = await readRecord($, cwd)
       const progress = record?.progress ?? ''
@@ -858,7 +863,7 @@ async function followRecord($: EngineInterface): Promise<void> {
   const b = await read($, board)
   if (b.running.length === 0 && b.working !== true) return
   const record = await readRecord($, cwd)
-  if (record && record.progress !== seenRecord) void refreshStatus($, cwd, gate)
+  if (record && record.progress !== seenRecord) void refreshStatus($, gate)
 }
 
 /** 명령을 보고 붙이는 표시(사용자를 기다리기만 한다 · 자식 세션을 돌린다) — 라벨은 설명글이라 명령을 볼 수 있는 시작 때 붙인다. */
@@ -961,6 +966,8 @@ export function bgTasksOf(input: unknown): BgTask[] | undefined {
  *  엔진은 같은 이벤트를 matcher 없이 두 번 등록하는 것을 거부하므로 session.start 는 한 곳에만 둔다. */
 // 자료 수집의 세션 값 — 모듈 변수는 재로드 때 새로 시작하고, registerProgress 가 다시 비운다.
 let cwd = ''
+let home = '' // 세션을 연 폴더 — cwd 는 셸을 따라 같은 저장소의 다른 작업 트리로 옮길 수 있다(work-dir.ts)
+let isFollowing = false // 이 턴에 devFSD 신호가 있었다
 let ticker: { cancel(): void } | undefined
 let ciTicker: { cancel(): void } | undefined
 let endTicker: { cancel(): void } | undefined
@@ -984,6 +991,12 @@ async function pollCiOnce($: EngineInterface): Promise<void> {
 
 export async function progressStart($: EngineInterface, cwdNow: string, ciOpt?: { watch: boolean; intervalSec: number }): Promise<void> {
     cwd = cwdNow
+    home = cwdNow
+    // 모드를 다시 불러와도 옮겨 간 폴더를 이어서 본다 — 셸이 그 자리에 없어도 하던 작업은 그대로다.
+    await safe(async () => {
+      const dir = (await read($, board)).dir
+      if (dir !== undefined && (await $.fs.exists(`${dir}/.specops`))) cwd = dir
+    })
     ciTicker?.cancel()
     ciTicker = undefined
     endTicker?.cancel()
@@ -1026,11 +1039,13 @@ export async function progressStart($: EngineInterface, cwdNow: string, ciOpt?: 
         if (hint) $.ui.toast(hint)
       })
     }
-    void refreshStatus($, cwd, gate)
+    void refreshStatus($, gate)
 }
 
 export function registerProgress(on: Parameters<Register>[0]): void {
   cwd = ''
+  home = ''
+  isFollowing = false
   ticker?.cancel()
   ticker = undefined
   ciTicker?.cancel()
@@ -1062,7 +1077,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     const isLaunched = ran.deny === undefined && /launched|background/i.test(ran.text ?? '')
     if (!isLaunched) {
       await safe(() => endJob($, e.tool_use_id, ran.deny !== undefined || ran.isError === true))
-      void refreshStatus($, cwd, gate)
+      void refreshStatus($, gate)
     } else {
       await safe(() => noteOutput($, e.tool_use_id, ran.text))
     }
@@ -1078,6 +1093,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
 
       return ran
     }
+    if (isLifecycleCommand(e.command) || isBatchCommand(e.command)) await follow($)
     if (isLifecycleCommand(e.command)) await safe(() => claim($))
     if (e.run_in_background !== true) {
       const done = await next(e)
@@ -1089,7 +1105,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
           await noteOutput($, e.tool_use_id, done.text)
         })
       }
-      void refreshStatus($, cwd, gate)
+      void refreshStatus($, gate)
       if (isBatchCommand(e.command)) void safe(() => claimBatch($, cwd))
       void safe(() => reportFault($, cwd, done.text))
 
@@ -1110,7 +1126,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     // 거부됐거나 오류로 끝난 호출은 백그라운드로 뜨지 않았다 — 종료 알림이 오지 않으므로 여기서 닫는다(안 그러면 '진행 중'이 풀리지 않는다).
     if (ran.deny !== undefined || ran.isError === true) await safe(() => endJob($, e.tool_use_id, true))
     else await safe(() => noteOutput($, e.tool_use_id, ran.text))
-    void refreshStatus($, cwd, gate)
+    void refreshStatus($, gate)
 
     return ran
   }).catch(($, e, next) => next(e))
@@ -1130,7 +1146,12 @@ export function registerProgress(on: Parameters<Register>[0]): void {
         await update($, now, () => t)
       })
     }
+    // 마지막 명령이 `cd` 로 옮긴 폴더는 여기서야 보인다 — 다음 말을 옛 폴더의 상태로 읽지 않게 맞추고 나서 따라가기를 끝낸다.
+    const was = cwd
+    await syncDir($)
+    isFollowing = false
     await safe(() => settleTalk($))
+    if (cwd !== was) await refreshStatus($, gate)
 
     return done
   }).catch(($, e, next) => next(e))
@@ -1138,6 +1159,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
   on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
     const stage = e.agentId || !isFlowSkill(e.skill) ? undefined : stageOf(e.skill)
     if (stage) {
+      await follow($)
       await safe(async () => {
         const fid = await readFid($, cwd)
         const starting = isAskingSkill(e.skill) ? await startMark($) : {}
@@ -1147,7 +1169,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     }
 
     const ran = await next(e)
-    if (stage) void refreshStatus($, cwd, gate)
+    if (stage) void refreshStatus($, gate)
 
     return ran
   }).catch(($, e, next) => next(e))
@@ -1158,7 +1180,7 @@ export function registerProgress(on: Parameters<Register>[0]): void {
     if (!e.agentId && file && isOwnCode(file, [cwd, projectRoot(cwd)]) && ran.deny === undefined && ran.isError !== true) {
       await safe(() => update($, board, b => (b.isManual !== true && b.isUntouched !== true && b.codingFid !== b.fid && isBasicPlan(b) ? { ...b, codingFid: b.fid } : b)))
     }
-    if (!e.agentId) void refreshStatus($, cwd, gate)
+    if (!e.agentId) void refreshStatus($, gate)
     // 수동 작업 중(계기판과 같은 판정)에 고친 파일은 자유작업 기록에 남긴다 — 다음 devFSD 진입이 따라잡기를 판정한다.
     if (file && ran.deny === undefined && ran.isError !== true) {
       void safe(async () => {
@@ -1183,13 +1205,14 @@ export function registerProgress(on: Parameters<Register>[0]): void {
           await update($, board, b => withActivity(b, t))
         })
         await safe(() => endJob($, note.id, note.isFailed))
-        void refreshStatus($, cwd, gate)
+        void refreshStatus($, gate)
       } else {
         // 새 요청 — devFSD 명령이면 자율주행이다. 그 밖의 말은 도는 중(턴·백그라운드 작업)에 끼어든 것이면 그대로 두고, 멈춰 있던 devFSD 작업
         //   (승인·답변 대기 · 일시 멈춤)을 이어 가는 말이 아니면 수동 작업으로 시작한다. devFSD skill·기본 경로 스크립트가 돌면 풀린다.
         const text = textOf(e.message.content)
         const kind = requestOf(e.door, text)
         if (kind === 'devfsd') {
+          await follow($)
           await safe(async () => {
             const batch = isBatchRequest(e.door, text) ? { batchAt: await $.clock.now() } : {}
             const starting = isAskingRequest(e.door, text) ? await startMark($) : {}

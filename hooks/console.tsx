@@ -101,7 +101,8 @@ import type { Config, Panel } from './core'
 const SVG_LABEL = '#888780'
 
 // devFSD: 진행 기록(FID·단계·verify)은 progress-pane 이 채우는 board 를 읽기만 한다.
-import { notificationOf, progressStart, textOf, workTop } from './progress-pane'
+import { notificationOf, progressStart, textOf } from './progress-pane'
+import { workTop } from './work-dir'
 import { gaugeRecheck, gaugeStart, haltOf, stopsOf, turnOf } from './gauge'
 import { activeJobs, workJobs } from './bg-tasks'
 import { ciLine, ciPending } from './ci-watch'

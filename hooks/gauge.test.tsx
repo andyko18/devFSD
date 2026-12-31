@@ -1380,6 +1380,12 @@ test('a finished job with only a background server left reads as done, not self-
   // 사용자가 끝난 뒤 새로 말을 걸어 수동으로 표시돼도, 턴이 끝나 서버만 남으면 완료다.
   expect(turnOf(board({ ...done, isManual: true }), false, stopsOf(FULL)).text).toBe('완료 · 백그라운드 1건')
   expect(turnOf(board({ ...done, batchAt: 0 }), false, stopsOf(FULL)).text).toBe('자율주행 중') // 일괄 중 — 끝난 것은 FR 하나다
+  // 에이전트는 서버가 아니라 일하는 중이다 — 서버와 함께 돌아도 완료로 세우지 않는다 (20261231 하류 화면: 리뷰가 도는데 완료 · 멈춘 차).
+  const reviewer = { id: 'a1', kind: 'agent', label: '코드 리뷰', detail: '', startedAt: 1 } as Board['running'][number]
+  for (const running of [[reviewer], [server, reviewer]]) {
+    expect(turnOf(board({ ...done, running }), false, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
+    expect(turnOf(board({ ...done, running, isManual: true }), false, stopsOf(FULL))).toEqual({ tone: 'free', text: '수동 작업 중' })
+  }
   // AI 본체가 일하는 동안은 종전대로.
   expect(turnOf(board(done), true, stopsOf(FULL))).toEqual({ tone: 'run', text: '자율주행 중' })
   expect(turnOf(board({ ...done, working: true }), false, stopsOf(FULL)).tone).toBe('run')
@@ -1638,7 +1644,7 @@ test('a command that only waits for the user is the user\'s turn, whatever the t
   expect(wait({ verify: '검증 FAIL' })).toEqual({ tone: 'bad', text: '검증 실패' }) // 더 급한 말은 그대로
   expect(wait({}, true).tone).toBe('run') // AI 가 일하는 중
   expect(turnOf(board({ ...live, running: [waitJob, workJob] } as never), false, some).tone).toBe('run')
-  expect(turnOf(board({ ...live, verify: '완료', running: [waitJob, workJob] } as never), false, some).text).toBe('완료 · 백그라운드 1건')
+  expect(turnOf(board({ ...live, verify: '완료', running: [waitJob, workJob] } as never), false, some).text).toBe('자율주행 중') // 도는 것이 에이전트다
 })
 
 test('the wait command is recognised by its command, not its description', () => {

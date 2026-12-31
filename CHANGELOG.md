@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.10] — 2026-12-31
+
 ### Fixed
 - **틀린 리뷰 지적도 그대로 고치던 것** — 기본 경로와 수정 라운드에 지적이 맞는지 먼저 보는 규칙을 넣었다. Important 는 근거(파일:줄·실행 결과)를 적어야 기각할 수 있고 PR 본문에 실린다. 스펙 미충족·Critical·보안 Critical/High 는 스스로 기각하지 않고 사용자에게 묻는다.
 - `/doctor` 가 관제판이 뜨지 않는 Claude Code 버전(2.1.287~2.1.308)을 정상으로 알리던 것을 고쳤다. 2.1.345 미만이면 2027년 2월 16일부터 바뀌는 자동 모드 조건도 알려 준다.
@@ -1267,7 +1269,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.9...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.10...HEAD
+[5.47.10]: https://github.com/andyko18/devFSD/compare/v5.47.9...v5.47.10
 [5.47.9]: https://github.com/andyko18/devFSD/compare/v5.47.8...v5.47.9
 [5.47.8]: https://github.com/andyko18/devFSD/compare/v5.47.7...v5.47.8
 [5.47.7]: https://github.com/andyko18/devFSD/compare/v5.47.6...v5.47.7

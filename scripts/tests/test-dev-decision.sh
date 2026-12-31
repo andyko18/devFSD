@@ -32,12 +32,17 @@ run add "$FID" order "리뷰를 적재보다 먼저 진행" >/dev/null 2>&1
   && ok "T2 덧붙이기 · 근거 생략 · 머리말 1회" || nope "T2" "$(cat "$F")"
 
 # T3: 종류는 정해진 목록만
-for k in fixed backlog order retry skip approval assumed; do
-  run add "$FID" "$k" "종류 $k" >/dev/null 2>&1 || { nope "T3 종류 $k" "거부됨"; }
+for k in fixed backlog order retry skip approval assumed rejected; do
+  run add "$FID" "$k" "종류 $k" "근거" >/dev/null 2>&1 || { nope "T3 종류 $k" "거부됨"; }
 done
 out=$(run add "$FID" whatever "x" 2>&1); rc=$?
 [ "$rc" != 0 ] && ! grep -q '\[whatever\]' "$F" \
-  && ok "T3 허용 종류 7개 통과 · 그 밖은 거부" || nope "T3" "rc=$rc out=$out"
+  && ok "T3 허용 종류 8개 통과 · 그 밖은 거부" || nope "T3" "rc=$rc out=$out"
+
+# T3b: 리뷰 지적 기각은 근거 없이 남길 수 없다 — 만든 쪽이 리뷰를 말로만 물리지 못하게
+n0=$(grep -c '^- ' "$F"); out=$(run add "$FID" rejected "지적 요지" 2>&1); r1=$?; run add "$FID" rejected "지적 요지" "  " >/dev/null 2>&1; r2=$?
+[ "$r1" != 0 ] && [ "$r2" != 0 ] && [ "$(grep -c '^- ' "$F")" = "$n0" ] && printf '%s' "$out" | grep -q '근거가 필요' \
+  && ok "T3b rejected 는 근거가 없거나 빈칸이면 거부" || nope "T3b" "r1=$r1 r2=$r2 out=$out"
 
 # T4: 줄바꿈이 든 입력은 한 줄로 접는다(기록 1건 = 1줄 — 끝 보고의 건수가 틀어지지 않게)
 before=$(grep -c '^- ' "$F")

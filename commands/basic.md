@@ -96,6 +96,7 @@ FID 는 `YYYYMMDD-<kebab-slug>` 다 — 오늘 날짜 + 요청에서 뽑은 **�
    - 두 리뷰어 프롬프트에 `<<<REVIEW fid=<FID> tid=T1 phase=<B|C> verdict=…>>>` 보고 형식(`skills/implementing-ko/procedure.md` 「부모 dispatch 프롬프트 규약」)과 실행 상한(대상 테스트 실행 B 2회·C 3회 이내 · 전체 스위트 실행 금지 · 되돌려-관찰은 임시 복사본에서)을 적는다. 저장 훅이 `.specops/<FID>/reviews/T1-B-report.md`·`T1-C-report.md` 로 옮긴다.
    - 리뷰어가 도는 동안 주 세션은 **PR 본문을 준비**한다(기다리기만 하지 않는다).
    - **지적 처리**: B 보고서의 `should`·`nice-to-have` 미충족은 판정이 PASS 다 — `bash "${CLAUDE_PLUGIN_ROOT}"/scripts/dev-decision.sh add <FID> backlog "<AC 번호·요지>"` 로 남긴다(PR 본문 "넘긴 것"에 싣는다).
+     - **지적이 맞는지 먼저 본다** — 가리키는 코드를 읽고, 사실과 다르면 그대로 고치지 않는다. Important 는 틀렸음을 `파일:줄`·실행 결과로 보일 수 있을 때만 `dev-decision.sh add <FID> rejected "<지적 요지>" "<근거>"` 로 기각한다(PR 본문에 실린다 · 애매하면 고친다). 스펙 미충족·Critical·보안 Critical/High 는 스스로 기각하지 않는다 — 틀렸다고 보이면 근거와 함께 사용자에게 1회 묻고, 기각하라는 답이면 `add <FID> approval "리뷰 지적 기각: <요지>" "<근거>"` 로 남긴다.
      - 스펙 미충족(`must`)·Critical(`[기존]` 라벨이 붙어도 같다)·보안 Critical/High 는 주 세션이 고치고 **관련 테스트를 다시 돌린다 — 재리뷰는 없다**.
      - Important 는 이번 변경이 만든 결함이면 고치고 아니면(리뷰어의 `[기존]` 라벨) PR 본문 "넘긴 것" 에 적는다.
      - 고칠 수 없는 Critical 이나 `NEEDS_DISCUSSION` 은 멈추고 사용자에게 묻는다. `NEEDS_DISCUSSION` 은 C 보고서의 선택지를 그대로 보이고 스스로 고르지 않는다 — 답을 받아 고른 대로 고치고, 봉인(7) 뒤 검증 전에 `.specops/<FID>/dispatch-log.md` 에 `| - | <ISO-8601> | DISCUSSION:<tid> | 사용자 | DECIDED | <고른 선택지> |` 행을 남긴다(없으면 검증 러너의 리뷰 감사가 막는다).

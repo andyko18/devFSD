@@ -39,11 +39,16 @@ wave loop 전에 아래 태스크를 모은다:
 | 리뷰어의 Important — 이번 FID **이전부터 있던 결함**(코드 리뷰어의 `[기존]` 라벨)이거나, 고치려면 **AC·spec 문언을 바꿔야** 한다 | 고치지 않는다. 다음 작업으로 넘긴다 | `backlog` |
 | 구현자가 `무관 발견:` 으로 보고한 기존 버그·실패 테스트(DONE·DONE_WITH_CONCERNS 공통) | 고치지 않고 넘긴다 — 항목마다 `파일:줄 — 한 줄`(끝 보고와 PR 의 "넘긴 것" 에 실린다) | `backlog` |
 | 구현 중 발견한 범위 밖 요구·설계 결정 | 위 두 줄과 같은 기준 — 계약 안이면 처리, 계약 밖이면 넘긴다 | `fixed`/`backlog` |
+| 리뷰어의 Important 가 **틀렸다** — 아래 「틀린 지적」 | 고치지 않는다 | `rejected` |
 | 수정 라운드 뒤에도 Important 만 남음 | 추가 라운드 없이 넘긴다 | `backlog` |
 | 게이트 적용성 판정 — 해당 표면이 없다(통합·성능·보안 게이트의 graceful skip) | 근거를 evidence 에 적고 SKIP | (게이트가 evidence 에 남긴다) |
 | Suggestion | 기록하지 않는다(리뷰 리포트에 남아 있다) | — |
 
 **이번 FID 의 것인가**는 위치로 판정한다 — 지적된 줄이 이 브랜치가 추가·수정한 줄(`git diff <base>...HEAD`)이면 이번 FID 의 것이다. 판정이 애매하면 고치는 쪽이다. 리뷰어의 `[기존]` 라벨은 참고다 — 이 위치 판정과 어긋나면 위치 판정을 따른다(고친다).
+
+**틀린 지적** — 리뷰어도 틀린다. 지적이 가리키는 코드를 먼저 읽고, 지적대로 고치는 것이 옳을 때만 고친다.
+- **Important**: 지적이 사실과 다름을 `파일:줄` 이나 실행 결과로 보일 수 있을 때만 기각한다 — `dev-decision.sh add <FID> rejected "<지적 요지>" "<근거>"`(근거가 없으면 기록을 거부한다 · PR 본문에 실린다). 고치기 번거롭다, 드문 경우다 같은 이유는 근거가 아니다. 애매하면 고친다.
+- **스펙 미충족(`must`)·Critical·보안 Critical/High**: 스스로 기각하지 않는다. 틀렸다고 보이면 고치기 전에 지적과 반대 근거를 함께 보이고 사용자에게 1회 묻는다. 기각하라는 답이면 `add <FID> approval "리뷰 지적 기각: <요지>" "<근거>"` 로 남긴다(보안 스캔 결과는 기각해도 스캔이 낸 건수를 evidence 에 그대로 적는다). 물을 수 없는 무인(`§auto`)은 기각하지 않고 수정 루프를 탄다.
 
 **넘길 수 없는 것** — 출처가 기존 코드여도 `backlog` 대상이 아니다: Phase B FAIL(스펙 미충족) · 리뷰어의 Critical(`[기존]` 라벨이 붙어도 같다) · 보안 스캔의 Critical/High(`security-review-ko` — 1건이라도 chain 차단) · verify FAIL. 이들은 각 skill 의 수정 루프를 타고, 끝내 안 풀리면 §3 으로 멈춘다.
 
@@ -57,6 +62,7 @@ wave loop 전에 아래 태스크를 모은다:
 |---|---|
 | **예상 못 한 비가역 작업·repo 밖 흔적** — 구현자가 `NEEDS_APPROVAL` 반환(사전 승인 범위 밖) | 종전대로 즉시 묻는다 — `needs-approval.md`. 끝에 알리면 이미 실행된 뒤다 |
 | **Critical 미해결** — Phase B FAIL 또는 Phase C `NEEDS_FIX` 의 지적을 수정 라운드와 전역 재시도 1회 뒤에도 고치지 못함(구현자 `BLOCKED`·관련 테스트 FAIL) | `HARD-GATE` 로 멈춘다 |
+| 스펙 미충족·Critical·보안 Critical/High 지적이 **틀렸다고 보인다** | 스스로 기각하지 않고 근거와 함께 묻는다(§2 「틀린 지적」) |
 | 리뷰어 판정 `NEEDS_DISCUSSION` | 선택지를 그대로 제시하고 판단을 기다린다(`§auto` 도 자동 선택 금지). 답을 받으면 dispatch-log 에 `\| - \| <ISO-8601> \| DISCUSSION:<tid> \| 사용자 \| DECIDED \| <고른 선택지> \|` 행을 남기고 고른 대로 진행한다 — 이 행이 없으면 `check-review-audit.sh` 가 `VERIFY: PASS` 를 막는다(C 보고서의 `판정: NEEDS_DISCUSSION` 줄로 판정) |
 | 보안 스캔 Critical/High 가 수정 루프 뒤에도 남음 | `security-review-ko` 의 chain 차단 그대로 |
 | 표면은 있는데 **실행 환경이 없어** 통합·성능·보안 게이트를 돌릴 수 없다 | 각 게이트 skill 의 질문 그대로(환경 설정 후 재실행 / skip) — 조용히 SKIP 하면 검증되지 않은 채 PR 로 간다 |

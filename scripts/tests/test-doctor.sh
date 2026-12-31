@@ -979,7 +979,7 @@ grep -q '미채움 문서 \${bad}개 (자리표시자가 남은 문서 수)' "$P
   && grep -q '알려진 한계, 조치 없음' "$PLUGIN/scripts/doctor.sh" \
   && ok "T-ds.e memory 경고의 단위·가리킴 · git_hooks 경고의 한계 고지" || nope "T-ds.e" "doctor.sh 문구 누락"
 
-# ── console (FID 20261105-console-baseline T5): 관제판은 Claude Code 2.1.287 이상에서만 로드된다 ──
+# ── console (FID 20261105-console-baseline T5): 관제판은 Claude Code 2.1.309 이상에서 뜬다 ──
 # 각 케이스는 id=="console" 행을 골라 id·status 를 함께 단언한다(문자열 grep 은 다른 check 의 ok 에 일치한다).
 _console_case() {  # $1=라벨 $2=기대 status $3=detail 에 있어야 할 문구 · PATH 의 가짜 claude 로 --json 실행
   local rr="$TMP/rcon-$1"; _mkrepo "$rr"
@@ -987,10 +987,16 @@ _console_case() {  # $1=라벨 $2=기대 status $3=detail 에 있어야 할 문�
   printf '%s' "$_OUT" | jq -e --arg st "$2" --arg d "$3" '.checks[]|select(.id=="console")|(.status==$st) and (.detail|contains($d))' >/dev/null 2>&1 \
     && ok "T-console.$1 → $2" || nope "T-console.$1" "want=$2/$3 out=$_OUT"
 }
-_fake_claude "2.1.286 (Claude Code)"; _console_case v286 warn "관제판 비활성"
+_fake_claude "2.1.308 (Claude Code)"; _console_case v308 warn "관제판 비활성"
 printf '%s' "$_OUT" | jq -e '.checks[]|select(.id=="console")|.fix|length>0' >/dev/null 2>&1 \
-  && ok "T-console.v286.fix warn 은 조치(fix)를 싣는다" || nope "T-console.v286.fix" "out=$_OUT"
-_fake_claude "2.1.287 (Claude Code)"; _console_case v287 ok "사용 가능"
+  && ok "T-console.v308.fix warn 은 조치(fix)를 싣는다" || nope "T-console.v308.fix" "out=$_OUT"
+_fake_claude "2.1.309 (Claude Code)"; _console_case v309 ok "사용 가능"
+_fake_claude "2.1.344 (Claude Code)"; _console_case v344 ok "자동 모드를 쓰면 2027-02-16 전에 2.1.345"
+_fake_claude "2.1.345 (Claude Code)"; _console_case v345 ok "사용 가능"
+printf '%s' "$_OUT" | jq -e '.checks[]|select(.id=="console")|.detail|contains("자동 모드")|not' >/dev/null 2>&1 \
+  && ok "T-console.v345.auto 충족하면 자동 모드 안내가 없다" || nope "T-console.v345.auto" "out=$_OUT"
+grep -qF '2.1.309' "$PLUGIN/README.md" && grep -qF '2.1.309' "$PLUGIN/docs/gauge.md" && grep -qF '2.1.309 이상' "$PLUGIN/commands/doctor.md" \
+  && ok "T-console.docs 문서와 점검의 최소 버전이 같다" || nope "T-console.docs" "README·gauge.md·doctor.md 의 최소 버전이 어긋난다"
 _fake_claude "2.1.318 (Claude Code)"; _console_case v318 ok "사용 가능"
 _fake_claude "2.1.9 (Claude Code)";   _console_case v9 warn "관제판 비활성"      # 사전식 비교면 ok 로 잘못 나온다
 _fake_claude "2.1.1000 (Claude Code)"; _console_case v1000 ok "사용 가능"

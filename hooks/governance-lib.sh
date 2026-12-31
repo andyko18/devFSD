@@ -1641,6 +1641,135 @@ apply_skill_declaration_rule() {
   fi
 }
 
+# ── 대화 기록에서 R-4·R-5 판정에 쓰는 사실만 뽑는다 (20261231) ─────────────────────
+# 종전에는 두 규칙이 답변마다 기록 전체를 2~4번 다시 읽었다 — 410MB 기록에서 11.5초, 더 크면 훅 제한 30초에 걸려 판정 없이 끊겼다.
+#   이제 읽은 위치와 사실을 저장하고 다음에는 늘어난 부분만 읽는다. 기록은 뒤에 덧붙기만 한다는 성질에 기댄다.
+# 저장: ${DEVFSD_HOME:-~/.claude/devfsd}/scan/<경로 지문>.json (0600 · 30일 지나면 지운다). 대화 본문은 넣지 않는다 —
+#   위치·줄 수 · 처음 걸린 성공 주장 문구와 마지막 주장 줄 · 러너 실행 여부 · 고친 파일 경로와 첫 줄 · 결과를 기다리는 자문 호출 id.
+#   SPECOPS_SCAN_MIN_BYTES(기본 2MB)보다 작은 기록은 저장하지 않고 매번 읽는다(수십 ms).
+# 처음부터 다시 읽는 때: 파일이 줄었거나 바뀌었다(inode·읽은 위치 바로 앞 64바이트) · 규칙 정규식이 바뀌었다 · 저장본을 못 읽는다.
+# 한 번에 SPECOPS_SCAN_CHUNK_BYTES(기본 200MB)씩 읽고 그때마다 저장한다 — 큰 기록의 첫 읽기가 제한 시간에 끊겨도 다음에 이어 간다.
+# perl 이 없으면 저장 없이 전체를 1번 읽는다(종전보다 적게 읽고 판정은 같다).
+
+# 기록을 [종류, …] 줄로 낸다: new/go(처음부터/이어서) · e(대화 줄) · bad(JSON 꼴이 아닌 줄) · end(위치·줄 수·…) · 그 뒤의 e 는 개행 없는 마지막 줄
+_tf_stream() {  # <기록> <위치> <inode> <직전 64바이트 hex> <최대 바이트>
+  if ! command -v perl >/dev/null 2>&1; then
+    LC_ALL=C awk 'BEGIN { n = 0; print "[\"new\"]" }
+      /^[[:space:]]*$/ { next }
+      { print "[\"e\"," n "," $0 "]"; n++ }
+      END { print "[\"end\",0," n ",0,\"\",true]" }' "$1"
+    return
+  fi
+  perl -e '
+    use strict; my ($f, $pos, $ino, $tail, $max) = @ARGV;
+    open(my $h, "<:raw", $f) or exit 3;
+    my @s = stat($h);
+    my $near = sub { my $k = $_[0] < 64 ? $_[0] : 64; my $b = ""; seek($h, $_[0] - $k, 0); read($h, $b, $k); unpack("H*", $b) };
+    my $go = $pos > 0 && $s[1] == $ino && $s[7] >= $pos && $near->($pos) eq $tail;
+    $pos = 0 unless $go;
+    print $go ? "[\"go\"]\n" : "[\"new\"]\n";
+    seek($h, $pos, 0);
+    my ($n, $from, $eof, $rest) = (0, $pos, 0, "");
+    while ($pos - $from < $max) {
+      my $l = <$h>;
+      if (!defined $l) { $eof = 1; last }
+      if (substr($l, -1) ne "\n") { $rest = $l; $eof = 1; last }
+      $pos += length $l;
+      next if $l =~ /\A\s*\z/;
+      chomp $l; $l =~ s/\r\z//;
+      if (substr($l, 0, 1) ne "{" || substr($l, -1) ne "}") { print "[\"bad\"]\n" }
+      elsif (index($l, "\"message\"") >= 0) { print "[\"e\",$n,", $l, "]\n" }
+      $n++;
+    }
+    print "[\"end\",$pos,$n,$s[1],\"", $near->($pos), "\",", ($eof ? "true" : "false"), "]\n";
+    print "[\"e\",0,", $rest, "]\n" if substr($rest, 0, 1) eq "{" && substr($rest, -1) eq "}";
+  ' "$@"
+}
+
+# 저장된 사실 + 새 줄 → {t:주장 후보 글}·{c:Bash 명령}·{s:저장할 사실}·{v:판정에 쓸 사실}. 첫 입력 줄은 ["st", <사실>].
+#   정규식 대조는 여기서 하지 않는다 — grep 은 줄마다, jq test 는 줄바꿈을 넘어 보므로 결과가 달라진다(마지막 주장 줄만 종전대로 jq).
+_tf_fold() {  # [tolerant] — tolerant 면 깨진 줄을 건너뛰고 bad 로 표시한다
+  local flag=-cn src='inputs'
+  [ "${1:-}" = tolerant ] && { flag=-Rcn; src='(inputs | (fromjson? // ["bad"]))'; }
+  jq "$flag" '
+    def blk: .message? | objects | .content | arrays | .[] | objects;
+    def use($n): select(.type == "tool_use" and .name == $n);
+    foreach ('"$src"', ["fin"]) as $e ({};
+      if $e[0] == "st" then $e[1]
+      elif $e[0] == "new" then {v: 1, a, r, n: 0, bad: false, blk: false, hit: false, first: "", last: null, run: false, edits: {}, adv: [], agt: [], crit: []}
+      elif $e[0] == "bad" then .bad = true
+      elif $e[0] == "end" then .pos = $e[1] | .n += $e[2] | .ino = $e[3] | .tail = $e[4] | .eof = $e[5] | .tail_n = 0
+      elif $e[0] == "e" then
+        (.n + $e[1]) as $i | $e[2] as $o
+        | (if has("tail_n") then .tail_n = 1 else . end)
+        | [$o | blk] as $b
+        | if ($b | length) == 0 then . else
+            .blk = true
+            | (if $o.type == "assistant" then
+                reduce ($b[] | select(.type == "tool_use" and (.name == "Edit" or .name == "MultiEdit")) | .input.file_path // empty | strings) as $p
+                  (.; if .edits[$p] == null then .edits[$p] = $i else . end)
+                | (.a // "") as $re
+                | if $re != "" and (.run | not) and any($b[] | select(.type == "text") | .text | strings; test($re)) then .last = $i else . end
+              else . end)
+            | if .hit then . else
+                .adv += [$b[] | select(.type == "server_tool_use" and .name == "advisor") | .id]
+                | .agt += [$b[] | select(.type == "tool_use" and (.name == "Agent" or .name == "Task") and ((.input.subagent_type // "") | tostring | test("^(devfsd:)?fresh-advisor-ko$"))) | .id]
+                | .crit += [$b[] | use("Bash") | select((.input.command // "") | tostring | test("critic-ask\\.sh")) | .id]
+                | . as $s
+                | if any($b[] | select(.is_error != true); .tool_use_id as $id
+                      | (.type == "advisor_tool_result" and ($s.adv | index([$id]) != null))
+                        or (.type == "tool_result" and ($s.agt | index([$id]) != null))
+                        or (.type == "tool_result" and ($s.crit | index([$id]) != null)
+                            and ((.content | tostring) | (test("CRITIC: (SKIP|FAIL)") and (test("CRITIC\\[") | not)) | not)))
+                  then .hit = true | .adv = [] | .agt = [] | .crit = [] else . end
+              end
+          end
+      else . end;
+      if $e[0] == "e" and $e[2].type == "assistant" then
+        (select((.a // "") != "" and .first == "") | $e[2] | blk | select(.type == "text") | {t: (.text // empty)}),
+        (select((.r // "") != "" and (.run | not)) | $e[2] | blk | use("Bash") | {c: (.input.command // empty)})
+      elif $e[0] == "end" then {s: del(.tail_n)}
+      elif $e[0] == "fin" then {v: (.n += (.tail_n // 0))}
+      else empty end)' 2>/dev/null
+}
+
+# usage: _transcript_facts <기록> [주장 정규식] [러너 정규식] → 사실 JSON 1줄. 정규식을 안 주면 저장본의 것을 그대로 쓴다.
+_transcript_facts() {
+  local tr="$1" are="${2:-}" rre="${3:-}" box file="" st="" out pos ino tail save facts first run
+  local min="${SPECOPS_SCAN_MIN_BYTES:-2000000}" chunk="${SPECOPS_SCAN_CHUNK_BYTES:-200000000}"
+  [ -f "$tr" ] || return 1
+  if [ "$(wc -c < "$tr" | tr -d ' ')" -ge "$min" ] && command -v perl >/dev/null 2>&1; then
+    box="${DEVFSD_HOME:-$HOME/.claude/devfsd}/scan"
+    if [ ! -L "$box" ] && (umask 077 && mkdir -p "$box") 2>/dev/null; then
+      file="$box/$(printf '%s' "$tr" | cksum | tr ' ' '-').json"
+      if [ -f "$file" ] && [ ! -L "$file" ]; then
+        st=$(jq -c --arg a "$are" --arg r "$rre" 'select(.v == 1 and ($a == "" or (.a == $a and .r == $r)))' "$file" 2>/dev/null)
+      else
+        find "$box" -name '*.json*' -type f -mtime +30 -exec rm -f {} + 2>/dev/null
+      fi
+    fi
+  fi
+  [ -n "$st" ] || st=$(jq -nc --arg a "$are" --arg r "$rre" '{a: $a, r: $r, pos: 0, ino: 0, tail: ""}')
+  while :; do
+    IFS=$'\t' read -r pos ino tail <<< "$(jq -r '[.pos, .ino, .tail] | @tsv' <<< "$st" 2>/dev/null)"
+    out=$({ printf '["st",%s]\n' "$st"; _tf_stream "$tr" "${pos:-0}" "${ino:-0}" "${tail:-}" "$chunk"; } | _tf_fold)
+    [[ "$out" == *'{"v":{'* ]] || out=$({ printf '["st",%s]\n' "$st"; _tf_stream "$tr" "${pos:-0}" "${ino:-0}" "${tail:-}" "$chunk"; } | _tf_fold tolerant)
+    save=$(jq -c '.s // empty' <<< "$out" 2>/dev/null); facts=$(jq -c '.v // empty' <<< "$out" 2>/dev/null)
+    [ -n "$save" ] && [ -n "$facts" ] || return 1
+    are=$(jq -r '.a // ""' <<< "$save"); rre=$(jq -r '.r // ""' <<< "$save")
+    first=""; run=false
+    [ -z "$are" ] || first=$(jq -r '.t // empty' <<< "$out" | grep -Eo "$are" | head -1)
+    if [ -n "$rre" ] && [ -n "$(jq -r '.c // empty' <<< "$out" | grep -Eo "$rre" | head -1)" ]; then run=true; fi
+    local mark='(if .first == "" then .first = $f else . end) | .run = (.run or $x) | if .run then .last = null else . end'
+    st=$(jq -c --arg f "$first" --argjson x "$run" "$mark" <<< "$save")
+    if [ -n "$file" ] && [ -n "$st" ]; then
+      (umask 077 && printf '%s\n' "$st" > "$file.$$" && mv -f "$file.$$" "$file") 2>/dev/null || rm -f "$file.$$" 2>/dev/null
+    fi
+    [ "$(jq -r '.eof' <<< "$st")" = true ] && break
+  done
+  jq -c --arg f "$first" --argjson x "$run" "$mark" <<< "$facts"
+}
+
 # R-4 매처 — transcript 에 assertion_pattern 존재 + test_runner_pattern 부재 → 매칭
 # usage: apply_assertion_without_test_rule <rule_json> <transcript>
 # 출력: 매칭 시 JSON { rule_id, evidence_snippet, offset }, 미매칭 시 빈 문자열
@@ -1650,30 +1779,15 @@ apply_assertion_without_test_rule() {
   local assertion_re test_runner_re
   assertion_re=$(echo "$rule" | jq -r '.assertion_pattern')
   test_runner_re=$(echo "$rule" | jq -r '.test_runner_pattern')
-  # assertion 있는가? (assistant text 전수 조사)
-  local has_assertion
-  has_assertion=$(jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text' "$transcript" 2>/dev/null \
-    | grep -Eo "$assertion_re" | head -1)
+  local facts has_assertion
+  facts=$(_transcript_facts "$transcript" "$assertion_re" "$test_runner_re") || return 0
+  # assertion 있는가? (assistant text 전수 — 처음 걸린 문구)
+  has_assertion=$(jq -r '.first' <<< "$facts")
   [ -n "$has_assertion" ] || return 0
-  # test runner 실행 있는가? (Bash tool_use input.command 전수 조사)
-  local has_runner
-  has_runner=$(jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash") | .input.command // empty' "$transcript" 2>/dev/null \
-    | grep -Eo "$test_runner_re" | head -1)
-  if [ -z "$has_runner" ]; then
-    # assertion 매칭된 가장 마지막 assistant text 이벤트의 라인 번호 (0-based)
-    # Stop hook 이므로 최근 주장이 증거로 더 적합
-    # perf: 단일 jq 패스 — 줄단위 echo|jq fork 루프 제거 (Stop 훅 매 발화 경로)
-    local offset
-    offset=$(jq -n --arg re "$assertion_re" '
-      [inputs] as $all
-      | ([ $all | to_entries[]
-           | select(.value.type == "assistant")
-           | select([.value.message.content[]? | select(.type == "text") | .text | test($re)] | any)
-           | .key ] | last) // ($all | length)
-    ' "$transcript" 2>/dev/null)
-    [ -z "$offset" ] && offset=0
-    jq -nc --arg id "R-4" --arg snippet "성공 주장 '$has_assertion' + test runner 실행 부재" --argjson offset "$offset" \
-      '{ rule_id: $id, evidence_snippet: $snippet, offset: $offset }'
+  # test runner 실행 있는가? (Bash 명령 전수) — 없으면 가장 마지막 주장의 줄 번호(0-based)를 근거로 남긴다
+  if [ "$(jq -r '.run' <<< "$facts")" != true ]; then
+    jq -c --arg id "R-4" --arg snippet "성공 주장 '$has_assertion' + test runner 실행 부재" \
+      '{ rule_id: $id, evidence_snippet: $snippet, offset: (if .bad then 0 else (.last // .n) end) }' <<< "$facts"
   fi
 }
 
@@ -1690,30 +1804,11 @@ _advisor_exec_evidence() {
   local transcript="$1"
   [ -n "$transcript" ] && [ -f "$transcript" ] || return 2
   command -v jq >/dev/null 2>&1 || return 2
+  # 자문 도구(advisor)·자문 담당 dispatch(fresh-advisor-ko)·의견을 받은 critic-ask 중 하나라도 결과가 돌아왔으면 증거다(_tf_fold).
+  #   critic-ask 는 항상 exit 0 이라 의견을 못 받은 실행(SKIP·FAIL)은 결과 글로 가른다.
+  #   이벤트 0건·깨진 줄 = "호출 안 했다"와 "transcript 를 못 읽었다"를 구별 불가 → 판정 불가
   local out
-  out=$(jq -rn --slurpfile a "$transcript" '
-    ([ $a[] | .message?.content? | select(type=="array") | .[] ]) as $blk
-    # 이벤트 0건 = "호출 안 했다"와 "transcript 를 못 읽었다"를 구별 불가 → 판정 불가
-    | ($blk | length) as $n
-    | if $n == 0 then "UNKNOWN"
-      else
-        ([ $blk[] | select(.type=="server_tool_use" and .name=="advisor") | .id ]) as $calls
-        | ([ $blk[] | select(.type=="advisor_tool_result" and (.is_error != true)) | .tool_use_id ]) as $oks
-        | ([ $calls[] | select(. as $c | $oks | index($c)) ] | length) as $adv
-        # 자문 담당 dispatch — advisor 도구가 없는 세션의 대체 경로(advisor-ko 「advisor 도구가 없을 때」)
-        | ([ $blk[] | select(.type=="tool_use" and (.name=="Agent" or .name=="Task")
-                             and ((.input.subagent_type // "") | test("^(devfsd:)?fresh-advisor-ko$"))) | .id ]) as $acalls
-        # critic-ask — 항상 exit 0 이라 의견을 못 받은 실행(SKIP·FAIL)은 결과 글로 가른다
-        | ([ $blk[] | select(.type=="tool_use" and .name=="Bash"
-                             and ((.input.command // "") | test("critic-ask\\.sh"))) | .id ]) as $ccalls
-        | ([ $blk[] | select(.type=="tool_result" and (.is_error != true)) | .tool_use_id ]) as $coks
-        | ([ $blk[] | select(.type=="tool_result" and (.is_error != true))
-                    | select((.content | tostring) | (test("CRITIC: (SKIP|FAIL)") and (test("CRITIC\\[") | not)) | not) | .tool_use_id ]) as $copin
-        | ([ $acalls[] | select(. as $c | $coks | index($c)) ] | length) as $agt
-        | ([ $ccalls[] | select(. as $c | $copin | index($c)) ] | length) as $crit
-        | if ($adv + $agt + $crit) > 0 then "HIT" else "MISS" end
-      end
-  ' "$transcript" 2>/dev/null) || return 2
+  out=$(_transcript_facts "$transcript" | jq -r 'if .bad or (.blk | not) then "UNKNOWN" elif .hit then "HIT" else "MISS" end' 2>/dev/null) || return 2
   case "$out" in
     HIT) return 0 ;;
     MISS) return 1 ;;
@@ -1736,14 +1831,15 @@ apply_advisor_section_rule() {
   target_files=$(echo "$rule" | jq -r '.target_files[]')
   section_re=$(echo "$rule" | jq -r '.advisor_section_pattern')
   # 세션 중 Edit/MultiEdit 된 파일 경로 추출 (Write는 신규 생성 — Advisor 섹션 불필요)
-  local modified_files
-  modified_files=$(jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and (.name == "Edit" or .name == "MultiEdit")) | .input.file_path // empty' "$transcript" 2>/dev/null | sort -u)
+  local facts modified_files
+  facts=$(_transcript_facts "$transcript") || return 0
+  modified_files=$(jq -r '.edits | keys[]' <<< "$facts" 2>/dev/null | sort -u)
   local match_result=""
   local fp bn is_target section_body data_rows has_hae
   # while-read — 공백 포함 경로 안전 (unquoted word-split 제거)
   while IFS= read -r fp; do
     [ -z "$fp" ] && continue
-    bn=$(basename "$fp")
+    bn="${fp##*/}"
     is_target=0
     while IFS= read -r t; do
       [ "$bn" = "$t" ] && is_target=1
@@ -1805,17 +1901,10 @@ EOF_M
       matched_file="${match_result##*: }"
     fi
     # 첫 Edit/MultiEdit 이벤트 (target file 대상) 의 transcript 라인 번호 (0-based)
-    # perf: 단일 jq 패스 — 줄단위 echo|jq fork 루프 제거.
-    # 원 동작 보존: matched_file 비면 0, 매칭 파일은 있으나 이벤트 미발견이면 전체 라인 수.
+    # matched_file 비면 0, 매칭 파일은 있으나 이벤트 미발견이면 전체 라인 수.
     local offset=0
     if [ -n "$matched_file" ]; then
-      offset=$(jq -n --arg p "$matched_file" '
-        [inputs] as $all
-        | ([ $all | to_entries[]
-             | select(.value.type == "assistant")
-             | select([.value.message.content[]? | select(.type == "tool_use" and (.name == "Edit" or .name == "MultiEdit") and .input.file_path == $p)] | any)
-             | .key ] | first) // ($all | length)
-      ' "$transcript" 2>/dev/null)
+      offset=$(jq -r --arg p "$matched_file" 'if .bad then 0 else (.edits[$p] // .n) end' <<< "$facts" 2>/dev/null)
       [ -z "$offset" ] && offset=0
     fi
     jq -nc --arg id "R-5" --arg snippet "$match_result" --argjson offset "$offset" \

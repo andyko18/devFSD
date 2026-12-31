@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.12] — 2026-12-31
+
 ### Fixed
 - **일하고 있는데 계기판이 `완료` 로 멈춰 있던 것** — 두 가지였다. ① 세션은 본 폴더에서 열고 셸만 worktree 로 옮겨 일하면 계기판·관제판이 본 폴더의 끝난 작업을 보였다. 이제 devFSD 일을 하는 턴에 셸이 있는 같은 저장소의 작업 트리를 따라가 그쪽 기록을 읽는다. 들여다보기만 한 worktree·다른 저장소·기록이 더 새롭지 않은 곳은 따라가지 않는다. ② 끝난 작업 뒤에 에이전트가 돌아도 켜 둔 서버처럼 `완료 · 백그라운드 n건` 으로 세웠다. 이제 에이전트가 하나라도 돌면 달린다(서버만 남으면 종전대로 `완료`)
 
@@ -1277,7 +1279,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.11...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.12...HEAD
+[5.47.12]: https://github.com/andyko18/devFSD/compare/v5.47.11...v5.47.12
 [5.47.11]: https://github.com/andyko18/devFSD/compare/v5.47.10...v5.47.11
 [5.47.10]: https://github.com/andyko18/devFSD/compare/v5.47.9...v5.47.10
 [5.47.9]: https://github.com/andyko18/devFSD/compare/v5.47.8...v5.47.9

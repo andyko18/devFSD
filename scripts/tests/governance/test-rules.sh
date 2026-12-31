@@ -1227,6 +1227,46 @@ if [ "$_nb" = 1 ] && [ "$_nc" = 0 ]; then PASS=$((PASS+1)); echo "PASS T10.lane.
 else FAIL=$((FAIL+1)); echo "FAIL T10.lane.c 기록 위치 (걸린 작업=$_nb 활성 작업=$_nc)"; fi
 rm -rf "$_r5lane"
 
+# ── 대화 기록 이어 읽기 (20261231) ─────────────────────────────────────────
+# Stop 훅은 답변마다 돈다 — 기록 전체를 다시 읽지 않고, 저장한 위치 뒤에 늘어난 부분만 읽는다. 판정은 한 번에 읽은 것과 같아야 한다.
+_tf=$(mktemp -d); _tfl="$_tf/t.jsonl"
+_tf_text() { printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"%s"}]}}\n' "$1"; }
+_tf_bash() { printf '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"%s"}}]}}\n' "$1"; }
+_tf_r4() { (export DEVFSD_HOME="$_tf/home" SPECOPS_SCAN_MIN_BYTES=1; apply_assertion_without_test_rule "$rule_r4" "$_tfl"); }
+_tf_adv() { (export DEVFSD_HOME="$_tf/home" SPECOPS_SCAN_MIN_BYTES=1; _advisor_exec_evidence "$_tfl"; echo $?); }
+_tf_ok() { if [ "$2" = "$3" ]; then PASS=$((PASS+1)); echo "PASS $1"; else FAIL=$((FAIL+1)); echo "FAIL $1 (got=$2 want=$3)"; fi; }
+
+# T9.s1 저장본을 이어 쓴다 — 저장된 첫 주장 문구를 바꿔 두면 다음 판정에 그 문구가 나온다(앞부분을 다시 읽었다면 원래 문구가 나온다)
+{ echo '{"type":"user","message":{"role":"user","content":"비밀본문"}}'; _tf_text "이제 테스트 통과 입니다"; } > "$_tfl"
+_tf_r4 >/dev/null; _tfs=$(ls "$_tf"/home/scan/*.json 2>/dev/null | head -1)
+jq -c '.first = "저장본표지"' "$_tfs" > "$_tf/s" && cat "$_tf/s" > "$_tfs"
+_tf_text "다시 검증 완료" >> "$_tfl"
+_tf_ok "T9.s1 늘어난 부분만 읽는다(저장된 문구 유지 · 마지막 주장 줄 2)" "$(_tf_r4 | jq -r '"\(.offset) \(.evidence_snippet | test("저장본표지"))"')" "2 true"
+# T9.s2 저장본에 대화 본문이 없고 본인만 읽는다
+_tf_ok "T9.s2 저장본에 본문 없음 · 권한 600" "$(grep -c '비밀본문\|다시 검증' "$_tfs") $(ls -l "$_tfs" | cut -c1-10)" "0 -rw-------"
+# T9.s3 늘어난 부분에서 러너를 실행했으면 경고가 사라진다
+_tf_bash "bash scripts/tests/run-all.sh" >> "$_tfl"
+_tf_ok "T9.s3 이어 읽은 부분의 러너 실행 → 미매칭" "$(_tf_r4)" ""
+# T9.s4 파일이 바뀌면(앞부분이 다르다) 처음부터 다시 읽는다 — 옛 러너 실행 기록이 남지 않는다
+{ _tf_text "새 기록 — 모두 정상 동작"; _tf_text "$(printf 'x%.0s' $(seq 1 900))"; } > "$_tfl"
+_tf_ok "T9.s4 바뀐 파일 → 처음부터" "$(_tf_r4 | jq -r '"\(.offset) \(.evidence_snippet | test("정상 동작"))"')" "0 true"
+# T9.s5 줄 가운데서 끊긴 기록 — 끊긴 줄은 다음에 온전히 읽고 줄 번호도 밀리지 않는다
+_tf_text "여기도 테스트 통과" > "$_tf/line"; head -c 60 "$_tf/line" >> "$_tfl"; _a=$(_tf_r4 | jq -r .offset); tail -c +61 "$_tf/line" >> "$_tfl"
+_tf_ok "T9.s5 끊긴 줄을 이어 읽는다" "$_a $(_tf_r4 | jq -r .offset)" "0 2"
+# T9.s6 자문 호출과 결과가 서로 다른 읽기에 걸쳐도 짝을 맞춘다
+echo '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"ag1","name":"Agent","input":{"subagent_type":"devfsd:fresh-advisor-ko"}}]}}' >> "$_tfl"; _a=$(_tf_adv)
+echo '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"ag1","content":"권고"}]}}' >> "$_tfl"
+_tf_ok "T9.s6 호출 뒤 1(없음) → 결과 뒤 0(있음)" "$_a $(_tf_adv)" "1 0"
+# T9.s7 한 번에 읽는 양을 아주 작게 해도(1바이트 = 줄마다 저장) 결과가 같다 · perl 이 없어도 같다 · 저장 폴더를 못 써도 같다
+_a=$(rm -rf "${_tf:?}/home"; export SPECOPS_SCAN_CHUNK_BYTES=1; _tf_r4)
+_b=$(command() { [ "${2:-}" = perl ] && return 1; builtin command "$@"; }; _tf_r4)
+_c=$(rm -rf "${_tf:?}/home"; : > "$_tf/home"; _tf_r4); rm -f "$_tf/home"
+_tf_ok "T9.s7 작은 조각·perl 없음·저장 불가 모두 같은 결과" "$(jq -r .offset <<< "$_a") $([ "$_a" = "$_b" ] && [ "$_a" = "$_c" ] && echo same)" "2 same"
+# T9.s8 깨진 줄이 섞이면 자문 증거는 판정 불가(2)다 — 못 읽은 것을 "호출 안 했다"로 보지 않는다
+{ _tf_text "a"; echo '{"type":"assistant","message":{깨짐}}'; _tf_text "b"; } > "$_tfl"
+_tf_ok "T9.s8 깨진 줄 → 판정 불가" "$(_tf_adv)" "2"
+rm -rf "$_tf"
+
 echo
 echo "==== Results: PASS=$PASS FAIL=$FAIL ===="
 [ "$FAIL" -eq 0 ]

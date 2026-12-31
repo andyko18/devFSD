@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.9] — 2026-12-31
+
 ### Fixed
 - **AI 가 멈췄는데 계기판이 계속 `자율주행 중` 으로 돌던 것** — 켜 둔 서버 같은 백그라운드 명령이 하나라도 남으면 일하는 중으로 셌다.
   - 사용 한도나 오류로 턴이 끝나면 남은 작업과 상관없이 `한도로 멈춤`·`오류로 멈춤` 을 보이고 핸들을 세운다. 다시 말을 걸면 풀린다.
@@ -1261,7 +1263,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.8...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.9...HEAD
+[5.47.9]: https://github.com/andyko18/devFSD/compare/v5.47.8...v5.47.9
 [5.47.8]: https://github.com/andyko18/devFSD/compare/v5.47.7...v5.47.8
 [5.47.7]: https://github.com/andyko18/devFSD/compare/v5.47.6...v5.47.7
 [5.47.6]: https://github.com/andyko18/devFSD/compare/v5.47.5...v5.47.6

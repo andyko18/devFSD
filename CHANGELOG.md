@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.11] — 2026-12-31
+
 ### Fixed
 - **긴 대화에서 답변이 끝날 때마다 몇 초씩 기다리던 것** — 답변 뒤 점검 훅이 매번 대화 기록 전체를 여러 번 다시 읽었다(410MB 기록에서 11.5초, 더 크면 제한 30초에 걸려 점검 없이 끊겼다). 이제 늘어난 부분만 읽는다(같은 기록에서 0.4초 · 처음 한 번 2.9초). 판정 결과는 같다. 읽은 위치와 판정에 쓰는 사실만 `~/.claude/devfsd/scan/` 에 저장하고 대화 본문은 저장하지 않는다.
 
@@ -1272,7 +1274,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.10...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.11...HEAD
+[5.47.11]: https://github.com/andyko18/devFSD/compare/v5.47.10...v5.47.11
 [5.47.10]: https://github.com/andyko18/devFSD/compare/v5.47.9...v5.47.10
 [5.47.9]: https://github.com/andyko18/devFSD/compare/v5.47.8...v5.47.9
 [5.47.8]: https://github.com/andyko18/devFSD/compare/v5.47.7...v5.47.8

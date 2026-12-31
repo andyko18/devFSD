@@ -150,7 +150,7 @@ _decided() {  # <FID> <승인됨 0|1> <꼬리표> → `A<탭>- 줄`(확인받지
     [ -z "$inline" ] || printf 'U\t%s\n' "$(printf '%s\n' "$inline" | grep -c .)"
   else docs=$(printf '%s\n%s\n' "$docs" "$inline" | grep .); fi
   [ -z "$docs" ] || printf '%s\n' "$docs" | sed 's/^ASSUMED · //' | _clean 300 | awk -v t="$tag" -v s="$3" '{ print t "\t- " $0 s }'
-  assum_decisions "$SPECOPS" "$1" assumed | sed 's/^\[assumed\] //' | _clean 300 | awk -v s="$3" '{ print "A\t- " $0 s }'
+  assum_decisions "$SPECOPS" "$1" 'assumed|rejected' | sed -e 's/^\[assumed\] //' -e 's/^\[rejected\] /리뷰 지적 기각: /' | _clean 300 | awk -v s="$3" '{ print "A\t- " $0 s }'
   q=$(assum_open_questions "$SPECOPS" "$1"); [ "$q" = 0 ] || printf 'Q\t%s\n' "$q"
   assum_has_reports "$SPECOPS" "$1" && printf 'R\t1\n'
   assum_unverified "$SPECOPS" "$1" | _clean 240 | awk -v s="$3" '{ print "V\t- " $0 s }'

@@ -416,6 +416,12 @@ if has commands/basic.md 'dev-decision\.sh add <FID> assumed' 'dev-decision\.sh 
 else
   nope "승인 뒤 정한 것의 보고 소실" "사용자가 모르는 채 PR 을 받는다"
 fi
+if has commands/basic.md 'dev-decision\.sh add <FID> rejected' '스스로 기각하지 않는다' && has skills/implementing-ko/fix-round.md '틀린 지적' 'rejected' \
+   && has "$A" '\*\*틀린 지적\*\*' 'dev-decision\.sh add <FID> rejected' '스스로 기각하지 않는다'; then
+  ok "틀린 리뷰 지적: Important 는 근거를 적어 기각 · Critical·must·보안은 사용자에게 묻는다(기본·풀)"
+else
+  nope "틀린 리뷰 지적 처리 규칙 소실" "틀린 지적도 그대로 고치거나, 근거 없이 물린다"
+fi
 if has scripts/_internal/collect-assumptions.sh 'assum_decisions' '개발 중 결정 · ' && has scripts/_internal/assumptions-lib.sh 'dev-decisions\.md'; then
   ok "collect-assumptions: batch 다이제스트가 개발 중 결정을 모은다"
 else

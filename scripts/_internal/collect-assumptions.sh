@@ -69,7 +69,7 @@ _add() {  # <open|ok> <FID> <줄들> — 해당 절에 FID 묶음으로 붙이�
 for fid in $fids; do
   docs=$(assum_doc_items "$SPECOPS" "$fid")
   inline=$(assum_inline_items "$SPECOPS" "$fid")
-  mine=$(assum_decisions "$SPECOPS" "$fid" 'fixed|backlog|order|retry|skip|assumed' | sed 's/^/개발 중 결정 · /')
+  mine=$(assum_decisions "$SPECOPS" "$fid" 'fixed|backlog|order|retry|skip|assumed|rejected' | sed 's/^/개발 중 결정 · /')
   yes=$(assum_decisions "$SPECOPS" "$fid" 'approval' | sed 's/^/승인 기록 · /')
   if [ "$batch_ok" = 1 ]; then
     _add open "$fid" "$mine"

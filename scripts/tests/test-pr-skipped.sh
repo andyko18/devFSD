@@ -170,6 +170,11 @@ printf -- '- 2026-12-24T00:00:00Z [approval] spec 1장 승인 · PR 생성 포�
 s=$(_ask "$(run "$U")")
 has "1줄은 승인 전에 적었는지" "$s" && ! has "<details>" "$s" && ! has "없음 —" "$s" && ok "A7 승인 기록이 있어도 본문의 (ASSUMED) 를 승인받은 것으로 적지 않는다" || nope "A7" "$s"
 
+J=20261231-reject; mk "$J"; gates "$J" PASS PASS PASS
+printf -- '- 2026-12-31T00:00:00Z [approval] spec 1장 승인 · PR 생성 포함\n- 2026-12-31T00:00:00Z [rejected] 널 검사 누락 — src/a.ts:10 에서 이미 막는다\n' > "$TD/.specops/$J/dev-decisions.md"
+s=$(_ask "$(run "$J")")
+has "리뷰 지적 기각: 널 검사 누락" "$s" && has "src/a.ts:10" "$s" && ! has "없음 —" "$s" && ok "A8 기각한 리뷰 지적은 근거와 함께 PR 본문에 실린다" || nope "A8" "$s"
+
 # ── P: 일부만 돈 보안 검사 · E2E (20261224 — "모두 돌렸다" 로 적혔다)
 sec() {  # <FID> <근거 줄> — 보안 절의 근거를 바꾼 evidence
   mk "$1"; gates "$1" PASS PASS PASS

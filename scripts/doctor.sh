@@ -481,14 +481,17 @@ _chk_effort_env() {
   fi
 }
 
-# 관제판(mod) — Claude Code 2.1.287 이상에서만 로드된다. 조회만 한다.
+# 관제판·계기판(mod) — 화면이 뜨는 최소 버전은 2.1.309 다(README·docs/gauge.md 와 같은 값). 조회만 한다.
+#   자동 모드는 2027-02-16 부터 2.1.345 이상에서만 서버 검사를 받는다 — 그 아래면 안내만 덧붙인다(경고로 세지 않는다).
+#   출처 https://claude.com/changelog/auto-mode-changes-february-16
 _chk_console() {
-  local v min=2.1.287
+  local v min=2.1.309 auto=2.1.345 note=""
   if ! command -v claude >/dev/null 2>&1; then _add console unknown "claude CLI 없음 — 관제판(mod) 버전 판정 불가" ""; return; fi
   v=$(claude --version 2>/dev/null | sed -n 's/^\([0-9][0-9.]*\).*/\1/p')
   if [ -z "$v" ]; then _add console unknown "claude --version 출력을 판독하지 못함 — 관제판(mod) 버전 판정 불가" ""; return; fi
-  if [ "$(printf '%s\n%s\n' "$min" "$v" | sort -V | head -1)" = "$min" ]; then _add console ok "Claude Code $v — 관제판 사용 가능(2.1.287 이상)" ""
-  else _add console warn "Claude Code $v < $min — 관제판 비활성" "Claude Code 를 2.1.287 이상으로 올리세요"; fi
+  [ "$(printf '%s\n%s\n' "$auto" "$v" | sort -V | head -1)" = "$auto" ] || note=" · 자동 모드를 쓰면 2027-02-16 전에 $auto 이상으로 올려야 한다"
+  if [ "$(printf '%s\n%s\n' "$min" "$v" | sort -V | head -1)" = "$min" ]; then _add console ok "Claude Code $v — 관제판 사용 가능($min 이상)$note" ""
+  else _add console warn "Claude Code $v < $min — 관제판 비활성$note" "Claude Code 를 $min 이상으로 올리세요"; fi
 }
 
 JSON=0

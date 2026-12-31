@@ -5,6 +5,7 @@
 #   dev-decision.sh show <FID> [--backlog]
 # 종류: fixed(리뷰 지적을 이번 FID 에서 고침) · backlog(다음 작업으로 넘김) · order(순서·진행 방식 선택)
 #       retry(한도 초과 뒤 자동 재시도) · skip(게이트·단계 건너뜀) · approval(사용자가 승인한 것)
+#       rejected(리뷰 지적이 틀려 고치지 않음 — 근거 필수 · PR 본문에도 실린다)
 #       assumed(승인 뒤 확인하지 못한 채 둔 전제 · 사용자가 겪을 동작을 바꾸는 선택 — PR 본문에도 실린다)
 # Exit: 0 = 기록·출력 완료(0건 포함) · 1 = 사용 오류·쓰기 거부
 #
@@ -14,8 +15,8 @@
 #   기록 형식(1건 = 1줄)과 출력(전 줄 + 건수)을 고정해 과소보고를 막는다.
 set -u
 
-KINDS="fixed backlog order retry skip approval assumed"
-KIND_RE="fixed|backlog|order|retry|skip|approval|assumed"
+KINDS="fixed backlog order retry skip approval assumed rejected"
+KIND_RE="fixed|backlog|order|retry|skip|approval|assumed|rejected"
 # worktree 에서 불러도 FID 기록이 메인에만 있으면 메인을 쓴다 (SPECOPS_ROOT 만 내보낸다 — 아래 세 갈래가 그대로 받는다)
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/_internal/specops-root.sh" 2>/dev/null && specops_root_export "${2:-}"
 # 하위 디렉터리에서 불러도 repo 의 .specops 를 찾는다 (SPECOPS_ROOT 가 있으면 그것이 우선)
@@ -42,6 +43,7 @@ if [ "$cmd" = add ]; then
   kind="${3:-}"; decision=$(oneline "${4:-}"); reason=$(oneline "${5:-}")
   case " $KINDS " in *" $kind "*) ;; *) die "종류는 다음 중 하나: $KINDS (받은 값: ${kind:-없음})" ;; esac
   [ -n "$decision" ] || die "결정 내용이 비어 있다"
+  [ "$kind" != rejected ] || [ -n "$reason" ] || die "rejected 는 근거가 필요하다 — 지적이 틀렸음을 보이는 파일:줄이나 실행 결과를 적는다(없으면 고친다)"
   if [ ! -f "$file" ]; then
     printf '# 개발 중 결정 — %s\n\n> `[approval]` 은 사용자가 승인한 것이고, 나머지는 **묻지 않고** 정한 것이다. PR 게이트에서 사용자에게 보여 준다 (dev-decision.sh 가 기록 — 손으로 고치지 않는다).\n\n' "$fid" > "$file" \
       || die "쓰기 실패: $file"

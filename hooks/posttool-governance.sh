@@ -71,6 +71,7 @@ _gov_cmd_moves_git "$(_strip_quoted_strings "$(_strip_heredoc_bodies "$tool_cmd"
   || { _gov_apply_git_target "$(echo "$input" | jq -r '.cwd // empty' 2>/dev/null)"; _gov_apply_record_root; }   # 감사 범위·기록 루트도 셸이 있는 worktree 기준 (20261016-hook-worktree-target · 20261106-worktree-specops-root)
 
 fid=$(detect_fid)
+_GOV_AFTER_COMMIT=1   # 이 훅은 커밋 뒤에 돈다 — 영수증을 스테이징이 아니라 HEAD 로 본다(apply_lookback_rule)
 
 matches=""
 while IFS= read -r rule; do

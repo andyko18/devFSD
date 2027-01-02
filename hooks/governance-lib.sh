@@ -342,12 +342,18 @@ _RUNNER_ANCHOR_PAT='(^|[;&|(\n])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]
 _RUNNER_DIRECT_PAT='(^|[;&|]|(?<!=)\(|(?<!\\)\n)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=("[^"]*"|'"'"'[^'"'"']*'"'"'|\\[[:space:]]|[^[:space:]"'"'"'])*[[:space:]]+)*(rtk[[:space:]]+(proxy[[:space:]]+)?)?(("[^"]*"|'"'"'[^'"'"']*'"'"'|\\[[:space:]]|[^[:space:]"'"'"'`=;&|()<>#])*("[^"]*|'"'"'[^'"'"']*)?/run-verification\.sh["'"'"']?[[:space:]]+["'"'"']?([0-9]{8}-|--batch[[:space:]]|\$\{?(FID|fid)([^A-Za-z0-9_]|$))|(\\[[:space:]]|[^[:space:]"'"'"'`=;&|()<>#])*tests/run-(all|related)\.sh([[:space:];&|)]|$))'
 _RUNNER_ANCHOR_PAT="${_RUNNER_ANCHOR_PAT}|${_RUNNER_DIRECT_PAT}"
 
+# 실행 결과를 id 로 바로 찾는다(20270102) — 종전엔 러너 실행마다 결과 전부를 훑어, 긴 대화(러너 1,063건 · 결과 10,568건)에서
+#   판정 한 번이 5초였다. 같은 id 가 둘이면 종전처럼 먼저 나온 것을 쓴다.
+# shellcheck disable=SC2016  # jq 변수다
+_RES_JQ_DEF='def res_index: reduce .[] as $r ({}; ($r.id | tostring) as $k | if has($k) then . else .[$k] = $r.out end);
+'
 # 읽을 수 없는 줄이 섞인 transcript (20261115) — 판정 본체(_verify_exec_evidence_raw)는 jq --slurpfile 이라 깨진 줄 하나에 통째로
 #   실패해 rc 2(판정 불가 → 통과)였다. 기록 중이라 잘린 마지막 줄 하나로도 실행 증거 게이트가 흔적 없이 꺼졌다(재현 20261115).
 #   rc 2 일 때만 한 번 더 본다(hot path 추가 비용 없음): 파일이 통째로는 안 읽히면 읽을 수 있는 줄만 추려 다시 판정하고
 #   그 사실을 degraded 로 남긴다. 파일은 읽히는데 판정 불가(이벤트 0건 등)이거나 한 줄도 못 읽으면 종전대로 2 다.
 _verify_exec_evidence() {
   local rc tmp
+  set -- "$(_gov_slim "${1:-}")" "${2:-}"
   _verify_exec_evidence_raw "$@"; rc=$?
   [ "$rc" -eq 2 ] || return "$rc"
   [ -n "${1:-}" ] && [ -f "$1" ] && command -v jq >/dev/null 2>&1 || return 2
@@ -376,7 +382,7 @@ _verify_exec_evidence_raw() {
     --arg doc_re "$FC_DOC_RE" --arg runtime_re "$FC_RUNTIME_RE" \
     --arg root_phys "$(git rev-parse --show-toplevel 2>/dev/null)" \
     --arg root_log "$(_fc_root_log)" \
-    --argjson plugin_repo "$(fc::is_plugin_repo && echo true || echo false)" "$_FC_JQ_DEF"'
+    --argjson plugin_repo "$(fc::is_plugin_repo && echo true || echo false)" "$_FC_JQ_DEF$_RES_JQ_DEF"'
     # 이 러너 실행이 **이 FID** 의 것인가 (20261009). run-verification.sh 뒤에 FID 가 글자로 적혀 있는데 그 안에 이 FID 가
     #   없으면 다른 FID 를 검증한 것이다. 한 세션에서 FID 여럿을 다루면(batch) 앞 FID 의 PASS 가 뒤 FID 의 커밋을 열었다.
     #   FID 가 글자로 적히지 않은 명령(변수 `"$FID"` · run-all.sh)은 판단하지 않는다(거짓 차단 금지). 1-인자 호출($fid 빈 값)은 종전대로다.
@@ -398,7 +404,7 @@ _verify_exec_evidence_raw() {
                 | .message.content[]?
                 | select(.type=="tool_result" and (.is_error != true))   # 에러 결과는 증거 불인정
                 | {id: .tool_use_id,
-                   out: (.content | if type=="string" then . else tostring end)})) as $res
+                   out: (.content | if type=="string" then . else tostring end)}) | res_index) as $rix
     # 마지막 유효 실행증거의 전역 tool_use 인덱스 (없으면 -1)
     # 선행자 클래스의 \\n: Bash tool command 는 흔히 멀티라인이다(`cd <path>` 다음 줄에 러너).
     #   줄바꿈이 없으면 2번째 줄의 러너가 ^ 에도 [;&|(] 에도 안 걸려 **정직한 실행을 미인식→deny**
@@ -417,7 +423,7 @@ _verify_exec_evidence_raw() {
          | select(.cmd | test($anchor))
          | select(fid_ok(.cmd))
          | . as $u
-         | ($res | map(select(.id == $u.id)) | .[0].out // "")
+         | ($rix[$u.id | tostring] // "")
          | select(test("VERIFY: PASS") and (test("VERIFY: (PARTIAL|FAIL)") | not))
          | $i ] | max // -1) as $lasthit
     # ── 백그라운드 실행 증거 (20260807-bg-verify-evidence) — 기존 $lasthit 경로 무손상 ──
@@ -436,7 +442,7 @@ _verify_exec_evidence_raw() {
          | select(.cmd | test($anchor))
          | select(fid_ok(.cmd))
          | . as $u
-         | ($res | map(select(.id == $u.id)) | .[0].out // "")
+         | ($rix[$u.id | tostring] // "")
          | select(test("Output is being written to: "))
          | (split("Output is being written to: ")[1] | split(" ")[0] | rtrimstr(".")) as $path
          | select($path | length > 0)
@@ -445,7 +451,7 @@ _verify_exec_evidence_raw() {
                     | select(.name=="Read")
                     | select((.input.file_path // "") == $path)
                     | . as $r
-                    | ($res | map(select(.id == $r.id)) | .[0].out // "")
+                    | ($rix[$r.id | tostring] // "")
                     | select(test("VERIFY: PASS") and (test("VERIFY: (PARTIAL|FAIL)") | not))
                     | 1 ] | length > 0)
          | $i ] | max // -1) as $bghit
@@ -504,9 +510,8 @@ _verify_exec_evidence_raw() {
              | 1 ] | length > 0)
          # ★ 결과 존재 확인이 먼저다 — $res 는 is_error!=true 만 담으므로 에러 결과는
          #   조인에서 빠져 "" 가 되고, "" 엔 실패 토큰이 없어 성공으로 오판된다(T34 잠금).
-         | ($res | map(select(.id == $u.id))) as $r
-         | select($r | length > 0)
-         | ($r[0].out // "")
+         | $rix[$u.id | tostring]
+         | select(. != null)
          # ★ 백그라운드 스텁 차단 — bg Bash 의 결과는 실행 출력이 아니라 스텁이다.
          #   막지 않으면 러너를 띄우고 **결과를 보지도 않은 채** 커밋이 열린다(T41).
          #   문자열은 아래 $bghit(및 _bg_pending_path)이 쓰는 것과 동일하다.
@@ -567,13 +572,14 @@ _verify_exec_evidence_raw() {
 # ★ 별도 함수인 이유는 _bg_pending_path 와 같다 — _verify_exec_evidence 는 서브셸 안에서 돌아
 #   변수 전파가 안 되고, 진단은 deny 경로에서만 필요해 jq 1회 추가 비용이 hot path 에 없다.
 _verify_stale_cause() {  # $1=transcript → stdout "stale <파일>" 또는 빈 문자열
+  set -- "$(_gov_slim "${1:-}")"
   [ -n "${1:-}" ] && [ -f "$1" ] || return 0
   command -v jq >/dev/null 2>&1 || return 0
   jq -rn --slurpfile a "$1" --arg anchor "$_RUNNER_ANCHOR_PAT" \
     --arg doc_re "$FC_DOC_RE" --arg runtime_re "$FC_RUNTIME_RE" \
     --arg root_phys "$(git rev-parse --show-toplevel 2>/dev/null)" \
     --arg root_log "$(_fc_root_log)" \
-    --argjson plugin_repo "$(fc::is_plugin_repo && echo true || echo false)" "$_FC_JQ_DEF"'
+    --argjson plugin_repo "$(fc::is_plugin_repo && echo true || echo false)" "$_FC_JQ_DEF$_RES_JQ_DEF"'
     # 진단은 판정과 **같은 기준**을 써야 한다 — 어긋나면 deny 문안이 거짓 원인을 말한다
     #   (gbrain 20260910-commit-scope-prelude: 틀린 원인 표시가 사용자를 오진으로 몬다).
     #   그래서 위 _FC_JQ_DEF 를 판정 경로와 **같은 문자열로** 연접해 쓴다.
@@ -581,14 +587,14 @@ _verify_stale_cause() {  # $1=transcript → stdout "stale <파일>" 또는 빈 
     | ($tus | length) as $all
     | ($a | map(select(.type=="user") | .message.content[]?
                 | select(.type=="tool_result" and (.is_error != true))
-                | {id: .tool_use_id, out: (.content | if type=="string" then . else tostring end)})) as $res
+                | {id: .tool_use_id, out: (.content | if type=="string" then . else tostring end)}) | res_index) as $rix
     | ([ range(0; $all) as $i
          | $tus[$i]
          | select(.name=="Bash")
          | {id: .id, cmd: (.input.command // "")}
          | select(.cmd | test($anchor))
          | . as $u
-         | ($res | map(select(.id == $u.id)) | .[0].out // "")
+         | ($rix[$u.id | tostring] // "")
          | select(test("VERIFY: PASS") and (test("VERIFY: (PARTIAL|FAIL)") | not))
          | $i ] | max // -1) as $lasthit
     | ([ range(0; $all) as $i
@@ -610,12 +616,13 @@ _verify_stale_cause() {  # $1=transcript → stdout "stale <파일>" 또는 빈 
 #   호출돼 그 안에서 설정한 변수가 부모로 전파되지 않는다(Phase B 적발). 안내문 생성은 deny
 #   경로에서만 일어나므로 여기서 jq 를 1회 더 도는 비용은 hot path 에 영향이 없다.
 _bg_pending_path() {  # $1=transcript → stdout 경로 (없으면 빈 문자열)
+  set -- "$(_gov_slim "${1:-}")"
   [ -n "${1:-}" ] && [ -f "$1" ] || return 0
   jq -rn --slurpfile a "$1" --arg anchor "$_RUNNER_ANCHOR_PAT" \
     --arg doc_re "$FC_DOC_RE" --arg runtime_re "$FC_RUNTIME_RE" \
     --arg root_phys "$(git rev-parse --show-toplevel 2>/dev/null)" \
     --arg root_log "$(_fc_root_log)" \
-    --argjson plugin_repo "$(fc::is_plugin_repo && echo true || echo false)" "$_FC_JQ_DEF"'
+    --argjson plugin_repo "$(fc::is_plugin_repo && echo true || echo false)" "$_FC_JQ_DEF$_RES_JQ_DEF"'
     # 안내도 판정과 같은 기준을 쓴다 — 어긋나면 "Read 하면 인정됩니다" 가 거짓이 되고
     #   안내 이행 후 동일 메시지 재차단 → BYPASS 스파이럴(dogfood #418→#421) 조건이 된다.
     #   그래서 위 _FC_JQ_DEF 를 판정 경로와 **같은 문자열로** 연접해 쓴다(사본 금지 — Phase C I-1).
@@ -623,14 +630,14 @@ _bg_pending_path() {  # $1=transcript → stdout 경로 (없으면 빈 문자열
     | ($tus | length) as $all
     | ($a | map(select(.type=="user") | .message.content[]?
                 | select(.type=="tool_result" and (.is_error != true))
-                | {id: .tool_use_id, out: (.content | if type=="string" then . else tostring end)})) as $res
+                | {id: .tool_use_id, out: (.content | if type=="string" then . else tostring end)}) | res_index) as $rix
     | ([ range(0; $all) as $i
          | $tus[$i]
          | select(.name=="Bash")
          | {id: .id, cmd: (.input.command // "")}
          | select(.cmd | test($anchor))
          | . as $u
-         | ($res | map(select(.id == $u.id)) | .[0].out // "")
+         | ($rix[$u.id | tostring] // "")
          | select(test("Output is being written to: "))
          | (split("Output is being written to: ")[1] | split(" ")[0] | rtrimstr(".")) as $path
          | select($path | length > 0)
@@ -1384,6 +1391,7 @@ apply_lookback_rule() {
   # ★ detect_fid 는 아래에서 최대 2회 더 쓰인다(R-1 receipt 창·자기보고 면제). 훅 경로라
   #   지연이 체감에 직결돼(NFR-3) **1회만 부르고 재사용**한다 — 20260809 리뷰 지적.
   local _exec_rc _efid
+  transcript=$(_gov_slim "$transcript")   # 아래 판정·진단이 모두 이 파일을 읽는다(못 만들면 원본)
   _efid=$(detect_fid 2>/dev/null || echo "")
   _verify_exec_evidence "$transcript" "${_efid:+.specops/$_efid}"; _exec_rc=$?
 
@@ -1417,7 +1425,13 @@ apply_lookback_rule() {
       _rtask=$(_infer_commit_task "$tool_cmd")
       _rrc=2
       if [ -n "$_rtask" ] && [ -f "$_CHECK_TASK_RECEIPT_SH" ]; then
-        bash "$_CHECK_TASK_RECEIPT_SH" "$_rfid" "$_rtask" >/dev/null 2>&1
+        # 커밋 뒤 감사(posttool)는 스테이징이 비어 있다 — 종전 그대로 물으면 정상 태스크 커밋마다 "무효" 가 되어 거짓 경고가 쌓였다
+        #   (20270102 하류 실측). 방금 커밋된 파일로 묻는다. quick 구조는 _quick_commit_sealed 가 이미 본다.
+        if [ "${_GOV_AFTER_COMMIT:-0}" = 1 ] && ! _quick_structure "$_rfid"; then
+          bash "$_CHECK_TASK_RECEIPT_SH" "$_rfid" "$_rtask" --committed >/dev/null 2>&1
+        else
+          bash "$_CHECK_TASK_RECEIPT_SH" "$_rfid" "$_rtask" >/dev/null 2>&1
+        fi
         _rrc=$?
       fi
       # quick 구조의 커밋은 스테이징된 것만 커밋하는 명령이어야 한다 — 판정기는 스테이징을 보는데 `-a`·경로 인자는
@@ -1768,6 +1782,118 @@ _transcript_facts() {
     [ "$(jq -r '.eof' <<< "$st")" = true ] && break
   done
   jq -c --arg f "$first" --argjson x "$run" "$mark" <<< "$facts"
+}
+
+# ── 커밋·PR 판정이 읽을 추린 기록 (20270102) ─────────────────────────────────────
+# 커밋·PR 마다 앞뒤 훅이 기록 전체를 2~4번 읽었다 — 638MB 기록에서 27초·13초, 하류에서 제한 30초에 걸려 감사가 끊겼다.
+#   판정 식은 그대로 두고 **읽을 파일만** 줄인다: 도구 호출과 결과만 남긴 같은 꼴의 JSONL 을 만들고, 다음에는 늘어난 줄만 덧붙인다.
+#   줄 수는 원본과 같다(상관없는 줄은 `{}` — 줄 번호가 근거로 남는다). 결과 글은 판정이 보는 것만 남긴다: 검증 판정 낱말 ·
+#   백그라운드 출력 경로 · 마지막 3줄(실패 낱말이 없는 줄은 `·` 로 바꾼다 — 그런 줄은 판정을 바꾸지 못한다).
+# 저장: 위와 같은 scan 폴더의 <경로 지문>.<inode>.<읽은 위치>.<위치 앞 64바이트 지문>.slim.jsonl (0600). 위치를 이름에 담아
+#   내용과 위치가 한 번의 이름 바꾸기로 같이 바뀐다. 다른 훅이 읽는 중일 수 있어 옛 판은 10분 뒤에 지운다.
+# ★ 못 만들면 **원본 경로**를 낸다 — 빈 경로나 없는 파일을 주면 판정 불가(rc 2)가 되어 커밋이 그냥 열린다.
+#   끝줄이 아직 쓰이는 중이어도 원본을 읽는다. 작은 기록(SPECOPS_SCAN_MIN_BYTES 미만)·perl 없음도 원본이다.
+_gov_slim() {  # <기록> → stdout 읽을 경로 (항상 rc 0)
+  local tr="${1:-}" out=""
+  case "$tr" in *.slim.jsonl) printf '%s' "$tr"; return 0 ;; esac
+  if [ -f "$tr" ] && [ "$(wc -c < "$tr" | tr -d ' ')" -ge "${SPECOPS_SCAN_MIN_BYTES:-2000000}" ]; then
+    out=$(_gov_slim_build "$tr" 2>/dev/null) || out=""
+  fi
+  if [ -n "$out" ] && [ -f "$out" ]; then printf '%s' "$out"; else printf '%s' "$tr"; fi
+}
+
+_gov_slim_build() {
+  local tr="$1" box="${DEVFSD_HOME:-$HOME/.claude/devfsd}/scan" chunk="${SPECOPS_SCAN_CHUNK_BYTES:-200000000}"
+  local key cur f rest pos ino sum tmp st new go eof
+  command -v perl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 1
+  umask 077
+  [ ! -L "$box" ] && mkdir -p "$box" || return 1
+  key="$box/$(printf '%s' "$tr" | cksum | tr ' ' '-')"
+  while :; do
+    cur=""; pos=0; ino=0; sum=-
+    for f in "$key".*.slim.jsonl; do
+      [ -f "$f" ] && [ ! -L "$f" ] || continue
+      rest="${f#"$key".}"; rest="${rest#*.}"; rest="${rest%%.*}"
+      case "$rest" in ''|*[!0-9]*) continue ;; esac
+      [ "$rest" -ge "$pos" ] && { cur="$f"; pos="$rest"; }
+    done
+    if [ -n "$cur" ]; then
+      touch -c "$cur"
+      rest="${cur#"$key".}"; ino="${rest%%.*}"; rest="${rest#*.*.}"; sum="${rest%%.*}"
+    else
+      find "$box" -name '*.slim.*' -type f -mtime +30 -exec rm -f {} + 2>/dev/null
+    fi
+    tmp="$key.$$.$RANDOM.slim.tmp"
+    _gov_slim_lines "$tr" "$pos" "$ino" "$sum" "$chunk" "$tmp.st" | _gov_slim_fold > "$tmp"
+    case "${PIPESTATUS[*]}" in "0 0") ;; *) rm -f "$tmp" "$tmp.st"; return 1 ;; esac
+    st=$(cat "$tmp.st" 2>/dev/null); rm -f "$tmp.st"
+    read -r go ino pos sum eof <<< "$st"
+    [ -n "$eof" ] || { rm -f "$tmp"; return 1; }
+    new="$key.$ino.$pos.$sum.slim.jsonl"
+    if [ "$go" = go ] && [ "$new" = "$cur" ]; then
+      rm -f "$tmp"
+    else
+      if [ "$go" = go ]; then
+        { cat "$cur" "$tmp" > "$tmp.all" && mv -f "$tmp.all" "$tmp"; } || { rm -f "$tmp" "$tmp.all"; return 1; }
+      elif [ -n "$cur" ]; then
+        rm -f "$key".*.slim.jsonl   # 원본이 바뀌었다 — 옛 사본을 남기면 더 큰 위치라 계속 골라진다
+      fi
+      mv -f "$tmp" "$new" || { rm -f "$tmp"; return 1; }
+      find "$box" -name "${key##*/}.*.slim.*" ! -name "${new##*/}" -type f -mmin +10 -exec rm -f {} + 2>/dev/null
+    fi
+    case "$eof" in
+      more) ;;
+      end) printf '%s' "$new"; return 0 ;;
+      *) return 1 ;;   # 끝줄이 쓰이는 중 — 원본으로 판정한다
+    esac
+  done
+}
+
+# 새로 늘어난 줄을 낸다. 도구 호출·결과가 없는 줄은 `{}`, JSON 꼴이 아닌 줄은 깨진 줄로 둔다(판정기의 깨진 줄 처리로 간다).
+#   <상태 파일> 에 `go|new <inode> <위치> <지문> end|more|partial` 1줄을 쓴다.
+_gov_slim_lines() {  # <기록> <위치> <inode> <지문> <최대 바이트> <상태 파일>
+  perl -MDigest::MD5=md5_hex -e '
+    use strict; my ($f, $pos, $ino, $sum, $max, $st) = @ARGV;
+    open(my $h, "<:raw", $f) or exit 3;
+    my @s = stat($h);
+    my $near = sub { my $k = $_[0] < 64 ? $_[0] : 64; my $b = ""; seek($h, $_[0] - $k, 0); read($h, $b, $k); md5_hex($b) };
+    my $go = $pos > 0 && $s[1] == $ino && $s[7] >= $pos && $near->($pos) eq $sum;
+    $pos = 0 unless $go;
+    my ($from, $how) = ($pos, "more");
+    seek($h, $pos, 0);
+    while ($pos - $from < $max) {
+      my $l = <$h>;
+      if (!defined $l) { $how = "end"; last }
+      if (substr($l, -1) ne "\n") { $how = $l =~ /\A\s*\z/ ? "end" : "partial"; last }
+      $pos += length $l;
+      next if $l =~ /\A\s*\z/;
+      chomp $l; $l =~ s/\s+\z//; $l =~ s/\A\s+//;
+      if (substr($l, 0, 1) ne "{" || substr($l, -1) ne "}") { print "{bad\n" }
+      elsif (index($l, "\"tool_use\"") >= 0 || index($l, "\"tool_result\"") >= 0) { print $l, "\n" }
+      else { print "{}\n" }
+    }
+    close(STDOUT) or exit 4;
+    open(my $o, ">", $st) or exit 5;
+    print $o join(" ", ($go ? "go" : "new"), $s[1], $pos, $near->($pos), $how), "\n";
+    close($o) or exit 5;
+  ' "$@"
+}
+
+_gov_slim_fold() {
+  jq -Rr '
+    def out: (.content | if type == "string" then . elif type == "array" then map(if (type == "object" and .type == "image") then {type} else . end) | tostring else tostring end);
+    def brief: . as $t
+      | [ (if test("VERIFY: PASS") then "VERIFY: PASS" else empty end),
+          (if test("VERIFY: PARTIAL") then "VERIFY: PARTIAL" else empty end),
+          (if test("VERIFY: FAIL") then "VERIFY: FAIL" else empty end),
+          (if contains("Output is being written to: ") then "Output is being written to: " + (split("Output is being written to: ")[1] | split(" ")[0]) + " " else empty end),
+          ($t | split("\n") | map(select(test("^[ \t]*$") | not)) | .[-3:][] | if test("(?i)fail|error|실패|오류|에러") then . else "·" end) ]
+      | join("\n");
+    def slim: {type, message: {content: [ .message.content[]? | objects
+        | if .type == "tool_use" then {type, id, name, input: (.input | if type == "object" then {command, file_path, notebook_path, skill} | with_entries(select(.value != null)) else {} end)}
+          elif .type == "tool_result" then {type, tool_use_id, is_error, content: (out | brief)}
+          else empty end ]}};
+    if . == "{}" or . == "{bad" then . else ((fromjson? | slim | tojson) // "{bad") end'
 }
 
 # R-4 매처 — transcript 에 assertion_pattern 존재 + test_runner_pattern 부재 → 매칭

@@ -1265,6 +1265,42 @@ _tf_ok "T9.s7 작은 조각·perl 없음·저장 불가 모두 같은 결과" "$
 # T9.s8 깨진 줄이 섞이면 자문 증거는 판정 불가(2)다 — 못 읽은 것을 "호출 안 했다"로 보지 않는다
 { _tf_text "a"; echo '{"type":"assistant","message":{깨짐}}'; _tf_text "b"; } > "$_tfl"
 _tf_ok "T9.s8 깨진 줄 → 판정 불가" "$(_tf_adv)" "2"
+
+# ── 커밋·PR 판정이 읽는 추린 기록 (20270102) ───────────────────────────────
+# 커밋 훅은 기록 전체를 읽었다 — 도구 호출·결과만 남긴 사본을 늘어난 만큼만 덧붙여 읽는다. 판정은 원본을 읽은 것과 같아야 하고,
+#   사본을 못 만들면 원본을 읽어야 한다(빈 경로 = 판정 불가 = 커밋이 열린다).
+rm -rf "${_tf:?}/home"
+_gs() { (export DEVFSD_HOME="$_tf/home" SPECOPS_SCAN_MIN_BYTES=1; _gov_slim "$_tfl"); }
+_gs_ev() { (export DEVFSD_HOME="$_tf/home" SPECOPS_SCAN_MIN_BYTES="${1:-1}"; _verify_exec_evidence "$_tfl" >/dev/null 2>&1; echo $?); }
+_gs_res() { printf '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"%s","content":"%s"}]}}\n' "$1" "$2"; }
+{ echo '{"type":"user","message":{"role":"user","content":"비밀본문"}}'; _tf_text "모델의 글"; _tf_bash "bash scripts/tests/run-all.sh"; } > "$_tfl"
+_a=$(_gs); _gs_res b1 '출력본문\nVERIFY: PASS' >> "$_tfl"; _b=$(_gs)
+_tf_ok "T9.g1 사본을 만들고 늘어나면 새 사본 · 줄 수는 원본과 같다" "$([ "$_a" != "$_b" ] && echo new) $(wc -l < "$_b" | tr -d ' ')" "new 4"
+_tf_ok "T9.g2 대화 글과 결과 본문이 없고 본인만 읽는다" "$(grep -c '비밀본문\|모델의 글\|출력본문' "$_b") $(ls -l "$_b" | cut -c1-10)" "0 -rw-------"
+_tf_ok "T9.g3 러너 통과 → 증거 있음(원본과 같다)" "$(_gs_ev) $(_gs_ev 99999999)" "0 0"
+# 늘어난 부분만 읽는다 — 저장된 사본의 명령을 바꿔 두면 다음 사본에도 그대로 남는다
+sed 's/run-all/표지/' "$_b" > "$_tf/s" && cat "$_tf/s" > "$_b"; _tf_text "x" >> "$_tfl"
+_tf_ok "T9.g4 앞부분을 다시 읽지 않는다" "$(grep -c '표지' "$(_gs)")" "1"
+# 원본이 바뀌면 처음부터 — 옛 사본은 지운다
+{ _tf_text "$(printf 'y%.0s' $(seq 1 1200))"; _tf_bash "ls"; } > "$_tfl"; _a=$(_gs); _b=$(_gs)
+_tf_ok "T9.g5 바뀐 기록 → 처음부터 · 옛 사본 없음" "$([ "$_a" = "$_b" ] && echo same) $(grep -c '표지' "$_b") $(ls "$_tf"/home/scan/*.slim.jsonl | wc -l | tr -d ' ')" "same 0 1"
+# ★ 못 만들면 원본 — 쓰이는 중인 끝줄 · perl 없음 · 저장 폴더 없음 · 추리기 실패
+printf '{"type":"assis' >> "$_tfl"; _a=$(_gs); _tf_text "z" > "$_tfl"
+_b=$(command() { [ "${2:-}" = perl ] && return 1; builtin command "$@"; }; _gs)
+_c=$(_gov_slim_fold() { cat >/dev/null; return 5; }; rm -rf "${_tf:?}/home"; _gs); rm -rf "${_tf:?}/home"; : > "$_tf/home"; _d=$(_gs); rm -f "$_tf/home"
+_tf_ok "T9.g6 ★ 사본을 못 만드는 네 경우 모두 원본 경로" "$([ "$_a" = "$_tfl" ] && echo 1)$([ "$_b" = "$_tfl" ] && echo 2)$([ "$_c" = "$_tfl" ] && echo 3)$([ "$_d" = "$_tfl" ] && echo 4)" "1234"
+# ★ 깨진 줄 — 꼴이 아닌 줄과 안이 깨진 줄이 있어도 "판정 불가로 통과" 하지 않는다
+{ _tf_bash "ls"; echo '깨진 줄'; echo '{"type":"assistant","message":{"content":[{"type":"tool_use",깨짐}]}}'; } > "$_tfl"
+_tf_ok "T9.g7 ★ 깨진 줄이 섞여도 증거 없음(1)" "$(_gs_ev) $(_gs_ev 99999999)" "1 1"
+# ★ 픽스처 전수 — 네 읽기의 답이 원본과 같다. 한 줄씩 늘려 가며 읽은 사본(조각 1바이트)으로도 같다
+_gs_all() { local r; _verify_exec_evidence "$1" >/dev/null 2>&1; r=$?; printf '%s|%s|%s|%s' "$r" "$(_verify_stale_cause "$1")" "$(_bg_pending_path "$1")" "$(_violation_offset "$1" Bash 'git commit|gh pr')"; }
+_n=0; _bad=""
+for _fx in "$PLUGIN"/scripts/tests/governance/fixtures/transcripts/*.jsonl; do
+  _n=$((_n+1)); _a=$(SPECOPS_SCAN_MIN_BYTES=99999999 _gs_all "$_fx")
+  _b=$(export DEVFSD_HOME="$_tf/home" SPECOPS_SCAN_MIN_BYTES=1 SPECOPS_SCAN_CHUNK_BYTES=1; _gs_all "$_fx")
+  [ "$_a" = "$_b" ] || _bad="$_bad ${_fx##*/}($_a ≠ $_b)"
+done
+_tf_ok "T9.g8 ★ 픽스처 $([ "$_n" -ge 20 ] && echo 전수) 판정이 원본과 같다" "$_bad" ""
 rm -rf "$_tf"
 
 echo

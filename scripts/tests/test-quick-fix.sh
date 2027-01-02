@@ -482,7 +482,13 @@ n=$(_post "$sb")
 [ "$n" -ge 1 ] && ok "P1.b 봉인 뒤 작업 트리가 바뀌었으면 감사한다(영수증과 맞지 않음)" || nope "P1.b" "R-1 줄 $n"
 sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; printf '# spec\n' > "$sb/.specops/$F/spec.md"; _sealed_commit "$sb"
 n=$(_post "$sb")
-[ "$n" -ge 1 ] && ok "P1.c 명세가 있는 FID(정식 경로)는 종전대로 감사한다" || nope "P1.c" "R-1 줄 $n"
+[ "$n" = 0 ] && ok "P1.c ★ 명세가 있는 FID 도 영수증 그대로인 태스크 커밋이면 경고하지 않는다(20270102)" || nope "P1.c" "R-1 줄 $n"
+printf 'echo v3\n' > "$sb/src/a.sh"; n=$(_post "$sb")
+[ "$n" -ge 1 ] && ok "P1.c2 명세가 있는 FID — 영수증 뒤 코드가 바뀌었으면 감사한다" || nope "P1.c2" "R-1 줄 $n"
+sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; printf '# spec\n' > "$sb/.specops/$F/spec.md"; _sealed_commit "$sb"
+( cd "$sb" && printf 'echo z\n' > src/z.sh && git add src/z.sh && git -c user.name=t -c user.email=t@e.com commit -qm "more (Task: T1)" ) >/dev/null 2>&1
+n=$(_post "$sb")
+[ "$n" -ge 1 ] && ok "P1.c3 명세가 있는 FID — outputs 밖 파일을 커밋했으면 감사한다" || nope "P1.c3" "R-1 줄 $n"
 sb=$(_mk); _SBS="$_SBS $sb"; _open_fid "$sb"; _sealed_commit "$sb"
 ( cd "$sb" && printf 'echo z\n' > src/z.sh && git add src/z.sh && git -c user.name=t -c user.email=t@e.com commit -qm "more (Task: T1)" ) >/dev/null 2>&1
 n=$(_post "$sb")

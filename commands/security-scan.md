@@ -43,7 +43,7 @@ reference_upstream: specops-ko 독자 추가
    bash "${CLAUDE_PLUGIN_ROOT}"/scripts/security-scan.sh .
    ```
    - 전체 소스 스캔 (대상 디렉터리 고정: 현재 경로)
-   - 심각도별 건수 한 줄(`SECURITY: crit=N high=N med=N …`) 출력 — 개별 취약점 목록은 내지 않는다(목록은 `semgrep`·`gitleaks` 를 직접 돌려 본다)
+   - 심각도별 건수 한 줄(`SECURITY: crit=N high=N med=N …`) 출력 — 걸린 것이 있으면 그 앞에 위치를 한 줄씩 낸다(`- Critical <파일>:<줄> (<룰>)` · 걸린 글은 내지 않는다)
 
 3. **DAST 실행** (URL 인자 있을 경우만 — Process 1 의 사용자 `[y]` 승인 **후에만** ACK env 를 부여한다)
    ```bash

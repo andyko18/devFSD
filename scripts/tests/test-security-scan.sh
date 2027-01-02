@@ -457,6 +457,39 @@ o=$(bash "$SC" "$T/sec.json" 2>&1); e=$?
   && ok "JSON-3 .json 의 secret 은 여전히 crit" || nope "JSON-3" "o=$o e=$e"
 rm -rf "$T"
 
+# ── LOC 걸린 위치 (20270102) — 건수만 나와 위치를 따로 찾았다. 위치·룰 이름만 내고 걸린 글은 내지 않는다 ──
+T=$(mktemp -d); _k="AKIA""IOSFODNN7EXAMPLE"
+printf 'const a = 1\nel.innerHTML = x\nel2.innerHTML = y\n' > "$T/a.js"; printf '\n\nkey = "%s"\n' "$_k" > "$T/k.py"
+o=$(bash "$SC" "$T/a.js" "$T/k.py" 2>&1); e=$?
+{ [ "$e" = 1 ] && grep -qF -- "- High $T/a.js:2 (위험한 함수)" <<< "$o" && grep -qF -- "- High $T/a.js:3 (위험한 함수)" <<< "$o" && grep -qF -- "- Critical $T/k.py:3 (비밀 값 형태)" <<< "$o"; } \
+  && ok "LOC-1 ★ 파일:줄과 룰 이름을 낸다" || nope "LOC-1" "o=$o e=$e"
+{ ! grep -qF "$_k" <<< "$o" && ! grep -q 'innerHTML' <<< "$o"; } && ok "LOC-2 ★ 걸린 글(비밀 값)은 내지 않는다" || nope "LOC-2" "o=$o"
+{ [ "$(tail -1 <<< "$o" | cut -c1-28)" = "SECURITY: crit=1 high=1 med=" ] && [ "$(head -1 <<< "$o" | cut -c1-12)" = "  - Critical" ]; } \
+  && ok "LOC-3 판정 줄이 마지막 · Critical 이 먼저 · 자체 검사 건수는 종전대로 파일마다 1건" || nope "LOC-3" "o=$o"
+o=$(SPECOPS_SAST_LIST_MAX=1 bash "$SC" "$T/a.js" "$T/k.py" 2>&1)
+{ [ "$(grep -c '^  - ' <<< "$o")" = 2 ] && grep -qF -- '- 외 2건' <<< "$o"; } && ok "LOC-4 상한을 넘으면 나머지 건수를 적는다" || nope "LOC-4" "o=$o"
+o=$(bash "$SC" "$SC" 2>&1); [ "$(wc -l <<< "$o" | tr -d ' ')" = 1 ] && ok "LOC-5 걸린 것이 없으면 종전처럼 1줄" || nope "LOC-5" "o=$o"
+# 외부 스캐너가 같은 줄을 센 것은 한 번만 — 스텁 semgrep 이 a.js 의 지정한 줄을 WARNING/ERROR 로 낸다
+if command -v jq >/dev/null 2>&1; then
+  mkdir -p "$T/bin"; printf '#!/usr/bin/env bash\ncat "$STUB_OUT"; exit 0\n' > "$T/bin/semgrep"
+  printf '#!/usr/bin/env bash\nexit 0\n' > "$T/bin/gitleaks"; chmod +x "$T/bin/semgrep" "$T/bin/gitleaks"
+  _sgj() { local l r=""; for l in $2; do r="$r${r:+,}{\"path\":\"$T/./a.js\",\"start\":{\"line\":$l},\"check_id\":\"x.y.inner\",\"extra\":{\"severity\":\"$1\"}}"; done; printf '{"results":[%s]}' "$r" > "$T/out.json"; }
+  _sgr() { o=$(cd "$T" && STUB_OUT="$T/out.json" PATH="$T/bin:$PATH" SPECOPS_SAST_EXTERNAL=1 SPECOPS_SAST_TIMEOUT=0 bash "$SC" "$T/a.js" 2>&1); e=$?; }
+  _sgj WARNING "2 3"; _sgr
+  { [ "$e" = 1 ] && grep -q 'crit=0 high=2 ' <<< "$o" && [ "$(grep -c '^  - ' <<< "$o")" = 2 ] && grep -qF -- "- High $T/a.js:2 (inner)" <<< "$o"; } \
+    && ok "LOC-6 ★ 같은 줄을 두 번 세지 않는다(종전 high=3)" || nope "LOC-6" "o=$o e=$e"
+  _sgj WARNING "2"; _sgr
+  { [ "$e" = 1 ] && grep -q 'crit=0 high=2 ' <<< "$o" && grep -qF -- "- High $T/a.js:3 (위험한 함수)" <<< "$o"; } \
+    && ok "LOC-7 ★ 외부가 못 잡은 줄이 남으면 자체 검사 건을 빼지 않는다" || nope "LOC-7" "o=$o e=$e"
+  _sgj ERROR "2 3"; _sgr
+  { [ "$e" = 1 ] && grep -q 'crit=2 high=0 ' <<< "$o"; } && ok "LOC-8 외부가 더 높게 본 줄은 높은 쪽으로 한 번" || nope "LOC-8" "o=$o e=$e"
+  _sgj WARNING "9"; _sgr
+  { [ "$e" = 1 ] && grep -q 'crit=0 high=2 ' <<< "$o"; } && ok "LOC-9 ★ 다른 줄이면 둘 다 센다" || nope "LOC-9" "o=$o e=$e"
+  _sgj WARNING "2 3"; printf 'k = "%s"\n' "$_k" > "$T/a.js"; _sgr
+  { [ "$e" = 1 ] && grep -q 'crit=1 high=2 ' <<< "$o"; } && ok "LOC-10 ★ 낮은 심각도의 외부 건이 Critical 을 지우지 않는다" || nope "LOC-10" "o=$o e=$e"
+else skip "LOC-6~10 jq 미설치 — 외부 집계 skip 경로 (PASS 집계 제외)"; fi
+rm -rf "$T"
+
 # SKIP 을 요약에 드러낸다 — green 이 곧 전량 실행은 아니다(도구 부재로 축소 실행 가능).
 #   SKIP=0 이면 종전 출력과 바이트 동일하다.
 sk=""; [ "${SKIP:-0}" -gt 0 ] && sk=" SKIP=$SKIP"

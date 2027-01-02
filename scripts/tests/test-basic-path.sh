@@ -1092,6 +1092,21 @@ for f in src/RolesGuard.ts src/jwt.guard.ts src/guards/x.ts src/ExpressGuard.ts 
   [ "$rc" = 3 ] && ok "GD2 ★ $f → rc 3" || no "GD2 $f" "rc=$rc $out"
 done
 
+# TA 이름에 auth·login 이 든 시험 파일 — 제품의 인증을 바꾸지 않는다 (20270102 하류 실측: 시험 도우미 두 줄에 봉인이 막혔다)
+g=$(_repo ta); _bp "$g" start "$FID" "빈 줄 제외 옵션 추가" >/dev/null; _ec_go "$g"
+for f in backend/test/auth-helpers.ts src/login.test.ts tests/test_auth.py src/__tests__/session.ts; do
+  mkdir -p "$g/$(dirname "$f")"; printf 'x\n' > "$g/$f"; _ec_seal "$g"; rm -f "$g/$f"
+  [ "$rc" = 0 ] && ok "TA1 ★ $f → 봉인 통과" || no "TA1 $f" "rc=$rc $out"
+done
+mkdir -p "$g/backend/test" "$g/src/auth"; printf 'x\n' > "$g/backend/test/auth-helpers.ts"; printf 'x\n' > "$g/src/auth/token.ts"; _ec_seal "$g"
+[ "$rc" = 3 ] && ok "TA2 ★ 시험 파일과 함께 제품의 인증 파일도 바꿨으면 → rc 3" || no "TA2" "rc=$rc $out"
+rm -rf "$g/src/auth"; printf 'x\n' > "$g/backend/test/auth-schema.sql"; _ec_seal "$g"
+[ "$rc" = 3 ] && grep -q 'DB 스키마' <<< "$out" && ok "TA3 시험 폴더의 .sql 은 종전대로 DB 신호다 → rc 3" || no "TA3" "rc=$rc $out"
+rm -f "$g/backend/test/auth-schema.sql"; mkdir -p "$g/src"; printf 'x\n' > "$g/src/auth-latest.ts"; _ec_seal "$g"
+[ "$rc" = 3 ] && ok "TA4 ★ 이름에 test 가 섞였을 뿐인 제품 파일은 시험 파일이 아니다 → rc 3" || no "TA4" "rc=$rc $out"
+out=$(_bp "$g" route start "auth 토큰 검사 추가"); grep -q 'auth\|인증' <<< "$out" \
+  && ok "TA5 요청 글의 인증 낱말은 종전대로 신호다" || no "TA5" "요청 글에서 인증 신호가 사라졌다"
+
 # ── BR 기본 브랜치가 main/master 가 아닌 저장소 (20261115) ──
 #   종전엔 `main|master` 일 때만 작업 브랜치를 땄다 — develop·trunk 저장소에서는 기본 브랜치 위에 그대로 커밋했다.
 _dev_repo() {  # <이름> → 기본 브랜치 develop(origin/HEAD 가 가리킨다) 위의 저장소

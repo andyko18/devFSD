@@ -284,11 +284,24 @@ rp::test_only_files() {
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     case "$f" in *.md|*.txt|*.rst|screens/*.html|.specops/*) continue ;; esac
-    case "/$f" in */tests/*|*/test/*|*/__tests__/*) n=$((n + 1)); continue ;; esac
-    case "${f##*/}" in test_*.py|*_test.py|*_test.go|test-*.sh|*.test.*|*.spec.*) n=$((n + 1)); continue ;; esac
-    return 1
+    rp::is_test_file "$f" || return 1
+    n=$((n + 1))
   done <<< "$1"
   [ "$n" -gt 0 ]
+}
+rp::is_test_file() {  # <경로> → rc 0 = 테스트 경로(위 무늬)
+  case "/$1" in */tests/*|*/test/*|*/__tests__/*) return 0 ;; esac
+  case "${1##*/}" in test_*.py|*_test.py|*_test.go|test-*.sh|*.test.*|*.spec.*) return 0 ;; esac
+  return 1
+}
+# 변경 파일 목록에서 테스트 파일을 뺀 목록 — 이름만 보고 인증 변경으로 읽는 판정에만 쓴다.
+#   시험 도우미 `test/auth-helpers.ts` 두 줄을 고친 작업이 봉인에서 막혔다(20270102 하류 실측). 시험 파일은 제품의 인증을 바꾸지 않는다.
+rp::drop_test_files() {
+  local f
+  while IFS= read -r f; do
+    [ -n "$f" ] && ! rp::is_test_file "$f" && printf '%s\n' "$f"
+  done <<< "$1"
+  return 0
 }
 
 rp::detect_strict_signals() {

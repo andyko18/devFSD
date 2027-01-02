@@ -163,7 +163,8 @@ _path_signals() {  # <변경 파일 목록(줄 단위)>
   # `author`(글쓴이)·`session-progress` 같은 이름은 인증이 아니다 — auth 뒤에 o 가 오면 빼고, session 은 그 이름의 파일·폴더만 친다.
   # 연속 누름·중복 제출 방지 이름(`RapidClickGuard`)은 그 낱말만 지우고 본다(20261228) — 모르는 `XxxGuard` 는 그대로 신호다.
   #   `press` 앞의 ex 는 뺀다(ExpressGuard 는 인증 미들웨어다). 점으로 이은 `click.guard.ts` 는 틀의 접근 제어 파일 이름이라 지우지 않는다.
-  printf '%s\n' "$f" | tr '[:upper:]' '[:lower:]' | sed -E 's/(click|tap|submit|double|duplicate|debounce|reentr(y|ancy|ant)|(^|[^x])press)[-_]?guards?/_/g' \
+  # 시험 파일은 뺀다(20270102) — DB 스키마 신호(위)는 그대로 전체 목록을 본다.
+  rp::drop_test_files "$f" | tr '[:upper:]' '[:lower:]' | sed -E 's/(click|tap|submit|double|duplicate|debounce|reentr(y|ancy|ant)|(^|[^x])press)[-_]?guards?/_/g' \
     | grep -qE 'auth([^o]|$)|login|(^|/)sessions?(\.|/|$)|permission|password|passwd|guard|rbac' && s="$s auth"
   printf '%s' "$s"
 }
@@ -199,7 +200,7 @@ _experts_of() {  # <신호…>
 }
 # 신호 수집 — stdout 신호 목록(공백 구분 · 없으면 빈 줄) · rc 1 = 판정기 로드 불가
 _signals() {  # <요청 문장> [<FID>] [<변경 파일 목록>]
-  local text="$1" fid="${2:-}" files="${3:-}" corpus sig
+  local text="$1" fid="${2:-}" files="${3:-}" corpus sig strict
   # shellcheck source=/dev/null
   . "$BP_ROOT/scripts/_internal/risk-profile.sh" 2>/dev/null || return 1
   command -v cd_signals >/dev/null 2>&1 || return 1
@@ -209,7 +210,14 @@ _signals() {  # <요청 문장> [<FID>] [<변경 파일 목록>]
   corpus="$text"
   [ -n "$fid" ] && corpus="$corpus
 $(_spec_corpus "$SPECOPS/$fid/spec.md")"
-  sig="$(rp::detect_strict_signals "$corpus" "$files") $(_ko_signals "$corpus") $(_path_signals "$files")"
+  strict=$(rp::detect_strict_signals "$corpus" "$files")
+  # 인증 신호가 시험 파일 이름에서만 왔으면 뺀다 — 요청·명세 글과 나머지 파일로 다시 물어 여전히 나오면 그대로다(다른 신호는 건드리지 않는다).
+  case " $strict " in *" auth "*)
+    case " $(rp::detect_strict_signals "$corpus" "$(rp::drop_test_files "$files")") " in *" auth "*) ;;
+      *) strict=$(printf '%s' "$strict" | xargs -n1 2>/dev/null | grep -vx auth | xargs) ;;
+    esac ;;
+  esac
+  sig="$strict $(_ko_signals "$corpus") $(_path_signals "$files")"
   [ -z "$fid" ] || sig="$sig $(cd_signals "$BP_SPECOPS" "$fid")"   # 계약 문서는 변경 파일 목록(.specops 제외)에 없다
   printf '%s' "$sig" | xargs -n1 2>/dev/null | sort -u | xargs
 }

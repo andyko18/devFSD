@@ -71,6 +71,7 @@ bash "${CLAUDE_PLUGIN_ROOT}"/scripts/security-scan.sh <스캔대상 디렉토리
 출력 형식:
 - 스캐너가 없어도 `SECURITY: SKIP` 은 나오지 않는다 — 설치가 필요 없는 self-check 가 항상 돈다. semgrep·gitleaks 가 둘 다 없으면 아래 줄 끝에 `(self-check only — semgrep·gitleaks 미설치)` 가 붙는다
 - `SECURITY: crit=<N> high=<N> med=<N>` — 스캔 실행됨. crit/high>0 이면 exit 1
+  - 걸린 것이 있으면 이 줄 **앞에** 위치가 한 줄씩 나온다(`- Critical <파일>:<줄> (<룰>)` · 50줄 넘으면 `외 N건`). 그 줄을 열어 보고 판단한다 — 위치를 찾으려고 스캐너를 따로 돌리지 않는다
   - 접미 `(룰셋: 로컬 bash-injection·python·js-ts)` 이 붙으면 semgrep 이 실제로 완주했다는 **실행 receipt** 다. 부재하면 semgrep 층이 돌지 않은 것이다(미설치·룰셋 부재·시간초과·하드 실패) — `crit=0` 만 보고 통과로 읽지 않는다
   - 강등 사유는 `(외부 SAST 미반영 — …)` 접미로 함께 표기된다
 

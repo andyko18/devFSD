@@ -21,6 +21,46 @@ done
 # 외부 스캐너 건수 집계용 숫자 가드 — 빈 출력·비숫자가 `crit + ` 산술 구문 오류로 새지 않게 한다.
 _num() { local v="${1%%$'\n'*}"; case "$v" in ''|*[!0-9]*) v=0;; esac; printf '%s' "$v"; }
 crit=0; high=0; med=0; ran=0
+# ── 걸린 위치 (20270102) ──
+# 종전엔 건수만 나와 어느 파일 몇째 줄인지 AI 가 따로 찾거나 사용자에게 물었다(하류 실측). 위치와 룰 이름만 모은다 —
+#   걸린 글은 내지 않는다(비밀 키가 기록에 남는다). 한 줄 = 심각도 TAB 경로 TAB 줄 TAB 룰. SELF = 자체 검사 · HITS = 외부 스캐너.
+SELF=""; HITS=""
+_TAB=$'\t'; _NL=$'\n'
+_self_hit() {  # <심각도> <파일> <룰 이름> <정규식> → 걸린 줄을 SELF 에 넣는다 · rc 0 = 걸림
+  local ln
+  ln=$(grep -nE "$4" "$2" 2>/dev/null | cut -d: -f1)
+  case "$ln" in ''|*[!0-9"$_NL"]*) grep -Eq "$4" "$2" 2>/dev/null || return 1; ln='?' ;; esac   # 이진 파일은 줄 번호가 없다
+  while IFS= read -r ln; do SELF="$SELF$1$_TAB$2$_TAB$ln$_TAB$3$_NL"; done <<< "$ln"
+  return 0
+}
+# 위치 목록을 내고, 외부 스캐너가 같은 파일·같은 줄을 같거나 높은 심각도로 이미 센 자체 검사 건을 건수에서 뺀다.
+#   자체 검사는 파일·룰마다 1건으로 센다 — 그 1건은 걸린 줄이 **전부** 외부에서도 잡혔을 때만 뺀다(하나라도 남으면 센다).
+#   경로를 맞추지 못하면 둘 다 센다. 그래서 걸린 것이 0건으로 바뀌는 일은 없다.
+_report_hits() {
+  local res
+  res=$(printf '%s\036%s' "$HITS" "$SELF" | awk -F'\t' -v max="${SPECOPS_SAST_LIST_MAX:-50}" '
+    function norm(p) { gsub(/\/+/, "/", p); while (sub(/^\.\//, "", p)) {} ; gsub(/\/\.\//, "/", p); return p }
+    function rank(s) { return s == "CRIT" ? 2 : 1 }
+    BEGIN { self = 0 }
+    { i = index($0, "\036"); if (i) { self = 1; $0 = substr($0, i + 1) } }
+    NF < 4 { next }
+    { p = norm($2); k = p SUBSEP $3 }
+    !self { if (rank($1) > ext[k]) ext[k] = rank($1); list[++n] = $1 "\t" p ":" $3 "\t" $4; next }
+    { g = $1 SUBSEP p SUBSEP $4; if (!(g in seen)) { seen[g] = 1; gs[++m] = g; sev[g] = $1 }
+      if ($3 != "?" && ext[k] >= rank($1)) next
+      left[g]++; list[++n] = $1 "\t" p ":" $3 "\t" $4 }
+    END { c = 0; h = 0
+      for (i = 1; i <= m; i++) if (!left[gs[i]]) { if (sev[gs[i]] == "CRIT") c++; else h++ }
+      print c, h
+      for (pass = 2; pass >= 1; pass--) for (i = 1; i <= n; i++) { split(list[i], a, "\t")
+        if (rank(a[1]) != pass) continue
+        if (++shown > max) continue
+        printf "  - %s %s (%s)\n", (pass == 2 ? "Critical" : "High"), a[2], a[3] }
+      if (shown > max) printf "  - 외 %d건\n", shown - max }' 2>/dev/null) || return 0
+  local first="${res%%"$_NL"*}"
+  crit=$((crit - $(_num "${first%% *}"))); high=$((high - $(_num "${first##* }")))
+  case "$res" in *"$_NL"*) printf '%s\n' "${res#*"$_NL"}" ;; esac
+}
 
 # ── 외부 스캐너 상한·차단 스위치 (FID 20260828-sast-timeout) ──
 # SPECOPS_SAST_TIMEOUT : 외부 스캐너 1개당 초 상한 (기본 180 · 0 = 무제한, 종전 동작)
@@ -71,11 +111,11 @@ _note_lang() {
 _selfcheck_file() {
   local f="$1"
   # secret (전 파일) → crit
-  grep -Eq 'AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|sk-[0-9A-Za-z]{20,}|-----BEGIN[^-]*PRIVATE KEY|(password|api_key|secret)[[:space:]]*=[[:space:]]*["'"'"'][^"'"'"']{6,}' "$f" 2>/dev/null && crit=$((crit+1))
+  _self_hit CRIT "$f" "비밀 값 형태" 'AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|sk-[0-9A-Za-z]{20,}|-----BEGIN[^-]*PRIVATE KEY|(password|api_key|secret)[[:space:]]*=[[:space:]]*["'"'"'][^"'"'"']{6,}' && crit=$((crit+1))
   # 위험함수·SQL (비-bash·비-문서 만) → high
   if ! _is_bash "$f" && ! _is_doc "$f"; then
-    grep -Eq '\beval\(|(^|[^.[:alnum:]_])exec\(|child_process\.exec\(|os\.system|subprocess[^)]*shell[[:space:]]*=[[:space:]]*True|dangerouslySetInnerHTML|\.innerHTML[[:space:]]*=' "$f" 2>/dev/null && high=$((high+1))
-    grep -Eq '(query|execute).*\+.*(req\.|request\.|params)|f["'"'"'][^"'"'"']*SELECT[^"'"'"']*\{' "$f" 2>/dev/null && high=$((high+1))
+    _self_hit HIGH "$f" "위험한 함수" '\beval\(|(^|[^.[:alnum:]_])exec\(|child_process\.exec\(|os\.system|subprocess[^)]*shell[[:space:]]*=[[:space:]]*True|dangerouslySetInnerHTML|\.innerHTML[[:space:]]*=' && high=$((high+1))
+    _self_hit HIGH "$f" "SQL 문자열 조립" '(query|execute).*\+.*(req\.|request\.|params)|f["'"'"'][^"'"'"']*SELECT[^"'"'"']*\{' && high=$((high+1))
   fi
 }
 ran=1
@@ -151,6 +191,8 @@ if [ "$ext_skip" = 0 ] && command -v semgrep >/dev/null 2>&1; then
   if command -v jq >/dev/null 2>&1; then
     crit=$((crit + $(_num "$(printf '%s' "$j" | jq '[.results[]?|select(.extra.severity=="ERROR")]|length' 2>/dev/null)")))
     high=$((high + $(_num "$(printf '%s' "$j" | jq '[.results[]?|select(.extra.severity=="WARNING")]|length' 2>/dev/null)")))
+    HITS="$HITS$(printf '%s' "$j" | jq -r '.results[]? | select(.extra.severity=="ERROR" or .extra.severity=="WARNING")
+      | [(if .extra.severity=="ERROR" then "CRIT" else "HIGH" end), .path, (.start.line // "?"), ((.check_id // "semgrep") | split(".") | last)] | @tsv' 2>/dev/null)$_NL"
   fi
 fi
 gl_excluded=0   # 디렉터리 대상에서 뺀 `.specops/` 아래 secret 건수 — 출력에 적는다(조용히 빼지 않는다)
@@ -191,9 +233,13 @@ if [ "$ext_skip" = 0 ] && command -v gitleaks >/dev/null 2>&1; then
             [.[] | ((.File // "") | rel) as $r | if $r != null and ($r | in_specops) then "x" else "c" end]
             | "\(map(select(. == "c")) | length) \(map(select(. == "x")) | length)"' "$glrep" 2>/dev/null) || _gl=""
           crit=$((crit + $(_num "${_gl%% *}")))  # secret = Critical
+          HITS="$HITS$(jq -r --arg t "$_tn" 'def rel: if $t == "." then . elif startswith($t + "/") then .[(($t | length) + 1):] else null end;
+            .[] | ((.File // "") | rel) as $r | select(($r != null and ($r | (startswith(".specops/") or contains("/.specops/")))) | not)
+            | ["CRIT", .File, (.StartLine // "?"), (.RuleID // "gitleaks")] | @tsv' "$glrep" 2>/dev/null)$_NL"
           gl_excluded=$((gl_excluded + $(_num "${_gl##* }")))
         else
           crit=$((crit + $(_num "$(jq 'length' "$glrep" 2>/dev/null)")))  # secret = Critical
+          HITS="$HITS$(jq -r '.[] | ["CRIT", (.File // "?"), (.StartLine // "?"), (.RuleID // "gitleaks")] | @tsv' "$glrep" 2>/dev/null)$_NL"
         fi
       fi
     done
@@ -220,5 +266,6 @@ excl_note=""
 # 룰 없는 언어 표기 — semgrep 이 완주한(receipt 가 붙은) 경우에만. 완주하지 못했으면 ext_note 가 이미 강등을 말한다.
 gap_note=""
 [ -n "$ruleset_note" ] && [ -n "$gap_langs" ] && gap_note=" (semgrep 룰 없는 언어: ${gap_langs// /·})"
+_report_hits   # 판정 줄 앞에 낸다 — 판정 줄이 늘 마지막이다
 echo "SECURITY: crit=$crit high=$high med=$med$ruleset_note$gap_note$ext_note$excl_note"
 { [ "$crit" -gt 0 ] || [ "$high" -gt 0 ]; } && exit 1 || exit 0

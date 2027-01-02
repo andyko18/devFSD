@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.47.13] — 2027-01-03
+
 ### Fixed
 - **긴 대화에서 커밋·PR 을 만들 때마다 20초 안팎 기다리던 것** — 커밋 앞뒤 검사가 매번 대화 기록 전체를 여러 번 읽었다(하류에서 제한 30초에 걸려 커밋 뒤 검사가 끊긴 적도 있다). 이제 판정에 필요한 줄만 추린 사본을 늘어난 만큼만 덧붙여 읽고, 실행 결과도 번호로 바로 찾는다. 판정은 그대로다(실제 기록 48개에서 옛 판정과 대조). 사본을 만들지 못하면 원본을 읽는다 — 검사를 건너뛰지 않는다. 사본은 `~/.claude/devfsd/scan/` 에 본인만 읽게 두고 대화 글은 넣지 않는다(실행한 명령은 들어간다).
 - **보안 점검이 건수만 알려 주던 것** — 걸린 곳을 `- Critical <파일>:<줄> (<룰>)` 로 한 줄씩 낸다(걸린 글은 내지 않는다 · 50줄까지). 자체 검사와 외부 스캐너가 같은 줄을 두 번 세던 것도 한 번만 센다.
@@ -1285,7 +1287,8 @@
 
 - `test-start-lite-doc.sh` → `test-lite-removed.sh`: 명령 파일·진입 약속어·분기 이름이 실행 본문과 README·CLAUDE.md 에 되살아나지 않는지, 옛 `§lite` spec 가드 3종이 남아 있는지 잠근다. 전파 규칙 `lite-clarify-plan-skip`·`lite-screen-if-keep` 삭제, `lite-bc-mandatory` 는 `implementing-ko` 의 「단축 경로 불변」 문장으로 옮김. 라우팅 기준선·skill 크기 기준선 재생성.
 
-[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.12...HEAD
+[Unreleased]: https://github.com/andyko18/devFSD/compare/v5.47.13...HEAD
+[5.47.13]: https://github.com/andyko18/devFSD/compare/v5.47.12...v5.47.13
 [5.47.12]: https://github.com/andyko18/devFSD/compare/v5.47.11...v5.47.12
 [5.47.11]: https://github.com/andyko18/devFSD/compare/v5.47.10...v5.47.11
 [5.47.10]: https://github.com/andyko18/devFSD/compare/v5.47.9...v5.47.10
